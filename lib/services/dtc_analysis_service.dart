@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 
 import '../models/dtc_analysis.dart';
 
-/// خطأ في خدمة تحليل أكواد الأعطال برسالة عربية مفهومة.
 class DtcAnalysisException implements Exception {
   const DtcAnalysisException(this.message);
 
@@ -15,21 +14,49 @@ class DtcAnalysisException implements Exception {
   String toString() => message;
 }
 
-/// عميل خدمة تحليل أكواد الأعطال:
-///
-/// `POST /api/analyze/dtc` بالجسم `{ "codes": ["P0301", ...] }`
-/// حسب `InputAnalyzeDtcSchema` (مصفوفة نصوص، حتى 100 عنصر).
 class DtcAnalysisService {
   DtcAnalysisService({
     this.endpoint = 'https://backend-obd.onrender.com/api/analyze/dtc',
     this.timeout = const Duration(seconds: 90),
   });
 
-  /// نقطة النهاية المعتمدة لتحليل أكواد mode-03.
   final String endpoint;
 
-  /// تحليل عدة أكواد عبر Gemini يستغرق وقتاً — المهلة قابلة للتعديل.
   final Duration timeout;
+
+  /// Preserve existing explanations and fetch only absent or failed codes.
+  Future<DtcAnalysisResult?> completeCodes(
+      List<String> codes, DtcAnalysisResult? existing) async {
+    final unique = codes
+        .map((code) => code.trim().toUpperCase())
+        .where((code) => code.isNotEmpty)
+        .toSet()
+        .toList();
+    var current = existing;
+    final missing = unique.where((code) {
+      final fault = current?.faultForCode(code);
+      return fault == null || fault.failed;
+    }).toList();
+    for (var start = 0; start < missing.length; start += 100) {
+      final result = await analyzeCodes(missing.skip(start).take(100).toList());
+      final replacements =
+          result.faults.map((f) => f.code.toUpperCase()).toSet();
+      current = DtcAnalysisResult(
+        success: result.success,
+        status: current?.status ?? result.status,
+        title: current?.title ?? result.title,
+        description: current?.description ?? result.description,
+        totalFaults: unique.length,
+        codes: unique,
+        faults: [
+          ...?current?.faults
+              .where((f) => !replacements.contains(f.code.toUpperCase())),
+          ...result.faults
+        ],
+      );
+    }
+    return current;
+  }
 
   /// إرسال الأكواد المستخرجة من الجهاز إلى الخدمة.
   ///
@@ -66,8 +93,6 @@ class DtcAnalysisService {
 
       final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
 
-      // الخادم يعيد كائن التحليل مباشرة؛ ونتسامح مع تغليف {data: ...}
-      // إن اختلف شكل الغلاف مستقبلاً.
       Map<String, dynamic>? payload;
       if (decoded is Map) {
         final map = Map<String, dynamic>.from(decoded);

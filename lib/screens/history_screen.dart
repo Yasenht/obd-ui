@@ -174,9 +174,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
       onRefresh: controller.loadHistory,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        itemCount: shown.length + (_showAll ? 0 : 1),
+        itemCount: shown.length +
+            (!_showAll && filtered.length > shown.length ? 1 : 0),
         itemBuilder: (context, index) {
-          if (!_showAll && index == shown.length) {
+          if (!_showAll &&
+              filtered.length > shown.length &&
+              index == shown.length) {
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: OutlinedButton.icon(

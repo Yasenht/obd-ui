@@ -21,8 +21,7 @@ class DiscoveredObdDevice {
 
   BluetoothDevice get device => result.device;
   String get name {
-    // الاسم الأول: advName من بيانات الإعلان (البديل الرسمي لـ
-    // localName المهجور في flutter_blue_plus — نفس القيمة).
+ 
     final advName = result.advertisementData.advName.trim();
     if (advName.isNotEmpty) return advName;
 
@@ -47,7 +46,6 @@ class BleObdService {
   String _normalizeUuid(Guid uuid) {
     final value = uuid.toString().toLowerCase();
 
-    // UUID مختصر مثل abf0 أو ffe1.
     if (value.length == 4) {
       return '0000$value-0000-1000-8000-00805f9b34fb';
     }
@@ -63,7 +61,6 @@ class BleObdService {
   BluetoothCharacteristic? _commandCharacteristic;
   BluetoothCharacteristic? _responseCharacteristic;
 
-  /// خاصية استقبال الردود FFE2 للجهاز المتصل حالياً (لأغراض التشخيص).
   BluetoothCharacteristic? get responseCharacteristic =>
       _responseCharacteristic;
   StreamSubscription<List<ScanResult>>? _scanSubscription;
@@ -77,21 +74,15 @@ class BleObdService {
   ObdConnectionStatus get currentStatus => _currentStatus;
   BluetoothDevice? get connectedDevice => _device;
 
-  /// قائمة الأوامر المدعومة في فيرموير Freematics v5 (telelogger.ino
-  /// داخل processBLE()). كل أمر خارج هذه القائمة (بما فيها أوامر
-  /// ELM327 القياسية مثل ATZ/ATH0/03/0902) يُجاب من الجهاز بـ "ERROR".
-  ///
-  /// المُعرّفات: "01XX" (أي Mode-01 PID بإزاحة ضمن قائمة obdData
-  /// أو قراءة مباشرة عبر جسر OBD) والبادئات الإعدادية APN=/SSID=/WPWD=.
+ 
   static const Set<String> _firmwareSupportedCommands = {
     'UPTIME', 'TICK', 'BATT', 'RESET', 'OFF', 'ON', 'ON?', 'FS',
     'APN?', 'NET_OP', 'NET_IP', 'NET_PACKET', 'NET_DATA', 'NET_RATE',
     'RSSI', 'SSID?', 'WPWD?', 'TEMP', 'ACC', 'GYRO', 'GF',
     'ATE0', 'ATE1', 'VIN', 'LAT', 'LNG', 'ALT', 'SAT', 'SPD', 'CRS',
-    // أوامر DTC المقترحة (بعد تحديث الفيرموير، انظر firmware_patch/)
+    
     'DTC?', 'DTCS?', 'DTCS>', 'DTCCLR',
-    // أوامر وضع 02 (إطار التجميد) ووضع 03 القياسية — مدعومة في
-    // processBLE() بالفيرموير v5 (الفرع الموحّد "03"/"02"/"DTCS?").
+   
     '02', '03',
   };
 
@@ -102,7 +93,6 @@ class BleObdService {
     'WPWD=',
   };
 
-  /// هل الأمر مدعوم في فيرموير v5؟ (للتشخيص وتحذير المستخدم)
   static bool isCommandSupported(String command) {
     final cmd = command.trim().toUpperCase().replaceAll('\r', '');
     if (cmd.isEmpty) return false;
@@ -124,13 +114,10 @@ class BleObdService {
 
   Future<void> _requestBluetoothPermissions() async {
     if (Platform.isAndroid) {
-      // الأذونات الحرجة للبحث والربط (Android 12+).
       final statuses = await [
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
-        // على Android 11 وما قبله نتائج البحث BLE تُعدّ بيانات موقع —
-        // دون ACCESS_FINE_LOCATION (معلنة في المانيفست حتى SDK 30)
-        // يعيد المسح قائمة فارغة صمتاً. على 12+ الطلب غير مؤثر.
+        
         Permission.locationWhenInUse,
       ].request();
 
@@ -139,9 +126,7 @@ class BleObdService {
           .map((entry) => entry.key)
           .toList();
 
-      // رفض الموقع غير حاسم على Android 12+ (لم يعلن في المانيفست
-      // بعد SDK 30) — يُسجَّل تنبيه فقط، أما رفض صلاحيات Bluetooth
-      // فيمنع المسح فعلاً.
+      
       if (denied.contains(Permission.locationWhenInUse)) {
         _log('تنبيه: رُفضت صلاحية الموقع — على Android 11 وما قبله '
             'لن تظهر نتائج البحث عن أجهزة BLE.');
@@ -233,9 +218,7 @@ class BleObdService {
     );
 
     try {
-      // الاشتراك في إشارة انتهاء المسح قبل بدئه — الاشتراك بعده كان
-      // يفوّت حدث "false" في المسح القصير فتعلق العملية والتصاق
-      // الحالة بـ "scanning" للأبد.
+      
       final scanCompleted =
           FlutterBluePlus.isScanning.where((scanning) => !scanning).first;
 
@@ -270,9 +253,7 @@ class BleObdService {
 
   Stream<String> get debugLogs => _debugLogController.stream;
 
-  /// تسجيل رسالة من مستوى التعليمة (مثل طروحات DTC قبل الإرسال
-  /// وبعد الاستقبال) في نفس سجل BLE المعروض بالواجهة، لتتبع
-  /// أين يقع الخطأ: في الإرسال (FFE1) أم في الاستقبال (FFE2).
+  
   void appLog(String message) => _log(message);
 
   void _log(String message) {
@@ -318,10 +299,7 @@ class BleObdService {
           _responseSubscription?.cancel();
           _responseSubscription = null;
 
-          // إجهاض أي أمر معلق فورًا عند الانقطاع — بدون هذا الإصلاح كان
-          // الأمر المعلّق (مثل "0100" في سجل 15:59) ينتظر مهلة الإرسال
-          // الكاملة (30 ثانية) ثم يُنسب الخطأ خطأً إلى "عدم وصول رد"
-          // بينما السبب الفعلي انقطاع اتصال BLE أثناء انتظار الرد.
+       
           if (_responseCompleter != null && !_responseCompleter!.isCompleted) {
             _responseCompleter!.completeError(
               const ObdProtocolException(
@@ -344,8 +322,7 @@ class BleObdService {
       _log('اكتشاف الخدمات');
       final services = await device.discoverServices();
 
-      // التفاوض على MTU أكبر على Android؛ iOS يتفاوض تلقائياً (~185)
-      // والقيمة أكبر MTU تتيح حمل ردود DTC الأكبر في إشعار واحد.
+     
       if (Platform.isAndroid) {
         try {
           final mtu = await device.requestMtu(128);
@@ -413,7 +390,6 @@ class BleObdService {
       _commandCharacteristic = commandChar;
       _responseCharacteristic = notifyChar;
 
-      // إلغاء أي مستمع قديم قبل إنشاء مستمع جديد.
       await _responseSubscription?.cancel();
 
       _responseSubscription = notifyChar.onValueReceived.listen(
@@ -424,14 +400,12 @@ class BleObdService {
         },
       );
 
-      // تفعيل الإشعارات بعد تسجيل المستمع.
       await notifyChar.setNotifyValue(true);
 
       _log('تم تفعيل إشعارات FFE2');
       _log('FFE1: ${commandChar.uuid}');
       _log('FFE2: ${notifyChar.uuid}');
 
-      // لا تعلن الاتصال الكامل إلا بعد تجهيز الخصائص والإشعارات.
       _setStatus(ObdConnectionStatus.connected);
       _log('حالة الاتصال: connected');
       _log('========== اكتمل اتصال BLE ==========');
@@ -445,7 +419,6 @@ class BleObdService {
         _log('تنبيه: تعذر إرسال ATE0: $e');
       }
 
-      // 2. إرسال أمر ON لإيقاظ الفيرموير وبدء تهيئة OBD مع السيارة
       try {
         await Future.delayed(const Duration(milliseconds: 300));
         final onResp = await sendCommand('ON');
@@ -525,9 +498,7 @@ class BleObdService {
 
     final bytes = utf8.encode(wireCommand);
 
-    // حد خاصية الأوامر في فيرموير Freematics هو SPP_CMD_MAX_LEN = 20 بايت
-    // (انظر ble_spp_server.h)؛ كل عملية كتابة واحدة على FFE1 تُعامل كأمر
-    // مستقل تماماً (لا يوجد تجميع للأمر المجزأ على جانب الجهاز).
+   
     if (bytes.length > 20) {
       throw const ObdProtocolException(
         'طول الأمر يتجاوز 20 بايت؛ خاصية الأوامر FFE1 في جهاز'
@@ -535,12 +506,9 @@ class BleObdService {
       );
     }
 
-    // تجهيز استقبال الرد قبل إرسال الأمر.
     _responseBuffer = StringBuffer();
 
-    // تحذير تشخيصي: أمر غير مدعوم في فيرموير telelogger v5
-    // (سيُجاب غالباً بـ "ERROR" — لم نحظر الإرسال لتوافق ذات bridge
-    // ELM327 الأصلية في إصدارات الفيرموير الأخرى).
+    
     if (!isCommandSupported(normalizedCommand)) {
       _log('تحذير: أمر "$normalizedCommand" غير مدرج في قائمة أوامر'
           ' فيرموير Freematics v5؛ قد يرد الجهاز "ERROR".');
@@ -642,27 +610,12 @@ class BleObdService {
       return;
     }
 
-    // انتظر قليلًا لتجميع أجزاء الرد قبل إكمال الأمر.
-    //
-    // فيرموير Freematics (telelogger) يرسل كل رد ضمن إشعار BLE واحد
-    // وينهيه بمحرف \r، لذا إن وصل محرف نهاية السطر والرد قصير
-    // (سطر واحد) نُكمل الرد بعد مهلة قصيرة (60ms) بدل انتظار فترة
-    // الهدوء الكاملة (550ms) لتقليل زمن كل أمر. أما الردود متعددة
-    // الأسطر أو المجزأة فتبقى تنتظر فترة الهدوء كما كان.
-    // ردود أكواد الأعطال تبدأ بـ "43 " وقد تُقطع على عدة إشعارات،
-    // لذا تُجمع دائماً عبر فترة الهدوء الكاملة (550ms) دون المسار السريع.
-    // يشمل الالتقاط أيضاً الإطارات CAN المرقّمة ("0: 43 04 ...") —
-    // سابقاً كانت السطر الأول فقط يُكمل الأمر عبر المسار السريع (60ms)
-    // وباقي الأسطر ("1: ...") تضيع فتظهر أكواد ناقصة أو مختلّة.
+   
     final trimmedResponse = currentResponse.trimLeft();
     final isDtcFrame = trimmedResponse.startsWith('43 ') ||
         RegExp(r'^\d{1,2}:\s').hasMatch(trimmedResponse);
 
-    // ردود "وسيطة" من جسر ELM/OBD (مثل "SEARCHING..." أو "BUS INIT")
-    // تصل كأول سطر قبل الرد الحقيقي؛ إن أُكمل الأمر عليها بمسار EOL
-    // السريع (60ms) فلن يصل رد الأكواد الحقيقي أصلاً — إشارة
-    // استخراج الأعطال كلها تضيع. تُجمع هذه الظاهرة عبر فترة الهدوء
-    // الكاملة مثل إطارات DTC.
+    
     final isInterimStatus =
         currentResponse.toUpperCase().contains('SEARCHING') ||
             currentResponse.toUpperCase().contains('BUS INIT') ||

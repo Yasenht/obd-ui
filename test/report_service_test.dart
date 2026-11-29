@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,6 +83,46 @@ void main() {
   }
 
   group('DiagnosticReportService.build — توليد تقرير PDF', () {
+    test('long analysis and complete nested session data can span many pages',
+        () async {
+      final data = DiagnosticReportData(
+        vehicleLabel: 'Test vehicle',
+        vin: '1HGCM82633A004352',
+        scannedAt: DateTime.utc(2026),
+        dtcCodes: const ['P0300'],
+        freezeFrameCodes: const [],
+        milStatus: null,
+        liveMetrics: const {},
+        analysis: DtcAnalysisResult(
+            success: true,
+            status: 'faults',
+            title: 'Analysis',
+            description: 'Recorded',
+            totalFaults: 1,
+            codes: const [
+              'P0300'
+            ],
+            faults: [
+              DtcFault(
+                  code: 'P0300',
+                  description: List.filled(500, 'تفاصيل عربية طويلة').join(' '),
+                  possibleCauses:
+                      List.generate(20, (index) => 'Cause number $index')),
+            ]),
+        supplementalData: {
+          'session': {
+            'rawRecords': List.generate(
+                25,
+                (index) =>
+                    {'id': 'raw-$index', 'value': 'recorded value $index'})
+          }
+        },
+      );
+      final bytes = await DiagnosticReportService().build(data);
+      expect(bytes.length, greaterThan(1000));
+      final path = Platform.environment['REPORT_REVIEW_PATH'];
+      if (path != null) await File(path).writeAsBytes(bytes);
+    });
     test('التقرير الكامل: بايتات PDF صالحة بحجم معقول', () async {
       final bytes = await DiagnosticReportService().build(fullData());
 

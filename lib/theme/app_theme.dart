@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import '../widgets/app_motion.dart';
 
 /// بناء ثيمي التطبيق (فاتح/داكن) من لوحة الألوان الزيتونية.
 ///
@@ -31,8 +33,8 @@ class AppTheme {
       brightness: brightness,
       primary: primary,
       onPrimary: isDark ? AppColors.oliveDark : Colors.white,
-      secondary: isDark ? AppColors.oliveLight : AppColors.oliveDark,
-      onSecondary: Colors.white,
+      secondary: AppColors.secondary,
+      onSecondary: AppColors.lightText,
       error: AppColors.error,
       onError: Colors.white,
       surface: card,
@@ -48,6 +50,15 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: AppPageTransitions(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: AppPageTransitions(),
+        TargetPlatform.linux: AppPageTransitions(),
+      }),
+      fontFamily: 'Inter',
+      fontFamilyFallback: const ['Tajawal'],
       brightness: brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: background,
@@ -59,7 +70,7 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
         shadowColor: Colors.black.withValues(alpha: isDark ? 0 : 0.06),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: border),
         ),
       ),
@@ -110,9 +121,15 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(

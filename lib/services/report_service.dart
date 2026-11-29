@@ -8,32 +8,9 @@ import '../models/dtc_analysis.dart';
 import '../obd_protocol.dart';
 import 'arabic_shaper.dart';
 
-// ============================================================
-// خدمة تقرير التشخيص (PDF): تجميع نتائج آخر فحص فعلي في مستند
-// عربي أنيق — معلومات المركبة وVIN، وقت الفحص، الأكواد،
-// إطار التجميد، MIL وجاهزية I/M، البيانات الحية، شرح الأعطال
-// وتوصيات الفحص والإصلاح.
-//
-// تشكيل الحروف العربية: كل نص يُمرَّر عبر [shapeArabic]
-// (lib/services/arabic_shaper.dart) الذي ينتج نصاً "مرئياً"
-// بأشكال سياقية صحيحة وترتيب RTL سليم — ولا نمرر
-// textDirection: rtl إلى pw.Text إطلاقاً لأن حزمة pdf
-// تعيد عندها تشكيل النص عبر خوارزمية bidi معيبة وتفسد
-// الأشكال. النصوص الطويلة تُكسَّر أسطراً يدوياً بقياس
-// عروض الحروف من ملف الخط نفسه (TtfParser) لأن الكسر
-// التلقائي مع نص مرئي يقلب ترتيب القراءة.
-// ============================================================
-
-/// غلاف يمنع تقسيم الودجة على صفحتين: إن لم تتسع في مساحة
-/// الصفحة المتبقية تُنقل كاملة إلى الصفحة التالية (الحزمة
-/// تقسّم Container/Column تلقائياً وقد تترك جزءاً فارغاً
-/// بإطار في أسفل الصفحة). أما الودجة الأطول من صفحة كاملة
-/// (_maxKeepHeight) فتُقسَّم كالمعتاد حتى لا يُرفع استثناء.
 class _KeepTogether extends pw.SingleChildWidget {
   _KeepTogether(pw.Widget child) : super(child: child);
 
-  /// أطول ارتفاع يُنقل بلا تقسيم (محتوى صفحة A4 بهوامش
-  /// التقرير ≈ 772pt، ونحتفظ بهامش أمان).
   static const double _maxKeepHeight = 720;
 
   bool _spanning = false;
@@ -65,7 +42,6 @@ class _KeepTogether extends pw.SingleChildWidget {
   }
 }
 
-/// بيانات التقرير كما جمعت من وحدة التحكم لحظة التوليد.
 class DiagnosticReportData {
   const DiagnosticReportData({
     required this.vehicleLabel,
@@ -76,47 +52,45 @@ class DiagnosticReportData {
     required this.milStatus,
     required this.liveMetrics,
     required this.analysis,
+    this.recordedMilOn,
+    this.recordedDtcCount,
+    this.recordedReadiness,
+    this.supplementalData = const <String, dynamic>{},
   });
 
-  /// "سنة الماركة الموديل" من قسم معلومات المركبة (قد يكون null
-  /// إن لم يُكمل المستخدم الاختيار).
   final String? vehicleLabel;
 
-  /// رقم الهيكل (VIN) إن قُرئ من الجهاز سابقاً.
   final String? vin;
 
-  /// لحظة آخر فحص DTC ناجح.
   final DateTime scannedAt;
 
-  /// أكواد الأعطال المكتشفة (وضع 03).
   final List<String> dtcCodes;
 
-  /// أكواد إطار التجميد (وضع 02) إن قُرئت.
   final List<String> freezeFrameCodes;
 
-  /// حالة MIL وجاهزية I/M من "0101" (قد تكون null إن لم تُقرأ).
   final MilStatus? milStatus;
+  final bool? recordedMilOn;
+  final int? recordedDtcCount;
+  final List<String>? recordedReadiness;
 
-  /// البيانات الحية المجموعة لحظة الفحص (تسمية ← قيمة بوحدتها).
   final Map<String, String> liveMetrics;
 
-  /// استجابة خدمة التحليل (شرح الأعطال والتوصيات) إن وصلت.
   final DtcAnalysisResult? analysis;
+
+  /// Original recorded health/session data; no live values are looked up here.
+  final Map<String, dynamic> supplementalData;
 }
 
-/// أبعاد الصفحة (A4 بهوامش 36) لحساب عرض النصوص القابلة
-/// للالتفاف.
 const double _pageContentWidth = 595.28 - 36 - 36; // 523.28pt
 const double _cardInnerWidth = _pageContentWidth - 28; // بطاقة بحشو 14
 
-/// باني مستند PDF للتقرير.
 class DiagnosticReportService {
   TtfParser? _regularMetrics;
   TtfParser? _boldMetrics;
 
-  /// بناء بايتات التقرير — خالص من الواجهة (قابل للاختبار).
   Future<Uint8List> build(DiagnosticReportData data) async {
-    final regularBytes = await rootBundle.load('assets/fonts/Amiri-Regular.ttf');
+    final regularBytes =
+        await rootBundle.load('assets/fonts/Amiri-Regular.ttf');
     final boldBytes = await rootBundle.load('assets/fonts/Amiri-Bold.ttf');
     final regular = pw.Font.ttf(regularBytes);
     final bold = pw.Font.ttf(boldBytes);
@@ -131,6 +105,7 @@ class DiagnosticReportService {
 
     doc.addPage(
       pw.MultiPage(
+        maxPages: 1000,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 40),
         footer: (context) => _footer(context),
@@ -141,15 +116,16 @@ class DiagnosticReportService {
           pw.SizedBox(height: 14),
           _KeepTogether(_statusSection(data)),
           pw.SizedBox(height: 14),
-          _KeepTogether(_dtcSection(data)),
+          ..._dtcSection(data),
           pw.SizedBox(height: 14),
           _KeepTogether(_freezeFrameSection(data)),
           pw.SizedBox(height: 14),
           _KeepTogether(_liveSection(data)),
           pw.SizedBox(height: 14),
           ..._faultsSections(data),
+          ..._supplementalSections(data.supplementalData),
           pw.SizedBox(height: 14),
-          _KeepTogether(_recommendationsSection(data)),
+          ..._recommendationsSection(data),
           pw.SizedBox(height: 14),
           _KeepTogether(_disclaimer()),
         ],
@@ -159,16 +135,14 @@ class DiagnosticReportService {
     return doc.save();
   }
 
-  // ---------- أدوات النص العربي ----------
-
-  /// تشكيل نص عربي إلى ترتيب مرئي بأشكال صحيحة.
   String _t(String text) => shapeArabic(text);
 
   /// عرض نص مشكَّل بالنقاط (من مقاييس الخط نفسها التي
   /// يستخدمها محرك pdf) لاستخدامها في كسر الأسطر يدوياً.
   /// [TtfParser.advanceWidth] منسوب مسبقاً لوحدة الخط
   /// (جزء من وحدة em) فيُضرب في حجم الخط مباشرة.
-  double _textWidth(String text, {required double fontSize, bool bold = false}) {
+  double _textWidth(String text,
+      {required double fontSize, bool bold = false}) {
     final parser = bold ? _boldMetrics! : _regularMetrics!;
     var width = 0.0;
     for (final code in text.runes) {
@@ -181,15 +155,6 @@ class DiagnosticReportService {
     return width;
   }
 
-  /// كسر النص المنطقي إلى أسطر قبل التشكيل — كل سطر يُشكَّل
-  /// وحده ثم يُرسم من الأعلى للأسفل فيبقى ترتيب القراءة
-  /// صحيحاً. (تشكيل النص كاملاً أولاً ثم كسره يقلب ترتيب
-  /// الأسطر لأن النص المرئي يبدأ من آخر الجملة).
-  ///
-  /// التراكم مطابق لما تفعله حزمة pdf في التفافها الخاص
-  /// (`RichText._buildLines`): عرض كل كلمة يليه فراغ كامل
-  /// قبل فحص الكلمة التالية، فلا تعيد الحزمة الالتفاف فوق
-  /// أسطرنا (إعادة الالتفاف على نص مرئي تقلب ترتيب الأسطر).
   String _flow(
     String text, {
     required double maxWidth,
@@ -203,6 +168,31 @@ class DiagnosticReportService {
       var accumulated = 0.0; // مجموع الكلمات + فراغ بعد كل كلمة
       for (final word in paragraph.split(' ')) {
         final wordWidth = _textWidth(word, fontSize: fontSize, bold: bold);
+        if (wordWidth > maxWidth) {
+          if (current.isNotEmpty) {
+            lines.add(_t(current.join(' ')));
+            current = <String>[];
+            accumulated = 0;
+          }
+          var segment = '';
+          for (final rune in word.runes) {
+            final character = String.fromCharCode(rune);
+            if (segment.isNotEmpty &&
+                _textWidth('$segment$character',
+                        fontSize: fontSize, bold: bold) >
+                    maxWidth) {
+              lines.add(_t(segment));
+              segment = '';
+            }
+            segment += character;
+          }
+          if (segment.isNotEmpty) {
+            current.add(segment);
+            accumulated = _textWidth(segment, fontSize: fontSize, bold: bold) +
+                spaceWidth;
+          }
+          continue;
+        }
         if (current.isNotEmpty && accumulated + wordWidth > maxWidth) {
           lines.add(_t(current.join(' ')));
           current = <String>[];
@@ -216,7 +206,6 @@ class DiagnosticReportService {
     return lines.join('\n');
   }
 
-  /// نص فقرة RTL داخل بطاقة (حشو 14 من كل جهة).
   pw.Text _paragraph(
     String text, {
     double fontSize = 10.5,
@@ -235,10 +224,6 @@ class DiagnosticReportService {
     );
   }
 
-  /// جدول RTL: العمود المنطقي الأول (أعمدة العناوين والقيم
-  /// بالترتيب المقروء) يُعرض أقصى اليمين — بتقلب أعمدة
-  /// الجدول يدوياً مع تثبيت عروضها، وتشكيل كل خلية وكسرها
-  /// لعرض عمودها (حشو الخلية 5×2).
   pw.Widget _rtlTable({
     required List<String> headers,
     required List<List<String>> rows,
@@ -267,30 +252,27 @@ class DiagnosticReportService {
         for (var i = 0; i < columnCount; i++)
           (columnCount - 1 - i): pw.FixedColumnWidth(widths[i]),
       },
-      headerStyle:
-          pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: headerFontSize),
+      headerStyle: pw.TextStyle(
+          fontWeight: pw.FontWeight.bold, fontSize: headerFontSize),
       headerDecoration:
-          const pw.BoxDecoration(color: PdfColor.fromInt(0xFFEFF2E6)),
+          const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF5F7FA)),
       cellStyle: pw.TextStyle(fontSize: cellFontSize),
       cellAlignment: pw.Alignment.centerRight,
       headerAlignment: pw.Alignment.centerRight,
       border: pw.TableBorder.all(
-        color: const PdfColor.fromInt(0xFFE3E7DB),
+        color: const PdfColor.fromInt(0xFFDDE6ED),
         width: 0.6,
       ),
     );
   }
 
-  // ---------- مكوّنات عامة ----------
-
   pw.Widget _header(DiagnosticReportData data) {
     return pw.Container(
       padding: const pw.EdgeInsets.all(16),
       decoration: const pw.BoxDecoration(
-        color: PdfColor.fromInt(0xFF556B2F),
+        color: PdfColor.fromInt(0xFF526D82),
         borderRadius: pw.BorderRadius.all(pw.Radius.circular(12)),
       ),
-      // RTL: العنوان يمين الشريط والوقت يساره.
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
@@ -323,7 +305,7 @@ class DiagnosticReportService {
 
   pw.Widget _sectionTitle(
     String title, {
-    PdfColor color = const PdfColor.fromInt(0xFF556B2F),
+    PdfColor color = const PdfColor.fromInt(0xFF526D82),
   }) {
     // RTL: الشريط الملون أقصى اليمين ثم العنوان يساره.
     return pw.Row(
@@ -352,7 +334,10 @@ class DiagnosticReportService {
           cellFontSize: 11,
           rows: <List<String>>[
             <String>['المركبة', data.vehicleLabel ?? 'غير محددة'],
-            <String>['رقم الهيكل (VIN)', vin ?? 'غير متوفر — لم يُقرأ من الجهاز'],
+            <String>[
+              'رقم الهيكل (VIN)',
+              vin ?? 'غير متوفر — لم يُقرأ من الجهاز'
+            ],
             <String>['تاريخ ووقت الفحص', _formatDateTime(data.scannedAt)],
           ],
         ),
@@ -375,21 +360,27 @@ class DiagnosticReportService {
           rows: <List<String>>[
             <String>[
               'مصباح العطل (MIL)',
-              status == null
+              status == null && data.recordedMilOn == null
                   ? 'غير متوفر — لم تُقرأ حالة 0101'
-                  : (status.milOn ? 'مضاء (عطل نشط)' : 'مطفأ'),
+                  : ((status?.milOn ?? data.recordedMilOn!) ? 'مضاء' : 'مطفأ'),
             ],
             <String>[
               'عدد الأكواد المخزنة',
-              status == null ? 'غير متوفر' : '${status.dtcCount}',
+              status == null && data.recordedDtcCount == null
+                  ? 'غير متوفر'
+                  : '${status?.dtcCount ?? data.recordedDtcCount}',
             ],
             <String>[
               'جاهزية فحص الانبعاثات (I/M)',
-              status == null || status.readiness.isEmpty
-                  ? 'غير متوفر'
-                  : (incomplete.isEmpty
-                      ? 'كل الاختبارات مكتملة — جاهز للفحص الرسمي'
-                      : 'غير مكتمل: ${incomplete.map((t) => t.name).join('، ')}'),
+              status == null && data.recordedReadiness != null
+                  ? (data.recordedReadiness!.isEmpty
+                      ? 'لا توجد اختبارات غير مكتملة في السجل'
+                      : 'غير مكتمل: ${data.recordedReadiness!.join('، ')}')
+                  : status == null || status.readiness.isEmpty
+                      ? 'غير متوفر'
+                      : (incomplete.isEmpty
+                          ? 'كل الاختبارات مكتملة — جاهز للفحص الرسمي'
+                          : 'غير مكتمل: ${incomplete.map((t) => t.name).join('، ')}'),
             ],
           ],
         ),
@@ -397,7 +388,7 @@ class DiagnosticReportService {
     );
   }
 
-  pw.Widget _dtcSection(DiagnosticReportData data) {
+  List<pw.Widget> _dtcSection(DiagnosticReportData data) {
     final analysis = data.analysis;
     final rows = <List<String>>[];
     for (final code in data.dtcCodes) {
@@ -410,24 +401,14 @@ class DiagnosticReportService {
       rows.add(<String>[code, title, severityText]);
     }
 
-    return _sectionCard(
-      title: 'أكواد الأعطال المكتشفة (وضع 03)',
-      children: [
-        if (rows.isEmpty)
-          _paragraph(
-            'لا توجد أكواد أعطال مسجلة في وحدة التحكم.',
-            color: PdfColors.grey700,
-          )
-        else
-          _rtlTable(
-            headers: <String>['الكود', 'العنوان', 'الشدة'],
-            widths: const <double>[75, 350, 70],
-            headerFontSize: 11,
-            cellFontSize: 10.5,
-            rows: rows,
-          ),
-      ],
-    );
+    return [
+      _sectionTitle('أكواد الأعطال المكتشفة'),
+      if (rows.isEmpty)
+        ..._longText('لا توجد أكواد أعطال في بيانات هذا الفحص.')
+      else
+        for (final row in rows)
+          ..._longText('${row[0]} | ${row[1]} | ${row[2]}'),
+    ];
   }
 
   pw.Widget _freezeFrameSection(DiagnosticReportData data) {
@@ -488,7 +469,7 @@ class DiagnosticReportService {
       decoration: pw.BoxDecoration(
         color: fill,
         border: fill == null
-            ? pw.Border.all(color: const PdfColor.fromInt(0xFFE3E7DB))
+            ? pw.Border.all(color: const PdfColor.fromInt(0xFFDDE6ED))
             : null,
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
       ),
@@ -503,11 +484,9 @@ class DiagnosticReportService {
     );
   }
 
-  /// شرح كل عطل: المعنى، الشدة، الأسباب المحتملة، خطوات الفحص،
-  /// والحلول الموصى بها (من استجابة خدمة التحليل).
   List<pw.Widget> _faultsSections(DiagnosticReportData data) {
     final analysis = data.analysis;
-    if (analysis == null || data.dtcCodes.isEmpty) {
+    if (data.dtcCodes.isEmpty) {
       return <pw.Widget>[];
     }
 
@@ -515,62 +494,60 @@ class DiagnosticReportService {
     var faultsFound = false;
 
     for (final code in data.dtcCodes) {
-      final fault = analysis.faultForCode(code);
-      if (fault == null || fault.failed) continue;
+      final fault = analysis?.faultForCode(code);
+      if (fault == null || fault.failed) {
+        widgets.add(_sectionTitle('شرح العطل: $code'));
+        widgets.addAll(_longText(fault?.error ?? 'الشرح غير متاح لهذا الكود.'));
+        continue;
+      }
       faultsFound = true;
 
-      final children = <pw.Widget>[];
-
-      if (fault.nameEn?.isNotEmpty == true) {
-        children.add(pw.Text(
-          _t(fault.nameEn!),
-          style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11),
-        ));
-        children.add(pw.SizedBox(height: 6));
+      widgets.add(_sectionTitle('شرح العطل: $code'));
+      if (fault.title != null) {
+        widgets.addAll(_longText('العنوان: ${fault.title}'));
       }
-      if (fault.description?.isNotEmpty == true) {
-        children.add(_bullet('الوصف', fault.description!));
+      if (fault.status != null) {
+        widgets.addAll(_longText('الحالة: ${fault.status}'));
       }
-      if (fault.meaning?.isNotEmpty == true) {
-        children.add(_bullet('المعنى', fault.meaning!));
+      if (fault.system != null) {
+        widgets.addAll(_longText('النظام: ${fault.system}'));
+      }
+      if (fault.category != null) {
+        widgets.addAll(_longText('الفئة: ${fault.category}'));
+      }
+      if (fault.type != null) widgets.addAll(_longText('النوع: ${fault.type}'));
+      if (fault.nameEn != null) {
+        widgets.addAll(_longText('الاسم: ${fault.nameEn}'));
+      }
+      if (fault.description != null) {
+        widgets.addAll(_longText('الوصف: ${fault.description}'));
+      }
+      if (fault.meaning != null) {
+        widgets.addAll(_longText('المعنى: ${fault.meaning}'));
+      }
+      if (fault.severity != null) {
+        widgets.addAll(_longText('الشدة: ${fault.severity}'));
       }
       if (fault.severityPercentage != null) {
-        children.add(pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 5),
-          child: _paragraph(
-            'الشدة: ${fault.severityPercentage!.round()}% — '
-            '${fault.severity ?? ''}',
-            bold: true,
-          ),
-        ));
+        widgets.addAll(_longText('الشدة: ${fault.severityPercentage}%'));
       }
-      if (fault.severityExplanation?.isNotEmpty == true) {
-        children.add(_bullet('تفسير الشدة', fault.severityExplanation!));
+      if (fault.severityExplanation != null) {
+        widgets.addAll(_longText('تفسير الشدة: ${fault.severityExplanation}'));
       }
-      if (fault.possibleCauses.isNotEmpty) {
-        children.add(_list('الأسباب المحتملة', fault.possibleCauses));
-      }
-      if (fault.possibleSymptoms.isNotEmpty) {
-        children.add(_list('الأعراض الملاحظة', fault.possibleSymptoms));
-      }
-      if (fault.diagnosticSteps.isNotEmpty) {
-        children.add(_list('خطوات الفحص الموصى بها', fault.diagnosticSteps));
-      }
-      if (fault.solutions.isNotEmpty) {
-        children.add(_list('الحلول والإصلاح الموصى به', fault.solutions));
+      for (final group in <String, List<String>>{
+        'الأسباب المحتملة': fault.possibleCauses,
+        'الأعراض المحتملة': fault.possibleSymptoms,
+        'خطوات الفحص': fault.diagnosticSteps,
+        'الإصلاحات المقترحة': fault.solutions,
+      }.entries) {
+        if (group.value.isNotEmpty) widgets.addAll(_longText(group.key));
+        for (final item in group.value) {
+          widgets.addAll(_longText('• $item'));
+        }
       }
       if (fault.confidence != null) {
-        children.add(_paragraph(
-          'ثقة التحليل: ${(fault.confidence! * 100).round()}%',
-          fontSize: 10,
-          color: PdfColors.grey700,
-        ));
+        widgets.addAll(_longText('ثقة التحليل: ${fault.confidence}'));
       }
-
-      widgets.add(_KeepTogether(_sectionCard(
-        title: 'شرح العطل: $code',
-        children: children,
-      )));
       widgets.add(pw.SizedBox(height: 12));
     }
 
@@ -578,6 +555,47 @@ class DiagnosticReportService {
       widgets.add(_explanationsUnavailable());
     }
     return widgets;
+  }
+
+  List<pw.Widget> _longText(String text) {
+    final lines =
+        _flow(text, maxWidth: _pageContentWidth - 16, fontSize: 10).split('\n');
+    return [
+      for (var start = 0; start < lines.length; start += 20)
+        pw.Container(
+            width: _pageContentWidth,
+            padding: const pw.EdgeInsets.only(bottom: 4),
+            child: pw.Text(lines.skip(start).take(20).join('\n'),
+                style: const pw.TextStyle(fontSize: 10),
+                textAlign: pw.TextAlign.right))
+    ];
+  }
+
+  List<pw.Widget> _supplementalSections(Map<String, dynamic> data) {
+    final output = <pw.Widget>[];
+    void add(String prefix, dynamic value) {
+      if (value == null) return;
+      if (value is Map) {
+        for (final entry in value.entries) {
+          add('$prefix / ${entry.key}', entry.value);
+        }
+      } else if (value is Iterable) {
+        var index = 0;
+        for (final item in value) {
+          add('$prefix / ${++index}', item);
+        }
+      } else {
+        output.addAll(_longText('$prefix: $value'));
+      }
+    }
+
+    for (final entry in data.entries) {
+      if (entry.value == null) continue;
+      output.add(pw.SizedBox(height: 10));
+      output.add(_sectionTitle(entry.key));
+      add(entry.key, entry.value);
+    }
+    return output;
   }
 
   pw.Widget _explanationsUnavailable() {
@@ -593,7 +611,7 @@ class DiagnosticReportService {
     );
   }
 
-  pw.Widget _recommendationsSection(DiagnosticReportData data) {
+  List<pw.Widget> _recommendationsSection(DiagnosticReportData data) {
     final analysis = data.analysis;
     final actions = <String>[];
 
@@ -601,11 +619,10 @@ class DiagnosticReportService {
       for (final code in data.dtcCodes) {
         final fault = analysis.faultForCode(code);
         if (fault == null || fault.failed) continue;
-        actions.addAll(fault.solutions.take(3));
+        actions.addAll(fault.solutions);
       }
     }
 
-    // توصيات عامة حسب الحالة (بلا تركيب — من بيانات الفحص الفعلية).
     final status = data.milStatus;
     if (status?.milOn == true) {
       actions.add('مصباح العطل مضاء: افحص الأكواد المسجلة ولا تتجاهل '
@@ -621,85 +638,21 @@ class DiagnosticReportService {
           'ما يعادل فترة عادية للاطمئنان.');
     }
 
-    return _sectionCard(
-      title: 'توصيات الفحص والإصلاح',
-      fill: const PdfColor.fromInt(0xFFEFF2E6),
-      children: [
-        if (actions.isEmpty)
-          _paragraph(
-            'لا توجد توصيات متاحة من بيانات هذا الفحص.',
-            color: PdfColors.grey700,
-          )
-        else
-          ...actions.take(12).map((action) => pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 5),
-                child: pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Expanded(
-                      child: _paragraph(action, maxWidth: 483),
-                    ),
-                    pw.SizedBox(width: 4),
-                    pw.Text(
-                      '•',
-                      style: pw.TextStyle(
-                          fontWeight: pw.FontWeight.bold, fontSize: 10.5),
-                    ),
-                  ],
-                ),
-              )),
-      ],
-    );
-  }
-
-  pw.Widget _bullet(String label, String text) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 5),
-      child: _paragraph('$label: $text'),
-    );
-  }
-
-  pw.Widget _list(String title, List<String> items) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 6),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          _paragraph(title, bold: true),
-          pw.SizedBox(height: 3),
-          ...items.take(8).map((item) => pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 3),
-                child: pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Expanded(
-                      child: pw.Text(
-                        _flow(item, maxWidth: 480, fontSize: 10),
-                        style: const pw.TextStyle(fontSize: 10),
-                        textAlign: pw.TextAlign.right,
-                      ),
-                    ),
-                    pw.SizedBox(width: 4),
-                    pw.Text(
-                      '-',
-                      style: pw.TextStyle(
-                          fontWeight: pw.FontWeight.bold, fontSize: 10),
-                    ),
-                  ],
-                ),
-              )),
-        ],
-      ),
-    );
+    return [
+      _sectionTitle('توصيات الفحص والإصلاح'),
+      if (actions.isEmpty)
+        ..._longText('لا توجد توصيات متاحة من بيانات هذا الفحص.')
+      else
+        for (final action in actions) ..._longText('• $action'),
+    ];
   }
 
   pw.Widget _disclaimer() {
     return pw.Container(
-      // عرض كامل: دون هذا يتقلص الصندوق على عرض أطول سطر.
       width: _pageContentWidth,
       padding: const pw.EdgeInsets.all(10),
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: const PdfColor.fromInt(0xFFE8A23A)),
+        border: pw.Border.all(color: const PdfColor.fromInt(0xFFC58A32)),
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
       ),
       child: _paragraph(
@@ -718,7 +671,7 @@ class DiagnosticReportService {
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(
         border: pw.Border(
-          top: pw.BorderSide(color: PdfColor.fromInt(0xFFE3E7DB), width: 0.6),
+          top: pw.BorderSide(color: PdfColor.fromInt(0xFFDDE6ED), width: 0.6),
         ),
       ),
       // RTL: رقم الصفحة يسار السطر والعلامة يمينه.

@@ -28,6 +28,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
   });
 
+  testWidgets('اختيار المركبة متاح دون اتصال BLE', (tester) async {
+    final controller = AppController();
+    await tester.pumpWidget(AppScope(
+      controller: controller,
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        locale: const Locale('ar'),
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const MainShell(),
+      ),
+    ));
+    final button = find.byTooltip('اختيار مركبة');
+    await tester.ensureVisible(button);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('اختيار مركبة'), findsWidgets);
+    expect(find.text('ابحث برقم الهيكل أو اسم المركبة'), findsOneWidget);
+    expect(find.text('إضافة مركبة جديدة'), findsOneWidget);
+    expect(find.text('الماركة'), findsNothing);
+    await tester.tap(find.text('إضافة مركبة جديدة'));
+    await tester.pump();
+    expect(find.text('ابحث برقم الهيكل أو اسم المركبة'), findsNothing);
+    expect(find.text('الماركة'), findsOneWidget);
+    await tester.ensureVisible(find.text('قراءة VIN من الجهاز'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('قراءة VIN من الجهاز'));
+    await tester.pump();
+    expect(
+        find.textContaining('تعذرت قراءة رقم الهيكل تلقائياً'), findsOneWidget);
+    expect(find.byType(TextField), findsWidgets);
+    await tester.ensureVisible(find.byTooltip('العودة'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('العودة'));
+    await tester.pump();
+    expect(find.text('ابحث برقم الهيكل أو اسم المركبة'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('شريط التنقل يحتوي تبويبات الرئيسية والأعطال والسجل والإعدادات',
       (WidgetTester tester) async {
     final controller = AppController();
@@ -62,7 +107,8 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('قسم مسح الأكواد وزر «مسح الأكواد المخزنة» يظهران في تبويب الأعطال',
+  testWidgets(
+      'قسم مسح الأكواد وزر «مسح الأكواد المخزنة» يظهران في تبويب الأعطال',
       (WidgetTester tester) async {
     final controller = AppController();
     await tester.pumpWidget(
@@ -128,6 +174,9 @@ void main() {
     );
 
     // فتح منتقي الماركة من حقل القيمة (داخل نطاق الضغط).
+    await tester.tap(find.byTooltip('مؤقت'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('اضغط للاختيار والبحث'));
     await tester.tap(find.text('اضغط للاختيار والبحث'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

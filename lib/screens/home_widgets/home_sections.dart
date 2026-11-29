@@ -4,13 +4,11 @@ import '../../ble_obd_service.dart';
 import '../../controllers/app_scope.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
+import '../../widgets/app_motion.dart';
 
-/// أقسام الشاشة الرئيسية القابلة للتجميع: كارت الاتصال وقسم البيانات الحية.
-/// مجزأة من ملف الواجهة السابق لتقليل التشابك وإعادة رؤوس الأقسام نفسها.
 class HomeSections {
   HomeSections._();
 
-  // مفاتيح العرض للتمرير البرمجي (زر «بيانات حية» ثم التمرير إلى القسم).
   static final GlobalKey scrollKey = GlobalKey(debugLabel: 'home-scroll');
   static final GlobalKey liveSectionKey = GlobalKey(debugLabel: 'live-section');
   static final GlobalKey connectionCardKey =
@@ -28,19 +26,17 @@ class HomeSections {
     }
   }
 
-  /// زر «البيانات الحية»: تفعيل القسم والتمرير إليه.
   static void scrollToLiveSection(BuildContext context) =>
       scrollInto(context, liveSectionKey);
 
   static void scrollToConnection(BuildContext context) =>
       scrollInto(context, connectionCardKey);
 
-
-
   static Widget connectionCard(
     BuildContext context, {
     required bool showAllDevices,
     required VoidCallback onToggleShowAll,
+    bool useScrollKey = true,
   }) {
     final controller = context.controller;
     final palette = Palette.of(context);
@@ -68,18 +64,19 @@ class HomeSections {
                   'وتأكد من تشغيل Bluetooth ومنح الأذونات.',
             );
     } else {
-      // عرض أول 3 أجهزة فقط، وزر «عرض المزيد» يكشف البقية.
       final visible = showAllDevices
           ? controller.devices
           : controller.devices.take(3).toList();
       final hasMore = controller.devices.length > 3;
       deviceList = Column(
         children: [
-          ...visible.map((device) => _DeviceTile(
+          ...visible.map((device) => MotionEntrance(
+              key: ValueKey(device.id),
+              child: _DeviceTile(
                 device: device,
                 busy: controller.busy,
                 onConnect: () => controller.connect(device),
-              )),
+              ))),
           if (hasMore)
             TextButton.icon(
               onPressed: onToggleShowAll,
@@ -98,7 +95,7 @@ class HomeSections {
     }
 
     return Card(
-      key: connectionCardKey,
+      key: useScrollKey ? connectionCardKey : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -114,21 +111,37 @@ class HomeSections {
                     color: statusColor.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: Icon(
-                    switch (controller.status) {
-                      ObdConnectionStatus.connected =>
-                        Icons.bluetooth_connected_rounded,
-                      ObdConnectionStatus.connecting ||
-                      ObdConnectionStatus.scanning =>
-                        Icons.bluetooth_searching_rounded,
-                      ObdConnectionStatus.error =>
-                        Icons.bluetooth_disabled_rounded,
-                      ObdConnectionStatus.disconnected =>
-                        Icons.bluetooth_rounded,
-                    },
-                    color: statusColor,
-                    size: 24,
-                  ),
+                  child: Stack(alignment: Alignment.center, children: [
+                    if ((scanning ||
+                            controller.status ==
+                                ObdConnectionStatus.connecting) &&
+                        !MediaQuery.disableAnimationsOf(context))
+                      SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: statusColor.withValues(alpha: .6))),
+                    AnimatedSwitcher(
+                      duration: AppMotion.duration(context, AppMotion.card),
+                      child: Icon(
+                        switch (controller.status) {
+                          ObdConnectionStatus.connected =>
+                            Icons.bluetooth_connected_rounded,
+                          ObdConnectionStatus.connecting ||
+                          ObdConnectionStatus.scanning =>
+                            Icons.bluetooth_searching_rounded,
+                          ObdConnectionStatus.error =>
+                            Icons.bluetooth_disabled_rounded,
+                          ObdConnectionStatus.disconnected =>
+                            Icons.bluetooth_rounded,
+                        },
+                        color: statusColor,
+                        size: 24,
+                        key: ValueKey(controller.status),
+                      ),
+                    ),
+                  ]),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -168,7 +181,6 @@ class HomeSections {
               ],
             ),
             const SizedBox(height: 14),
-            // زر البحث / زر الفصل
             Row(
               children: [
                 Expanded(
@@ -259,7 +271,6 @@ class HomeSections {
               const SizedBox(height: 8),
               deviceList,
             ],
-            // ملاحظة توافق تقنية: التطبيق يتصل بأجهزة BLE (GATT) فقط.
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,7 +298,6 @@ class HomeSections {
     );
   }
 }
-
 
 class _DeviceTile extends StatelessWidget {
   const _DeviceTile({
@@ -402,11 +412,10 @@ class _DeviceTile extends StatelessWidget {
   }
 }
 
-
-
 Widget liveDataSection(
   BuildContext context, {
   Key? key,
+  bool showFuelTrims = true,
 }) {
   final controller = context.controller;
   final palette = Palette.of(context);
@@ -476,7 +485,7 @@ Widget liveDataSection(
                   Switch(
                     value: controller.liveEnabled && controller.connected,
                     onChanged:
-                        controller.connected ? controller.toggleLive : null,
+                        controller.canDiagnose ? controller.toggleLive : null,
                   ),
                 ],
               ),
@@ -488,7 +497,7 @@ Widget liveDataSection(
                     label: 'RPM',
                     value: formatValue(controller.liveRpm,
                         unit: '', fractionDigits: 0),
-                    color: const Color(0xFF4E7F3A),
+                    color: AppColors.success,
                   ),
                   const SizedBox(width: 8),
                   MetricTile(
@@ -496,7 +505,7 @@ Widget liveDataSection(
                     label: 'كلم/س',
                     value: formatValue(controller.liveSpeed,
                         unit: '', fractionDigits: 0),
-                    color: const Color(0xFF2E7D6B),
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   MetricTile(
@@ -537,78 +546,78 @@ Widget liveDataSection(
                   ),
                 ],
               ),
-              const Divider(height: 18),
-              // تعديلات الوقود: تُقرأ عند ضغط الزر حصراً — كل ضغطة تُرسل
-              // "0106" (STFT) و"0107" (LTFT) وتعيد حساب النتائج والمجموع.
-              Row(
-                children: [
-                  MetricTile(
-                    icon: Icons.local_gas_station_rounded,
-                    label: 'STFT %',
-                    value: formatValue(controller.liveStft,
-                        unit: '', fractionDigits: 1),
-                    color: const Color(0xFF4E7F3A),
-                  ),
-                  const SizedBox(width: 8),
-                  MetricTile(
-                    icon: Icons.schedule_rounded,
-                    label: 'LTFT %',
-                    value: formatValue(controller.liveLtft,
-                        unit: '', fractionDigits: 1),
-                    color: const Color(0xFF2E7D6B),
-                  ),
-                  const SizedBox(width: 8),
-                  MetricTile(
-                    icon: Icons.summarize_rounded,
-                    label: 'المجموع %',
-                    value: formatValue(controller.fuelTrimSum,
-                        unit: '', fractionDigits: 1),
-                    color: AppColors.warning,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.calculate_rounded,
-                    size: 13,
-                    color: controller.fuelTrimReading
-                        ? AppColors.warning
-                        : palette.textMuted,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      controller.fuelTrimReading
-                          ? 'جارٍ الإرسال والحساب...'
-                          : controller.fuelTrimLastUpdate == null
-                              ? 'اضغط الزر لإرسال الأوامر 0106 / 0107'
-                              : 'آخر حساب: '
-                                  '${controller.fuelTrimLastUpdate!.toLocal().hour.toString().padLeft(2, '0')}:'
-                                  '${controller.fuelTrimLastUpdate!.toLocal().minute.toString().padLeft(2, '0')}:'
-                                  '${controller.fuelTrimLastUpdate!.toLocal().second.toString().padLeft(2, '0')} '
-                                  '(مجموع = STFT + LTFT)',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: controller.fuelTrimReading
-                            ? AppColors.warning
-                            : palette.textMuted,
+              if (showFuelTrims) ...[
+                const Divider(height: 18),
+                Row(
+                  children: [
+                    MetricTile(
+                      icon: Icons.local_gas_station_rounded,
+                      label: 'STFT %',
+                      value: formatValue(controller.liveStft,
+                          unit: '', fractionDigits: 1),
+                      color: AppColors.success,
+                    ),
+                    const SizedBox(width: 8),
+                    MetricTile(
+                      icon: Icons.schedule_rounded,
+                      label: 'LTFT %',
+                      value: formatValue(controller.liveLtft,
+                          unit: '', fractionDigits: 1),
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    MetricTile(
+                      icon: Icons.summarize_rounded,
+                      label: 'المجموع %',
+                      value: formatValue(controller.fuelTrimSum,
+                          unit: '', fractionDigits: 1),
+                      color: AppColors.warning,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.calculate_rounded,
+                      size: 13,
+                      color: controller.fuelTrimReading
+                          ? AppColors.warning
+                          : palette.textMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        controller.fuelTrimReading
+                            ? 'جارٍ الإرسال والحساب...'
+                            : controller.fuelTrimLastUpdate == null
+                                ? 'اضغط الزر لإرسال الأوامر 0106 / 0107'
+                                : 'آخر حساب: '
+                                    '${controller.fuelTrimLastUpdate!.toLocal().hour.toString().padLeft(2, '0')}:'
+                                    '${controller.fuelTrimLastUpdate!.toLocal().minute.toString().padLeft(2, '0')}:'
+                                    '${controller.fuelTrimLastUpdate!.toLocal().second.toString().padLeft(2, '0')} '
+                                    '(مجموع = STFT + LTFT)',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: controller.fuelTrimReading
+                              ? AppColors.warning
+                              : palette.textMuted,
+                        ),
                       ),
                     ),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: controller.connected && !controller.busy
+                          ? controller.readFuelTrims
+                          : null,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('قراءة وحساب'),
                     ),
-                    onPressed: controller.connected && !controller.busy
-                        ? controller.readFuelTrims
-                        : null,
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text('قراءة وحساب'),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

@@ -1,6 +1,5 @@
 import 'models.dart';
 
-/// حالة مصباح العطل (MIL) وجاهزية فحص الانبعاثات من رد أمر "0101".
 class MilStatus {
   const MilStatus({
     required this.milOn,
@@ -8,29 +7,22 @@ class MilStatus {
     this.readiness = const <MilReadinessTest>[],
   });
 
-  /// هل مصباح فحص المحرك (MIL) مضاء؟
   final bool milOn;
 
-  /// عدد الأكواد المخزنة في وحدة التحكم (7 بتات من بايت A).
   final int dtcCount;
 
-  /// اختبارات جاهزية I/M المعروفة من بايتات B/C/D (قد تكون فارغة
-  /// إذا جاء رد الفيرموير الرقمي المباشر بلا بايتات جاهزية).
+ 
   final List<MilReadinessTest> readiness;
 
-  /// الاختبارات غير المكتملة منذ آخر مسح للأكواد.
   List<MilReadinessTest> get incompleteTests =>
       readiness.where((t) => t.incomplete).toList(growable: false);
 }
 
-/// اختبار جاهزية واحد من بايتات B/C/D لرد "0101".
 class MilReadinessTest {
   const MilReadinessTest({required this.name, required this.incomplete});
 
-  /// اسم الاختبار بالعربية.
   final String name;
 
-  /// البت مضبوط = الاختبار غير مكتمل (سيُرفض فحص I/M الرسمي).
   final bool incomplete;
 }
 
@@ -44,34 +36,22 @@ class ObdCommands {
   static const String readThrottle = '0111\r';
   static const String readDtc = '03\r';
 
-  // قراءة أكواد الأعطال من إطار التجميد (Freeze Frame / mode-02).
-  // الفيرموير v5 يجيب بنفس صيغة وضع 03 لكن بايت الوضع "42" بدل "43"
-  // (ردّ الوضع يكرّر رقم الوضع المطلوب + 0x40 حسب ISO 15765-4).
+  
   static const String readFreezeFrame = '02\r';
 
-  // مسح أكواد الأعطال المخزنة في وحدة التحكم — يُرسَل بعد تأكيد صريح
-  // من المستخدم لأنه يزيل الأكواد وإطار التجميد نهائياً.
-  //
-  // مهم: الفيرموير (processBLE في telelogger) لا يفهم أمر mode-04
-  // القياسي "04" ويجيبه بـ "ERROR" — أمر المسح المدعوم هو "DTCCLR"
-  // الذي يجيب "OK" ويؤجّل المسح الفعلي إلى process() عند جاهزية OBD.
+ 
   static const String clearDtc = 'DTCCLR\r';
 
-  // تعديل الوقود: قصير المدى (STFT) وطويل المدى (LTFT).
-  // الصيغة المعيارية: النسبة المئوية = A - 128.
+  
   static const String readStft = '0106\r';
   static const String readLtft = '0107\r';
 
-  // حالة مصباح العطل (MIL) وعدد الأكواد وجاهزية فحص الانبعاثات (I/M).
   static const String readMil = '0101\r';
 
-  // أمر DTC المقترح للفيرموير v5 بعد التحديث (firmware_patch/)؛
-  // يعيد رد mode-03 قياسياً مصاغاً ("43 01 08 ...") مخزّناً منذ الإقلاع.
+  
   static const String readDtcCached = 'DTCS?\r';
 
-  // أوامر يدعمها فيرموير Freematics النص (telelogger / firmware_v5)
-  // مباشرةً عبر BLE — انظر processBLE() في telelogger.ino:
-  // كل أمر آخر غير القائمة يُجاب بـ "ERROR".
+  
   static const String vin = 'VIN\r';
   static const String firmwareOn = 'ON\r';
   static const String uptime = 'UPTIME\r';
@@ -97,17 +77,14 @@ class ObdParser {
   );
 
   static final RegExp _directNumber = RegExp(
-    // الرد المباشر من الفيرموير قيمة محوّلة جاهزة (مثل "-33" لتعديل
-    // وقود سالب أو "-7" لزمن الإشعال) — الإشارة السالبة جزء من القيمة.
+    
     r'^-?\d+(?:\.\d+)?$',
   );
 
-  /// تنظيف الرد من محارف نهاية السطر والمسافات الخارجية.
   static String _cleanResponse(String response) {
     return response.replaceAll(RegExp(r'[\r\n>]'), '').trim();
   }
 
-  /// استخراج بايتات hexadecimal من الرد.
   static List<int> hexBytes(String response) {
     return _hexToken
         .allMatches(response)
@@ -120,12 +97,10 @@ class ObdParser {
         .toList();
   }
 
-  /// التحقق مما إذا كان الرد يشير إلى خطأ.
   static bool isError(String response) {
     final upper = response.toUpperCase().trim();
 
-    // الردود الوسيطة من جسر ELM (طمأنة البحث عن البروتوكول) ليست
-    // ردوداً نهائية وليست نجاحاً — تُعامل كخطوة مؤقتة.
+   
     return upper.isEmpty ||
         upper == 'N/A' ||
         upper.contains('NO DATA') ||
@@ -139,9 +114,8 @@ class ObdParser {
         upper.contains('?');
   }
 
-  /// وصف نتيجة أمر يدوي غير 01xx بمعناها ووحدتها — يعيد null إن
-  /// لم يصف الأمر خلايا معروفة (مثل "BATT": جهد وحدة التحكم).
-  ///
+ 
+
   /// أوامر 01xx تُفك عبر [parsePid] حصرياً (انظر AppController).
   static String? describeCommandResult(String command, String response) {
     final cmd = command.trim().toUpperCase();
@@ -154,32 +128,28 @@ class ObdParser {
     return null;
   }
 
-  /// اسم القراءة ووحدتها من كتالوج أوامر Mode-01 — مفيد لعرض معنى
-  /// الأمر قبل الإرسال (عنوان نتيجة الأوامر اليدوية مثلاً).
+
+
   static (String, String) pidMetadata(int pid) {
     late final String label;
     late final String unit;
     switch (pid) {
       case 0x00:
-        // رد أمر "0100": خريطة بتية للأوامر المدعومة من 01 إلى 20.
         label = 'الأوامر المدعومة (01–20)';
         unit = '';
         break;
 
       case 0x01:
-        // "0101": حالة مصباح العطل (MIL) وعدد الأكواد المخزنة.
         label = 'مصباح العطل (MIL) وعدد الأكواد';
         unit = 'كود';
         break;
 
       case 0x02:
-        // "0102": كود العطل المحفوظ في إطار التجميد.
         label = 'كود العطل في إطار التجميد';
         unit = '';
         break;
 
       case 0x03:
-        // "0103": حالة حلقة الوقود (مفتوحة/مغلقة).
         label = 'حالة نظام الوقود';
         unit = '';
         break;
@@ -195,13 +165,11 @@ class ObdParser {
         break;
 
       case 0x06:
-        // "0106": تعديل وقود قصير المدى (STFT) كنسبة مئوية.
         label = 'تعديل وقود قصير المدى (STFT)';
         unit = '%';
         break;
 
       case 0x07:
-        // "0107": تعديل وقود طويل المدى (LTFT) كنسبة مئوية.
         label = 'تعديل وقود طويل المدى (LTFT)';
         unit = '%';
         break;
@@ -242,7 +210,6 @@ class ObdParser {
         break;
 
       case 0x13:
-        // "0113": خريطة بتية لحساسات الأكسجين الملاحَظة.
         label = 'حساسات الأكسجين الملاحَظة';
         unit = 'حساس';
         break;
@@ -353,19 +320,12 @@ class ObdParser {
     // اسم القراءة ووحدتها من كتالوج أوامر Mode-01 (انظر [pidMetadata]).
     final (label, unit) = pidMetadata(pid);
 
-    // هذه القيم جاهزة للتحويل إلى رقم،
-    // ولا تحتاج إلى فك بايتات OBD.
-    //
-    // تنبيه: الفيرموير (processBLE) يرد على "01XX" بقيمة عشرية محوّلة
-    // مسبقاً (obdData/normalizeData في FreematicsOBD.cpp)، وPID 0x01
-    // (MIL) و0x00 (خريطة الأوامر) يردان بقيمة بايت A الخام دون تحويل —
-    // لا يجوز عرضها كرقم صرف.
+    
     if (_directNumber.hasMatch(payload)) {
       final number = num.parse(payload);
       switch (pid) {
         case 0x00:
-          // رد رقمي مباشر: الفيرموير يحوّل خريطة الأوامر إلى قيمة
-          // البايت الأول فقط (PIDs 0x01–0x08) — نفكّ بتاته المتاحة.
+     
           final supported =
               _decodeSupportedPids(<int>[number.toInt() & 0xFF], 1);
           value = supported.length;
@@ -376,8 +336,7 @@ class ObdParser {
           break;
 
         case 0x01:
-          // القيمة هي بايت A الخام: البت الأعلى = مصباح العطل (MIL)
-          // والبقية = عدد الأكواد المخزنة.
+         
           final rawByte = number.toInt() & 0xFF;
           final mil = (rawByte & 0x80) != 0;
           final faults = rawByte & 0x7F;
@@ -395,9 +354,7 @@ class ObdParser {
         [0x41, pid],
       );
 
-      // استثناء "0100": بعض الجسور الفرومية تطبع الخريطة البتية
-      // مباشرة "BE 3F B8 13" دون صدى الأمر "41 00" — نقبل الأربع
-      // بايتات الأولى قبل أن نرفض الرد ككل.
+      
       if (markerIndex < 0 && pid == 0x00 && bytes.length >= 4) {
         final supported = _decodeSupportedPids(bytes.sublist(0, 4), 1);
         if (supported.isEmpty) {
@@ -656,40 +613,7 @@ class ObdParser {
     return merged;
   }
 
-  /// تحليل أكواد الأعطال DTC محلياً من رد أمر "03"/"DTCS?"
-  /// (وضع 03 — بايت الرد "43") أو رد أمر "02"
-  /// (وضع 02 إطار التجميد — بايت الرد "42").
-  ///
-  /// الأسطر الوسيطة من الجسر (SEARCHING.../BUS INIT...) تُتجاهل ولا
-  /// تمنع فك الرد 43/42 الناقل بعده؛ الخطأ الحقيقي (ERROR/NO DATA)
-  /// يستبق ذخيرة الأكواد كاملة.
-  ///
-  /// يدعم الصيغتين المعروفتين:
-  ///
-  /// 1. فيرموير Freematics v5 المُرقّع (firmware_patch/telelogger_dtc.patch):
-  ///    يطبع "43" (أو "42" لوضع 02) ثم زوج بايتات "%02X %02X" لكل كود
-  ///    (بلا بايت عدّاد)، مثال: "43 01 08 01 09 00 00" → P0108، P0109
-  ///    و"42 02 01 08 01 09" → P0108، P0109.
-  ///
-  /// 2. صيغة ELM327/CAN القياسية (ISO 15765-4): يلي 43 بايت عدد
-  ///    الأكواد ثم الأكواد ثم بطانة أصفار، مثال:
-  ///    "43 01 02 09 00 00 00 00" → P0209 (عدّاد=01 ثم الكود 02 09).
-  ///    تجاهل هذا العدد كان يُزاح فكّ الأكواد بايتاً كاملاً فتظهر
-  ///    شيفرات خاطئة على المركبة (السبب في «إسناد خاطئ» لأمر 03).
-  ///
-  /// تمييز الصيغتين: إطار CAN الأحادي يصل بعدد بايتات فردي بعد الـ43
-  /// (43 + عدد + أزواج + بطانة)، وصيغة الفيرموير تصل بعدد زوجي
-  /// (أزواج الأكواد + إغلاق اختياري 00 00). ولا يُعتمد بايت العدد
-  /// إلا بعد التحقق من مطابقة عدد أزواج الأكواد غير الصفرية لقيمته
-  /// وأن تُتبع أزراراً — فلا يُزاح فكّ الأكواد بأي من الصيغتين.
-  ///
-  /// 3. صيغة نصية مباشرة: بعض الأجهزة ترسل الأكواد كنص حرفي دون
-  ///    رد "43" البايتي إطلاقاً، مثال: "P0128, P0420, P0430" أو
-  ///    "p0128 p0420 p0430" (حساس/غير حساس للحالة، بأي فاصل — فاصلة
-  ///    أو مسافة أو سطر جديد). تُفك هذه الأكواد نصياً وتُدمج مع أي
-  ///    أكواد من الصيغ البايتية بالترتيب، مع إزالة التكرار.
-  /// الأسطر الوسيطة التي يطبعها جسر ELM327 قبل الرد الحقيقي
-  /// (مثل طلب البحث عن البروتوكول) — تُتجاهل ولا تمنع فك الأكواد.
+  
   static bool _isBannerLine(String line) {
     final upper = line.toUpperCase();
     return upper.contains('SEARCHING') ||
@@ -698,9 +622,7 @@ class ObdParser {
         upper.contains('WAIT');
   }
 
-  /// نمط كود DTC نصي حرفي: حرف نظام (P/C/B/U) + 0-3 (أفقي فرعي) +
-  /// ثلاث صيغات سداسية عشرية — مثل P0128 وC0040 وU0155. غير حساس
-  /// للحالة، ومحدود من الجانبين كي لا يلتقط أجزاء من كلمات أخرى.
+  
   static final RegExp _textDtcPattern = RegExp(
     r'(?<![0-9A-Za-z])[PCBU][0-3][0-9A-Fa-f]{3}(?![0-9A-Za-z])',
     caseSensitive: false,
@@ -1134,20 +1056,14 @@ class ObdParser {
         return '41 42 ${hex(mv >> 8)} ${hex(mv & 0xFF)}';
       }
 
-      // الأوامر النصية (VIN/DTCS?/غيرها) لا تمتلك صيغة 41 القياسية
-      // فلا تُرسَل إلى خدمة التحليل أصلاً (تعاقد أُثبت في الاختبارات:
-      // toRawObdResponse تُرجع نصاً فارغاً لأوامر الأعطال — أما إرسال
-      // الرد الخام للأعطال مع الأمر الأصلي فيتولاه _runApiAnalysis مباشرةً).
       return '';
     }
 
     final pidHex = cmd.substring(2);
     final pid = int.parse(pidHex, radix: 16);
 
-    // إذا كان الرد خاماً أصلاً (41 0C ...) لا نغيّره
     if (compact.startsWith('41$pidHex')) return resp;
 
-    // الرد يجب أن يكون رقماً صرفاً لترميزه؛ غير ذلك لا يُرسَل شيء
     if (!RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(resp)) return '';
 
     final value = num.parse(resp);

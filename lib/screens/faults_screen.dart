@@ -6,6 +6,7 @@ import '../controllers/app_scope.dart';
 import '../models/dtc_analysis.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import '../widgets/app_motion.dart';
 import 'fault_details_screen.dart';
 
 /// أنظمة الكود المعيارية (تُستخدم فقط في شاشة التفاصيل اليدوية
@@ -47,7 +48,9 @@ class FaultsScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'فحص جديد',
-            onPressed: controller.busy ? null : () => controller.readDtc(),
+            onPressed: controller.busy || controller.vehicleDetails == null
+                ? null
+                : () => controller.readDtc(),
             icon: const Icon(Icons.refresh_rounded),
           ),
           const SizedBox(width: 6),
@@ -102,7 +105,10 @@ class FaultsScreen extends StatelessWidget {
               action: SizedBox(
                 height: 46,
                 child: ElevatedButton.icon(
-                  onPressed: controller.busy ? null : () => controller.readDtc(),
+                  onPressed:
+                      controller.busy || controller.vehicleDetails == null
+                          ? null
+                          : () => controller.readDtc(),
                   icon: const Icon(Icons.bolt_rounded, size: 20),
                   label: const Text('فحص أكواد الأعطال الآن'),
                 ),
@@ -193,19 +199,21 @@ class FaultsScreen extends StatelessWidget {
 
           const SizedBox(height: 4),
           ...codes.map((code) {
-            return _FaultTile(
-              code: code,
-              fault: analysis?.faultForCode(code),
-              analysisLoading: controller.dtcAnalysisLoading,
-              analysisFailed: controller.dtcAnalysisError != null,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => FaultDetailsScreen(code: code),
-                  ),
-                );
-              },
-            );
+            return MotionEntrance(
+                key: ValueKey(code),
+                child: _FaultTile(
+                  code: code,
+                  fault: analysis?.faultForCode(code),
+                  analysisLoading: controller.dtcAnalysisLoading,
+                  analysisFailed: controller.dtcAnalysisError != null,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => FaultDetailsScreen(code: code),
+                      ),
+                    );
+                  },
+                ));
           }),
           const SizedBox(height: 16),
           const _FreezeFrameSection(),
@@ -572,15 +580,36 @@ class _ExportReportSection extends StatelessWidget {
 
   Future<void> _export(BuildContext context) async {
     final controller = context.controller;
-    final bytes = await controller.generateReportPdf();
+    var bytes = await controller.generateReportPdf();
     if (!context.mounted) return;
+    if (bytes == null && controller.reportAnalysisIncomplete) {
+      final proceed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                title: const Text('بعض شروحات الأعطال غير متاحة'),
+                content: const Text(
+                    'يمكنك إعادة المحاولة أو إنشاء التقرير بالبيانات المتاحة مع توضيح الشروحات المفقودة.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('إعادة المحاولة لاحقاً')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('المتابعة بالمتاح'))
+                ],
+              ));
+      if (!context.mounted) return;
+      if (proceed != true) return;
+      bytes = await controller.generateReportPdf(allowIncomplete: true);
+      if (!context.mounted) return;
+    }
     if (bytes == null) {
       await showResultSheet(
         context,
         title: 'تصدير تقرير PDF',
         success: false,
-        summary: controller.reportError ??
-            'تعذر توليد التقرير — راجع رسالة الخطأ.',
+        summary:
+            controller.reportError ?? 'تعذر توليد التقرير — راجع رسالة الخطأ.',
       );
       return;
     }
@@ -610,8 +639,10 @@ class _ExportReportSection extends StatelessWidget {
     final palette = Palette.of(context);
     final controller = context.controller;
     // التقرير من بيانات آخر فحص فعلي — لا معنى له قبل أي فحص.
-    final enabled =
-        controller.hasReadDtc && !controller.busy && !controller.reportGenerating;
+    final enabled = controller.hasReadDtc &&
+        controller.vehicleDetails != null &&
+        !controller.busy &&
+        !controller.reportGenerating;
 
     return Card(
       child: Padding(
@@ -714,8 +745,7 @@ class _FreezeFrameSection extends StatelessWidget {
         context,
         title: 'قراءة أكواد إطار التجميد',
         success: false,
-        summary:
-            controller.error ?? 'فشل إرسال الأمر 02 — راجع رسالة الخطأ.',
+        summary: controller.error ?? 'فشل إرسال الأمر 02 — راجع رسالة الخطأ.',
       );
     }
   }
@@ -725,6 +755,7 @@ class _FreezeFrameSection extends StatelessWidget {
     final palette = Palette.of(context);
     final controller = context.controller;
     final enabled = controller.connected &&
+        controller.vehicleDetails != null &&
         !controller.busy &&
         !controller.vehicleUnsupported;
 

@@ -76,6 +76,30 @@ class DtcFault {
 
   bool get failed => success == false;
 
+  /// نسخة قابلة للحفظ من نتيجة التحليل كما وصلت من الخادم. تحفظ داخل
+  /// جلسة الفحص حتى لا تضيع الأسباب والشروحات بعد إغلاق التطبيق.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'code': code,
+        'success': success,
+        'error': error,
+        'category': category,
+        'type': type,
+        'nameEn': nameEn,
+        'title': title,
+        'description': description,
+        'system': system,
+        'meaning': meaning,
+        'severity': severity,
+        'severityPercentage': severityPercentage,
+        'severityExplanation': severityExplanation,
+        'possibleCauses': possibleCauses,
+        'possibleSymptoms': possibleSymptoms,
+        'diagnosticSteps': diagnosticSteps,
+        'solutions': solutions,
+        'status': status,
+        'confidence': confidence,
+      };
+
   factory DtcFault.fromJson(Map<String, dynamic> json) {
     return DtcFault(
       code: json['code']?.toString() ?? '',
@@ -125,6 +149,16 @@ class DtcAnalysisResult {
   final List<DtcFault> faults;
 
   bool get healthy => status == 'healthy';
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'success': success,
+        'status': status,
+        'title': title,
+        'description': description,
+        'totalFaults': totalFaults,
+        'codes': codes,
+        'faults': faults.map((fault) => fault.toJson()).toList(),
+      };
 
   DtcFault? faultForCode(String code) {
     for (final fault in faults) {

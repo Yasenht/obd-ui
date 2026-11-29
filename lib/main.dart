@@ -16,6 +16,7 @@ void main() async {
   final controller = AppController();
   await controller.loadPreferences();
   unawaited(controller.loadHistory());
+  unawaited(controller.loadHealthData());
   runApp(AppScope(controller: controller, child: const ObdScannerApp()));
 }
 
@@ -65,7 +66,6 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
   }
 }
 
-
 class _BootShell extends StatefulWidget {
   const _BootShell();
 
@@ -85,8 +85,6 @@ class _BootShellState extends State<_BootShell> {
   @override
   Widget build(BuildContext context) => const MainShell();
 }
-
-
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -127,7 +125,7 @@ class SplashScreen extends StatelessWidget {
                 child: const Icon(
                   Icons.directions_car_filled_rounded,
                   size: 52,
-                  color: Color(0xFFDCE6C8),
+                  color: AppColors.lightBorder,
                 ),
               ),
               const SizedBox(height: 22),
@@ -144,7 +142,7 @@ class SplashScreen extends StatelessWidget {
               const Text(
                 'مركز تشخيص المركبات عبر OBD-II',
                 style: TextStyle(
-                  color: Color(0xFFDCE6C8),
+                  color: AppColors.lightBorder,
                   fontSize: 13,
                 ),
               ),

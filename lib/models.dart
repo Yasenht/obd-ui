@@ -23,8 +23,7 @@ class PidReading {
 
   /// القيمة المعروضة في النتيجة: التفسير النصي إن وُجد، وإلا
   /// "القيمة + الوحدة" (مثل "76 °C" أو "13.53 V" أو "50 %").
-  String get displayValue =>
-      detail.isNotEmpty ? detail : '$value $unit'.trim();
+  String get displayValue => detail.isNotEmpty ? detail : '$value $unit'.trim();
 }
 
 /// سجل فحص محفوظ محلياً لكي يظهر حتى بعد إعادة تشغيل التطبيق.
@@ -78,4 +77,60 @@ List<InspectionRecord> decodeHistory(String value) {
       .whereType<Map>()
       .map((item) => InspectionRecord.fromJson(Map<String, dynamic>.from(item)))
       .toList();
+}
+
+/// تفاصيل المركبة التي يُدخلها المستخدم: اسم المركبة ورقم الهيكل (VIN).
+///
+/// تُسجَّل في قاعدة بيانات الباك إند عبر `POST /api/vehicles/`
+/// (انظر VehicleDetailsRepository). [vinSource] يوضّح مصدر رقم الهيكل:
+/// "device" (قرأه الجهاز)، أو "manual" (أدخله المستخدم)، أو "search"
+/// (اختياره من نتائج البحث).
+class VehicleDetailsRecord {
+  const VehicleDetailsRecord({
+    required this.id,
+    required this.name,
+    required this.vin,
+    required this.vinSource,
+    required this.createdAt,
+    this.make,
+    this.model,
+    this.year,
+  });
+
+  final String id;
+  final String name;
+  final String vin;
+
+  /// مصدر رقم الهيكل: "device" أو "manual" أو "search".
+  final String vinSource;
+  final DateTime createdAt;
+  final String? make;
+  final String? model;
+  final int? year;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'vin': vin,
+        'vinSource': vinSource,
+        'make': make,
+        'model': model,
+        'year': year,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory VehicleDetailsRecord.fromJson(Map<String, dynamic> json) {
+    return VehicleDetailsRecord(
+      id: json['id'] as String? ??
+          DateTime.now().microsecondsSinceEpoch.toString(),
+      name: json['name'] as String? ?? '',
+      vin: json['vin'] as String? ?? '',
+      vinSource: json['vinSource'] as String? ?? 'manual',
+      make: json['make'] as String?,
+      model: json['model'] as String?,
+      year: json['year'] as int?,
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
 }

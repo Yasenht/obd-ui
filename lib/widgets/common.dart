@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../ble_obd_service.dart';
 import '../theme/app_colors.dart';
+import 'app_motion.dart';
 
 /// نصف قطر الزوايا الموحد.
 const double kRadius = 16.0;
@@ -88,7 +89,7 @@ class StatusPill extends StatelessWidget {
     switch (status) {
       case ObdConnectionStatus.connected:
         // أخضر زيتوني واضح في الوضع الفاتح، وأفتح منه في الداكن للتباين.
-        return palette.isDark ? AppColors.oliveLight : const Color(0xFF4E7F3A);
+        return palette.isDark ? AppColors.oliveLight : AppColors.success;
       case ObdConnectionStatus.connecting:
       case ObdConnectionStatus.scanning:
         return AppColors.warning;
@@ -296,17 +297,24 @@ class MetricTile extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 22),
             const SizedBox(height: 6),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: palette.text,
-              ),
-              textDirection: TextDirection.rtl,
-            ),
+            Semantics(
+                label: '$label: $value',
+                child: ExcludeSemantics(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.duration(context, AppMotion.quick),
+                    layoutBuilder: (current, previous) =>
+                        current ?? const SizedBox.shrink(),
+                    child: Text(value,
+                        key: ValueKey(value),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: palette.text),
+                        textDirection: TextDirection.rtl),
+                  ),
+                )),
             const SizedBox(height: 2),
             Text(
               label,

@@ -27,6 +27,10 @@ void main() {
       expect(years[i], years[i + 1] + 1);
     }
     expect(VehicleCatalog.modelsFor('Toyota'), contains('Corolla'));
+    expect(VehicleCatalog.makes, contains('Dodge'));
+    expect(VehicleCatalog.modelsFor('Dodge'), contains('Charger'));
+    expect(VehicleCatalog.makes,
+        containsAll(['Ram', 'Chrysler', 'Cadillac', 'Buick', 'Lincoln']));
   });
 
   test('مركبة 1980 (Toyota Corolla) تُحجب: الأوامر لا تُرسل', () async {

@@ -8,29 +8,33 @@ class AppColors {
   AppColors._();
 
   // ---- الزيتوني ----
-  static const Color olive = Color(0xFF556B2F);
-  static const Color oliveDark = Color(0xFF354522);
-  static const Color oliveLight = Color(0xFF8FA765);
+  static const Color primary = Color(0xFF526D82);
+  static const Color secondary = Color(0xFF9DB2BF);
+  static const Color success = Color(0xFF438A68);
+  // Legacy names remain aliases so existing components share the new palette.
+  static const Color olive = primary;
+  static const Color oliveDark = Color(0xFF27374D);
+  static const Color oliveLight = secondary;
 
   // ---- الوضع الفاتح ----
-  static const Color lightBackground = Color(0xFFF7F8F4);
+  static const Color lightBackground = Color(0xFFF5F7FA);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightText = Color(0xFF20251D);
-  static const Color lightBorder = Color(0xFFE3E7DB);
-  static const Color lightSurface = Color(0xFFEFF2E6);
-  static const Color lightTextMuted = Color(0xFF6C7462);
+  static const Color lightText = Color(0xFF27374D);
+  static const Color lightBorder = Color(0xFFDDE6ED);
+  static const Color lightSurface = Color(0xFFF5F7FA);
+  static const Color lightTextMuted = Color(0xFF526D82);
 
   // ---- الوضع الداكن ----
-  static const Color darkBackground = Color(0xFF151813);
-  static const Color darkCard = Color(0xFF22271F);
-  static const Color darkText = Color(0xFFF1F3EC);
-  static const Color darkBorder = Color(0xFF323931);
-  static const Color darkSurface = Color(0xFF2B3127);
-  static const Color darkTextMuted = Color(0xFFA9B09E);
+  static const Color darkBackground = Color(0xFF172432);
+  static const Color darkCard = Color(0xFF27374D);
+  static const Color darkText = Color(0xFFF5F7FA);
+  static const Color darkBorder = Color(0xFF526D82);
+  static const Color darkSurface = Color(0xFF344C60);
+  static const Color darkTextMuted = Color(0xFFCCD9E1);
 
   // ---- ألوان دلالية ----
-  static const Color warning = Color(0xFFE8A23A);
-  static const Color error = Color(0xFFD95757);
+  static const Color warning = Color(0xFFC58A32);
+  static const Color error = Color(0xFFC75555);
 }
 
 /// ألوان "حسب الموضع": تغلّف ألوان الوضع الحالي في كائن واحد

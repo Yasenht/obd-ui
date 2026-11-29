@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
+import '../models/vehicle_management.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import '../widgets/app_motion.dart';
 import 'fault_details_screen.dart';
 import 'home_widgets/home_sections.dart';
 import 'main_shell.dart';
+import 'vehicle_diagnostic_history_screen.dart';
+import 'vehicle_health_record_screen.dart';
 import '../services/vehicle_catalog.dart';
+import '../services/vehicle_image_service.dart';
 import '../widgets/vehicle_picker.dart';
 
 /// إجراءات الفحص السريع المتاحة في الشاشة الرئيسية.
@@ -17,7 +25,9 @@ enum QuickScanAction { dtc, engineStatus, liveData, emissions, vehicleInfo }
 /// الشاشة الأولى: الترحيب، الاتصال بالجهاز، الفحص السريع،
 /// البحث اليدوي عن كود عطل، وملخص نتيجة آخر فحص.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.temporary = false});
+
+  final bool temporary;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -214,6 +224,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final controller = context.controller;
     final palette = Palette.of(context);
 
+    if (!widget.temporary) return _buildDashboard(context, controller, palette);
+
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       behavior: HitTestBehavior.opaque,
@@ -244,6 +256,49 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildWelcome(context, controller),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('رحلة التشخيص',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text(
+                            'اتصل بالجهاز، اختر مركبتك، ثم ابدأ الفحص وراجع النتائج.',
+                            style: TextStyle(color: palette.textMuted)),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                                onPressed: () =>
+                                    HomeSections.scrollToConnection(context),
+                                icon: const Icon(Icons.bluetooth_rounded),
+                                label: Text(controller.connected
+                                    ? 'الجهاز متصل'
+                                    : 'الاتصال')),
+                            OutlinedButton.icon(
+                                onPressed: () =>
+                                    HomeSections.scrollToLiveSection(context),
+                                icon: const Icon(Icons.speed_rounded),
+                                label: const Text('البيانات الحية')),
+                            OutlinedButton.icon(
+                                onPressed: () => openFaultsTab(context),
+                                icon: const Icon(Icons.fact_check_outlined),
+                                label: const Text('النتائج والفحص')),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (controller.error != null) ...[
                   const SizedBox(height: 12),
                   ErrorBanner(
@@ -271,6 +326,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 10),
                 _buildVehicleCard(context, controller),
+                const SizedBox(height: 20),
+
+                // قسم تفاصيل المركبة: بحث برقم الهيكل أو الاسم، ورقم
+                // الهيكل (يُقرأ من الجهاز أو يُدخل يدوياً)، واسم المركبة،
+                // وزر التسجيل في قاعدة بيانات الباك إند.
+                SectionHeader(
+                  title: 'تفاصيل المركبة',
+                  subtitle:
+                      'اسم المركبة ورقم الهيكل (VIN) — تُسجَّل في قاعدة البيانات',
+                  icon: Icons.badge_rounded,
+                ),
+                const SizedBox(height: 10),
+                const _VehicleDetailsCard(),
                 const SizedBox(height: 20),
 
                 liveDataSection(
@@ -317,6 +385,151 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDashboard(
+      BuildContext context, AppController controller, Palette palette) {
+    final vehicle = controller.vehicleDetails;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('DriveScope'),
+        actions: [
+          const _HomeStatusIndicator(),
+          IconButton(
+            tooltip: 'مؤقت',
+            icon: const Icon(Icons.dashboard_customize_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const HomeScreen(temporary: true),
+            )),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: controller.scan,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: kScreenPadding,
+          children: [
+            MotionEntrance(index: 0, child: _buildWelcome(context, controller)),
+            const SizedBox(height: 12),
+            MotionEntrance(
+                index: 1,
+                child: HomeSections.connectionCard(context,
+                    showAllDevices: _showAllDevices,
+                    onToggleShowAll: () =>
+                        setState(() => _showAllDevices = !_showAllDevices),
+                    useScrollKey: false)),
+            const SizedBox(height: 12),
+            MotionEntrance(
+                index: 2,
+                child: Card(
+                    child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _VehicleImageCard(
+                            vehicleId: vehicle?.id,
+                            make: vehicle?.make,
+                            model: vehicle?.model,
+                            year: vehicle?.year),
+                        const SizedBox(height: 16),
+                        Row(children: [
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(vehicle?.name ?? 'لم يتم اختيار مركبة',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(
+                                            color: palette.text,
+                                            fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 8),
+                                if (vehicle?.make != null ||
+                                    vehicle?.model != null)
+                                  Text(
+                                      [vehicle?.make, vehicle?.model]
+                                          .whereType<String>()
+                                          .join(' • '),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                              color: palette.text,
+                                              fontWeight: FontWeight.w500)),
+                                if (vehicle?.year != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text('سنة الصنع: ${vehicle!.year}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: palette.textMuted)),
+                                ],
+                                const SizedBox(height: 4),
+                                Text(vehicle?.vin ?? 'اختر مركبة للبدء',
+                                    style: TextStyle(color: palette.textMuted)),
+                              ])),
+                          MotionPress(
+                              child: IconButton.filledTonal(
+                                  tooltip: vehicle == null
+                                      ? 'اختيار مركبة'
+                                      : 'تغيير المركبة',
+                                  onPressed: () => showModalBottomSheet<void>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        builder: (sheetContext) =>
+                                            const _VehicleSelectionSheet(),
+                                      ),
+                                  icon: Icon(Icons.swap_horiz_rounded,
+                                      color: palette.onPrimary))),
+                        ]),
+                        if (vehicle != null) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context)
+                                .push(MaterialPageRoute<void>(
+                              builder: (_) => VehicleHealthRecordScreen(
+                                  vehicle: vehicle,
+                                  repository:
+                                      controller.remoteHealthRepository),
+                            )),
+                            icon: const Icon(Icons.health_and_safety_outlined),
+                            label: const Text('عرض سجل الصحة المحفوظ'),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context)
+                                .push(MaterialPageRoute<void>(
+                              builder: (_) => VehicleDiagnosticHistoryScreen(
+                                  vehicle: vehicle,
+                                  repository:
+                                      controller.remoteHealthRepository),
+                            )),
+                            icon: const Icon(Icons.history),
+                            label: const Text('سجل التشخيص'),
+                          ),
+                        ],
+                      ]),
+                ))),
+            const SizedBox(height: 12),
+            MotionEntrance(
+                index: 3,
+                child: liveDataSection(context, showFuelTrims: false)),
+            const SizedBox(height: 12),
+            const SectionHeader(
+                title: 'الفحص السريع',
+                subtitle: 'اختر فحصاً للبدء',
+                icon: Icons.bolt_rounded),
+            const SizedBox(height: 10),
+            MotionEntrance(
+                index: 4,
+                child: _buildQuickScanGrid(context, controller, compact: true)),
+          ],
         ),
       ),
     );
@@ -383,7 +596,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final make = controller.vehicleMake;
     final model = controller.vehicleModel;
     final year = controller.vehicleYear;
-    final models = make == null ? const <String>[] : VehicleCatalog.modelsFor(make);
+    final models =
+        make == null ? const <String>[] : VehicleCatalog.modelsFor(make);
     final years = VehicleCatalog.years();
 
     return Card(
@@ -517,7 +731,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---- شبكة الفحص السريع ----
 
-  Widget _buildQuickScanGrid(BuildContext context, AppController controller) {
+  Widget _buildQuickScanGrid(BuildContext context, AppController controller,
+      {bool compact = false}) {
     final items = [
       (
         QuickScanAction.dtc,
@@ -531,24 +746,26 @@ class _HomeScreenState extends State<HomeScreen> {
         'حالة المحرك',
         'حرارة سائل التبريد'
       ),
-      (
-        QuickScanAction.liveData,
-        Icons.monitor_heart_rounded,
-        'بيانات حية',
-        'RPM/سرعة/حرارة/جهد مباشر'
-      ),
+      if (!compact)
+        (
+          QuickScanAction.liveData,
+          Icons.monitor_heart_rounded,
+          'بيانات حية',
+          'RPM/سرعة/حرارة/جهد مباشر'
+        ),
       (
         QuickScanAction.emissions,
         Icons.eco_rounded,
         'جهوزية الانبعاثات',
         'Mode 01 PID 01'
       ),
-      (
-        QuickScanAction.vehicleInfo,
-        Icons.badge_rounded,
-        'معلومات المركبة',
-        'رقم الهيكل VIN'
-      ),
+      if (!compact)
+        (
+          QuickScanAction.vehicleInfo,
+          Icons.badge_rounded,
+          'معلومات المركبة',
+          'رقم الهيكل VIN'
+        ),
     ];
 
     return LayoutBuilder(
@@ -570,7 +787,7 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: icon,
               title: title,
               subtitle: subtitle,
-              enabled: !controller.busy,
+              enabled: controller.canDiagnose && !controller.busy,
               onTap: () => _runQuickAction(action),
             );
           },
@@ -942,7 +1159,773 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// ============================================================
+/// قسم تفاصيل المركبة: بحث في الباك إند برقم الهيكل أو اسم المركبة،
+/// حقل رقم الهيكل (VIN) مع قراءة تلقائية من الجهاز، حقل اسم المركبة،
+/// وزر تسجيل يرسل التفاصيل إلى قاعدة البيانات.
+// ============================================================
+
+class _VehicleSelectionSheet extends StatefulWidget {
+  const _VehicleSelectionSheet();
+
+  @override
+  State<_VehicleSelectionSheet> createState() => _VehicleSelectionSheetState();
+}
+
+class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  int _generation = 0;
+  bool _registering = false;
+  bool _loading = false;
+  String? _error;
+  List<Vehicle> _results = [];
+
+  @override
+  void dispose() {
+    _generation++;
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _searchChanged(String value) {
+    _debounce?.cancel();
+    final generation = ++_generation;
+    if (value.trim().isEmpty) {
+      setState(() {
+        _results = [];
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+      _results = [];
+    });
+    _debounce = Timer(
+        const Duration(milliseconds: 350), () => _runSearch(value, generation));
+  }
+
+  Future<void> _runSearch(String value, int generation) async {
+    try {
+      final page =
+          await context.controller.vehicleDetailsRepository.search(value);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _results = page.results;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = '$error';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.controller;
+    return SafeArea(
+        child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  if (_registering)
+                    IconButton(
+                        tooltip: 'العودة',
+                        onPressed: controller.vehicleDetailsSaving
+                            ? null
+                            : () => setState(() => _registering = false),
+                        icon: const Icon(Icons.arrow_back)),
+                  Expanded(
+                      child: Text(_registering ? 'إضافة مركبة' : 'اختيار مركبة',
+                          style: Theme.of(context).textTheme.titleLarge)),
+                  IconButton(
+                      onPressed: controller.vehicleDetailsSaving
+                          ? null
+                          : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close)),
+                ]),
+                if (_registering)
+                  MotionEntrance(
+                      key: const ValueKey('registration'),
+                      child: _VehicleDetailsCard(
+                          registrationOnly: true,
+                          onSaved: (vin) {
+                            setState(() {
+                              _registering = false;
+                              _search.text = vin;
+                            });
+                            _searchChanged(vin);
+                          }))
+                else ...[
+                  TextField(
+                      controller: _search,
+                      onChanged: _searchChanged,
+                      decoration: const InputDecoration(
+                          hintText: 'ابحث برقم الهيكل أو اسم المركبة',
+                          prefixIcon: Icon(Icons.search))),
+                  const SizedBox(height: 12),
+                  if (_loading)
+                    const Center(child: CircularProgressIndicator())
+                  else if (_error != null)
+                    Text(_error!,
+                        style: const TextStyle(color: AppColors.error))
+                  else if (_results.isEmpty)
+                    Text(_search.text.trim().isEmpty
+                        ? 'أدخل اسماً أو رقم هيكل للبحث عن المركبات.'
+                        : 'لا توجد مركبات مطابقة.')
+                  else
+                    ..._results.map((vehicle) => MotionEntrance(
+                        key: ValueKey(vehicle.id),
+                        child: ListTile(
+                          title: Text(vehicle.vehicleName),
+                          subtitle: Text([
+                            vehicle.make,
+                            vehicle.model,
+                            vehicle.year?.toString(),
+                            vehicle.vin
+                          ].whereType<String>().join(' • ')),
+                          onTap: () {
+                            controller.selectVehicle(vehicle);
+                            Navigator.pop(context);
+                          },
+                        ))),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                      onPressed: () {
+                        _debounce?.cancel();
+                        _generation++;
+                        setState(() {
+                          _loading = false;
+                          _registering = true;
+                        });
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('إضافة مركبة جديدة')),
+                ],
+              ],
+            )),
+      ),
+    ));
+  }
+}
+
+class _VehicleDetailsCard extends StatefulWidget {
+  const _VehicleDetailsCard({this.registrationOnly = false, this.onSaved});
+  final bool registrationOnly;
+  final void Function(String vin)? onSaved;
+
+  @override
+  State<_VehicleDetailsCard> createState() => _VehicleDetailsCardState();
+}
+
+class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _vinController = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
+  String? _make;
+  String? _model;
+  int? _year;
+
+  void _setCatalogSelection(String? make, String? model, int? year) {
+    _make = VehicleCatalog.makes.contains(make) ? make : null;
+    _model = _make != null && VehicleCatalog.modelsFor(_make!).contains(model)
+        ? model
+        : null;
+    _year =
+        _model != null && VehicleCatalog.years().contains(year) ? year : null;
+  }
+
+  /// هل رقم الهيكل في الحقل مقروء من الجهاز (وليس إدخالاً يدوياً)؟
+  bool _vinFromDevice = false;
+  bool _vinReading = false;
+
+  /// هل عُبّئت الحقول من المركبة الحالية مرة واحدة — كي لا تُكتب
+  /// فوق إدخال المستخدم أثناء إعادة البناء.
+  bool _seeded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // مركبة مسجّلة أو مختارة في هذه الجلسة: تُعبّأ الحقول عند أول
+    // توفرها (مثلاً بعد اختيارها من نتائج البحث).
+    final saved = context.controller.vehicleDetails;
+    if (!widget.registrationOnly &&
+        !_seeded &&
+        saved != null &&
+        _nameController.text.isEmpty) {
+      _seeded = true;
+      _nameController.text = saved.name;
+      _vinController.text = saved.vin;
+      _setCatalogSelection(saved.make, saved.model, saved.year);
+      _vinFromDevice = saved.vinSource == 'device';
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _vinController.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _showHint(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// قراءة رقم الهيكل من الجهاز. عند النجاح يُعبّأ الحقل تلقائياً
+  /// ويُعلَّم المصدر "device"؛ وعند الفشل يبقى الحقل حراً للإدخال
+  /// اليدوي مع رسالة توضح ذلك.
+  Future<void> _readVinFromDevice() async {
+    if (_vinReading) return;
+    final controller = context.controller;
+    final before = _vinController.text;
+    setState(() => _vinReading = true);
+    final vin = widget.registrationOnly
+        ? await controller.readVinForRegistration()
+        : await controller.readVin();
+    if (!mounted) return;
+    setState(() => _vinReading = false);
+    if (vin != null && VehicleVin.isValid(vin)) {
+      if (_vinController.text != before) return;
+      setState(() {
+        _vinController.text = vin;
+        _vinFromDevice = true;
+      });
+    } else {
+      _showHint(
+          'تعذرت قراءة رقم الهيكل تلقائياً. أدخله يدوياً أو حاول مرة أخرى.');
+    }
+  }
+
+  /// البحث في الباك إند برقم الهيكل أو اسم المركبة.
+  Future<void> _search() async {
+    final query = _searchController.text.trim();
+    if (query.isEmpty) {
+      _showHint('أدخل رقم الهيكل أو اسم المركبة للبحث.');
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    await context.controller.searchVehicles(query);
+    if (!mounted) return;
+
+    final error = context.controller.vehicleSearchError;
+    if (error != null) _showHint(error);
+  }
+
+  /// اختيار مركبة من نتائج البحث وتعبئة حقول التفاصيل بها.
+  void _selectVehicle(Vehicle vehicle) {
+    context.controller.selectVehicle(vehicle);
+    setState(() {
+      _nameController.text = vehicle.vehicleName;
+      _vinController.text = vehicle.vin;
+      _setCatalogSelection(vehicle.make, vehicle.model, vehicle.year);
+      _vinFromDevice = false;
+    });
+    _showHint('تم اختيار المركبة "${vehicle.vehicleName}".');
+  }
+
+  Future<void> _save() async {
+    final controller = context.controller;
+    final name = _nameController.text.trim();
+    final vin = VehicleVin.normalize(_vinController.text);
+    final make = _make;
+    final model = _model;
+    final year = _year;
+
+    if (make == null ||
+        !VehicleCatalog.makes.contains(make) ||
+        model == null ||
+        !VehicleCatalog.modelsFor(make).contains(model) ||
+        year == null ||
+        !VehicleCatalog.years().contains(year)) {
+      _showHint('اختر الماركة والموديل وسنة الصنع من القوائم.');
+      return;
+    }
+
+    if (name.isEmpty) {
+      _showHint('أدخل اسم المركبة أولاً.');
+      return;
+    }
+    if (!VehicleVin.isValid(vin)) {
+      _showHint('رقم الهيكل (VIN) يجب أن يكون 17 محرفاً صالحاً — '
+          'حروف وأرقام دون I/O/Q.');
+      return;
+    }
+
+    final saved = await controller.saveVehicleDetails(
+      name: name,
+      vin: vin,
+      vinSource: _vinFromDevice ? 'device' : 'manual',
+      make: make,
+      model: model,
+      year: year,
+      selectAfterSave: !widget.registrationOnly,
+    );
+    if (!mounted) return;
+    if (saved != null) {
+      _showHint('تم تسجيل المركبة "$name" في قاعدة البيانات.');
+      widget.onSaved?.call(vin);
+    } else {
+      _showHint(controller.vehicleDetailsError ??
+          'فشل تسجيل المركبة — تحقق من البيانات وحاول مجدداً.');
+    }
+  }
+
+  Widget _buildSearchResult(Vehicle vehicle, Palette palette) {
+    final selected = context.controller.vehicleDetails?.id == vehicle.id;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected
+            ? palette.onPrimary.withValues(alpha: 0.10)
+            : palette.surface,
+        borderRadius: BorderRadius.circular(kRadiusSmall),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(kRadiusSmall),
+          onTap: () => _selectVehicle(vehicle),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.directions_car_rounded,
+                  size: 18,
+                  color: palette.onPrimary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        vehicle.vehicleName,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: palette.text,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        vehicle.vin,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: palette.textMuted,
+                        ),
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_left_rounded,
+                  size: 18,
+                  color: palette.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.controller;
+    final palette = Palette.of(context);
+    final saved = controller.vehicleDetails;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!widget.registrationOnly) ...[
+              // 0) البحث عن مركبة مسجّلة برقم الهيكل أو اسم المركبة.
+              TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _search(),
+                style: TextStyle(fontSize: 14, color: palette.text),
+                decoration: InputDecoration(
+                  hintText: 'ابحث برقم الهيكل أو اسم المركبة',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: controller.vehicleSearchLoading
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          tooltip: 'بحث',
+                          onPressed: _search,
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                        ),
+                ),
+              ),
+              if (controller.vehicleSearchError != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  controller.vehicleSearchError!,
+                  style:
+                      const TextStyle(fontSize: 11.5, color: AppColors.error),
+                ),
+              ],
+              if (controller.vehicleSearchPerformed &&
+                  !controller.vehicleSearchLoading &&
+                  controller.vehicleSearchError == null &&
+                  controller.vehicleSearchResults.isEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'لا توجد مركبات مطابقة. جرّب جزءاً من رقم الهيكل أو الاسم.',
+                  style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                ),
+              ],
+              if (controller.vehicleSearchResults.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'نتائج البحث '
+                  '(${controller.vehicleSearchTotalCount ?? controller.vehicleSearchResults.length})',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final vehicle in controller.vehicleSearchResults)
+                  _buildSearchResult(vehicle, palette),
+              ],
+              const SizedBox(height: 12),
+            ],
+
+            // 1) رقم الهيكل (VIN) — يُقرأ من الجهاز أو يُدخل يدوياً.
+            TextField(
+              controller: _vinController,
+              maxLength: 17,
+              textCapitalization: TextCapitalization.characters,
+              textDirection: TextDirection.ltr,
+              onChanged: (_) {
+                // أي تعديل يدوي بعد القراءة يغيّر مصدر VIN إلى "manual".
+                if (_vinFromDevice) setState(() => _vinFromDevice = false);
+              },
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(
+                  RegExp(r'[A-HJ-NPR-Za-hj-npr-z0-9]'),
+                ),
+              ],
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 14,
+                letterSpacing: 1.5,
+                color: palette.text,
+              ),
+              decoration: InputDecoration(
+                hintText: 'قراءة من الجهاز أو إدخال يدوي',
+                counterText: '',
+                prefixIcon: const Icon(Icons.pin_rounded),
+                suffixIcon: _vinFromDevice
+                    ? Tooltip(
+                        message: 'مقروء من الجهاز',
+                        child: Icon(Icons.verified_rounded,
+                            size: 20, color: palette.onPrimary),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // زر القراءة التلقائية من الجهاز — لا يتطلب حفظاً.
+            SizedBox(
+              height: 40,
+              child: OutlinedButton.icon(
+                onPressed: !_vinReading && !controller.busy
+                    ? _readVinFromDevice
+                    : null,
+                icon: _vinReading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.travel_explore_rounded, size: 18),
+                label: Text(
+                    _vinReading ? 'جارٍ قراءة VIN...' : 'قراءة VIN من الجهاز'),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 2) اسم المركبة — إدخال حر.
+            TextField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              style: TextStyle(fontSize: 14, color: palette.text),
+              decoration: const InputDecoration(
+                hintText: 'مثال: سيارة العائلة / كامري 2019',
+                prefixIcon: Icon(Icons.directions_car_rounded),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            VehiclePickerField(
+                label: 'الماركة',
+                hint: 'اختر الماركة',
+                value: _make,
+                values: VehicleCatalog.makes,
+                onChanged: (value) => setState(() {
+                      if (value != _make) {
+                        _make = value;
+                        _model = null;
+                        _year = null;
+                      }
+                    })),
+            const SizedBox(height: 8),
+            VehiclePickerField(
+                label: 'الموديل',
+                hint: 'اختر الموديل',
+                value: _model,
+                values:
+                    _make == null ? const [] : VehicleCatalog.modelsFor(_make!),
+                enabled: _make != null,
+                disabledHint: _make == null ? 'اختر الماركة أولاً' : null,
+                onChanged: (value) => setState(() {
+                      if (value != _model) {
+                        _model = value;
+                        _year = null;
+                      }
+                    })),
+            const SizedBox(height: 8),
+            VehicleYearPickerField(
+                label: 'سنة الصنع',
+                hint: 'اختر سنة الصنع',
+                value: _year,
+                values: VehicleCatalog.years(),
+                enabled: _model != null,
+                disabledHint: _model == null ? 'اختر الموديل أولاً' : null,
+                onChanged: (value) => setState(() => _year = value)),
+            const SizedBox(height: 6),
+            Text('السنوات عامة؛ يرجى التحقق من سنة إنتاج هذا الموديل.',
+                style: TextStyle(color: palette.textMuted, fontSize: 11)),
+            const SizedBox(height: 12),
+
+            // 3) التسجيل — يرسل التفاصيل إلى قاعدة بيانات الباك إند.
+            SizedBox(
+              height: 44,
+              child: ElevatedButton.icon(
+                onPressed: controller.vehicleDetailsSaving ? null : _save,
+                icon: controller.vehicleDetailsSaving
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.cloud_upload_rounded, size: 20),
+                label: Text(controller.vehicleDetailsSaving
+                    ? 'جارٍ التسجيل...'
+                    : widget.registrationOnly
+                        ? 'حفظ المركبة'
+                        : 'تسجيل المركبة'),
+              ),
+            ),
+
+            if (controller.vehicleDetailsError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                controller.vehicleDetailsError!,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.error),
+              ),
+            ],
+
+            // حالة المركبة المسجّلة/المختارة (إن وُجدت).
+            if (!widget.registrationOnly && saved != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.onPrimary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(kRadiusSmall),
+                  border: Border.all(
+                    color: palette.onPrimary.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.check_circle_rounded,
+                        size: 16, color: palette.onPrimary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'مسجّلة في قاعدة البيانات: ${saved.name} • '
+                        '${saved.vin} (VIN ${saved.vinSource == 'device' ? 'مقروء من الجهاز' : saved.vinSource == 'search' ? 'من نتيجة البحث' : 'مدخل يدوياً'}) — '
+                        '${DateFormat('d MMM • HH:mm', 'ar').format(saved.createdAt.toLocal())}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.5,
+                          fontWeight: FontWeight.w600,
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// مؤشر حالة مصغّر في شريط التطبيق — يفتح كارت الاتصال عند الضغط.
+class _VehicleImageCard extends StatefulWidget {
+  const _VehicleImageCard({this.vehicleId, this.make, this.model, this.year});
+  final String? vehicleId;
+  final String? make;
+  final String? model;
+  final int? year;
+
+  @override
+  State<_VehicleImageCard> createState() => _VehicleImageCardState();
+}
+
+class _VehicleImageCardState extends State<_VehicleImageCard> {
+  final _service = VehicleImageService();
+  Future<VehicleImage?>? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VehicleImageCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.vehicleId != widget.vehicleId ||
+        oldWidget.make != widget.make ||
+        oldWidget.model != widget.model ||
+        oldWidget.year != widget.year) {
+      _load();
+    }
+  }
+
+  void _load() {
+    final make = widget.make;
+    final model = widget.model;
+    final year = widget.year;
+    _image = widget.vehicleId == null ||
+            make == null ||
+            model == null ||
+            year == null
+        ? null
+        : _service.find(make: make, model: model, year: year);
+  }
+
+  @override
+  void dispose() {
+    _service.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final placeholder =
+        Icon(Icons.directions_car_rounded, size: 42, color: palette.onPrimary);
+    return Container(
+      width: double.infinity,
+      height: 180,
+      decoration: BoxDecoration(
+          color: palette.onPrimary.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: _image == null
+          ? placeholder
+          : FutureBuilder<VehicleImage?>(
+              key: ValueKey(
+                  '${widget.vehicleId}|${widget.make}|${widget.model}|${widget.year}'),
+              future: _image,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const MotionSkeleton(height: 180);
+                }
+                final image = snapshot.data;
+                if (image == null) return placeholder;
+                return Stack(fit: StackFit.expand, children: [
+                  Image.network(image.thumbnail.toString(),
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: 180,
+                      frameBuilder: (context, child, frame, synchronous) {
+                        if (synchronous) return child;
+                        if (frame == null) {
+                          return const MotionSkeleton(height: 180);
+                        }
+                        return MotionEntrance(child: child);
+                      },
+                      errorBuilder: (_, __, ___) => placeholder),
+                  PositionedDirectional(
+                      end: 4,
+                      bottom: 4,
+                      child: IconButton.filledTonal(
+                        tooltip: 'مصدر الصورة وترخيصها',
+                        icon: const Icon(Icons.info_outline),
+                        onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                                  title: const Text('مصدر الصورة وترخيصها'),
+                                  content: SingleChildScrollView(
+                                      child: SelectableText(
+                                          '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: const Text('إغلاق'))
+                                  ],
+                                )),
+                      )),
+                ]);
+              },
+            ),
+    );
+  }
+}
+
 class _HomeStatusIndicator extends StatelessWidget {
   const _HomeStatusIndicator();
 
