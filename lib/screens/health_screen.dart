@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/health_chart.dart';
+import '../widgets/remote_health_score_card.dart';
 
 /// تبويب صحة المركبة: لوحة تقييم مبنية على بيانات محفوظة فعلاً،
 /// مع توضيح التغطية والثقة والقيود.
@@ -124,6 +125,9 @@ class HealthScreen extends StatelessWidget {
           MotionEntrance(
               child: _OverviewCard(
                   assessment: assessment, controller: controller)),
+          const SizedBox(height: 12),
+          // درجة الخادم منفصلة عن التقدير المحلي أعلاه (§11).
+          const RemoteHealthScoreCard(),
           const SizedBox(height: 12),
           MotionEntrance(
               index: 1,

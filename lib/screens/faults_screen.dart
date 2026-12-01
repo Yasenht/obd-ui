@@ -3,7 +3,9 @@ import 'package:printing/printing.dart';
 
 import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
+import '../models/diagnostic_scan.dart';
 import '../models/dtc_analysis.dart';
+import '../models/vehicle_health.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
@@ -203,6 +205,7 @@ class FaultsScreen extends StatelessWidget {
                 key: ValueKey(code),
                 child: _FaultTile(
                   code: code,
+                  entries: controller.dtcEntries(code),
                   fault: analysis?.faultForCode(code),
                   analysisLoading: controller.dtcAnalysisLoading,
                   analysisFailed: controller.dtcAnalysisError != null,
@@ -391,6 +394,7 @@ class _FaultTile extends StatelessWidget {
   const _FaultTile({
     required this.code,
     required this.fault,
+    this.entries = const <ScannedDtc>[],
     required this.analysisLoading,
     required this.analysisFailed,
     required this.onTap,
@@ -398,6 +402,9 @@ class _FaultTile extends StatelessWidget {
 
   final String code;
   final DtcFault? fault;
+
+  /// حالة الكود كما أبلغ بها ECU (مخزّن/معلّق/دائم) ووحدة التحكم المبلّغة.
+  final List<ScannedDtc> entries;
   final bool analysisLoading;
   final bool analysisFailed;
   final VoidCallback onTap;
@@ -441,6 +448,22 @@ class _FaultTile extends StatelessWidget {
                       color: palette.textMuted, size: 18),
                 ],
               ),
+              if (entries.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final entry in entries)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      label: Text(
+                        '${entry.state.label}'
+                        '${entry.ecuId.isEmpty ? '' : ' • ECU ${entry.ecuId}'}'
+                        '${entry.sourceMode == 'UDS19' ? ' • UDS' : ''}',
+                        style: const TextStyle(fontSize: 10.5),
+                      ),
+                    ),
+                ]),
+              ],
               const SizedBox(height: 8),
               if (data == null)
                 _StatusLine(
@@ -734,18 +757,18 @@ class _FreezeFrameSection extends StatelessWidget {
     if (raw != null) {
       await showResultSheet(
         context,
-        title: 'قراءة أكواد إطار التجميد',
+        title: 'قراءة إطار التجميد',
         success: true,
-        summary: 'نُفّذ الأمر 02 ووصل الرد. الأكواد المفكوكة تُعرض '
-            'في قائمة الأعطال أعلاه، ويُطلب تحليلها من خدمة التحليل.',
+        summary: 'قُرئ إطار التجميد الحقيقي (Mode 02): الكود الذي سجّله '
+            'وقيم الحساسات لحظة تسجيله. قائمة الأعطال الحالية لم تتغير.',
         raw: raw,
       );
     } else {
       await showResultSheet(
         context,
-        title: 'قراءة أكواد إطار التجميد',
+        title: 'قراءة إطار التجميد',
         success: false,
-        summary: controller.error ?? 'فشل إرسال الأمر 02 — راجع رسالة الخطأ.',
+        summary: controller.error ?? 'فشلت قراءة إطار التجميد — راجع رسالة الخطأ.',
       );
     }
   }
@@ -784,7 +807,7 @@ class _FreezeFrameSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'أكواد إطار التجميد (أمر 02)',
+                        'إطار التجميد (Mode 02)',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 13.5,
@@ -793,9 +816,9 @@ class _FreezeFrameSection extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'يقرأ أكواد الأعطال المرتبطة بإطار التجميد '
-                        'المخزّن لحظة تسجيل العطل (وضع 02) — أمر قراءة '
-                        'آمن لا يحذف أو يغيّر شيئاً.',
+                        'يقرأ الكود الذي سجّل إطار التجميد وقيم الحساسات '
+                        'المحفوظة لحظة تسجيل العطل — قراءة آمنة لا تغيّر شيئاً. '
+                        'يتطلب فيرموير v2 على الجهاز.',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: palette.textMuted,
@@ -814,10 +837,43 @@ class _FreezeFrameSection extends StatelessWidget {
                 onPressed: enabled ? () => _read(context) : null,
                 icon: const Icon(Icons.photo_camera_rounded, size: 20),
                 label: Text(controller.connected
-                    ? 'قراءة أكواد إطار التجميد'
+                    ? 'قراءة إطار التجميد'
                     : 'اتصل بالجهاز أولاً'),
               ),
             ),
+            for (final frame in controller.freezeFrames) ...[
+              const SizedBox(height: 12),
+              Text(
+                'الكود المسبب: ${frame.triggerDtc ?? 'غير محدد'}'
+                '${frame.ecuId.isEmpty ? '' : ' • ECU ${frame.ecuId}'}',
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: palette.text),
+              ),
+              const SizedBox(height: 6),
+              if (frame.values.isEmpty)
+                Text('لم تُقرأ قيم من هذا الإطار.',
+                    style: TextStyle(fontSize: 11.5, color: palette.textMuted))
+              else
+                for (final value in frame.values)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(value.label,
+                            style: TextStyle(
+                                fontSize: 11.5, color: palette.textMuted)),
+                      ),
+                      Text('${value.value} ${value.unit}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: palette.text)),
+                    ]),
+                  ),
+            ],
           ],
         ),
       ),
@@ -842,7 +898,11 @@ class _ClearFaultsSection extends StatelessWidget {
         title: const Text('تأكيد مسح الأعطال'),
         content: const Text(
           'سيُرسَل الأمر DTCCLR إلى وحدة التحكم وستُحذف كل أكواد الأعطال '
-          'المخزنة مع بيانات إطار التجميد نهائياً.\n\n'
+          'المخزنة مع بيانات إطار التجميد نهائياً، وتُعاد مراقبات جاهزية '
+          'الانبعاثات إلى "غير مكتملة".\n\n'
+          '• المسح لا يُصلح أي عطل؛ قد تعود الأكواد إن بقي السبب.\n'
+          '• سجل الأعطال في التطبيق يبقى محفوظاً.\n'
+          '• لا يُنفَّذ أثناء حركة المركبة.\n\n'
           'هل أنت متأكد من رغبتك في حذف هذه الأعطال؟ لا يمكن التراجع.',
         ),
         actions: [

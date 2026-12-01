@@ -1,18 +1,27 @@
 import 'models.dart';
+import 'obd_pid_catalog.dart';
 
 class MilStatus {
   const MilStatus({
     required this.milOn,
     required this.dtcCount,
     this.readiness = const <MilReadinessTest>[],
+    this.readinessReported = false,
+    this.compressionIgnition,
   });
 
   final bool milOn;
 
   final int dtcCount;
 
- 
+  /// مراقبات الجاهزية التي تعلن ECU دعمها فقط (مع حالة الاكتمال).
   final List<MilReadinessTest> readiness;
+
+  /// هل وصلت بايتات B/C/D أصلاً؟ false = "لم تُقرأ" وليست "لا مراقبات".
+  final bool readinessReported;
+
+  /// محرك ديزل (اشتعال بالضغط) حسب البت 3 في B؛ null إن لم يُقرأ.
+  final bool? compressionIgnition;
 
   List<MilReadinessTest> get incompleteTests =>
       readiness.where((t) => t.incomplete).toList(growable: false);
@@ -64,11 +73,124 @@ class ObdCommands {
   }
 }
 
+/// تصنيف الأخطاء حسب المواصفة (§19): يفصل بين فشل Bluetooth وفشل
+/// الجهاز وفشل الاتصال بالمركبة/ECU وعدم الدعم والمهلة وأخطاء الخادم.
+enum ObdErrorKind {
+  bluetoothUnavailable,
+  bluetoothPermission,
+  bluetoothConnection,
+  deviceCommunication,
+  obdConnection,
+  ecuCommunication,
+  unsupportedCommand,
+  unsupportedPid,
+  invalidResponse,
+  timeout,
+  busy,
+  firmwareCompatibility,
+  backendApi,
+  internetConnection,
+  insufficientData,
+  safetyBlocked,
+}
+
+extension ObdErrorKindX on ObdErrorKind {
+  /// رسالة مفهومة للمستخدم بدل الخطأ التقني الخام.
+  String get userMessage {
+    switch (this) {
+      case ObdErrorKind.bluetoothUnavailable:
+        return 'البلوتوث غير مشغّل أو غير متاح على هذا الهاتف.';
+      case ObdErrorKind.bluetoothPermission:
+        return 'لم تُمنح صلاحيات البلوتوث المطلوبة.';
+      case ObdErrorKind.bluetoothConnection:
+        return 'انقطع اتصال البلوتوث بجهاز التشخيص أو لم يكتمل.';
+      case ObdErrorKind.deviceCommunication:
+        return 'تعذر التواصل مع جهاز التشخيص (Freematics).';
+      case ObdErrorKind.obdConnection:
+        return 'الجهاز متصل لكنه لا يتواصل مع المركبة الآن '
+            '(قد يكون مفتاح التشغيل مطفأً أو الجهاز في وضع الاستعداد).';
+      case ObdErrorKind.ecuCommunication:
+        return 'لم تستجب وحدة التحكم (ECU) لهذا الطلب.';
+      case ObdErrorKind.unsupportedCommand:
+        return 'الأمر غير مدعوم في فيرموير الجهاز الحالي.';
+      case ObdErrorKind.unsupportedPid:
+        return 'هذه القراءة غير مدعومة في هذه المركبة.';
+      case ObdErrorKind.invalidResponse:
+        return 'وصل رد غير صالح أو غير مكتمل من الجهاز.';
+      case ObdErrorKind.timeout:
+        return 'انتهت مهلة انتظار الرد.';
+      case ObdErrorKind.busy:
+        return 'الجهاز مشغول بطلبات أخرى؛ أعد المحاولة بعد قليل.';
+      case ObdErrorKind.firmwareCompatibility:
+        return 'هذه الميزة تتطلب فيرموير أحدث على الجهاز.';
+      case ObdErrorKind.backendApi:
+        return 'تعذر الحصول على رد صالح من الخادم.';
+      case ObdErrorKind.internetConnection:
+        return 'لا يوجد اتصال بالإنترنت.';
+      case ObdErrorKind.insufficientData:
+        return 'البيانات المتاحة غير كافية.';
+      case ObdErrorKind.safetyBlocked:
+        return 'العملية مُنعت لأسباب أمان (مثلاً المركبة تتحرك).';
+    }
+  }
+}
+
 class ObdProtocolException implements Exception {
-  const ObdProtocolException(this.message);
+  const ObdProtocolException(
+    this.message, {
+    this.kind = ObdErrorKind.deviceCommunication,
+  });
   final String message;
+  final ObdErrorKind kind;
   @override
   String toString() => message;
+}
+
+/// تصنيف ردود الجهاز النصية إلى [ObdErrorKind] (أو null إن لم تكن خطأ).
+///
+/// يغطي ردود ELM327 القياسية وردود فيرموير Freematics (v1: "ERROR"/"N/A"،
+/// v2: "ERR:<code>" — انظر BLUETOOTH_PROTOCOL_SPECIFICATION.md).
+class ObdResponseClassifier {
+  static ObdErrorKind? classify(String response) {
+    final upper = response.toUpperCase().trim();
+    if (upper.isEmpty) return ObdErrorKind.invalidResponse;
+    if (upper.startsWith('ERR:')) {
+      final code = upper.substring(4).split(RegExp(r'[\s;]')).first;
+      switch (code) {
+        case 'NO_OBD':
+          return ObdErrorKind.obdConnection;
+        case 'DENIED':
+          return ObdErrorKind.safetyBlocked;
+        case 'MOVING':
+          return ObdErrorKind.safetyBlocked;
+        case 'TIMEOUT':
+          return ObdErrorKind.ecuCommunication;
+        case 'BUSY':
+          return ObdErrorKind.busy;
+        case 'PROTOCOL':
+          return ObdErrorKind.unsupportedCommand;
+        case 'FORMAT':
+        case 'EMPTY':
+          return ObdErrorKind.invalidResponse;
+        default:
+          return ObdErrorKind.deviceCommunication;
+      }
+    }
+    if (upper == 'ERROR' || upper == '?') {
+      return ObdErrorKind.unsupportedCommand;
+    }
+    if (upper == 'N/A') return ObdErrorKind.unsupportedPid;
+    if (upper.contains('NO DATA')) return ObdErrorKind.unsupportedPid;
+    if (upper.contains('UNABLE TO CONNECT') ||
+        upper.contains('BUS ERROR') ||
+        upper.contains('CAN ERROR') ||
+        upper.contains('BUS INIT') && upper.contains('ERROR')) {
+      return ObdErrorKind.ecuCommunication;
+    }
+    if (upper.contains('STOPPED')) return ObdErrorKind.ecuCommunication;
+    if (upper.contains('TIMEOUT')) return ObdErrorKind.timeout;
+    return null;
+  }
 }
 
 class ObdParser {
@@ -103,6 +225,8 @@ class ObdParser {
    
     return upper.isEmpty ||
         upper == 'N/A' ||
+        // أخطاء فيرموير v2 المهيكلة ("ERR:NO_OBD"، "ERR:TIMEOUT"...)
+        upper.startsWith('ERR:') ||
         upper.contains('NO DATA') ||
         upper.contains('UNABLE') ||
         upper.contains('ERROR') ||
@@ -131,164 +255,23 @@ class ObdParser {
 
 
   static (String, String) pidMetadata(int pid) {
-    late final String label;
-    late final String unit;
+    // الكتالوج هو المصدر الوحيد لأسماء/وحدات PIDs الرقمية.
+    final definition = PidCatalog.of(pid);
+    if (definition != null) return (definition.label, definition.unit);
     switch (pid) {
       case 0x00:
-        label = 'الأوامر المدعومة (01–20)';
-        unit = '';
-        break;
-
+        return ('الأوامر المدعومة (01–20)', '');
       case 0x01:
-        label = 'مصباح العطل (MIL) وعدد الأكواد';
-        unit = 'كود';
-        break;
-
+        return ('مصباح العطل (MIL) وعدد الأكواد', 'كود');
       case 0x02:
-        label = 'كود العطل في إطار التجميد';
-        unit = '';
-        break;
-
+        return ('كود العطل في إطار التجميد', '');
       case 0x03:
-        label = 'حالة نظام الوقود';
-        unit = '';
-        break;
-
-      case 0x04:
-        label = 'حمل المحرك المحسوب';
-        unit = '%';
-        break;
-
-      case 0x05:
-        label = 'حرارة سائل التبريد';
-        unit = '°C';
-        break;
-
-      case 0x06:
-        label = 'تعديل وقود قصير المدى (STFT)';
-        unit = '%';
-        break;
-
-      case 0x07:
-        label = 'تعديل وقود طويل المدى (LTFT)';
-        unit = '%';
-        break;
-
-      case 0x0B:
-        label = 'ضغط السحب المطلق';
-        unit = 'kPa';
-        break;
-
-      case 0x0C:
-        label = 'دوران المحرك';
-        unit = 'RPM';
-        break;
-
-      case 0x0D:
-        label = 'سرعة المركبة';
-        unit = 'km/h';
-        break;
-
-      case 0x0E:
-        label = 'زمن الإشعال المتقدم';
-        unit = '°';
-        break;
-
-      case 0x0F:
-        label = 'حرارة هواء السحب';
-        unit = '°C';
-        break;
-
-      case 0x10:
-        label = 'معدل تدفق الهواء (MAF)';
-        unit = 'g/s';
-        break;
-
-      case 0x11:
-        label = 'موضع الخانق';
-        unit = '%';
-        break;
-
+        return ('حالة نظام الوقود', '');
       case 0x13:
-        label = 'حساسات الأكسجين الملاحَظة';
-        unit = 'حساس';
-        break;
-
-      case 0x1F:
-        label = 'مدة تشغيل المحرك';
-        unit = 'ث';
-        break;
-
-      case 0x21:
-        label = 'المسافة بعمل مصباح العطل';
-        unit = 'km';
-        break;
-
-      case 0x2C:
-        label = 'أمر إعادة تدوير العادم (EGR)';
-        unit = '%';
-        break;
-
-      case 0x2F:
-        label = 'مستوى الوقود';
-        unit = '%';
-        break;
-
-      case 0x30:
-        label = 'عمليات الإغلاق منذ مسح الأكواد';
-        unit = 'مرة';
-        break;
-
-      case 0x31:
-        label = 'المسافة منذ مسح الأكواد';
-        unit = 'km';
-        break;
-
-      case 0x33:
-        label = 'الضغط الجوي (البارومتر)';
-        unit = 'kPa';
-        break;
-
-      case 0x42:
-        label = 'جهد وحدة التحكم';
-        unit = 'V';
-        break;
-
-      case 0x43:
-        label = 'الحمل المطلق';
-        unit = '%';
-        break;
-
-      case 0x45:
-        label = 'موضع الخانق النسبي';
-        unit = '%';
-        break;
-
-      case 0x46:
-        label = 'حرارة الهواء الخارجي';
-        unit = '°C';
-        break;
-
-      case 0x4C:
-        label = 'ملعب الخانق (Actuator)';
-        unit = '%';
-        break;
-
-      case 0x5A:
-        label = 'دعسة الوقود النسبية';
-        unit = '%';
-        break;
-
-      case 0x5C:
-        label = 'حرارة زيت المحرك';
-        unit = '°C';
-        break;
-
+        return ('حساسات الأكسجين الملاحَظة', 'حساس');
       default:
-        label = 'PID ${pid.toRadixString(16).toUpperCase()}';
-        unit = '';
+        return ('PID ${pid.toRadixString(16).toUpperCase()}', '');
     }
-    return (label, unit);
   }
 
   /// تحليل PID مع دعم تنسيق Freematics المباشر
@@ -442,134 +425,29 @@ class ObdParser {
           }
           break;
 
-        case 0x04:
-          // الحمل المحسوب = A * 100 / 255 %
-          value = a * 100 / 255;
-          break;
-
-        case 0x0C:
-          //  RPM = (A * 256 + B) / 4
-          value = (a * 256 + b) / 4;
-          break;
-
-        case 0x05:
-          // درجة الحرارة = A - 40
-          value = a - 40;
-          break;
-
-        case 0x06:
-        case 0x07:
-          // تعديل الوقود قصير/طويل المدى — صيغة SAE J1979:
-          // النسبة المئوية = (A - 128) × 100 / 128. هي نفس الصيغة التي
-          // يحوّل بها فيرموير Freematics ردوده المباشرة (readPID في
-          // FreematicsOBD.cpp)، لتبقى القيمتان متطابقتين مهما كان
-          // تنسيق الرد (رقم مباشر أو "41 06 ...").
-          value = (a - 128) * 100 / 128;
-          break;
-
-        case 0x0D:
-          // السرعة بوحدة km/h
-          value = a;
-          break;
-
-        case 0x0E:
-          // الإشعال المتقدم = A / 2 - 64 درجة
-          value = a / 2 - 64;
-          break;
-
-        case 0x0F:
-          // حرارة هواء السحب = A - 40
-          value = a - 40;
-          break;
-
-        case 0x10:
-          // MAF = (A * 256 + B) / 100 g/s
-          value = (a * 256 + b) / 100;
-          break;
-
-        case 0x11:
-          // موضع الخانق كنسبة مئوية
-          value = a * 100 / 255;
-          break;
-
         case 0x13:
-          // كل بت مجموع في A يمثل حساس O2 — العدد = عدد البتات المجابوبة.
+          // كل بت مضبوط في A يمثل حساس O2 موجوداً.
           value = _bitCount(a);
           detail = 'عدد الحساسات الملاحَظة: ${_bitCount(a)} من 8';
           break;
 
-        case 0x1F:
-          // مدة تشغيل المحرك = A * 256 + B ثانية
-          value = a * 256 + b;
-          break;
-
-        case 0x21:
-          // المسافة بعمل مصباح العطل = A * 256 + B كم
-          value = a * 256 + b;
-          break;
-
-        case 0x2C:
-          // أمر EGR = A * 100 / 255 %
-          value = a * 100 / 255;
-          break;
-
-        case 0x2F:
-          // مستوى الوقود كنسبة مئوية
-          value = a * 100 / 255;
-          break;
-
-        case 0x30:
-          // عدد عمليات التسخين منذ مسح الأكواد = A
-          value = a;
-          break;
-
-        case 0x31:
-          // المسافة منذ مسح الأكواد = A * 256 + B كم
-          value = a * 256 + b;
-          break;
-
-        case 0x33:
-          // الضغط الجوي = A بوحدة kPa
-          value = a;
-          break;
-
-        case 0x42:
-          // جهد الوحدة = (A * 256 + B) / 1000 فولت
-          value = (a * 256 + b) / 1000;
-          break;
-
-        case 0x43:
-          // الحمل المطلق = (A * 256 + B) / 2.55 %
-          value = (a * 256 + b) * 100 / 255;
-          break;
-
-        case 0x45:
-          // الخانق النسبي = A * 100 / 255 %
-          value = a * 100 / 255;
-          break;
-
-        case 0x46:
-          // حرارة الهواء الخارجي = A - 40
-          value = a - 40;
-          break;
-
-        case 0x4C:
-          // ملعب الخانق = A * 100 / 255 %
-          value = a * 100 / 255;
-          break;
-
-        case 0x5A:
-          // دعسة الوقود النسبية = A * 100 / 255 %
-          value = a * 100 / 255;
-          break;
-
-        case 0x5C:
-          // حرارة زيت المحرك = A - 40
-          value = a - 40;
-          break;
-
         default:
-          value = a;
+          // كل PID رقمي قياسي يُفك من الكتالوج مع التحقق من عدد البايتات
+          // والمجال الفيزيائي — لا تُفترض بايتات ناقصة صفراً.
+          final definition = PidCatalog.of(pid);
+          if (definition == null) {
+            value = a;
+            break;
+          }
+          final decoded = definition.tryDecode(bytes.sublist(markerIndex + 2));
+          if (decoded == null) {
+            throw ObdProtocolException(
+              'رد PID ${definition.hex} غير مكتمل أو خارج المجال الفيزيائي: '
+              '$payload',
+              kind: ObdErrorKind.invalidResponse,
+            );
+          }
+          value = decoded;
       }
     }
 
@@ -588,6 +466,16 @@ class ObdParser {
   }
 
   /// تجميع الإطارات المرقّمة (0: 1: 2:) في نص واحد لكل مجموعة إطارات.
+  /// واجهات عامة لأدوات الفك المشتركة (تستخدمها [ObdFrameParser]) —
+  /// نفس التنفيذ، بلا نسخة ثانية.
+  static List<String> mergedLines(String response) => _mergeFrames(response)
+      .where((line) => !_isBannerLine(line))
+      .toList(growable: false);
+  static bool dtcCountByteValidates(List<int> rest) =>
+      _countByteValidates(rest);
+  static List<int> decodeSupportedPidBitmap(List<int> bitmap, int firstPid) =>
+      _decodeSupportedPids(bitmap, firstPid);
+
   static List<String> _mergeFrames(String response) {
     final lines = response
         .split(RegExp(r'[\r\n]+'))
@@ -749,52 +637,67 @@ class ObdParser {
         milOn: (a & 0x80) != 0,
         dtcCount: a & 0x7F,
         readiness: _decodeReadiness(b, c, d),
+        readinessReported: rest.length > 3,
+        compressionIgnition: rest.length > 1 ? (b & 0x08) != 0 : null,
       );
     }
     return null;
   }
 
-  /// أسماء اختبارات جاهزية I/M (عربي) بحسب بتات بايتات B/C/D
-  /// في رد "0101" — البت المضبوط يعني الاختبار غير مكتمل.
-  static const Map<int, String> _readinessB = <int, String>{
-    0x01: 'أخطاء الاشتعال (Misfire)',
-    0x02: 'نظام الوقود',
-    0x04: 'المكونات الرئيسية',
-  };
+  /// فك مراقبات الجاهزية I/M من بايتات B/C/D في رد "0101" وفق SAE J1979:
+  /// - B: البتات 0–2 = المراقبة مدعومة (misfire/fuel/components)،
+  ///   البتات 4–6 = نفس المراقبات غير مكتملة، البت 3 = نوع الاشتعال.
+  /// - C: البت n = المراقبة n مدعومة؛ D: البت n = المراقبة n غير مكتملة.
+  /// تُدرج فقط المراقبات المدعومة. (النسخة السابقة كانت تعامل بتات
+  /// "مدعومة" كأنها "غير مكتملة" وبإزاحة بت في بايت C.)
+  static const List<String> _readinessCommon = <String>[
+    'أخطاء الاشتعال (Misfire)',
+    'نظام الوقود',
+    'المكونات الرئيسية',
+  ];
 
-  static const Map<int, String> _readinessC = <int, String>{
-    0x02: 'المحفّز (Catalyst)',
-    0x04: 'المحفّز المسخّن',
-    0x08: 'نظام التبخير (EVAP)',
-    0x10: 'نظام الهواء الثانوي',
-    0x20: 'مكيّف وتبريد العادم (A/C)',
-    0x40: 'حسّاسات الأكسجين (O2)',
-    0x80: 'مسخّنات حسّاسات O2',
-  };
+  static const List<String> _readinessSpark = <String>[
+    'المحفّز (Catalyst)',
+    'المحفّز المسخّن',
+    'نظام التبخير (EVAP)',
+    'نظام الهواء الثانوي',
+    'غاز التكييف (A/C)',
+    'حسّاسات الأكسجين (O2)',
+    'مسخّنات حسّاسات O2',
+    'نظام EGR/VVT',
+  ];
 
-  static const Map<int, String> _readinessD = <int, String>{
-    0x01: 'إعادة تدوير العادم (EGR)',
-    0x02: 'محفّز الهيدروكربونات غير الميثانية (NMHC)',
-    0x04: 'اختزال أكاسيد النيتروجين (NOx/SCR)',
-    0x08: 'ضغط الشحن (Turbo)',
-    0x10: 'حسّاسات العادم',
-    0x20: 'مرشّح الجسيمات (PM)',
-  };
+  static const List<String?> _readinessCompression = <String?>[
+    'محفّز الهيدروكربونات غير الميثانية (NMHC)',
+    'اختزال أكاسيد النيتروجين (NOx/SCR)',
+    null,
+    'ضغط الشحن (Boost)',
+    null,
+    'حسّاسات غاز العادم',
+    'مرشّح الجسيمات (PM/DPF)',
+    'نظام EGR/VVT',
+  ];
 
   static List<MilReadinessTest> _decodeReadiness(int b, int c, int d) {
     final tests = <MilReadinessTest>[];
-    void decodeByte(int byte, Map<int, String> names) {
-      for (final entry in names.entries) {
-        tests.add(MilReadinessTest(
-          name: entry.value,
-          incomplete: (byte & entry.key) != 0,
-        ));
-      }
+    for (var bit = 0; bit < 3; bit++) {
+      if (b & (1 << bit) == 0) continue;
+      tests.add(MilReadinessTest(
+        name: _readinessCommon[bit],
+        incomplete: b & (1 << (bit + 4)) != 0,
+      ));
     }
-
-    decodeByte(b, _readinessB);
-    decodeByte(c, _readinessC);
-    decodeByte(d, _readinessD);
+    final compression = b & 0x08 != 0;
+    for (var bit = 0; bit < 8; bit++) {
+      if (c & (1 << bit) == 0) continue;
+      final name =
+          compression ? _readinessCompression[bit] : _readinessSpark[bit];
+      if (name == null) continue;
+      tests.add(MilReadinessTest(
+        name: name,
+        incomplete: d & (1 << bit) != 0,
+      ));
+    }
     return tests;
   }
 

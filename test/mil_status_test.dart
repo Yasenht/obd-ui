@@ -10,8 +10,10 @@ void main() {
       expect(status, isNotNull);
       expect(status!.milOn, isFalse);
       expect(status.dtcCount, 0);
-      // B=C=D=00: كل الاختبارات المعروفة مكتملة.
-      expect(status.readiness, isNotEmpty);
+      // B=C=D=00: لا تعلن ECU دعم أي مراقبة (SAE J1979) — القائمة فارغة
+      // لكن الجاهزية "مقروءة" (ليست غائبة).
+      expect(status.readinessReported, isTrue);
+      expect(status.readiness, isEmpty);
       expect(status.incompleteTests, isEmpty);
     });
 
@@ -22,26 +24,41 @@ void main() {
       expect(status.dtcCount, 3);
     });
 
-    test('الصيغة القياسية — أعلام جاهزية I/M غير المكتملة من B', () {
-      // B=05: بت 0x01 (أخطاء الاشتعال) + بت 0x04 (المكونات) غير مكتملة.
+    test('SAE J1979 — بتات B الدنيا تعني "مدعومة" لا "غير مكتملة"', () {
+      // B=05: مراقبتا الاشتعال (0x01) والمكونات (0x04) مدعومتان ومكتملتان.
       final status = ObdParser.parseMilStatus('41 01 82 05 00 00\r');
       expect(status!.milOn, isTrue);
       expect(status.dtcCount, 2);
-      final names =
-          status.incompleteTests.map((t) => t.name).toList();
-      expect(names, contains('أخطاء الاشتعال (Misfire)'));
-      expect(names, contains('المكونات الرئيسية'));
-      // نظام الوقود (بت 0x02) غير مضبوط — مكتمل.
-      expect(names, isNot(contains('نظام الوقود')));
-      // بايتات C/D صفرية: اختباراتها كلها مكتملة.
-      expect(status.incompleteTests.length, 2);
+      expect(status.readiness.map((t) => t.name),
+          containsAll(['أخطاء الاشتعال (Misfire)', 'المكونات الرئيسية']));
+      expect(status.readiness.map((t) => t.name),
+          isNot(contains('نظام الوقود')));
+      expect(status.incompleteTests, isEmpty);
     });
 
-    test('الصيغة القياسية — علم جاهزية من بايت C (نظام التبخير)', () {
-      // C=08: نظام التبخير EVAP غير مكتمل.
-      final status = ObdParser.parseMilStatus('41 01 00 00 08 00\r');
-      expect(status!.incompleteTests
-          .map((t) => t.name), contains('نظام التبخير (EVAP)'));
+    test('SAE J1979 — بتات B العليا تعني "غير مكتملة" للمراقبة المدعومة', () {
+      // B=0x13: misfire مدعومة (0x01) وغير مكتملة (0x10)، fuel مدعومة مكتملة.
+      final status = ObdParser.parseMilStatus('41 01 00 13 00 00\r');
+      final incomplete = status!.incompleteTests.map((t) => t.name).toList();
+      expect(incomplete, ['أخطاء الاشتعال (Misfire)']);
+      expect(status.readiness.length, 2);
+    });
+
+    test('SAE J1979 — C = مدعومة و D = غير مكتملة (EVAP = البت 2)', () {
+      // C=0x05: المحفّز (bit0) و EVAP (bit2) مدعومان؛ D=0x04: EVAP غير مكتمل.
+      final status = ObdParser.parseMilStatus('41 01 00 00 05 04\r');
+      expect(status!.readiness.map((t) => t.name),
+          containsAll(['المحفّز (Catalyst)', 'نظام التبخير (EVAP)']));
+      expect(status.incompleteTests.map((t) => t.name),
+          ['نظام التبخير (EVAP)']);
+    });
+
+    test('SAE J1979 — محرك ديزل يستخدم جدول مراقبات الاشتعال بالضغط', () {
+      // B=0x08 (ديزل)، C=0x40 (PM مدعوم)، D=0x40 (غير مكتمل).
+      final status = ObdParser.parseMilStatus('41 01 00 08 40 40\r');
+      expect(status!.compressionIgnition, isTrue);
+      expect(status.incompleteTests.map((t) => t.name),
+          ['مرشّح الجسيمات (PM/DPF)']);
     });
 
     test('رد الفيرموير الرقمي المباشر: بايت A فقط بلا جاهزية', () {
@@ -50,6 +67,7 @@ void main() {
       expect(status!.milOn, isTrue);
       expect(status.dtcCount, 3);
       expect(status.readiness, isEmpty);
+      expect(status.readinessReported, isFalse);
       expect(status.incompleteTests, isEmpty);
     });
 

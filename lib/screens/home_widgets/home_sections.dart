@@ -114,7 +114,9 @@ class HomeSections {
                   child: Stack(alignment: Alignment.center, children: [
                     if ((scanning ||
                             controller.status ==
-                                ObdConnectionStatus.connecting) &&
+                                ObdConnectionStatus.connecting ||
+                            controller.status ==
+                                ObdConnectionStatus.reconnecting) &&
                         !MediaQuery.disableAnimationsOf(context))
                       SizedBox(
                           width: 40,
@@ -129,7 +131,8 @@ class HomeSections {
                           ObdConnectionStatus.connected =>
                             Icons.bluetooth_connected_rounded,
                           ObdConnectionStatus.connecting ||
-                          ObdConnectionStatus.scanning =>
+                          ObdConnectionStatus.scanning ||
+                          ObdConnectionStatus.reconnecting =>
                             Icons.bluetooth_searching_rounded,
                           ObdConnectionStatus.error =>
                             Icons.bluetooth_disabled_rounded,
@@ -165,6 +168,8 @@ class HomeSections {
                                   'جارٍ البحث عن أجهزة OBD-II القريبة...',
                                 ObdConnectionStatus.connecting =>
                                   'جارٍ إنشاء اتصال BLE...',
+                                ObdConnectionStatus.reconnecting =>
+                                  'انقطع الاتصال — جارٍ إعادة الاتصال تلقائياً...',
                                 ObdConnectionStatus.error =>
                                   'تعذر الاتصال — جرّب مرة أخرى',
                                 _ => 'غير متصل — ابحث عن جهازك لبدء الفحص',

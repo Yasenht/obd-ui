@@ -217,12 +217,39 @@ char* ble_recv_command(int timeout)
     return 0;
 }
 
+int ble_get_mtu(void)
+{
+    return spp_mtu_size;
+}
+
+int ble_is_connected(void)
+{
+    return is_connected ? 1 : 0;
+}
+
 void ble_send_response(void* data, int len, char* ptr_to_free)
 {
-    if (ptr_to_free) free(ptr_to_free);
-    if (len > 0) {
-        esp_ble_gatts_send_indicate(spp_gatts_if, spp_conn_id, spp_handle_table[SPP_IDX_SPP_STATUS_VAL], len, (uint8_t*)data, false);
+    // A single notification carries at most (MTU - 3) bytes; the stack
+    // silently truncates anything longer. Long replies (VIN, multi-ECU DTC
+    // lists, CAP?) are therefore sent as consecutive MTU-sized notifications.
+    // The application reassembles them and frames each reply on its
+    // terminating '\r'.
+    if (is_connected && len > 0) {
+        int chunk = (int)spp_mtu_size - 3;
+        if (chunk < 20) chunk = 20;
+        const uint8_t* p = (const uint8_t*)data;
+        int remaining = len;
+        while (remaining > 0 && is_connected) {
+            int part = remaining > chunk ? chunk : remaining;
+            esp_ble_gatts_send_indicate(spp_gatts_if, spp_conn_id, spp_handle_table[SPP_IDX_SPP_STATUS_VAL], part, (uint8_t*)p, false);
+            p += part;
+            remaining -= part;
+            // give the controller time to drain its TX buffers between
+            // notifications to avoid congestion drops
+            if (remaining > 0) vTaskDelay(10 / portTICK_PERIOD_MS);
+        }
     }
+    if (ptr_to_free) free(ptr_to_free);
 }
 
 static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *param)
@@ -330,11 +357,20 @@ static void gatts_profile_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_
     	    is_connected = true;
     	    memcpy(&spp_remote_bda,&p_data->connect.remote_bda,sizeof(esp_bd_addr_t));
         	break;
-    	case ESP_GATTS_DISCONNECT_EVT:
+    	case ESP_GATTS_DISCONNECT_EVT: {
     	    is_connected = false;
     	    enable_data_ntf = false;
+    	    // the next central negotiates its own MTU
+    	    spp_mtu_size = 23;
+    	    // drop commands queued by the previous connection so they are not
+    	    // executed/answered on behalf of a different client
+    	    char *stale;
+    	    while (cmd_cmd_queue && xQueueReceive(cmd_cmd_queue, &stale, 0) == pdTRUE) {
+    	        free(stale);
+    	    }
     	    esp_ble_gap_start_advertising(&spp_adv_params);
     	    break;
+    	}
     	case ESP_GATTS_OPEN_EVT:
     	    break;
     	case ESP_GATTS_CANCEL_OPEN_EVT:

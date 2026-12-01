@@ -138,7 +138,7 @@ void main() {
 
     // القسمان مُضافان مع زرّيهما — بلا اتصال، الزران ظاهران لكنهما
     // معطّلان بعنوان «اتصل بالجهاز أولاً».
-    expect(find.text('أكواد إطار التجميد (أمر 02)'), findsOneWidget);
+    expect(find.text('إطار التجميد (Mode 02)'), findsOneWidget);
     expect(find.byIcon(Icons.photo_camera_rounded), findsOneWidget);
     expect(find.text('مسح أكواد الأعطال (أمر DTCCLR)'), findsOneWidget);
     // زرّا القسمين معاً (كلاهما معطّل بلا اتصال).

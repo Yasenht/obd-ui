@@ -1,0 +1,1923 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
+
+import '../models/maintenance_plan.dart';
+import '../models/odometer.dart';
+import '../models/vehicle_health.dart';
+import '../services/maintenance_center_controller.dart';
+import '../theme/app_colors.dart';
+import '../widgets/app_motion.dart';
+import '../widgets/common.dart';
+
+/// مركز الصيانة: العداد، البنود المستحقة/القريبة، الجدول الكامل،
+/// وسجل الصيانة الموحّد ([history] = سجلات `MaintenanceRecord` الحالية).
+///
+/// لا تعرض الشاشة أرقاماً مخترعة: أي بند تنقصه بيانات يظهر بحالة
+/// "بيانات غير كافية" مع الأسباب.
+class MaintenanceCenterScreen extends StatefulWidget {
+  const MaintenanceCenterScreen({
+    super.key,
+    required this.controller,
+    required this.history,
+    this.vehicleLabel,
+  });
+
+  final MaintenanceCenterController controller;
+
+  /// سجل الصيانة الموحّد للمركبة (من مستودع سجل الصحة).
+  final List<MaintenanceRecord> history;
+  final String? vehicleLabel;
+
+  @override
+  State<MaintenanceCenterScreen> createState() =>
+      _MaintenanceCenterScreenState();
+}
+
+class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
+  static const int _historyPreview = 10;
+  bool _showAllHistory = false;
+
+  MaintenanceCenterController get _c => widget.controller;
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _c,
+      builder: (context, _) {
+        final hasVehicle = _c.vehicleId != null;
+        final label = widget.vehicleLabel?.trim() ?? '';
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('مركز الصيانة'),
+                if (label.isNotEmpty)
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: Palette.of(context).textMuted,
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              if (hasVehicle)
+                IconButton(
+                  tooltip: 'إضافة بند صيانة',
+                  onPressed: _c.loading ? null : () => _openItemDialog(),
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              if (hasVehicle)
+                PopupMenuButton<String>(
+                  tooltip: 'خيارات مركز الصيانة',
+                  onSelected: (value) {
+                    if (value == 'defaults') {
+                      _confirmDefaults();
+                    } else if (value == 'about') {
+                      _showAbout();
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: 'defaults',
+                      child: Text('إضافة البنود الافتراضية العامة'),
+                    ),
+                    PopupMenuItem(
+                      value: 'about',
+                      child: Text('كيف يُحسب الاستحقاق؟'),
+                    ),
+                  ],
+                ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          body: _buildBody(context),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_c.vehicleId == null) {
+      return ListView(
+        padding: kScreenPadding,
+        children: [
+          if (_c.error != null) ...[
+            ErrorBanner(message: _c.error!, onDismiss: _c.clearError),
+            const SizedBox(height: 10),
+          ],
+          const EmptyState(
+            icon: Icons.directions_car_outlined,
+            title: 'لا توجد مركبة محددة',
+            message: 'اختر مركبة مسجّلة لعرض خطة صيانتها وسجل عدادها. '
+                'تُحفظ الخطة لكل مركبة على حدة.',
+          ),
+        ],
+      );
+    }
+
+    if (_c.loading && _c.items.isEmpty && _c.odometerHistory.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('جارٍ تحميل خطة الصيانة...'),
+          ],
+        ),
+      );
+    }
+
+    final statuses = _c.statuses;
+    final attention = statuses
+        .where((status) =>
+            status.state == MaintenanceDueState.overdue ||
+            status.state == MaintenanceDueState.dueNow)
+        .toList();
+    final upcoming = statuses
+        .where((status) => status.state == MaintenanceDueState.upcoming)
+        .toList();
+    final disabled = _c.disabledItems;
+
+    return ListView(
+      padding: kScreenPadding,
+      children: [
+        if (_c.loading)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+        if (_c.error != null) ...[
+          ErrorBanner(message: _c.error!, onDismiss: _c.clearError),
+          const SizedBox(height: 10),
+        ],
+        if (_c.odometerWarning != null) ...[
+          _WarningBanner(
+            message: _c.odometerWarning!,
+            onDismiss: _c.clearOdometerWarning,
+          ),
+          const SizedBox(height: 10),
+        ],
+        MotionEntrance(
+          child: _OdometerCard(
+            controller: _c,
+            onManualUpdate: _openOdometerDialog,
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (_c.items.isEmpty)
+          MotionEntrance(
+            index: 1,
+            child: _CardShell(
+              child: EmptyState(
+                icon: Icons.build_circle_outlined,
+                title: 'لا توجد خطة صيانة بعد',
+                message: 'أضف بنود الصيانة الدورية لمركبتك مع فتراتها، أو ابدأ '
+                    'بمجموعة افتراضية عامة ثم عدّلها حسب جدول الشركة '
+                    'المصنّعة.',
+                action: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _c.loading ? null : _confirmDefaults,
+                      icon: const Icon(Icons.playlist_add_rounded, size: 19),
+                      label: const Text('إضافة البنود الافتراضية العامة'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _c.loading ? null : () => _openItemDialog(),
+                      icon: const Icon(Icons.add_rounded, size: 19),
+                      label: const Text('إضافة بند'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else ...[
+          if (attention.isNotEmpty) ...[
+            SectionHeader(
+              title: 'مستحق أو متأخر',
+              subtitle: '${_itemsPhrase(attention.length)} يحتاج صيانة الآن',
+              icon: Icons.error_outline_rounded,
+            ),
+            const SizedBox(height: 8),
+            for (final status in attention)
+              _DueRow(
+                status: status,
+                onServiced: () => _openServicedDialog(status.item),
+              ),
+            const SizedBox(height: 14),
+          ],
+          if (upcoming.isNotEmpty) ...[
+            const SectionHeader(
+              title: 'يقترب موعده',
+              subtitle: 'خلال 14 يوماً أو ضمن هامش المسافة الأخير',
+              icon: Icons.schedule_rounded,
+            ),
+            const SizedBox(height: 8),
+            for (final status in upcoming)
+              _DueRow(
+                status: status,
+                onServiced: () => _openServicedDialog(status.item),
+              ),
+            const SizedBox(height: 14),
+          ],
+          SectionHeader(
+            title: 'جدول الصيانة الكامل',
+            subtitle: 'الفترات قابلة للتعديل — اعتمد جدول الشركة المصنّعة',
+            icon: Icons.event_note_rounded,
+            action: IconButton(
+              tooltip: 'إضافة بند',
+              onPressed: _c.loading ? null : () => _openItemDialog(),
+              icon: const Icon(Icons.add_circle_outline_rounded),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < statuses.length; i++)
+            MotionEntrance(
+              index: i + 1,
+              child: _PlanItemCard(
+                item: statuses[i].item,
+                status: statuses[i],
+                onServiced: () => _openServicedDialog(statuses[i].item),
+                onEdit: () => _openItemDialog(statuses[i].item),
+                onToggle: () => _c.setItemEnabled(statuses[i].item.id, false),
+                onRemove: () => _confirmRemove(statuses[i].item),
+              ),
+            ),
+          for (final item in disabled)
+            _PlanItemCard(
+              item: item,
+              status: null,
+              onServiced: null,
+              onEdit: () => _openItemDialog(item),
+              onToggle: () => _c.setItemEnabled(item.id, true),
+              onRemove: () => _confirmRemove(item),
+            ),
+          const _DisclaimerNote(),
+        ],
+        const SizedBox(height: 20),
+        _buildHistory(context),
+      ],
+    );
+  }
+
+  Widget _buildHistory(BuildContext context) {
+    final records = [...widget.history]
+      ..sort((a, b) => b.performedAt.compareTo(a.performedAt));
+    final visible = _showAllHistory
+        ? records
+        : records.take(_historyPreview).toList(growable: false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'سجل الصيانة',
+          subtitle: records.isEmpty
+              ? 'السجل الموحّد للصيانة والإصلاح'
+              : '${_operationsPhrase(records.length)} — السجل الموحّد',
+          icon: Icons.history_rounded,
+        ),
+        const SizedBox(height: 8),
+        if (records.isEmpty)
+          const _CardShell(
+            child: EmptyState(
+              compact: true,
+              icon: Icons.receipt_long_outlined,
+              title: 'لا توجد سجلات صيانة بعد',
+              message: 'ستظهر هنا عمليات الصيانة والإصلاح المسجّلة لهذه '
+                  'المركبة مع التاريخ وقراءة العداد.',
+            ),
+          )
+        else ...[
+          for (final record in visible) _HistoryTile(record: record),
+          if (records.length > _historyPreview)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () =>
+                    setState(() => _showAllHistory = !_showAllHistory),
+                child: Text(_showAllHistory
+                    ? 'عرض أقل'
+                    : 'عرض الكل (${records.length})'),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // الإجراءات
+  // ------------------------------------------------------------------
+
+  Future<void> _openItemDialog([MaintenancePlanItem? existing]) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _PlanItemDialog(controller: _c, existing: existing),
+    );
+    if (saved == true) {
+      _snack(existing == null ? 'أُضيف البند إلى الخطة.' : 'حُدِّث البند.');
+    }
+  }
+
+  Future<void> _openServicedDialog(MaintenancePlanItem item) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _MarkServicedDialog(controller: _c, item: item),
+    );
+    if (saved == true) {
+      _snack(_c.logsToHistory
+          ? 'سُجّلت الصيانة وأُضيفت إلى سجل الصيانة.'
+          : 'سُجّلت الصيانة في الخطة.');
+    }
+  }
+
+  Future<void> _openOdometerDialog() async {
+    final km = await showDialog<double>(
+      context: context,
+      builder: (_) => _OdometerDialog(current: _c.currentOdometer),
+    );
+    if (km == null) return;
+    final ok = await _c.recordOdometer(OdometerReading(
+      km: km,
+      source: OdometerSource.manual,
+      recordedAt: _c.now().toUtc(),
+    ));
+    if (ok) _snack('حُفظت قراءة العداد كإدخال يدوي.');
+  }
+
+  Future<void> _confirmRemove(MaintenancePlanItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف البند من الخطة؟'),
+        content: Text(
+          'سيُحذف «${item.title}» من خطة الصيانة. لن يُحذف أي سجل من '
+          'سجل الصيانة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final ok = await _c.removeItem(item.id);
+    if (ok) _snack('حُذف البند من الخطة.');
+  }
+
+  Future<void> _confirmDefaults() async {
+    final existing = _c.items.map((item) => item.category).toSet();
+    final pending = MaintenanceCategory.defaultSet
+        .where((category) => !existing.contains(category))
+        .toList(growable: false);
+    if (pending.isEmpty) {
+      _snack('كل البنود الافتراضية موجودة في الخطة بالفعل.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final palette = Palette.of(context);
+        return AlertDialog(
+          title: const Text('إضافة البنود الافتراضية العامة؟'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  kGenericIntervalsDisclaimer,
+                  style: TextStyle(
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w600,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'سيُضاف ${_itemsPhrase(pending.length)} دون عداد أو تاريخ '
+                  'آخر صيانة، وستظهر بحالة «بيانات غير كافية» حتى تسجّل '
+                  'آخر صيانة لكل بند.',
+                  style: TextStyle(height: 1.5, color: palette.text),
+                ),
+                const SizedBox(height: 10),
+                for (final category in pending)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      '• ${category.label}: ${_intervalPhrase(
+                        category.suggestedIntervalKm,
+                        category.suggestedIntervalMonths,
+                      )}',
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('إضافة وتعديلها لاحقاً'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+    final added = await _c.addSuggestedDefaults();
+    if (added > 0) {
+      _snack('أُضيف ${_itemsPhrase(added)} — عدّل الفترات حسب جدول الشركة '
+          'المصنّعة.');
+    }
+  }
+
+  void _showAbout() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('كيف يُحسب الاستحقاق؟'),
+        content: const SingleChildScrollView(
+          child: Text(
+            '• بالمسافة: عداد الاستحقاق = عداد آخر صيانة + الفترة، ويُقارن '
+            'بأحدث قراءة للعداد.\n'
+            '• بالزمن: تاريخ آخر صيانة + عدد الأشهر.\n'
+            '• عند توفر الاثنين تُعتمد الحالة الأقرب للاستحقاق.\n'
+            '• «يقترب موعده»: متبقٍ 500 كم أو 10٪ من الفترة (الأكبر)، أو '
+            '14 يوماً.\n'
+            '• التاريخ التقديري يُحسب فقط من متوسط قيادة فعلي (قراءتان على '
+            'الأقل خلال 7 أيام أو أكثر).\n'
+            '• إن نقصت البيانات يظهر البند بحالة «بيانات غير كافية» مع '
+            'السبب، ولا تُخترع أرقام.\n\n'
+            '$kGenericIntervalsDisclaimer',
+            style: TextStyle(height: 1.55),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('حسناً'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// أدوات تنسيق
+// ============================================================
+
+String _formatDay(DateTime date) => DateFormat('yyyy/MM/dd', 'ar').format(date);
+
+/// تاريخ تقويمي محفوظ كمنتصف ليل UTC يُعرض بحقوله كما هي.
+String _formatCalendarDay(DateTime date) =>
+    _formatDay(maintenanceCalendarDate(date));
+
+/// لحظة زمنية فعلية تُعرض بالتوقيت المحلي.
+String _formatInstantDay(DateTime instant) => _formatDay(instant.toLocal());
+
+String _daysPhrase(int n) {
+  if (n == 1) return 'يوم واحد';
+  if (n == 2) return 'يومان';
+  if (n >= 3 && n <= 10) return '$n أيام';
+  return '$n يوماً';
+}
+
+String _monthsEvery(int n) {
+  if (n == 1) return 'كل شهر';
+  if (n == 2) return 'كل شهرين';
+  if (n >= 3 && n <= 10) return 'كل $n أشهر';
+  return 'كل $n شهراً';
+}
+
+String _itemsPhrase(int n) {
+  if (n == 1) return 'بند واحد';
+  if (n == 2) return 'بندان';
+  if (n >= 3 && n <= 10) return '$n بنود';
+  return '$n بنداً';
+}
+
+String _operationsPhrase(int n) {
+  if (n == 1) return 'عملية واحدة';
+  if (n == 2) return 'عمليتان';
+  if (n >= 3 && n <= 10) return '$n عمليات';
+  return '$n عملية';
+}
+
+String _intervalPhrase(double? km, int? months) {
+  final parts = <String>[
+    if (km != null) 'كل ${formatMaintenanceKm(km)} كم',
+    if (months != null) _monthsEvery(months),
+  ];
+  return parts.isEmpty ? 'بدون فترة محددة' : parts.join(' أو ');
+}
+
+String? _remainingKmText(MaintenanceDueStatus status) {
+  final remaining = status.remainingKm;
+  if (remaining == null) return null;
+  if (remaining > 0) return 'متبقٍ ${formatMaintenanceKm(remaining)} كم';
+  if (remaining.round() == 0) return 'مستحق عند العداد الحالي';
+  return 'متأخر ${formatMaintenanceKm(-remaining)} كم';
+}
+
+String? _remainingDaysText(MaintenanceDueStatus status) {
+  final days = status.remainingDays;
+  if (days == null) return null;
+  if (days > 0) return 'متبقٍ ${_daysPhrase(days)}';
+  if (days == 0) return 'مستحق اليوم';
+  return 'متأخر ${_daysPhrase(-days)}';
+}
+
+String _lastServiceText(MaintenancePlanItem item) {
+  final km = item.lastServiceKm;
+  final at = item.lastServiceAt;
+  if (km == null && at == null) return 'آخر صيانة: غير مسجّلة';
+  final parts = <String>[
+    if (km != null)
+      '${formatMaintenanceKm(km)} كم'
+          '${item.lastServiceOdometerSource != null ? ' (${item.lastServiceOdometerSource!.label})' : ''}',
+    if (at != null) _formatCalendarDay(at),
+  ];
+  return 'آخر صيانة: ${parts.join(' • ')}';
+}
+
+Color _stateColor(MaintenanceDueState state, Palette palette) {
+  switch (state) {
+    case MaintenanceDueState.overdue:
+    case MaintenanceDueState.dueNow:
+      return AppColors.error;
+    case MaintenanceDueState.upcoming:
+      return AppColors.warning;
+    case MaintenanceDueState.ok:
+      return palette.isDark ? AppColors.oliveLight : AppColors.success;
+    case MaintenanceDueState.unknown:
+      return palette.textMuted;
+  }
+}
+
+IconData _stateIcon(MaintenanceDueState state) {
+  switch (state) {
+    case MaintenanceDueState.overdue:
+      return Icons.error_rounded;
+    case MaintenanceDueState.dueNow:
+      return Icons.warning_rounded;
+    case MaintenanceDueState.upcoming:
+      return Icons.schedule_rounded;
+    case MaintenanceDueState.ok:
+      return Icons.check_circle_rounded;
+    case MaintenanceDueState.unknown:
+      return Icons.help_outline_rounded;
+  }
+}
+
+IconData _categoryIcon(MaintenanceCategory category) {
+  switch (category) {
+    case MaintenanceCategory.engineOil:
+      return Icons.oil_barrel_outlined;
+    case MaintenanceCategory.oilFilter:
+    case MaintenanceCategory.fuelFilter:
+      return Icons.filter_alt_outlined;
+    case MaintenanceCategory.airFilter:
+      return Icons.air_rounded;
+    case MaintenanceCategory.cabinAirFilter:
+      return Icons.ac_unit_rounded;
+    case MaintenanceCategory.transmissionFluid:
+      return Icons.settings_outlined;
+    case MaintenanceCategory.sparkPlugs:
+      return Icons.bolt_rounded;
+    case MaintenanceCategory.coolant:
+      return Icons.thermostat_rounded;
+    case MaintenanceCategory.brakeFluid:
+      return Icons.water_drop_outlined;
+    case MaintenanceCategory.brakeService:
+      return Icons.album_outlined;
+    case MaintenanceCategory.battery:
+      return Icons.battery_charging_full_rounded;
+    case MaintenanceCategory.tireReplacement:
+      return Icons.tire_repair_rounded;
+    case MaintenanceCategory.tireRotation:
+      return Icons.autorenew_rounded;
+    case MaintenanceCategory.belts:
+      return Icons.linear_scale_rounded;
+    case MaintenanceCategory.custom:
+      return Icons.build_outlined;
+  }
+}
+
+/// يقبل الأرقام العربية-الهندية والفواصل العربية.
+double? _parseNumber(String input) {
+  final buffer = StringBuffer();
+  for (final rune in input.trim().runes) {
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      buffer.writeCharCode(0x30 + rune - 0x0660);
+    } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+      buffer.writeCharCode(0x30 + rune - 0x06F0);
+    } else if (rune == 0x066B) {
+      buffer.write('.');
+    } else if (rune == 0x066C || rune == 0x2C || rune == 0x20) {
+      continue;
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  final text = buffer.toString();
+  if (text.isEmpty) return null;
+  final value = double.tryParse(text);
+  if (value == null || !value.isFinite) return null;
+  return value;
+}
+
+String _numberText(num? value) {
+  if (value == null) return '';
+  return value == value.roundToDouble()
+      ? value.round().toString()
+      : value.toString();
+}
+
+// ============================================================
+// مكوّنات العرض
+// ============================================================
+
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(kRadius),
+        border: Border.all(color: palette.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _WarningBanner extends StatelessWidget {
+  const _WarningBanner({required this.message, this.onDismiss});
+
+  final String message;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(kRadiusSmall),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.30)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.speed_rounded, color: AppColors.warning, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: AppColors.warning,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+          ),
+          if (onDismiss != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'إخفاء',
+              icon: const Icon(Icons.close_rounded,
+                  size: 16, color: AppColors.warning),
+              onPressed: onDismiss,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.label, required this.color, this.icon});
+
+  final String label;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: 0.30)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.icon, required this.text, this.color});
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final effective = color ?? palette.textMuted;
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 15, color: effective),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 11.5, height: 1.45, color: effective),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OdometerCard extends StatelessWidget {
+  const _OdometerCard({required this.controller, required this.onManualUpdate});
+
+  final MaintenanceCenterController controller;
+  final VoidCallback onManualUpdate;
+
+  Color _sourceColor(OdometerSource source, Palette palette) {
+    switch (source) {
+      case OdometerSource.ecu:
+        return palette.isDark ? AppColors.oliveLight : AppColors.success;
+      case OdometerSource.manual:
+        return palette.onPrimary;
+      case OdometerSource.estimated:
+        return AppColors.warning;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final reading = controller.currentOdometer;
+    final average = controller.averageDailyKm;
+
+    return _CardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: palette.onPrimary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.speed_rounded, color: palette.onPrimary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'عداد المسافة',
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                    Text(
+                      reading == null
+                          ? '—'
+                          : '${formatMaintenanceKm(reading.km)} كم',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: palette.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: onManualUpdate,
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('تحديث يدوي'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (reading == null)
+            Text(
+              'لا توجد قراءة عداد مسجّلة بعد. تُسجَّل من وحدة التحكم (ECU) '
+              'إن دعمتها المركبة، أو أدخلها يدوياً.',
+              style: TextStyle(
+                  fontSize: 11.5, height: 1.45, color: palette.textMuted),
+            )
+          else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _Pill(
+                  label: reading.source.label,
+                  color: _sourceColor(reading.source, palette),
+                  icon: reading.source == OdometerSource.ecu
+                      ? Icons.memory_rounded
+                      : reading.source == OdometerSource.manual
+                          ? Icons.edit_note_rounded
+                          : Icons.calculate_outlined,
+                ),
+                _Pill(
+                  label: formatRecordTime(reading.recordedAt.toLocal()),
+                  color: palette.textMuted,
+                  icon: Icons.event_outlined,
+                ),
+              ],
+            ),
+            if (reading.isEstimated)
+              const _InfoLine(
+                icon: Icons.info_outline_rounded,
+                text: 'قيمة تقديرية من التطبيق وليست قراءة مباشرة من العداد.',
+                color: AppColors.warning,
+              ),
+          ],
+          const SizedBox(height: 6),
+          _InfoLine(
+            icon: Icons.timeline_rounded,
+            text: average == null
+                ? 'متوسط القيادة اليومي: بيانات غير كافية (يلزم قراءتان '
+                    'فعليتان يفصل بينهما 7 أيام على الأقل).'
+                : 'متوسط القيادة اليومي: '
+                    '${average.toStringAsFixed(average < 10 ? 1 : 0)} كم/يوم '
+                    '(من قراءات العداد الفعلية المسجّلة).',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DueRow extends StatelessWidget {
+  const _DueRow({required this.status, required this.onServiced});
+
+  final MaintenanceDueStatus status;
+  final VoidCallback onServiced;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final color = _stateColor(status.state, palette);
+    final details = <String>[
+      status.state.label,
+      if (_remainingKmText(status) != null) _remainingKmText(status)!,
+      if (_remainingDaysText(status) != null) _remainingDaysText(status)!,
+    ];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(kRadiusSmall),
+        border: Border.all(color: color.withValues(alpha: 0.30)),
+      ),
+      child: Row(
+        children: [
+          Icon(_stateIcon(status.state), color: color, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status.item.title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  details.join(' • '),
+                  style: TextStyle(fontSize: 11.5, color: color, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onServiced, child: const Text('تسجيل')),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanItemCard extends StatelessWidget {
+  const _PlanItemCard({
+    required this.item,
+    required this.status,
+    required this.onServiced,
+    required this.onEdit,
+    required this.onToggle,
+    required this.onRemove,
+  });
+
+  final MaintenancePlanItem item;
+
+  /// null للبنود المعطّلة.
+  final MaintenanceDueStatus? status;
+  final VoidCallback? onServiced;
+  final VoidCallback onEdit;
+  final VoidCallback onToggle;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final current = status;
+    final disabled = !item.enabled || current == null;
+    final state = current?.state ?? MaintenanceDueState.unknown;
+    final color = disabled ? palette.textMuted : _stateColor(state, palette);
+    final attention = !disabled && state.needsAttention;
+
+    String? kmLine;
+    String? dateLine;
+    if (current != null) {
+      final nextKm = current.nextDueKm;
+      if (nextKm != null) {
+        final remaining = _remainingKmText(current);
+        kmLine = 'بالمسافة: الاستحقاق عند ${formatMaintenanceKm(nextKm)} كم'
+            '${remaining == null ? '' : ' — $remaining'}';
+      }
+      final nextDate = current.nextDueDate;
+      if (nextDate != null) {
+        final remaining = _remainingDaysText(current);
+        dateLine = 'بالزمن: الاستحقاق في ${_formatCalendarDay(nextDate)}'
+            '${remaining == null ? '' : ' — $remaining'}';
+      }
+    }
+
+    return Opacity(
+      opacity: disabled ? 0.7 : 1,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 12, 6, 10),
+        decoration: BoxDecoration(
+          color: palette.card,
+          borderRadius: BorderRadius.circular(kRadius),
+          border: Border.all(
+            color: attention ? color.withValues(alpha: 0.40) : palette.border,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(_categoryIcon(item.category),
+                      color: color, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: palette.text,
+                        ),
+                      ),
+                      Text(
+                        _intervalPhrase(item.intervalKm, item.intervalMonths),
+                        style:
+                            TextStyle(fontSize: 11.5, color: palette.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _Pill(
+                  label: disabled ? 'معطّل' : state.label,
+                  color: color,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'خيارات البند',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'serviced':
+                        onServiced?.call();
+                      case 'edit':
+                        onEdit();
+                      case 'toggle':
+                        onToggle();
+                      case 'remove':
+                        onRemove();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (!disabled && onServiced != null)
+                      const PopupMenuItem(
+                        value: 'serviced',
+                        child: Text('تسجيل صيانة'),
+                      ),
+                    const PopupMenuItem(value: 'edit', child: Text('تعديل')),
+                    PopupMenuItem(
+                      value: 'toggle',
+                      child:
+                          Text(disabled ? 'تفعيل المتابعة' : 'إيقاف المتابعة'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'remove',
+                      child: Text('حذف من الخطة'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!disabled && current.progress != null) ...[
+                    const SizedBox(height: 10),
+                    Semantics(
+                      label: 'نسبة استهلاك الفترة',
+                      value: '${(current.progress! * 100).round()}%',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: current.progress,
+                          minHeight: 6,
+                          color: color,
+                          backgroundColor: color.withValues(alpha: 0.14),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  _InfoLine(
+                    icon: Icons.history_toggle_off_rounded,
+                    text: _lastServiceText(item),
+                  ),
+                  if (disabled)
+                    const _InfoLine(
+                      icon: Icons.pause_circle_outline_rounded,
+                      text: 'المتابعة متوقفة — لا يُحسب الاستحقاق ولا تصل '
+                          'تنبيهات لهذا البند.',
+                    )
+                  else ...[
+                    if (kmLine != null)
+                      _InfoLine(
+                        icon: Icons.route_outlined,
+                        text: kmLine,
+                        color: current.basis == MaintenanceDueBasis.distance
+                            ? palette.text
+                            : null,
+                      ),
+                    if (dateLine != null)
+                      _InfoLine(
+                        icon: Icons.event_outlined,
+                        text: dateLine,
+                        color: current.basis == MaintenanceDueBasis.time
+                            ? palette.text
+                            : null,
+                      ),
+                    if (current.estimatedDueDate != null)
+                      _InfoLine(
+                        icon: Icons.insights_outlined,
+                        text: 'تاريخ تقديري حسب متوسط قيادتك الفعلي: '
+                            '${_formatCalendarDay(current.estimatedDueDate!)}',
+                      ),
+                    if (current.remainingKm != null &&
+                        current.remainingDays != null &&
+                        current.basis != null)
+                      _InfoLine(
+                        icon: Icons.compare_arrows_rounded,
+                        text: 'الحالة محسوبة بالأقرب للاستحقاق: '
+                            '${current.basis == MaintenanceDueBasis.distance ? 'المسافة' : 'الزمن'}.',
+                      ),
+                    for (final reason in current.reasons)
+                      _InfoLine(
+                        icon: Icons.info_outline_rounded,
+                        text: reason,
+                        color: state == MaintenanceDueState.unknown
+                            ? AppColors.warning
+                            : null,
+                      ),
+                  ],
+                  if (item.notes.trim().isNotEmpty)
+                    _InfoLine(
+                      icon: Icons.sticky_note_2_outlined,
+                      text: item.notes.trim(),
+                    ),
+                ],
+              ),
+            ),
+            if (!disabled && onServiced != null)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: onServiced,
+                  icon: const Icon(Icons.task_alt_rounded, size: 18),
+                  label: const Text('تسجيل صيانة'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DisclaimerNote extends StatelessWidget {
+  const _DisclaimerNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 4),
+      child: _InfoLine(
+        icon: Icons.info_outline_rounded,
+        text: kGenericIntervalsDisclaimer,
+      ),
+    );
+  }
+}
+
+class _HistoryTile extends StatelessWidget {
+  const _HistoryTile({required this.record});
+
+  final MaintenanceRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final km = record.odometerKm;
+    final meta = <String>[
+      record.type.label,
+      _formatInstantDay(record.performedAt),
+      if (km != null && km.isFinite && km >= 0) '${formatMaintenanceKm(km)} كم',
+    ];
+    final details = [record.description.trim(), record.notes.trim()]
+        .where((text) => text.isNotEmpty)
+        .join('\n');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(kRadiusSmall),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.build_circle_outlined, size: 20, color: palette.onPrimary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.title.trim().isEmpty ? 'سجل صيانة' : record.title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  meta.join(' • '),
+                  style: TextStyle(fontSize: 11, color: palette.textMuted),
+                ),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    details,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.45,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// الحوارات
+// ============================================================
+
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onPick,
+    this.onClear,
+  });
+
+  final String label;
+  final DateTime? value;
+  final VoidCallback onPick;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Row(
+      children: [
+        Icon(Icons.event_outlined, size: 18, color: palette.textMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            '$label: ${value == null ? 'غير محدد' : _formatCalendarDay(value!)}',
+            style: TextStyle(fontSize: 13, color: palette.text),
+          ),
+        ),
+        TextButton(onPressed: onPick, child: const Text('اختيار')),
+        if (value != null && onClear != null)
+          IconButton(
+            tooltip: 'مسح التاريخ',
+            visualDensity: VisualDensity.compact,
+            onPressed: onClear,
+            icon: const Icon(Icons.close_rounded, size: 18),
+          ),
+      ],
+    );
+  }
+}
+
+Future<DateTime?> _pickCalendarDate(
+  BuildContext context, {
+  required DateTime today,
+  DateTime? initial,
+}) async {
+  final lastDate = DateTime(today.year, today.month, today.day);
+  final start = initial == null
+      ? lastDate
+      : DateTime(initial.year, initial.month, initial.day);
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: start.isAfter(lastDate) ? lastDate : start,
+    firstDate: DateTime(1980),
+    lastDate: lastDate,
+    helpText: 'تاريخ الصيانة',
+  );
+  return picked == null ? null : maintenanceCalendarDate(picked);
+}
+
+class _PlanItemDialog extends StatefulWidget {
+  const _PlanItemDialog({required this.controller, this.existing});
+
+  final MaintenanceCenterController controller;
+  final MaintenancePlanItem? existing;
+
+  @override
+  State<_PlanItemDialog> createState() => _PlanItemDialogState();
+}
+
+class _PlanItemDialogState extends State<_PlanItemDialog> {
+  late MaintenanceCategory _category;
+  late final TextEditingController _title;
+  late final TextEditingController _intervalKm;
+  late final TextEditingController _intervalMonths;
+  late final TextEditingController _lastKm;
+  late final TextEditingController _notes;
+  DateTime? _lastAt;
+  late bool _enabled;
+  String? _error;
+  bool _saving = false;
+
+  MaintenancePlanItem? get _existing => widget.existing;
+
+  /// تُحسب مرة واحدة عند الفتح: بعد الحفظ تتغير بنود المتحكم بينما
+  /// الحوار ما زال يُعاد بناؤه أثناء الإغلاق، ويجب أن تبقى الفئة المختارة
+  /// ضمن القائمة.
+  late final List<MaintenanceCategory> _availableCategories;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = _existing;
+    final used = widget.controller.items
+        .where((item) => item.id != existing?.id)
+        .map((item) => item.category)
+        .toSet();
+    _availableCategories = MaintenanceCategory.values
+        .where((category) =>
+            category == MaintenanceCategory.custom || !used.contains(category))
+        .toList(growable: false);
+    _category = existing?.category ?? _availableCategories.first;
+    _title = TextEditingController(text: existing?.customTitle ?? '');
+    _intervalKm = TextEditingController(
+      text: _numberText(existing == null
+          ? _category.suggestedIntervalKm
+          : existing.intervalKm),
+    );
+    _intervalMonths = TextEditingController(
+      text: _numberText(existing == null
+          ? _category.suggestedIntervalMonths
+          : existing.intervalMonths),
+    );
+    _lastKm = TextEditingController(text: _numberText(existing?.lastServiceKm));
+    _notes = TextEditingController(text: existing?.notes ?? '');
+    _lastAt = existing?.lastServiceAt;
+    _enabled = existing?.enabled ?? true;
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _intervalKm.dispose();
+    _intervalMonths.dispose();
+    _lastKm.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  void _onCategoryChanged(MaintenanceCategory? value) {
+    if (value == null || value == _category) return;
+    final previous = _category;
+    setState(() {
+      _category = value;
+      // نستبدل القيم المقترحة فقط إن لم يعدّلها المستخدم.
+      if (_existing == null) {
+        if (_intervalKm.text.trim().isEmpty ||
+            _intervalKm.text.trim() ==
+                _numberText(previous.suggestedIntervalKm)) {
+          _intervalKm.text = _numberText(value.suggestedIntervalKm);
+        }
+        if (_intervalMonths.text.trim().isEmpty ||
+            _intervalMonths.text.trim() ==
+                _numberText(previous.suggestedIntervalMonths)) {
+          _intervalMonths.text = _numberText(value.suggestedIntervalMonths);
+        }
+      }
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await _pickCalendarDate(
+      context,
+      today: widget.controller.now(),
+      initial: _lastAt,
+    );
+    if (picked != null && mounted) setState(() => _lastAt = picked);
+  }
+
+  Future<void> _save() async {
+    String? parseError;
+    double? optionalDouble(TextEditingController field, String label) {
+      final text = field.text.trim();
+      if (text.isEmpty) return null;
+      final value = _parseNumber(text);
+      if (value == null) parseError ??= 'قيمة غير صالحة في «$label».';
+      return value;
+    }
+
+    final intervalKm = optionalDouble(_intervalKm, 'الفترة بالكيلومتر');
+    final monthsRaw = optionalDouble(_intervalMonths, 'الفترة بالأشهر');
+    final lastKm = optionalDouble(_lastKm, 'عداد آخر صيانة');
+    if (monthsRaw != null && monthsRaw != monthsRaw.roundToDouble()) {
+      parseError ??= 'الفترة بالأشهر يجب أن تكون عدداً صحيحاً.';
+    }
+    if (parseError != null) {
+      setState(() => _error = parseError);
+      return;
+    }
+
+    final existing = _existing;
+    final keepSource =
+        existing != null && existing.lastServiceKm == lastKm && lastKm != null;
+    final item = MaintenancePlanItem(
+      id: existing?.id ?? '',
+      vehicleId: widget.controller.vehicleId ?? '',
+      category: _category,
+      customTitle:
+          _category == MaintenanceCategory.custom ? _title.text.trim() : '',
+      intervalKm: intervalKm,
+      intervalMonths: monthsRaw?.round(),
+      lastServiceKm: lastKm,
+      lastServiceAt: _lastAt,
+      lastServiceOdometerSource: keepSource
+          ? existing.lastServiceOdometerSource
+          : (lastKm == null ? null : OdometerSource.manual),
+      notes: _notes.text.trim(),
+      enabled: _enabled,
+    );
+
+    final invalid =
+        widget.controller.validateItem(item, editingId: existing?.id);
+    if (invalid != null) {
+      setState(() => _error = invalid);
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final ok = existing == null
+        ? await widget.controller.addItem(item)
+        : await widget.controller.updateItem(item);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = widget.controller.error ?? 'تعذّر حفظ البند.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final categories = _availableCategories;
+    final suggestion = _category == MaintenanceCategory.custom
+        ? null
+        : _intervalPhrase(
+            _category.suggestedIntervalKm,
+            _category.suggestedIntervalMonths,
+          );
+    final hint =
+        TextStyle(fontSize: 11, height: 1.45, color: palette.textMuted);
+
+    return AlertDialog(
+      title: Text(_existing == null ? 'إضافة بند صيانة' : 'تعديل بند الصيانة'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<MaintenanceCategory>(
+              initialValue: _category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'البند'),
+              items: [
+                for (final category in categories)
+                  DropdownMenuItem(
+                    value: category,
+                    child: Text(category.label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _saving ? null : _onCategoryChanged,
+            ),
+            if (_category == MaintenanceCategory.custom) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _title,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان البند (إلزامي)',
+                  hintText: 'مثال: تنظيف حساس MAF',
+                ),
+              ),
+            ],
+            if (suggestion != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'المقترح العام: $suggestion — ليس جدول الشركة المصنّعة؛ '
+                'عدّله حسب دليل مركبتك.',
+                style: hint.copyWith(color: AppColors.warning),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _intervalKm,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'الفترة بالكيلومتر',
+                suffixText: 'كم',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _intervalMonths,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'الفترة بالأشهر',
+                suffixText: 'شهر',
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'اترك أحد الحقلين فارغاً إن لم ينطبق. عند تحديد الاثنين يُعتمد '
+              'الأقرب للاستحقاق.',
+              style: hint,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'آخر صيانة (اختياري — بدونها تظهر الحالة «بيانات غير كافية»)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: palette.text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _lastKm,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'عداد آخر صيانة',
+                suffixText: 'كم',
+              ),
+            ),
+            const SizedBox(height: 6),
+            _DateField(
+              label: 'تاريخ آخر صيانة',
+              value: _lastAt,
+              onPick: _saving ? () {} : _pickDate,
+              onClear: _saving ? null : () => setState(() => _lastAt = null),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _notes,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظات (اختياري)',
+                hintText: 'مثال: زيت 5W-30 حسب دليل المالك',
+              ),
+            ),
+            if (_existing != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _enabled,
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _enabled = value),
+                title: const Text('متابعة هذا البند'),
+                subtitle: const Text('عند الإيقاف لا يُحسب الاستحقاق ولا '
+                    'تصل تنبيهات.'),
+              ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ'),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarkServicedDialog extends StatefulWidget {
+  const _MarkServicedDialog({required this.controller, required this.item});
+
+  final MaintenanceCenterController controller;
+  final MaintenancePlanItem item;
+
+  @override
+  State<_MarkServicedDialog> createState() => _MarkServicedDialogState();
+}
+
+class _MarkServicedDialogState extends State<_MarkServicedDialog> {
+  late final TextEditingController _km;
+  late final TextEditingController _notes;
+  late DateTime _date;
+  OdometerReading? _prefill;
+  String? _prefillText;
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefill = widget.controller.currentOdometer;
+    _prefillText = _prefill?.km.round().toString();
+    _km = TextEditingController(text: _prefillText ?? '');
+    _notes = TextEditingController();
+    _date = maintenanceCalendarDate(widget.controller.now());
+  }
+
+  @override
+  void dispose() {
+    _km.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await _pickCalendarDate(
+      context,
+      today: widget.controller.now(),
+      initial: _date,
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  Future<void> _save() async {
+    final text = _km.text.trim();
+    double? km;
+    OdometerSource? source;
+    final prefill = _prefill;
+    if (text.isNotEmpty) {
+      if (prefill != null && text == _prefillText) {
+        // القيمة المعبّأة لم تُعدَّل: نستخدم القراءة الفعلية ومصدرها.
+        km = prefill.km;
+        source = prefill.source;
+      } else {
+        km = _parseNumber(text);
+        source = OdometerSource.manual;
+        if (km == null || km < 0) {
+          setState(() => _error = 'أدخل قراءة عداد صحيحة غير سالبة.');
+          return;
+        }
+      }
+    }
+
+    final now = widget.controller.now();
+    final today = maintenanceCalendarDate(now);
+    final at = _date == today ? now : _date;
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final ok = await widget.controller.markServiced(
+      widget.item.id,
+      km: km,
+      at: at,
+      notes: _notes.text.trim(),
+      kmSource: source,
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = widget.controller.error ?? 'تعذّر تسجيل الصيانة.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final prefill = _prefill;
+    final hint =
+        TextStyle(fontSize: 11, height: 1.45, color: palette.textMuted);
+    return AlertDialog(
+      title: Text('تسجيل صيانة: ${widget.item.title}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _km,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'قراءة العداد عند الصيانة',
+                suffixText: 'كم',
+                helperText: prefill == null
+                    ? 'اختياري — بدونها لا يُحسب الاستحقاق بالمسافة.'
+                    : 'مُعبّأة من آخر قراءة (${prefill.source.label}) — '
+                        'عدّلها إن اختلفت.',
+                helperMaxLines: 2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _DateField(
+              label: 'تاريخ الصيانة',
+              value: _date,
+              onPick: _saving ? () {} : _pickDate,
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _notes,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظات (اختياري)',
+                hintText: 'مثال: الورشة، نوع الزيت، رقم القطعة',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.controller.logsToHistory
+                  ? 'سيُحدَّث موعد البند التالي، وتُضاف العملية إلى سجل '
+                      'الصيانة.'
+                  : 'سيُحدَّث موعد البند التالي في الخطة.',
+              style: hint,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'جارٍ الحفظ...' : 'تسجيل'),
+        ),
+      ],
+    );
+  }
+}
+
+class _OdometerDialog extends StatefulWidget {
+  const _OdometerDialog({this.current});
+
+  final OdometerReading? current;
+
+  @override
+  State<_OdometerDialog> createState() => _OdometerDialogState();
+}
+
+class _OdometerDialogState extends State<_OdometerDialog> {
+  final TextEditingController _km = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _km.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final value = _parseNumber(_km.text);
+    if (value == null || value < 0) {
+      setState(() => _error = 'أدخل قراءة عداد صحيحة غير سالبة.');
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final current = widget.current;
+    return AlertDialog(
+      title: const Text('تحديث العداد يدوياً'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _km,
+              autofocus: true,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'قراءة العداد الحالية',
+                suffixText: 'كم',
+                errorText: _error,
+              ),
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'أدخل القيمة كما تظهر على لوحة العدادات. تُحفظ كإدخال يدوي '
+              'بتاريخ اليوم.',
+              style: TextStyle(
+                  fontSize: 11, height: 1.45, color: palette.textMuted),
+            ),
+            if (current != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'آخر قراءة: ${formatMaintenanceKm(current.km)} كم '
+                '(${current.source.label}) • '
+                '${_formatInstantDay(current.recordedAt)}',
+                style: TextStyle(
+                    fontSize: 11, height: 1.45, color: palette.textMuted),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('حفظ')),
+      ],
+    );
+  }
+}

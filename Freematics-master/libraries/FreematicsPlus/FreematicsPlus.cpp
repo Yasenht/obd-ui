@@ -264,7 +264,9 @@ void CLink_UART::end()
 
 int CLink_UART::receive(char* buffer, int bufsize, unsigned int timeout)
 {
-	unsigned char n = 0;
+	// int (was unsigned char): with buffers > 255 bytes the counter wrapped
+	// around and the reply overwrote itself from the start of the buffer.
+	int n = 0;
 	unsigned long startTime = millis();
 	unsigned long elapsed;
 	for (;;) {
@@ -275,8 +277,11 @@ int CLink_UART::receive(char* buffer, int bufsize, unsigned int timeout)
 		if (len < 0) break;
 		if (len == 0) continue;
 		buffer[n + len] = 0;
-		if (strstr(buffer + n, "\r>")) {
-			n = n + len - 1;
+		// search from one byte back so a "\r" + ">" prompt split across two
+		// reads is still detected (previously it ran into the full timeout)
+		char *prompt = strstr(buffer + (n > 0 ? n - 1 : 0), "\r>");
+		if (prompt) {
+			n = (int)(prompt - buffer) + 1;
 			buffer[n] = 0;
 			break;
 		}

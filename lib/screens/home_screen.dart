@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
 import 'fault_details_screen.dart';
 import 'home_widgets/home_sections.dart';
+import 'home_widgets/vehicle_overview.dart';
 import 'main_shell.dart';
 import 'vehicle_diagnostic_history_screen.dart';
 import 'vehicle_health_record_screen.dart';
@@ -398,6 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('DriveScope'),
         actions: [
           const _HomeStatusIndicator(),
+          const HomeNotificationBell(),
           IconButton(
             tooltip: 'مؤقت',
             icon: const Icon(Icons.dashboard_customize_outlined),
@@ -517,9 +519,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       ]),
                 ))),
             const SizedBox(height: 12),
+            const MotionEntrance(index: 3, child: VehicleOverviewCard()),
+            const SizedBox(height: 12),
             MotionEntrance(
-                index: 3,
+                index: 4,
                 child: liveDataSection(context, showFuelTrims: false)),
+            const SizedBox(height: 12),
+            const SectionHeader(
+                title: 'الأدوات',
+                subtitle: 'الفحص الشامل، البيانات الحية، الصيانة، الرحلات…',
+                icon: Icons.apps_rounded),
+            const SizedBox(height: 10),
+            const MotionEntrance(index: 5, child: ToolsHub()),
             const SizedBox(height: 12),
             const SectionHeader(
                 title: 'الفحص السريع',
@@ -527,7 +538,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.bolt_rounded),
             const SizedBox(height: 10),
             MotionEntrance(
-                index: 4,
+                index: 6,
                 child: _buildQuickScanGrid(context, controller, compact: true)),
           ],
         ),

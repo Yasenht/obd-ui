@@ -2,17 +2,230 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter/foundation.dart';
-import 'obd_protocol.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'obd_protocol.dart';
+
+/// حالة رابط Bluetooth مع جهاز Freematics (وليست حالة الاتصال بالمركبة —
+/// تلك في [VehicleLinkState]).
 enum ObdConnectionStatus {
   disconnected,
   scanning,
   connecting,
   connected,
+
+  /// انقطع الاتصال بشكل غير متوقع ويجري إعادة الاتصال تلقائياً.
+  reconnecting,
   error
+}
+
+/// أولوية الأمر في طابور BLE. أوامر المستخدم والتشخيص تسبق الاستطلاع الحي.
+enum CommandPriority { high, normal, low }
+
+/// حالة تواصل الجهاز مع المركبة نفسها (منفصلة عن اتصال Bluetooth).
+enum VehicleLinkState {
+  /// لم يُعرف بعد (لا رد OBD منذ الاتصال، أو فيرموير v1 بلا STAT?).
+  unknown,
+
+  /// الجهاز يتواصل مع ECU (آخر رد OBD ناجح أو STAT? يقول OBD=1).
+  active,
+
+  /// الجهاز متصل بـ Bluetooth لكن لا تواصل مع ECU (المفتاح مطفأ مثلاً).
+  noResponse,
+
+  /// الجهاز في وضع الاستعداد (STBY=1) — المعالج المساعد OBD نائم.
+  standby,
+}
+
+extension VehicleLinkStateX on VehicleLinkState {
+  String get label {
+    switch (this) {
+      case VehicleLinkState.unknown:
+        return 'غير معروف بعد';
+      case VehicleLinkState.active:
+        return 'يتواصل مع المركبة';
+      case VehicleLinkState.noResponse:
+        return 'لا تواصل مع المركبة';
+      case VehicleLinkState.standby:
+        return 'الجهاز في وضع الاستعداد';
+    }
+  }
+}
+
+/// هوية الفيرموير وقدراته كما أبلغ بها الجهاز (VER?/CAP? في البروتوكول v2).
+class FirmwareInfo {
+  const FirmwareInfo({
+    required this.protocolVersion,
+    this.name,
+    this.version,
+    this.build,
+    this.capabilities = const <String, String>{},
+    this.rawVersion = '',
+    this.rawCapabilities = '',
+  });
+
+  /// فيرموير v1 (الأصلي + رقعة DTC): لا يجيب على VER?.
+  const FirmwareInfo.legacy({this.rawVersion = ''})
+      : protocolVersion = 1,
+        name = null,
+        version = null,
+        build = null,
+        capabilities = const <String, String>{},
+        rawCapabilities = '';
+
+  final int protocolVersion;
+  final String? name;
+  final String? version;
+  final String? build;
+  final Map<String, String> capabilities;
+  final String rawVersion;
+  final String rawCapabilities;
+
+  bool get isLegacy => protocolVersion < 2;
+  bool get supportsTags => !isLegacy && capabilities['TAGS'] != '0';
+
+  Set<String> get commands => _list('CMDS');
+  Set<String> get obdModes => _list('OBDMODES');
+  Set<String> get udsServices => _list('UDS');
+
+  bool supportsObdMode(String mode) =>
+      !isLegacy && obdModes.contains(mode.toUpperCase());
+  bool get supportsObdPassthrough => commands.contains('OBD');
+  bool get supportsHeaders => commands.contains('OBDH');
+  bool get supportsUds => commands.contains('UDS');
+
+  bool flag(String key) => capabilities[key] == '1';
+
+  String get displayVersion {
+    if (isLegacy) return 'فيرموير قديم (بروتوكول v1)';
+    return '${name ?? 'firmware'} ${version ?? '?'} • بروتوكول v$protocolVersion';
+  }
+
+  Set<String> _list(String key) => (capabilities[key] ?? '')
+      .split(',')
+      .map((item) => item.trim().toUpperCase())
+      .where((item) => item.isNotEmpty)
+      .toSet();
+
+  /// فك رد VER? مثل "FW=telelogger 5.1.0;BLEP=2;BUILD=Dec  1 2026".
+  static FirmwareInfo? parseVersion(String response) {
+    final fields = parseFields(response);
+    final protocol = int.tryParse(fields['BLEP'] ?? '');
+    final fw = fields['FW'];
+    if (protocol == null || fw == null) return null;
+    final parts = fw.split(RegExp(r'\s+'));
+    return FirmwareInfo(
+      protocolVersion: protocol,
+      name: parts.isEmpty ? null : parts.first,
+      version: parts.length > 1 ? parts.sublist(1).join(' ') : null,
+      build: fields['BUILD'],
+      rawVersion: response.trim(),
+    );
+  }
+
+  FirmwareInfo withCapabilities(String response) => FirmwareInfo(
+        protocolVersion: protocolVersion,
+        name: name,
+        version: version,
+        build: build,
+        capabilities: parseFields(response),
+        rawVersion: rawVersion,
+        rawCapabilities: response.trim(),
+      );
+
+  /// "A=1;B=x,y" → {A: 1, B: x,y}
+  static Map<String, String> parseFields(String response) {
+    final result = <String, String>{};
+    for (final part in response.trim().split(';')) {
+      final index = part.indexOf('=');
+      if (index <= 0) continue;
+      result[part.substring(0, index).trim().toUpperCase()] =
+          part.substring(index + 1).trim();
+    }
+    return result;
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'protocolVersion': protocolVersion,
+        if (name != null) 'name': name,
+        if (version != null) 'version': version,
+        if (build != null) 'build': build,
+        'capabilities': capabilities,
+      };
+}
+
+/// حالة الجهاز اللحظية من STAT? (v2).
+class DeviceRuntimeStatus {
+  const DeviceRuntimeStatus({
+    required this.receivedAt,
+    this.obdReady,
+    this.standby,
+    this.gpsReady,
+    this.memsReady,
+    this.storageReady,
+    this.voltage,
+    this.uptimeMs,
+    this.obdErrors,
+    this.obdTimeouts,
+    this.vinKnown,
+  });
+
+  final DateTime receivedAt;
+  final bool? obdReady;
+  final bool? standby;
+  final bool? gpsReady;
+  final bool? memsReady;
+  final bool? storageReady;
+
+  /// جهد يقيسه الجهاز (ATRV أو ADC داخلي) — ليس جهد وحدة التحكم PID 0142.
+  final double? voltage;
+  final int? uptimeMs;
+  final int? obdErrors;
+  final int? obdTimeouts;
+  final bool? vinKnown;
+
+  static DeviceRuntimeStatus? parse(String response, DateTime at) {
+    final fields = FirmwareInfo.parseFields(response);
+    if (!fields.containsKey('OBD')) return null;
+    bool? flag(String key) =>
+        fields[key] == null ? null : fields[key] == '1';
+    return DeviceRuntimeStatus(
+      receivedAt: at,
+      obdReady: flag('OBD'),
+      standby: flag('STBY'),
+      gpsReady: flag('GPS'),
+      memsReady: flag('MEMS'),
+      storageReady: flag('STOR'),
+      voltage: double.tryParse(fields['V'] ?? ''),
+      uptimeMs: int.tryParse(fields['UP'] ?? ''),
+      obdErrors: int.tryParse(fields['OBDERR'] ?? ''),
+      obdTimeouts: int.tryParse(fields['OBDTO'] ?? ''),
+      vinKnown: flag('VIN'),
+    );
+  }
+}
+
+/// إحصاءات رابط الاتصال لشاشة إدارة الجهاز.
+class BleLinkStats {
+  int commandsSent = 0;
+  int responses = 0;
+  int timeouts = 0;
+  int errors = 0;
+  int staleDiscarded = 0;
+  int reconnects = 0;
+  int rejectedBusy = 0;
+  int _latencyTotalMs = 0;
+  String? lastError;
+  DateTime? lastErrorAt;
+  DateTime? lastResponseAt;
+
+  double? get averageLatencyMs =>
+      responses == 0 ? null : _latencyTotalMs / responses;
+
+  void _recordLatency(Duration value) => _latencyTotalMs += value.inMilliseconds;
 }
 
 class DiscoveredObdDevice {
@@ -21,7 +234,6 @@ class DiscoveredObdDevice {
 
   BluetoothDevice get device => result.device;
   String get name {
- 
     final advName = result.advertisementData.advName.trim();
     if (advName.isNotEmpty) return advName;
 
@@ -36,26 +248,70 @@ class DiscoveredObdDevice {
 
   String get id => result.device.remoteId.toString();
   int get rssi => result.rssi;
+
+  /// هل يعلن الجهاز عن خدمة Freematics (ABF0) أو اسمها الافتراضي؟
+  bool get isLikelyFreematics {
+    final services = result.advertisementData.serviceUuids
+        .map((uuid) => uuid.toString().toLowerCase());
+    if (services.any((uuid) => uuid == 'abf0' || uuid.startsWith('0000abf0'))) {
+      return true;
+    }
+    return name.toLowerCase().contains('freematics');
+  }
+}
+
+class _PendingCommand {
+  _PendingCommand(this.command, this.timeout, this.priority);
+  final String command;
+  final Duration timeout;
+  final CommandPriority priority;
+  final Completer<String> completer = Completer<String>();
+  final DateTime enqueuedAt = DateTime.now();
 }
 
 class BleObdService {
   final _scanResults = StreamController<List<DiscoveredObdDevice>>.broadcast();
   final _status = StreamController<ObdConnectionStatus>.broadcast();
   final _rawResponses = StreamController<String>.broadcast();
+  final _infoChanges = StreamController<void>.broadcast();
+
+  static const String _serviceUuid = '0000abf0-0000-1000-8000-00805f9b34fb';
+  static const String _commandUuid = '0000ffe1-0000-1000-8000-00805f9b34fb';
+  static const String _notifyUuid = '0000ffe2-0000-1000-8000-00805f9b34fb';
+  static const String _lastDeviceKey = 'ble_last_device_v1';
+
+  /// طول خاصية الأوامر FFE1 في الفيرموير (SPP_CMD_MAX_LEN).
+  static const int maxCommandBytes = 20;
+  static const int _maxQueued = 24;
+  static const int _maxLowPriorityQueued = 6;
+  static const List<int> _reconnectDelaysSeconds = <int>[
+    2,
+    4,
+    8,
+    15,
+    30,
+    30,
+    60,
+    60,
+  ];
+  static const Duration _statusPollInterval = Duration(seconds: 20);
 
   String _normalizeUuid(Guid uuid) {
     final value = uuid.toString().toLowerCase();
-
     if (value.length == 4) {
       return '0000$value-0000-1000-8000-00805f9b34fb';
     }
-
     return value;
   }
 
   Stream<List<DiscoveredObdDevice>> get scanResults => _scanResults.stream;
   Stream<ObdConnectionStatus> get status => _status.stream;
+
+  /// الردود الكاملة بعد التأطير (رد واحد لكل أمر).
   Stream<String> get rawResponses => _rawResponses.stream;
+
+  /// يُطلق عند تغيّر معلومات الفيرموير/حالة الجهاز/حالة المركبة/الإحصاءات.
+  Stream<void> get infoChanges => _infoChanges.stream;
 
   BluetoothDevice? _device;
   BluetoothCharacteristic? _commandCharacteristic;
@@ -66,24 +322,61 @@ class BleObdService {
   StreamSubscription<List<ScanResult>>? _scanSubscription;
   StreamSubscription<List<int>>? _responseSubscription;
   StreamSubscription<BluetoothConnectionState>? _connectionSubscription;
-  Timer? _quietTimer;
-  Completer<String>? _responseCompleter;
-  StringBuffer _responseBuffer = StringBuffer();
+  StreamSubscription<BluetoothAdapterState>? _adapterSubscription;
 
   ObdConnectionStatus _currentStatus = ObdConnectionStatus.disconnected;
   ObdConnectionStatus get currentStatus => _currentStatus;
   BluetoothDevice? get connectedDevice => _device;
 
- 
+  // ---- معلومات الجهاز ----
+  FirmwareInfo? _firmwareInfo;
+  FirmwareInfo? get firmwareInfo => _firmwareInfo;
+  DeviceRuntimeStatus? _deviceStatus;
+  DeviceRuntimeStatus? get deviceStatus => _deviceStatus;
+  VehicleLinkState _vehicleLink = VehicleLinkState.unknown;
+  VehicleLinkState get vehicleLink => _vehicleLink;
+  int? _mtu;
+  int? get mtu => _mtu;
+  final BleLinkStats stats = BleLinkStats();
+  BluetoothAdapterState _adapterState = BluetoothAdapterState.unknown;
+  BluetoothAdapterState get adapterState => _adapterState;
+  String? _lastDeviceId;
+  String? _lastDeviceName;
+  String? get lastDeviceId => _lastDeviceId;
+  String? get lastDeviceName => _lastDeviceName;
+  DateTime? _connectedAt;
+  DateTime? get connectedAt => _connectedAt;
+
+  // ---- الطابور والتأطير ----
+  final List<_PendingCommand> _queue = <_PendingCommand>[];
+  _PendingCommand? _active;
+  bool _pumping = false;
+  final StringBuffer _rxBuffer = StringBuffer();
+  Completer<String>? _frameCompleter;
+  String? _expectedTag;
+  String? _activeWireCommand;
+  int _tagCounter = 0;
+  bool _tagsEnabled = false;
+  DateTime? _drainUntil;
+
+  // ---- إعادة الاتصال ----
+  bool _userDisconnect = false;
+  bool _establishing = false;
+  bool _droppedDuringEstablish = false;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _resumeReconnectWhenAdapterOn = false;
+  Timer? _statusPollTimer;
+
   static const Set<String> _firmwareSupportedCommands = {
     'UPTIME', 'TICK', 'BATT', 'RESET', 'OFF', 'ON', 'ON?', 'FS',
     'APN?', 'NET_OP', 'NET_IP', 'NET_PACKET', 'NET_DATA', 'NET_RATE',
     'RSSI', 'SSID?', 'WPWD?', 'TEMP', 'ACC', 'GYRO', 'GF',
     'ATE0', 'ATE1', 'VIN', 'LAT', 'LNG', 'ALT', 'SAT', 'SPD', 'CRS',
-    
     'DTC?', 'DTCS?', 'DTCS>', 'DTCCLR',
-   
     '02', '03',
+    // بروتوكول v2 (انظر BLUETOOTH_PROTOCOL_SPECIFICATION.md)
+    'VER?', 'CAP?', 'STAT?', 'PROTO?',
   };
 
   static const Set<String> _firmwareSupportedPrefixes = {
@@ -91,10 +384,16 @@ class BleObdService {
     'APN=',
     'SSID=',
     'WPWD=',
+    // v2: تمرير OBD/UDS للقراءة فقط
+    'OBD ',
+    'OBDH ',
+    'UDS ',
   };
 
   static bool isCommandSupported(String command) {
-    final cmd = command.trim().toUpperCase().replaceAll('\r', '');
+    var cmd = command.trim().toUpperCase().replaceAll('\r', '');
+    final tagged = RegExp(r'^#[A-Z0-9]{1,6}:').firstMatch(cmd);
+    if (tagged != null) cmd = cmd.substring(tagged.end);
     if (cmd.isEmpty) return false;
     if (_firmwareSupportedCommands.contains(cmd)) return true;
     for (final prefix in _firmwareSupportedPrefixes) {
@@ -106,10 +405,16 @@ class BleObdService {
   void _setStatus(ObdConnectionStatus next) {
     _currentStatus = next;
     if (!_status.isClosed) _status.add(next);
+    _emitInfo();
+  }
+
+  void _emitInfo() {
+    if (!_infoChanges.isClosed) _infoChanges.add(null);
   }
 
   Future<void> requestPermissions() async {
     await _requestBluetoothPermissions();
+    _ensureAdapterMonitor();
   }
 
   Future<void> _requestBluetoothPermissions() async {
@@ -117,7 +422,6 @@ class BleObdService {
       final statuses = await [
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
-        
         Permission.locationWhenInUse,
       ].request();
 
@@ -126,7 +430,6 @@ class BleObdService {
           .map((entry) => entry.key)
           .toList();
 
-      
       if (denied.contains(Permission.locationWhenInUse)) {
         _log('تنبيه: رُفضت صلاحية الموقع — على Android 11 وما قبله '
             'لن تظهر نتائج البحث عن أجهزة BLE.');
@@ -153,7 +456,10 @@ class BleObdService {
           await openAppSettings();
         }
 
-        throw Exception('يجب السماح بصلاحيات Bluetooth للبحث عن أجهزة OBD.');
+        throw const ObdProtocolException(
+          'يجب السماح بصلاحيات Bluetooth للبحث عن أجهزة OBD.',
+          kind: ObdErrorKind.bluetoothPermission,
+        );
       }
       return;
     }
@@ -166,9 +472,53 @@ class BleObdService {
           .toList();
 
       if (denied.isNotEmpty) {
-        throw Exception('يجب السماح بصلاحية Bluetooth للبحث عن أجهزة OBD.');
+        throw const ObdProtocolException(
+          'يجب السماح بصلاحية Bluetooth للبحث عن أجهزة OBD.',
+          kind: ObdErrorKind.bluetoothPermission,
+        );
       }
     }
+  }
+
+  /// مراقبة تشغيل/إيقاف البلوتوث في الهاتف.
+  void _ensureAdapterMonitor() {
+    if (_adapterSubscription != null) return;
+    try {
+      _adapterSubscription = FlutterBluePlus.adapterState.listen(
+        _onAdapterState,
+        onError: (Object error) => _log('BLE adapter state error: $error'),
+      );
+    } catch (error) {
+      _log('تعذر مراقبة حالة البلوتوث: $error');
+    }
+  }
+
+  void _onAdapterState(BluetoothAdapterState state) {
+    final previous = _adapterState;
+    _adapterState = state;
+    _log('حالة محوّل البلوتوث: $state');
+    if (state == BluetoothAdapterState.off) {
+      if (_currentStatus == ObdConnectionStatus.connected ||
+          _currentStatus == ObdConnectionStatus.reconnecting ||
+          _currentStatus == ObdConnectionStatus.connecting) {
+        _resumeReconnectWhenAdapterOn = _lastDeviceId != null && !_userDisconnect;
+        _cancelReconnect();
+        _teardownLink(
+          const ObdProtocolException(
+            'أُطفئ البلوتوث في الهاتف.',
+            kind: ObdErrorKind.bluetoothUnavailable,
+          ),
+        );
+        _recordError(ObdErrorKind.bluetoothUnavailable.userMessage);
+        _setStatus(ObdConnectionStatus.error);
+      }
+    } else if (state == BluetoothAdapterState.on &&
+        previous == BluetoothAdapterState.off &&
+        _resumeReconnectWhenAdapterOn) {
+      _resumeReconnectWhenAdapterOn = false;
+      _scheduleReconnect(immediate: true);
+    }
+    _emitInfo();
   }
 
   Future<void> scan({
@@ -176,12 +526,14 @@ class BleObdService {
     int minRssi = -85,
   }) async {
     await _requestBluetoothPermissions();
+    _ensureAdapterMonitor();
 
-    if (Platform.isAndroid) {
-      final state = await FlutterBluePlus.adapterState.first;
-      if (state != BluetoothAdapterState.on) {
-        throw Exception('البلوتوث غير مشغّل. قم بتشغيل Bluetooth أولاً.');
-      }
+    final adapter = await FlutterBluePlus.adapterState.first;
+    if (Platform.isAndroid && adapter != BluetoothAdapterState.on) {
+      throw const ObdProtocolException(
+        'البلوتوث غير مشغّل. قم بتشغيل Bluetooth أولاً.',
+        kind: ObdErrorKind.bluetoothUnavailable,
+      );
     }
 
     _setStatus(ObdConnectionStatus.scanning);
@@ -204,8 +556,14 @@ class BleObdService {
           devices[key] = DiscoveredObdDevice(result: result);
         }
 
+        // أجهزة Freematics أولاً ثم الأقوى إشارة.
         final sorted = devices.values.toList()
-          ..sort((a, b) => b.rssi.compareTo(a.rssi));
+          ..sort((a, b) {
+            if (a.isLikelyFreematics != b.isLikelyFreematics) {
+              return a.isLikelyFreematics ? -1 : 1;
+            }
+            return b.rssi.compareTo(a.rssi);
+          });
 
         if (!_scanResults.isClosed) {
           _scanResults.add(sorted);
@@ -218,7 +576,6 @@ class BleObdService {
     );
 
     try {
-      
       final scanCompleted =
           FlutterBluePlus.isScanning.where((scanning) => !scanning).first;
 
@@ -240,7 +597,11 @@ class BleObdService {
   }
 
   Future<void> stopScan() async {
-    await FlutterBluePlus.stopScan();
+    try {
+      await FlutterBluePlus.stopScan();
+    } catch (error) {
+      _log('تعذر إيقاف البحث: $error');
+    }
     await _scanSubscription?.cancel();
     _scanSubscription = null;
     if (_currentStatus == ObdConnectionStatus.scanning) {
@@ -253,7 +614,6 @@ class BleObdService {
 
   Stream<String> get debugLogs => _debugLogController.stream;
 
-  
   void appLog(String message) => _log(message);
 
   void _log(String message) {
@@ -266,385 +626,669 @@ class BleObdService {
     }
   }
 
+  void _recordError(String message) {
+    stats.errors++;
+    stats.lastError = message;
+    stats.lastErrorAt = DateTime.now();
+  }
+
+  // ============================================================
+  // الاتصال
+  // ============================================================
+
+  /// اتصال يطلبه المستخدم بجهاز محدد.
   Future<void> connect(BluetoothDevice device) async {
+    _log('========== بدء الاتصال بجهاز BLE ==========');
+    _cancelReconnect();
+    _userDisconnect = false;
+    await stopScan();
+    await _disconnectInternal();
+    _setStatus(ObdConnectionStatus.connecting);
     try {
-      _log('========== بدء الاتصال بجهاز BLE ==========');
+      await _establish(device);
+    } catch (error, st) {
+      _log('فشل الاتصال: $error');
+      _log('$st');
+      _recordError('$error');
+      _setStatus(ObdConnectionStatus.error);
+      try {
+        await _disconnectInternal();
+      } catch (disconnectError) {
+        _log('خطأ أثناء التنظيف بعد فشل الاتصال: $disconnectError');
+      }
+      rethrow;
+    }
+  }
 
-      await stopScan();
-      await disconnect();
-
+  /// محاولة الاتصال بآخر جهاز ناجح (من الذاكرة المحلية). لا ترمي أخطاء.
+  Future<bool> reconnectToLastDevice() async {
+    await _loadLastDevice();
+    final id = _lastDeviceId;
+    if (id == null || _currentStatus == ObdConnectionStatus.connected) {
+      return false;
+    }
+    try {
+      _ensureAdapterMonitor();
+      final adapter = await FlutterBluePlus.adapterState.first
+          .timeout(const Duration(seconds: 3));
+      if (adapter != BluetoothAdapterState.on) return false;
+      _userDisconnect = false;
       _setStatus(ObdConnectionStatus.connecting);
-      _log('حالة الاتصال: connecting');
+      await _establish(BluetoothDevice.fromId(id));
+      return true;
+    } catch (error) {
+      _log('تعذر الاتصال التلقائي بآخر جهاز ($id): $error');
+      await _disconnectInternal();
+      _setStatus(ObdConnectionStatus.disconnected);
+      return false;
+    }
+  }
 
+  Future<void> _establish(BluetoothDevice device) async {
+    _establishing = true;
+    _droppedDuringEstablish = false;
+    try {
       _log('الاتصال بالجهاز: ${device.remoteId}');
-
       await device.connect(
         license: License.nonprofit,
         timeout: const Duration(seconds: 15),
         autoConnect: false,
       );
-
       _device = device;
-
       _log('نجح اتصال Bluetooth');
 
       await _connectionSubscription?.cancel();
-      _connectionSubscription = device.connectionState.listen((state) {
-        _log('Bluetooth connection state: $state');
-
-        if (state == BluetoothConnectionState.disconnected) {
-          _commandCharacteristic = null;
-          _responseCharacteristic = null;
-
-          _responseSubscription?.cancel();
-          _responseSubscription = null;
-
-       
-          if (_responseCompleter != null && !_responseCompleter!.isCompleted) {
-            _responseCompleter!.completeError(
-              const ObdProtocolException(
-                'انقطع اتصال Bluetooth أثناء انتظار رد الأمر.',
-              ),
-            );
-          }
-          _responseCompleter = null;
-          _quietTimer?.cancel();
-          _quietTimer = null;
-          _responseBuffer = StringBuffer();
-
-          _device = null;
-          _setStatus(ObdConnectionStatus.disconnected);
-
-          _log('تم فصل الجهاز؛ الحالة أصبحت disconnected');
-        }
-      });
+      _connectionSubscription =
+          device.connectionState.listen(_onConnectionState);
 
       _log('اكتشاف الخدمات');
       final services = await device.discoverServices();
 
-     
       if (Platform.isAndroid) {
         try {
-          final mtu = await device.requestMtu(128);
-          _log('MTU بعد التفاوض: $mtu');
+          // MTU أكبر = إشعارات أقل للردود الطويلة (VIN، قوائم DTC).
+          _mtu = await device.requestMtu(247);
+          _log('MTU بعد التفاوض: $_mtu');
         } catch (e) {
           _log('تنبيه: تعذر التفاوض على MTU: $e');
         }
+      } else {
+        try {
+          _mtu = device.mtuNow;
+        } catch (_) {}
       }
 
       _log('عدد الخدمات المكتشفة: ${services.length}');
-
       BluetoothService? obdService;
-
       for (final service in services) {
         _log('SERVICE UUID: ${service.uuid}');
-
-        for (final characteristic in service.characteristics) {
-          final p = characteristic.properties;
-
-          _log(
-            'CHAR UUID: ${characteristic.uuid} | '
-            'WRITE: ${p.write} | '
-            'WRITE WITHOUT RESPONSE: ${p.writeWithoutResponse} | '
-            'NOTIFY: ${p.notify} | '
-            'INDICATE: ${p.indicate}',
-          );
-        }
-
-        if (_normalizeUuid(service.uuid) ==
-            '0000abf0-0000-1000-8000-00805f9b34fb') {
+        if (_normalizeUuid(service.uuid) == _serviceUuid) {
           obdService = service;
         }
       }
-
       if (obdService == null) {
-        throw Exception('لم يتم العثور على خدمة ABF0');
+        throw const ObdProtocolException(
+          'لم يتم العثور على خدمة ABF0 — الجهاز ليس Freematics أو أن '
+          'فيرموير BLE غير مفعّل.',
+          kind: ObdErrorKind.firmwareCompatibility,
+        );
       }
 
       BluetoothCharacteristic? commandChar;
       BluetoothCharacteristic? notifyChar;
-
       for (final characteristic in obdService.characteristics) {
         final uuid = _normalizeUuid(characteristic.uuid);
         final p = characteristic.properties;
-
-        if (uuid == '0000ffe1-0000-1000-8000-00805f9b34fb' &&
-            (p.write || p.writeWithoutResponse)) {
+        _log('CHAR UUID: ${characteristic.uuid} | WRITE: ${p.write} | '
+            'WRITE NR: ${p.writeWithoutResponse} | NOTIFY: ${p.notify} | '
+            'INDICATE: ${p.indicate}');
+        if (uuid == _commandUuid && (p.write || p.writeWithoutResponse)) {
           commandChar = characteristic;
         }
-
-        if (uuid == '0000ffe2-0000-1000-8000-00805f9b34fb' &&
-            (p.notify || p.indicate)) {
+        if (uuid == _notifyUuid && (p.notify || p.indicate)) {
           notifyChar = characteristic;
         }
       }
-
       if (commandChar == null) {
-        throw Exception('FFE1 غير موجودة أو لا تدعم الكتابة');
+        throw const ObdProtocolException(
+          'FFE1 غير موجودة أو لا تدعم الكتابة',
+          kind: ObdErrorKind.firmwareCompatibility,
+        );
       }
-
       if (notifyChar == null) {
-        throw Exception('FFE2 غير موجودة أو لا تدعم الإشعارات');
+        throw const ObdProtocolException(
+          'FFE2 غير موجودة أو لا تدعم الإشعارات',
+          kind: ObdErrorKind.firmwareCompatibility,
+        );
       }
 
       _commandCharacteristic = commandChar;
       _responseCharacteristic = notifyChar;
+      _rxBuffer.clear();
+      _tagsEnabled = false;
+      _firmwareInfo = null;
+      _deviceStatus = null;
+      _vehicleLink = VehicleLinkState.unknown;
 
       await _responseSubscription?.cancel();
-
       _responseSubscription = notifyChar.onValueReceived.listen(
         _onBytesReceived,
         onError: (Object error, StackTrace stackTrace) {
           _log('خطأ استقبال BLE: $error');
-          _log('$stackTrace');
         },
       );
-
       await notifyChar.setNotifyValue(true);
-
       _log('تم تفعيل إشعارات FFE2');
-      _log('FFE1: ${commandChar.uuid}');
-      _log('FFE2: ${notifyChar.uuid}');
 
+      _connectedAt = DateTime.now();
+      _reconnectAttempt = 0;
       _setStatus(ObdConnectionStatus.connected);
-      _log('حالة الاتصال: connected');
       _log('========== اكتمل اتصال BLE ==========');
-
-      // 1. تعطيل صدى الأوامر Echo
-      try {
-        await Future.delayed(const Duration(milliseconds: 300));
-        await sendCommand('ATE0');
-        _log('تم إرسال ATE0 لتعطيل Echo بنجاح');
-      } catch (e) {
-        _log('تنبيه: تعذر إرسال ATE0: $e');
+      await _rememberDevice(device);
+      await _handshake();
+      if (_droppedDuringEstablish) {
+        throw const ObdProtocolException(
+          'انقطع اتصال Bluetooth أثناء تهيئة الجهاز.',
+          kind: ObdErrorKind.bluetoothConnection,
+        );
       }
-
-      try {
-        await Future.delayed(const Duration(milliseconds: 300));
-        final onResp = await sendCommand('ON');
-        _log('تنشيط رابط OBD عبر أمر ON: $onResp');
-      } catch (e) {
-        _log('تنبيه: تعذر إرسال أمر ON: $e');
-      }
-    } catch (e, st) {
-      _log('فشل الاتصال: $e');
-      _log('$st');
-
-      _setStatus(ObdConnectionStatus.error);
-
-      try {
-        await disconnect();
-      } catch (disconnectError) {
-        _log('خطأ أثناء التنظيف بعد فشل الاتصال: $disconnectError');
-      }
-
-      rethrow;
+      _startStatusPolling();
+    } finally {
+      _establishing = false;
     }
   }
 
-  Future<void> disconnect() async {
-    _quietTimer?.cancel();
-    if (_responseCompleter != null && !_responseCompleter!.isCompleted) {
-      _responseCompleter!
-          .completeError(const ObdProtocolException('تم فصل الجهاز.'));
+  /// تهيئة ما بعد الاتصال: إيقاف الصدى، تنشيط الجهاز، كشف الفيرموير.
+  Future<void> _handshake() async {
+    Future<String?> quiet(String command, Duration timeout) async {
+      try {
+        return await sendCommand(command,
+            timeout: timeout, priority: CommandPriority.high);
+      } catch (error) {
+        _log('تنبيه: تعذر "$command": $error');
+        return null;
+      }
     }
-    _responseCompleter = null;
-    await _responseSubscription?.cancel();
-    await _connectionSubscription?.cancel();
-    _responseSubscription = null;
-    _connectionSubscription = null;
 
-    final device = _device;
-    _device = null;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await quiet('ATE0', const Duration(seconds: 4));
+    final on = await quiet('ON', const Duration(seconds: 4));
+    _log('تنشيط رابط OBD عبر أمر ON: $on');
+
+    final version = await quiet('VER?', const Duration(seconds: 4));
+    final parsed = version == null ? null : FirmwareInfo.parseVersion(version);
+    if (parsed == null) {
+      _firmwareInfo = FirmwareInfo.legacy(rawVersion: version?.trim() ?? '');
+      _log('الفيرموير لا يدعم VER? — يُعامل كبروتوكول v1 (ميزات محدودة).');
+    } else {
+      _firmwareInfo = parsed;
+      final caps = await quiet('CAP?', const Duration(seconds: 4));
+      if (caps != null && !caps.trim().toUpperCase().startsWith('ERR')) {
+        _firmwareInfo = parsed.withCapabilities(caps);
+      }
+      _tagsEnabled = _firmwareInfo!.supportsTags;
+      _log('الفيرموير: ${_firmwareInfo!.displayVersion} '
+          '(وسوم الطلبات: ${_tagsEnabled ? 'مفعّلة' : 'معطّلة'})');
+      await refreshDeviceStatus();
+    }
+    _emitInfo();
+  }
+
+  /// قراءة STAT? (v2) لتحديث حالة الجهاز والمركبة.
+  Future<DeviceRuntimeStatus?> refreshDeviceStatus() async {
+    final info = _firmwareInfo;
+    if (info == null || info.isLegacy) return null;
+    if (_currentStatus != ObdConnectionStatus.connected) return null;
+    try {
+      final response = await sendCommand('STAT?',
+          timeout: const Duration(seconds: 4), priority: CommandPriority.low);
+      final status = DeviceRuntimeStatus.parse(response, DateTime.now());
+      if (status != null) {
+        _deviceStatus = status;
+        if (status.standby == true) {
+          _setVehicleLink(VehicleLinkState.standby);
+        } else if (status.obdReady == true) {
+          _setVehicleLink(VehicleLinkState.active);
+        } else if (status.obdReady == false) {
+          _setVehicleLink(VehicleLinkState.noResponse);
+        }
+        _emitInfo();
+      }
+      return status;
+    } catch (error) {
+      _log('STAT? فشل: $error');
+      return null;
+    }
+  }
+
+  void _startStatusPolling() {
+    _statusPollTimer?.cancel();
+    _statusPollTimer = Timer.periodic(_statusPollInterval, (_) {
+      if (_currentStatus != ObdConnectionStatus.connected) return;
+      // لا نزاحم أوامر قائمة: الاستطلاع فقط عند فراغ الطابور.
+      if (_active != null || _queue.isNotEmpty) return;
+      unawaited(refreshDeviceStatus());
+    });
+  }
+
+  void _setVehicleLink(VehicleLinkState state) {
+    if (_vehicleLink == state) return;
+    _vehicleLink = state;
+    _log('حالة التواصل مع المركبة: ${state.label}');
+    _emitInfo();
+  }
+
+  void _onConnectionState(BluetoothConnectionState state) {
+    _log('Bluetooth connection state: $state');
+    if (state != BluetoothConnectionState.disconnected) return;
+    final unexpected = !_userDisconnect;
+    _teardownLink(
+      const ObdProtocolException(
+        'انقطع اتصال Bluetooth أثناء انتظار رد الأمر.',
+        kind: ObdErrorKind.bluetoothConnection,
+      ),
+    );
+    if (_establishing) {
+      // _establish() يكتشف ذلك ويفشل، فيتولى المستدعي المعالجة.
+      _droppedDuringEstablish = true;
+      return;
+    }
+    if (unexpected && _lastDeviceId != null) {
+      _recordError('انقطع اتصال Bluetooth بشكل غير متوقع');
+      _log('انقطاع غير متوقع — بدء إعادة الاتصال التلقائي.');
+      _scheduleReconnect();
+    } else {
+      _setStatus(ObdConnectionStatus.disconnected);
+    }
+  }
+
+  /// إغلاق الحالة المحلية للرابط وإفشال كل الأوامر المعلّقة.
+  void _teardownLink(ObdProtocolException reason) {
+    _statusPollTimer?.cancel();
+    _statusPollTimer = null;
     _commandCharacteristic = null;
     _responseCharacteristic = null;
+    _responseSubscription?.cancel();
+    _responseSubscription = null;
+    _connectionSubscription?.cancel();
+    _connectionSubscription = null;
+    _device = null;
+    _connectedAt = null;
+    _tagsEnabled = false;
+    _vehicleLink = VehicleLinkState.unknown;
+    final frame = _frameCompleter;
+    _frameCompleter = null;
+    if (frame != null && !frame.isCompleted) frame.completeError(reason);
+    for (final item in List<_PendingCommand>.from(_queue)) {
+      if (!item.completer.isCompleted) item.completer.completeError(reason);
+    }
+    _queue.clear();
+    _rxBuffer.clear();
+  }
 
+  void _scheduleReconnect({bool immediate = false}) {
+    _cancelReconnect();
+    if (_userDisconnect || _lastDeviceId == null) return;
+    if (_reconnectAttempt >= _reconnectDelaysSeconds.length) {
+      _log('توقفت إعادة الاتصال بعد ${_reconnectDelaysSeconds.length} محاولات.');
+      _setStatus(ObdConnectionStatus.disconnected);
+      return;
+    }
+    final delay = immediate
+        ? Duration.zero
+        : Duration(seconds: _reconnectDelaysSeconds[_reconnectAttempt]);
+    _reconnectAttempt++;
+    _setStatus(ObdConnectionStatus.reconnecting);
+    _log('إعادة الاتصال (محاولة $_reconnectAttempt) بعد ${delay.inSeconds}s');
+    _reconnectTimer = Timer(delay, () async {
+      if (_userDisconnect || _adapterState == BluetoothAdapterState.off) return;
+      try {
+        await _establish(BluetoothDevice.fromId(_lastDeviceId!));
+        stats.reconnects++;
+        _log('نجحت إعادة الاتصال التلقائي.');
+      } catch (error) {
+        _log('فشلت محاولة إعادة الاتصال: $error');
+        try {
+          await _device?.disconnect();
+        } catch (_) {}
+        _teardownLink(
+          const ObdProtocolException(
+            'فشلت محاولة إعادة الاتصال.',
+            kind: ObdErrorKind.bluetoothConnection,
+          ),
+        );
+        _scheduleReconnect();
+      }
+    });
+  }
+
+  void _cancelReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+  }
+
+  bool get isReconnecting => _currentStatus == ObdConnectionStatus.reconnecting;
+
+  Future<void> _rememberDevice(BluetoothDevice device) async {
+    _lastDeviceId = device.remoteId.toString();
+    final name = device.platformName.trim();
+    _lastDeviceName = name.isEmpty ? _lastDeviceId : name;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _lastDeviceKey,
+        jsonEncode({'id': _lastDeviceId, 'name': _lastDeviceName}),
+      );
+    } catch (error) {
+      _log('تعذر حفظ آخر جهاز: $error');
+    }
+  }
+
+  Future<void> _loadLastDevice() async {
+    if (_lastDeviceId != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_lastDeviceKey);
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map && decoded['id'] is String) {
+        _lastDeviceId = decoded['id'] as String;
+        _lastDeviceName = decoded['name']?.toString();
+      }
+    } catch (error) {
+      _log('تعذر قراءة آخر جهاز محفوظ: $error');
+    }
+  }
+
+  /// فصل يطلبه المستخدم: يوقف إعادة الاتصال التلقائي.
+  Future<void> disconnect() async {
+    _userDisconnect = true;
+    _cancelReconnect();
+    await _disconnectInternal();
+    _setStatus(ObdConnectionStatus.disconnected);
+  }
+
+  Future<void> _disconnectInternal() async {
+    final device = _device;
+    _teardownLink(
+      const ObdProtocolException(
+        'تم فصل الجهاز.',
+        kind: ObdErrorKind.bluetoothConnection,
+      ),
+    );
     if (device != null) {
       try {
         await device.disconnect();
       } catch (_) {}
     }
-    _setStatus(ObdConnectionStatus.disconnected);
   }
 
+  // ============================================================
+  // الأوامر: طابور بأولويات + مطابقة الطلب/الرد
+  // ============================================================
+
+  /// إرسال أمر وانتظار رده الكامل.
+  ///
+  /// الأوامر تُنفَّذ واحداً تلو الآخر من طابور مرتّب بالأولوية — لا يُرفض
+  /// أمر لأن آخر قيد التنفيذ. في فيرموير v2 يحمل كل طلب وسماً `#tag:`
+  /// ويُطابق الرد به، فتُهمل الردود المتأخرة لطلبات انتهت مهلتها.
+  /// يعيد نص الرد بلا الوسم وبلا محرف النهاية `\r`.
   Future<String> sendCommand(
     String command, {
     Duration timeout = const Duration(seconds: 30),
-  }) async {
+    CommandPriority priority = CommandPriority.normal,
+  }) {
     final characteristic = _commandCharacteristic;
-
     _log('إرسال أمر OBD: $command');
     if (characteristic == null ||
         _currentStatus != ObdConnectionStatus.connected) {
-      throw const ObdProtocolException(
-        'لا يوجد جهاز متصل وجاهز لإرسال الأمر.',
+      return Future<String>.error(
+        const ObdProtocolException(
+          'لا يوجد جهاز متصل وجاهز لإرسال الأمر.',
+          kind: ObdErrorKind.bluetoothConnection,
+        ),
       );
     }
 
-    if (_responseCompleter != null) {
-      throw const ObdProtocolException(
-        'يوجد أمر آخر قيد التنفيذ؛ انتظر الرد أولاً.',
+    final normalized = command.replaceAll(RegExp(r'[\r\n]'), '').trim();
+    if (normalized.isEmpty) {
+      return Future<String>.error(
+        const ObdProtocolException(
+          'لا يمكن إرسال أمر فارغ.',
+          kind: ObdErrorKind.invalidResponse,
+        ),
+      );
+    }
+    if (utf8.encode('$normalized\r').length > maxCommandBytes) {
+      return Future<String>.error(
+        const ObdProtocolException(
+          'طول الأمر يتجاوز 20 بايت؛ خاصية الأوامر FFE1 في جهاز'
+          ' Freematics ترفض أوامر أطول من ذلك.',
+          kind: ObdErrorKind.unsupportedCommand,
+        ),
+      );
+    }
+    if (!isCommandSupported(normalized)) {
+      _log('تحذير: أمر "$normalized" غير مدرج في قائمة أوامر'
+          ' فيرموير Freematics؛ قد يرد الجهاز "ERROR".');
+    }
+
+    final lowQueued =
+        _queue.where((item) => item.priority == CommandPriority.low).length;
+    if (_queue.length >= _maxQueued ||
+        (priority == CommandPriority.low &&
+            lowQueued >= _maxLowPriorityQueued)) {
+      stats.rejectedBusy++;
+      return Future<String>.error(
+        const ObdProtocolException(
+          'طابور أوامر BLE ممتلئ؛ أُهمل الطلب لتجنّب تراكم الطلبات.',
+          kind: ObdErrorKind.busy,
+        ),
       );
     }
 
-    final normalizedCommand = command.trim();
-
-    if (normalizedCommand.isEmpty) {
-      throw const ObdProtocolException('لا يمكن إرسال أمر فارغ.');
+    final item = _PendingCommand(normalized, timeout, priority);
+    // إدراج مستقر حسب الأولوية.
+    final index = _queue.indexWhere((queued) => queued.priority.index > priority.index);
+    if (index < 0) {
+      _queue.add(item);
+    } else {
+      _queue.insert(index, item);
     }
-    final wireCommand = normalizedCommand.endsWith('\r')
-        ? normalizedCommand
-        : '$normalizedCommand\r';
+    unawaited(_pump());
+    return item.completer.future;
+  }
 
-    final bytes = utf8.encode(wireCommand);
+  /// عدد الأوامر المنتظرة (لتقليل الاستطلاع الحي عند الانشغال).
+  int get pendingCommands => _queue.length + (_active == null ? 0 : 1);
 
-   
-    if (bytes.length > 20) {
-      throw const ObdProtocolException(
-        'طول الأمر يتجاوز 20 بايت؛ خاصية الأوامر FFE1 في جهاز'
-        ' Freematics ترفض أوامر أطول من ذلك.',
-      );
-    }
-
-    _responseBuffer = StringBuffer();
-
-    
-    if (!isCommandSupported(normalizedCommand)) {
-      _log('تحذير: أمر "$normalizedCommand" غير مدرج في قائمة أوامر'
-          ' فيرموير Freematics v5؛ قد يرد الجهاز "ERROR".');
-    }
-
-    final completer = Completer<String>();
-    _responseCompleter = completer;
-
-    _quietTimer?.cancel();
-
-    _log('BLE TX command: ${jsonEncode(wireCommand)}');
-    _log('BLE TX bytes: $bytes');
-
-    final timeoutTimer = Timer(timeout, () {
-      if (completer.isCompleted) return;
-
-      final partialResponse = _responseBuffer.toString();
-
-      if (partialResponse.trim().isNotEmpty) {
-        completer.complete(partialResponse);
-      } else {
-        completer.completeError(
-          TimeoutException(
-            'لم يصل رد من جهاز OBD على الأمر: $normalizedCommand',
-            timeout,
-          ),
-        );
+  Future<void> _pump() async {
+    if (_pumping) return;
+    _pumping = true;
+    try {
+      while (_queue.isNotEmpty) {
+        final item = _queue.removeAt(0);
+        if (item.completer.isCompleted) continue;
+        if (_currentStatus != ObdConnectionStatus.connected ||
+            _commandCharacteristic == null) {
+          item.completer.completeError(
+            const ObdProtocolException(
+              'انقطع الاتصال قبل تنفيذ الأمر.',
+              kind: ObdErrorKind.bluetoothConnection,
+            ),
+          );
+          continue;
+        }
+        _active = item;
+        try {
+          final response = await _execute(item);
+          if (!item.completer.isCompleted) item.completer.complete(response);
+        } catch (error, st) {
+          if (!item.completer.isCompleted) {
+            item.completer.completeError(error, st);
+          }
+        } finally {
+          _active = null;
+        }
       }
-    });
+    } finally {
+      _pumping = false;
+    }
+  }
+
+  String _nextTag() {
+    _tagCounter = (_tagCounter % 1295) + 1;
+    return _tagCounter.toRadixString(36);
+  }
+
+  Future<String> _execute(_PendingCommand item) async {
+    final characteristic = _commandCharacteristic!;
+
+    // بعد مهلة في وضع v1 (بلا وسوم) قد يصل رد متأخر — ننتظر قليلاً
+    // ونفرغ المخزن كي لا يُنسب لأمر لاحق.
+    final drainUntil = _drainUntil;
+    if (drainUntil != null) {
+      final wait = drainUntil.difference(DateTime.now());
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      _drainUntil = null;
+    }
+
+    String? tag = _tagsEnabled ? _nextTag() : null;
+    var wire = tag == null ? '${item.command}\r' : '#$tag:${item.command}\r';
+    if (utf8.encode(wire).length > maxCommandBytes) {
+      tag = null;
+      wire = '${item.command}\r';
+    }
+
+    _rxBuffer.clear();
+    _expectedTag = tag;
+    _activeWireCommand = item.command;
+    final frame = Completer<String>();
+    _frameCompleter = frame;
+
+    final bytes = utf8.encode(wire);
+    _log('BLE TX: ${jsonEncode(wire)}');
+    final started = DateTime.now();
+    stats.commandsSent++;
 
     try {
       final properties = characteristic.properties;
-
-      final bool withoutResponse;
-
-      if (properties.write) {
-        withoutResponse = false;
-      } else if (properties.writeWithoutResponse) {
-        withoutResponse = true;
-      } else {
-        throw const ObdProtocolException(
-          'خاصية FFE1 لا تدعم الكتابة المطلوبة.',
-        );
-      }
-
       await characteristic.write(
         bytes,
-        withoutResponse: withoutResponse,
+        withoutResponse: !properties.write && properties.writeWithoutResponse,
       );
 
-      _log('تم إرسال الأمر إلى FFE1 بنجاح');
-
-      final response = await completer.future;
-
-      _log('BLE RX response: ${jsonEncode(response)}');
-
-      if (!_rawResponses.isClosed) {
-        _rawResponses.add(response);
-      }
-
+      final response = await frame.future.timeout(item.timeout);
+      stats.responses++;
+      stats.lastResponseAt = DateTime.now();
+      stats._recordLatency(DateTime.now().difference(started));
+      _log('BLE RX: ${jsonEncode(response)}');
+      if (!_rawResponses.isClosed) _rawResponses.add(response);
+      _observeVehicleLink(item.command, response);
       return response;
-    } catch (e, st) {
-      _log('فشل إرسال الأمر أو انتظار الرد: $e');
-      _log('$st');
-      rethrow;
-    } finally {
-      timeoutTimer.cancel();
-      _quietTimer?.cancel();
-
-      if (identical(_responseCompleter, completer)) {
-        _responseCompleter = null;
+    } on TimeoutException {
+      stats.timeouts++;
+      final partial = _rxBuffer.toString();
+      _recordError('مهلة الأمر ${item.command}');
+      if (!_tagsEnabled) {
+        _drainUntil = DateTime.now().add(const Duration(milliseconds: 600));
       }
+      if (partial.trim().isNotEmpty) {
+        // رد بلا محرف النهاية = غير مكتمل؛ لا يُعامل كنجاح.
+        throw ObdProtocolException(
+          'رد غير مكتمل على الأمر ${item.command}: ${partial.trim()}',
+          kind: ObdErrorKind.invalidResponse,
+        );
+      }
+      throw TimeoutException(
+        'لم يصل رد من جهاز OBD على الأمر: ${item.command}',
+        item.timeout,
+      );
+    } finally {
+      if (identical(_frameCompleter, frame)) _frameCompleter = null;
+      _expectedTag = null;
+      _activeWireCommand = null;
+    }
+  }
+
+  /// استنتاج حالة التواصل مع المركبة من نتائج أوامر OBD.
+  void _observeVehicleLink(String command, String response) {
+    final upper = command.toUpperCase();
+    final isObd = upper.startsWith('OBD') ||
+        upper.startsWith('UDS') ||
+        RegExp(r'^0[1-9A]').hasMatch(upper);
+    if (!isObd) return;
+    final kind = ObdResponseClassifier.classify(response);
+    if (kind == null) {
+      _setVehicleLink(VehicleLinkState.active);
+    } else if (kind == ObdErrorKind.obdConnection) {
+      _setVehicleLink(VehicleLinkState.noResponse);
     }
   }
 
   void _onBytesReceived(List<int> bytes) {
-    _log('BLE RX bytes: $bytes');
-
     final chunk = utf8.decode(bytes, allowMalformed: true);
-    _log('BLE RX text: ${jsonEncode(chunk)}');
+    _rxBuffer.write(chunk);
 
-    _responseBuffer.write(chunk);
-
-    if (!_rawResponses.isClosed) {
-      _rawResponses.add(chunk);
+    // التأطير: كل رد من الفيرموير ينتهي بمحرف '\r' واحد (الأسطر الداخلية
+    // في v2 تُفصل بـ '\n'). الردود قد تصل مجزأة على عدة إشعارات.
+    var buffer = _rxBuffer.toString();
+    var index = buffer.indexOf('\r');
+    while (index >= 0) {
+      final frame = buffer.substring(0, index);
+      buffer = buffer.substring(index + 1);
+      _handleFrame(frame);
+      index = buffer.indexOf('\r');
     }
+    _rxBuffer
+      ..clear()
+      ..write(buffer);
+  }
 
-    final completer = _responseCompleter;
-    if (completer == null || completer.isCompleted) return;
+  static final RegExp _tagPattern =
+      RegExp(r'^#([A-Za-z0-9]{1,6}):', dotAll: true);
 
-    final currentResponse = _responseBuffer.toString();
-    final payload = currentResponse.replaceAll(
-      RegExp(r'[\r\n\s>]'),
-      '',
-    );
+  void _handleFrame(String rawFrame) {
+    final frame = rawFrame.replaceAll('>', '').trim();
+    if (frame.isEmpty) return;
 
-    if (payload.isEmpty) {
-      _log('BLE RX: وصل فاصل سطر فقط؛ انتظار بيانات إضافية.');
+    final completer = _frameCompleter;
+    final match = _tagPattern.firstMatch(frame);
+    final tag = match?.group(1);
+    final payload = match == null ? frame : frame.substring(match.end).trim();
+
+    if (completer == null || completer.isCompleted) {
+      stats.staleDiscarded++;
+      _log('BLE RX (بلا طلب نشط، أُهمل): ${jsonEncode(frame)}');
       return;
     }
 
-   
-    final trimmedResponse = currentResponse.trimLeft();
-    final isDtcFrame = trimmedResponse.startsWith('43 ') ||
-        RegExp(r'^\d{1,2}:\s').hasMatch(trimmedResponse);
-
-    
-    final isInterimStatus =
-        currentResponse.toUpperCase().contains('SEARCHING') ||
-            currentResponse.toUpperCase().contains('BUS INIT') ||
-            currentResponse.toUpperCase().contains('BUSINIT');
-
-    _quietTimer?.cancel();
-    final isEolTerminated = chunk.contains('\r') &&
-        payload.length <= 32 &&
-        !isDtcFrame &&
-        !isInterimStatus;
-    _quietTimer = Timer(
-      Duration(milliseconds: isEolTerminated ? 60 : 550),
-      () {
-        if (!completer.isCompleted) {
-          final response = _responseBuffer.toString();
-          _log(
-              'BLE RX complete (${isEolTerminated ? 'EOL' : 'quiet'}): ${jsonEncode(response)}');
-          completer.complete(response);
-        }
-      },
-    );
+    final expected = _expectedTag;
+    if (expected != null) {
+      if (tag != expected) {
+        stats.staleDiscarded++;
+        _log('BLE RX: رد بوسم ${tag ?? 'بلا وسم'} لا يطابق $expected — أُهمل.');
+        return;
+      }
+    } else if (_activeWireCommand != null &&
+        payload.toUpperCase() == _activeWireCommand!.toUpperCase()) {
+      // صدى الأمر (ATE1): ليس الرد نفسه.
+      return;
+    }
+    completer.complete(payload);
   }
 
   Future<void> dispose() async {
-    await disconnect();
+    _cancelReconnect();
+    _userDisconnect = true;
+    await _adapterSubscription?.cancel();
+    _adapterSubscription = null;
+    await _disconnectInternal();
     await stopScan();
     await _scanResults.close();
     await _status.close();
     await _rawResponses.close();
+    await _infoChanges.close();
     await _debugLogController.close();
   }
 }

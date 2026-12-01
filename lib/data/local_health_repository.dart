@@ -228,6 +228,9 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     String raw = '',
     List<String> freezeFrameCodes = const <String>[],
     DtcState state = DtcState.stored,
+    Map<String, DtcState> states = const <String, DtcState>{},
+    Map<String, String> ecuByCode = const <String, String>{},
+    double? odometerKm,
   }) {
     return _serialize(() async {
       try {
@@ -249,33 +252,52 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
 
         for (final code in observed) {
           final previous = byCode[code];
-          byCode[code] = previous == null
-              ? DtcRecord(
-                  code: code,
-                  status: state,
-                  firstSeenAt: observedAt.toUtc(),
-                  lastSeenAt: observedAt.toUtc(),
-                  occurrenceCount: 1,
-                  scanCount: 1,
-                  activeInLatestScan: true,
-                  source: source,
-                  ecu: ecu,
-                  protocol: protocol,
-                  raw: raw,
-                  freezeFrame: freezeFrame.contains(code),
-                )
-              : previous.copyWith(
-                  status: state,
-                  lastSeenAt: observedAt.toUtc(),
-                  occurrenceCount: previous.occurrenceCount + 1,
-                  scanCount: previous.scanCount + 1,
-                  activeInLatestScan: true,
-                  source: source,
-                  ecu: ecu.isEmpty ? previous.ecu : ecu,
-                  protocol: protocol.isEmpty ? previous.protocol : protocol,
-                  raw: raw.isEmpty ? previous.raw : raw,
-                  freezeFrame: previous.freezeFrame || freezeFrame.contains(code),
-                );
+          final codeState = states[code] ?? state;
+          final codeEcu = ecuByCode[code] ?? ecu;
+          if (previous == null) {
+            byCode[code] = DtcRecord(
+              code: code,
+              status: codeState,
+              firstSeenAt: observedAt.toUtc(),
+              lastSeenAt: observedAt.toUtc(),
+              occurrenceCount: 1,
+              scanCount: 1,
+              activeInLatestScan: true,
+              source: source,
+              ecu: codeEcu,
+              protocol: protocol,
+              raw: raw,
+              freezeFrame: freezeFrame.contains(code),
+              firstSeenOdometerKm: odometerKm,
+              lastSeenOdometerKm: odometerKm,
+              statesSeen: <String>[codeState.name],
+            );
+            continue;
+          }
+          // ظهر مجدداً بعد أن غاب في فحص سابق = متكرر (ملاحظة تطبيق).
+          final reappeared = !previous.activeInLatestScan &&
+              previous.lastNotReportedAt != null;
+          final cleared = previous.manuallyClearedAt;
+          byCode[code] = previous.copyWith(
+            status: codeState,
+            lastSeenAt: observedAt.toUtc(),
+            occurrenceCount: previous.occurrenceCount + 1,
+            scanCount: previous.scanCount + 1,
+            activeInLatestScan: true,
+            source: source,
+            ecu: codeEcu.isEmpty ? previous.ecu : codeEcu,
+            protocol: protocol.isEmpty ? previous.protocol : protocol,
+            raw: raw.isEmpty ? previous.raw : raw,
+            freezeFrame: previous.freezeFrame || freezeFrame.contains(code),
+            firstSeenOdometerKm: previous.firstSeenOdometerKm ?? odometerKm,
+            lastSeenOdometerKm: odometerKm ?? previous.lastSeenOdometerKm,
+            reappearanceCount:
+                previous.reappearanceCount + (reappeared ? 1 : 0),
+            returnedAfterClear: previous.returnedAfterClear ||
+                (cleared != null && observedAt.toUtc().isAfter(cleared)),
+            statesSeen: <String>{...previous.statesSeen, codeState.name}
+                .toList(),
+          );
         }
 
         // أكواد لم تُبلَّغ في هذا الفحص تصبح تاريخية بعد أول فحص ناجح
@@ -310,6 +332,34 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
         throw HealthRepositoryException(
           'تعذر تحديث سجل الأعطال المحلي: $error',
         );
+      }
+    });
+  }
+
+  @override
+  Future<void> recordManualClear({
+    required String vehicleId,
+    required DateTime clearedAt,
+  }) {
+    return _serialize(() async {
+      try {
+        final existing = _decodeItems<DtcRecord>(
+          await _readList(_dtcKey(vehicleId)),
+          DtcRecord.fromJson,
+        );
+        final updated = <DtcRecord>[
+          for (final record in existing)
+            record.activeInLatestScan
+                ? record.copyWith(manuallyClearedAt: clearedAt.toUtc())
+                : record,
+        ];
+        await _writeList(
+          _dtcKey(vehicleId),
+          updated.map((item) => item.toJson()).toList(),
+        );
+      } catch (error) {
+        if (error is HealthRepositoryException) rethrow;
+        throw HealthRepositoryException('تعذر تسجيل مسح الأكواد: $error');
       }
     });
   }

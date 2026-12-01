@@ -50,3 +50,7 @@ void ble_init(const char* adv_name);
 void ble_send(int spp_index, void* data, int len);
 char* ble_recv_command(int timeout);
 void ble_send_response(void* data, int len, char* ptr_to_free);
+// negotiated ATT MTU of the current connection (23 when none negotiated)
+int ble_get_mtu(void);
+// 1 while a central is connected
+int ble_is_connected(void);

@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart' show BluetoothAdapterState;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble_obd_service.dart';
@@ -21,6 +24,27 @@ import '../services/report_service.dart';
 import '../services/vehicle_catalog.dart';
 import '../services/vehicle_management_api.dart';
 import '../vehicle_details_repository.dart';
+import '../data/baseline_store.dart';
+import '../data/pending_submission_queue.dart';
+import '../models/backend_analysis.dart';
+import '../services/health_backend_api.dart';
+import '../services/multi_session_aggregator.dart';
+import '../data/maintenance_plan_store.dart';
+import '../data/trip_store.dart';
+import '../models/diagnostic_scan.dart';
+import '../models/live_sample.dart';
+import '../models/live_value.dart';
+import '../models/odometer.dart';
+import '../models/trip.dart';
+import '../obd_pid_catalog.dart';
+import '../models/baseline.dart';
+import '../services/baseline_controller.dart';
+import '../services/operating_condition.dart';
+import '../services/diagnostic_scan_service.dart';
+import '../services/local_alert_rules.dart';
+import '../services/maintenance_center_controller.dart';
+import '../services/notification_center.dart';
+import '../services/trip_log_controller.dart';
 
 /// الحالة المشتركة للتطبيق: الاتصال، الفحص، البيانات الحية،
 /// السجل، وإعدادات المظهر.
@@ -50,9 +74,47 @@ class AppController extends ChangeNotifier {
   final RemoteHealthRecordRepository remoteHealthRepository;
   final HealthAnalysisEngine healthEngine = const HealthAnalysisEngine();
 
+  // ---- وحدات المواصفة الموسّعة (فحص شامل، تنبيهات، صيانة، رحلات، خط أساس) ----
+  late final DiagnosticScanService scanService =
+      DiagnosticScanService(bleService);
+  final NotificationCenter notificationCenter = NotificationCenter();
+  final LocalAlertRules alertRules = LocalAlertRules();
+  final LiveAlertEvaluator _liveAlerts = LiveAlertEvaluator();
+  late final MaintenanceCenterController maintenanceCenter =
+      MaintenanceCenterController(
+    store: MaintenancePlanStore(),
+    // الخدمة المنجزة من خطة الصيانة تُسجَّل في سجل الصيانة الموجود نفسه
+    // (MaintenanceRecord) — سجل صيانة واحد بلا نسخة ثانية.
+    onServiceLogged: (item, km, at, notes) async {
+      final record = await addMaintenanceRecord(
+        type: MaintenanceType.maintenance,
+        title: item.title,
+        performedAt: at,
+        odometerKm: km,
+        notes: notes,
+      );
+      if (record == null) {
+        throw HealthRepositoryException(
+            _healthError ?? 'تعذر إضافة الخدمة إلى سجل الصيانة.');
+      }
+    },
+  );
+  late final TripLogController tripLog = TripLogController(
+    store: TripStore(),
+    odometerLookup: (_) => maintenanceCenter.currentOdometer,
+  )..onTripCompleted = _onTripCompleted;
+  late BaselineController baseline = _createBaselineController();
+
+  // ---- تكامل الخادم: عميل الواجهات الجديدة + صندوق الإرسال المؤجل ----
+  late final HealthBackendApi healthBackend = HealthBackendApi();
+  final PendingSubmissionQueue outbox = PendingSubmissionQueue();
+  Timer? _outboxTimer;
+  Timer? _maintenancePlanDebounce;
+
   StreamSubscription<List<DiscoveredObdDevice>>? _scanSubscription;
   StreamSubscription<ObdConnectionStatus>? _statusSubscription;
   StreamSubscription<String>? _debugLogSubscription;
+  StreamSubscription<void>? _infoSubscription;
   Timer? _debugNotifyTimer;
 
   // ---- وضع العرض (فاتح/داكن/النظام) — محفوظ محلياً ----
@@ -218,6 +280,9 @@ class AppController extends ChangeNotifier {
     _switchRegisteredHealthIdentity(vehicle.id);
     _dtcCodes = <String>[];
     _freezeFrameCodes = <String>[];
+    _scannedDtcs = <ScannedDtc>[];
+    _freezeFrames = <FreezeFrameRecord>[];
+    _lastScanResult = null;
     _hasReadDtc = false;
     _lastScanCompletedAt = null;
     _resetDtcAnalysis();
@@ -235,6 +300,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     log('VEHICLE DETAILS: تم اختيار المركبة "${vehicle.vehicleName}" '
         '(VIN=${vehicle.vin}) من نتائج البحث');
+    _onActiveVehicleChanged();
     unawaited(_syncHealthIdentity(allowDefault: _healthLoaded));
     if (_healthLoaded) unawaited(loadHealthData());
   }
@@ -288,12 +354,16 @@ class AppController extends ChangeNotifier {
         _switchRegisteredHealthIdentity(record.id);
         _dtcCodes = <String>[];
         _freezeFrameCodes = <String>[];
+        _scannedDtcs = <ScannedDtc>[];
+        _freezeFrames = <FreezeFrameRecord>[];
+        _lastScanResult = null;
         _hasReadDtc = false;
         _lastScanCompletedAt = null;
         _resetDtcAnalysis();
         _vehicleDetails = record;
         log('VEHICLE DETAILS: تم تسجيل المركبة "$trimmedName" '
             '(VIN=$trimmedVin، id=${record.id}) في قاعدة البيانات');
+        _onActiveVehicleChanged();
         unawaited(_syncHealthIdentity(allowDefault: _healthLoaded));
         if (_healthLoaded) unawaited(loadHealthData());
       }
@@ -595,11 +665,37 @@ class AppController extends ChangeNotifier {
       notifyListeners();
     });
     _statusSubscription = bleService.status.listen((status) {
+      final previous = _status;
       _status = status;
       notifyListeners();
       // انقطاع الاتصال يوقف قسم البيانات الحية تلقائياً (لا مثمن للطلب).
-      if (status != ObdConnectionStatus.connected) _stopLive();
+      if (status != ObdConnectionStatus.connected) {
+        _stopLive();
+        if (previous == ObdConnectionStatus.connected) {
+          unawaited(tripLog.onConnectionLost());
+          // تنبيه فقط للانقطاع غير المقصود (ليس عند ضغط المستخدم "فصل").
+          final alert = alertRules.deviceDisconnected(
+            _healthVehicleId,
+            _lastConnectedDeviceName,
+            unexpected: !_userRequestedDisconnect,
+          );
+          if (alert != null) unawaited(notificationCenter.post(alert));
+        }
+      } else {
+        _userRequestedDisconnect = false;
+        _lastConnectedDeviceName = connectedDeviceName;
+        unawaited(_autoAssociateVehicle());
+      }
     });
+    _infoSubscription =
+        bleService.infoChanges.listen((_) => _onDeviceInfoChanged());
+    maintenanceCenter.addListener(_onMaintenanceChanged);
+    unawaited(notificationCenter.load());
+    unawaited(outbox.load().then((_) => syncPendingSubmissions()));
+    _outboxTimer = Timer.periodic(
+        const Duration(minutes: 5), (_) => unawaited(syncPendingSubmissions()));
+    unawaited(_loadLiveFavorites());
+    unawaited(_restoreLastVehicle());
     _debugLogSubscription = bleService.debugLogs.listen((message) {
       _debugLogs.add(message);
       // الاحتفاظ بآخر 200 رسالة فقط
@@ -615,7 +711,7 @@ class AppController extends ChangeNotifier {
       });
     });
 
-    unawaited(_requestRequiredPermissions());
+    unawaited(_requestRequiredPermissions().then((_) => _autoReconnect()));
   }
 
   Future<void> _requestRequiredPermissions() async {
@@ -627,13 +723,36 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  bool _disposed = false;
+
+  /// المهام غير المنتظرة (تحليل، تحديث MIL...) قد تنتهي بعد إغلاق
+  /// المتحكم؛ عندها لا يُرسل أي إشعار بدل رمي استثناء.
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _scanSubscription?.cancel();
     _statusSubscription?.cancel();
     _debugLogSubscription?.cancel();
     _debugNotifyTimer?.cancel();
     _liveTimer?.cancel();
+    _infoSubscription?.cancel();
+    _outboxTimer?.cancel();
+    _maintenancePlanDebounce?.cancel();
+    _multiAnalysisPollCancelled = true;
+    outbox.dispose();
+    healthBackend.close();
+    maintenanceCenter.removeListener(_onMaintenanceChanged);
+    unawaited(baseline.flush());
+    maintenanceCenter.dispose();
+    tripLog.dispose();
+    baseline.dispose();
+    notificationCenter.dispose();
     bleService.dispose();
     vehicleDetailsRepository.dispose();
     healthRepository.dispose();
@@ -675,6 +794,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> disconnect() async {
+    _userRequestedDisconnect = true;
     await flushHealthReadings();
     await bleService.disconnect();
     _vin = null;
@@ -686,6 +806,8 @@ class AppController extends ChangeNotifier {
         return 'جارٍ البحث...';
       case ObdConnectionStatus.connecting:
         return 'جارٍ الاتصال...';
+      case ObdConnectionStatus.reconnecting:
+        return 'جارٍ إعادة الاتصال...';
       case ObdConnectionStatus.connected:
         return 'متصل بالجهاز';
       case ObdConnectionStatus.error:
@@ -957,6 +1079,8 @@ class AppController extends ChangeNotifier {
   Future<String?> readDtc() async {
     if (!_requireRegisteredVehicleForDiagnostics()) return null;
     final sessionVehicle = _vehicleDetails!;
+    // فيرموير v2: قراءة 03/07/0A مع نسب الأكواد إلى ECU.
+    if (firmwareV2) return _readDtcV2(sessionVehicle);
     final stopwatch = Stopwatch()..start();
     log('DTC FLOW: ================= <start> =================');
 
@@ -1038,6 +1162,12 @@ class AppController extends ChangeNotifier {
 
     _dtcCodes = codes;
     _hasReadDtc = true;
+    _scannedDtcs = <ScannedDtc>[
+      for (final code in codes)
+        ScannedDtc(code: code, state: DtcState.stored, sourceMode: '03'),
+    ];
+    tripLog.onDtcCodes(codes);
+    baseline.setActiveFaultContext(codes);
     // نجاح الإعادة بعد فشل أول محاولة: تُزال رسالة الخطأ القديمة
     // حتى لا تُعرض بجانب نتيجة حديثة صحيحة.
     _error = null;
@@ -1062,85 +1192,77 @@ class AppController extends ChangeNotifier {
     return response;
   }
 
-  /// قراءة أكواد الأعطال من إطار التجميد (وضع 02 — الأمر "02").
+  /// قراءة إطار التجميد الحقيقي (Mode 02).
   ///
-  /// الفيرموير v5 يرد بصيغة وضع 03 نفسها لكن بايت الوضع "42" بدل "43"
-  /// (مثال كودين: "42 02 01 08 01 09" → P0108، P0109). الرد بايتي،
-  /// لذا يُفك محلياً بـ [ObdParser.parseDtc] أولاً ثم تُرسل الأكواد
-  /// المفكوكة (لا الرموز الخام مثل "42"/"02") إلى خدمة التحليل —
-  /// نفس منهجية [readDtc].
+  /// فيرموير v2: "OBD(H) 020200" يحدد الكود الذي سجّل الإطار وECU، ثم تُقرأ
+  /// قيم PIDs المدعومة في الإطار (02xx00). لا تُستبدل قائمة الأعطال الحالية.
+  ///
+  /// فيرموير v1: الأمر "02" فيه يعيد نسخة من أكواد وضع 03 ببايت "42" — ليس
+  /// إطار تجميد. السلوك السابق كان يعرضها كأكواد إطار تجميد ويستبدل بها
+  /// قائمة الأعطال (خلط بيانات)، فأصبح يُعلن عدم الدعم صراحة.
   Future<String?> readDtcFreezeFrame() async {
     if (!_requireRegisteredVehicleForDiagnostics()) return null;
-    final sessionVehicle = _vehicleDetails!;
-    final stopwatch = Stopwatch()..start();
-    log('DTC FLOW (02): ================= <start> =================');
-
-    _resetDtcAnalysis();
-    notifyListeners();
-
-    final response = await executeCommand(
-      'قراءة أكواد إطار التجميد (02)',
-      ObdCommands.readFreezeFrame,
-    );
-    log('DTC FLOW (02): الرد الخام (${stopwatch.elapsedMilliseconds}ms): '
-        '${response ?? "NULL"}');
-
-    if (response == null) {
-      log('DTC FLOW (02): ================= <end: فشل> ==================');
-      return null;
-    }
-    if (_vehicleDetails?.id != sessionVehicle.id || vinMismatch) return null;
-
-    if (ObdParser.isError(response)) {
-      final trimmed = response.trim();
-      log('DTC FLOW (02): ردّ بخطأ: "$trimmed"');
-      _dtcCodes = <String>[];
-      _hasReadDtc = false;
-      _resetDtcAnalysis();
-      _error = 'قراءة أكواد إطار التجميد: ردّ الجهاز "$trimmed". '
-          'تأكد من تحميل الفيرموير v5 المحدّث (دعم الأمر "02") على الجهاز.';
+    if (!firmwareV2) {
+      _error = 'إطار التجميد الحقيقي (Mode 02) غير متاح في فيرموير الجهاز '
+          'الحالي (بروتوكول v1): الأمر "02" فيه يعيد نسخة من أكواد وضع 03 '
+          'وليس بيانات إطار تجميد. حدّث الفيرموير (انظر '
+          'FIRMWARE_MODIFICATIONS.md).';
       notifyListeners();
-      log('DTC FLOW (02): ================= <end: ERROR> ==================');
       return null;
     }
-
-    // فك محلي: الصيغة البايتية "42 ..." تُفك بـ parseDtc (الذي يقبل
-    // بايتي الرد 43 و42 بنفس المنطق) قبل أي عرض أو إرسال للتحليل.
-    final codes = ObdParser.parseDtc(response);
-    log('DTC FLOW (02): أكواد مفكوكة محلياً: $codes');
-
-    _dtcCodes = codes;
-    _freezeFrameCodes = codes;
-    _hasReadDtc = true;
-    _lastScanCompletedAt = DateTime.now();
-    _reportMilStatus = null;
-    _lastScanLiveMetrics = _liveMetricsSnapshot();
+    if (vehicleUnsupported || !_guardDiagnostics()) return null;
+    final sessionVehicle = _vehicleDetails!;
+    _busy = true;
     _error = null;
     notifyListeners();
-
-    // لا نحظر عرض الأكواد المحلية بانتظار التحليل؛ الشاشة تعرض
-    // حالة "جارٍ التحليل" ثم تُحدَّث تلقائياً عند وصول الاستجابة.
-    final sessionId = 'scan-${DateTime.now().toUtc().microsecondsSinceEpoch}';
-    unawaited(_refreshMilStatus());
-    if (!_healthFirstScanActive) {
-      await _persistDtcScan(
-        codes: codes,
-        response: response,
-        mode: ScanMode.freezeFrame,
-        freezeFrameCodes: codes,
-        scanId: sessionId,
-        registeredVehicleId: sessionVehicle.id,
-        registeredVin: sessionVehicle.vin,
+    try {
+      final frames = await scanService.readFreezeFrames();
+      if (_vehicleDetails?.id != sessionVehicle.id || vinMismatch) return null;
+      _freezeFrames = frames;
+      _freezeFrameCodes = frames
+          .map((frame) => frame.triggerDtc)
+          .whereType<String>()
+          .toSet()
+          .toList();
+      final summary = frames.isEmpty
+          ? 'لا يوجد إطار تجميد مخزّن في وحدات التحكم.'
+          : frames
+              .map((frame) => '${frame.triggerDtc ?? '—'}'
+                  '${frame.ecuId.isEmpty ? '' : ' @${frame.ecuId}'}: '
+                  '${frame.values.map((v) => '${v.label}=${v.value}${v.unit}').join('، ')}')
+              .join('\n');
+      await _saveRecord(
+        title: 'قراءة إطار التجميد (Mode 02)',
+        result: summary,
+        success: true,
+        rawResponse: summary,
       );
+      return summary;
+    } on ObdProtocolException catch (error) {
+      _error = 'إطار التجميد: ${error.message}';
+      return null;
+    } catch (error) {
+      _error = 'إطار التجميد: $error';
+      return null;
+    } finally {
+      _busy = false;
+      notifyListeners();
     }
-    unawaited(analyzeDtcCodes(codes,
-        scanId: _healthFirstScanActive ? null : sessionId,
-        vehicleId: sessionVehicle.id));
-    log('DTC FLOW (02): ================= <end: نجاح> ==================');
-    return response;
   }
 
+  /// مسح أكواد الأعطال (Mode 04 عبر الأمر DTCCLR).
+  ///
+  /// يتطلب تأكيداً صريحاً من الواجهة قبل الاستدعاء. لا يُنفَّذ إذا كانت آخر
+  /// سرعة مقروءة أكبر من صفر (الفيرموير v2 يرفضه أيضاً بـ ERR:MOVING).
+  /// السجل التاريخي للأكواد لا يُحذف؛ يُسجَّل حدث المسح لتتبع عودة الأكواد.
   Future<String?> clearFaultCodes() async {
+    final speed = liveSpeed;
+    if (speed != null && speed > 0) {
+      _error = 'لا يمكن مسح الأكواد أثناء حركة المركبة (السرعة الحالية '
+          '$speed km/h). أوقف المركبة أولاً.';
+      notifyListeners();
+      return null;
+    }
     final response = await executeCommand(
       'مسح أكواد الأعطال (DTCCLR)',
       ObdCommands.clearDtc,
@@ -1149,8 +1271,11 @@ class AppController extends ChangeNotifier {
 
     // ردّ الجهاز بخطأ: ذاكرة الأكواد لم تُمسح — لا نغيّر الحالة المحلية.
     if (ObdParser.isError(response)) {
-      _error = 'فشل مسح الأكواد: ردّ الجهاز "${response.trim()}" — '
-          'لم تُمسح ذاكرة الأكواد.';
+      final kind = ObdResponseClassifier.classify(response);
+      _error = kind == ObdErrorKind.safetyBlocked
+          ? 'رفض الجهاز مسح الأكواد لأن المركبة تتحرك. أوقف المركبة أولاً.'
+          : 'فشل مسح الأكواد: ردّ الجهاز "${response.trim()}" — '
+              'لم تُمسح ذاكرة الأكواد.';
       notifyListeners();
       return null;
     }
@@ -1158,13 +1283,27 @@ class AppController extends ChangeNotifier {
     // المسح نجح: القائمة المحلية (آخر قراءة) لم تعد تعبّر عن الوحدة.
     // ملاحظة: الفيرموير ينفّذ المسح فعلياً في process() بعد جاهزية OBD،
     // لذا يُنصح بقراءة الأكواد من جديد للتحقق من النتيجة.
+    final clearedAt = DateTime.now().toUtc();
+    final vehicleId = _healthVehicleId;
+    if (vehicleId != null) {
+      try {
+        await healthRepository.recordManualClear(
+            vehicleId: vehicleId, clearedAt: clearedAt);
+      } catch (error) {
+        log('DTC CLEAR: تعذر تسجيل حدث المسح في السجل: $error');
+      }
+    }
     _dtcCodes = <String>[];
     _freezeFrameCodes = <String>[];
+    _scannedDtcs = <ScannedDtc>[];
+    _freezeFrames = <FreezeFrameRecord>[];
     _hasReadDtc = true;
+    _codesClearedAt = DateTime.now();
     _resetDtcAnalysis();
     _error = null;
     notifyListeners();
-    log('DTC CLEAR: الأمر "DTCCLR" نُفّذ — ذاكرة الأكواد مُمسحة');
+    log('DTC CLEAR: الأمر "DTCCLR" نُفّذ — ذاكرة الأكواد مُمسحة '
+        '(السجل التاريخي محفوظ، وزوال الكود لا يعني نجاح إصلاح).');
     return response;
   }
 
@@ -1177,8 +1316,9 @@ class AppController extends ChangeNotifier {
     final vehicleId = _vehicleDetails?.id;
     try {
       final response = await bleService.sendCommand(
-        ObdCommands.readMil,
-        timeout: const Duration(seconds: 5),
+        firmwareV2 ? 'OBD 0101' : ObdCommands.readMil,
+        timeout: const Duration(seconds: 8),
+        priority: CommandPriority.low,
       );
       if (ObdParser.isError(response)) return;
       final status = ObdParser.parseMilStatus(response);
@@ -1243,6 +1383,21 @@ class AppController extends ChangeNotifier {
       milStatus: _reportMilStatus,
       liveMetrics: Map.unmodifiable(_lastScanLiveMetrics),
       analysis: _dtcAnalysis,
+      deviceName: _lastConnectedDeviceName.isEmpty
+          ? (bleService.lastDeviceName ?? connectedDeviceName)
+          : _lastConnectedDeviceName,
+      firmwareLabel: firmwareLabel,
+      odometerKm: maintenanceCenter.currentOdometer?.km,
+      odometerSource: maintenanceCenter.currentOdometer?.source.name,
+      systems: _lastScanResult?.systems ?? const <SystemScanStatus>[],
+      scannedDtcs: _scannedDtcs,
+      freezeFrames: _freezeFrames,
+      scanCompletenessLabel: _lastScanResult?.completeness.label,
+      healthScoreLine: _healthAssessment?.overallScore == null
+          ? null
+          : '${_healthAssessment!.overallScore!.round()}/100 (تقييم محلي '
+              'معلوماتي، ثقة ${(_healthAssessment!.overallConfidence * 100).round()}%، '
+              'تغطية ${(_healthAssessment!.dataCoverage * 100).round()}%)',
       supplementalData: {
         'معلومات المركبة': {
           'make': _vehicleDetails!.make,
@@ -1277,7 +1432,11 @@ class AppController extends ChangeNotifier {
   /// `POST /api/analyze/dtc`: إن كان التحليل جارياً ننتظر
   /// انتهاءه، وإما نشغّله الآن وننتظره — فلا يُبنى المستند
   /// أبداً قبل وصول استجابة الخادم (أو فشلها الواضح).
-  Future<Uint8List?> generateReportPdf({bool allowIncomplete = false}) async {
+  Future<Uint8List?> generateReportPdf({
+    bool allowIncomplete = false,
+    ReportOptions? options,
+    List<ReportSection> extraSections = const <ReportSection>[],
+  }) async {
     if (_reportGenerating) return null;
     if (!_hasReadDtc) {
       _reportError = 'لا يوجد فحص سابق — نفّذ فحص أكواد الأعطال أولاً '
@@ -1346,7 +1505,34 @@ class AppController extends ChangeNotifier {
         notifyListeners();
         return null;
       }
-      final bytes = await DiagnosticReportService().build(data);
+      final bytes = await DiagnosticReportService().build(
+        extraSections.isEmpty
+            ? data
+            : DiagnosticReportData(
+                vehicleLabel: data.vehicleLabel,
+                vin: data.vin,
+                scannedAt: data.scannedAt,
+                dtcCodes: data.dtcCodes,
+                freezeFrameCodes: data.freezeFrameCodes,
+                milStatus: data.milStatus,
+                liveMetrics: data.liveMetrics,
+                analysis: data.analysis,
+                supplementalData: data.supplementalData,
+                deviceName: data.deviceName,
+                firmwareLabel: data.firmwareLabel,
+                odometerKm: data.odometerKm,
+                odometerSource: data.odometerSource,
+                systems: data.systems,
+                scannedDtcs: data.scannedDtcs,
+                freezeFrames: data.freezeFrames,
+                healthScoreLine: data.healthScoreLine,
+                scanCompletenessLabel: data.scanCompletenessLabel,
+                extraSections: extraSections,
+              ),
+        options: options ??
+            const ReportOptions(
+                type: ReportType.comprehensive, includeHistory: true),
+      );
       log('REPORT: تقرير PDF جاهز (${bytes.length} بايت)');
       return bytes;
     } catch (error) {
@@ -1388,6 +1574,7 @@ class AppController extends ChangeNotifier {
       final result = await dtcAnalysisService.analyzeCodes(codes);
       if (vehicleId != _vehicleDetails?.id) return;
       _dtcAnalysis = result;
+      _postCriticalFaultAlerts(result, scanId);
       // تصل نتيجة التحليل بعد حفظ الرد الخام غالباً. نلحقها بآخر جلسة
       // مطابقة كي يُحفظ السبب والشرح مع الأكواد، محلياً أو عبر المستودع
       // البعيد عند تفعيله.
@@ -1409,6 +1596,22 @@ class AppController extends ChangeNotifier {
     _dtcAnalysis = null;
     _dtcAnalysisError = null;
     _dtcAnalysisLoading = false;
+  }
+
+  /// مركبة مسجّلة (معرّف خادم + VIN صالح) مختارة حالياً.
+  bool get hasRegisteredVehicle => _hasRegisteredVehicle;
+
+  /// سبب تعذّر التشخيص الآن (null = متاح) — نص للواجهة.
+  String? get diagnoseBlockReason {
+    if (!connected) return 'اتصل بجهاز التشخيص أولاً.';
+    if (!_hasRegisteredVehicle) {
+      return 'اختر مركبة مسجّلة (اسم + رقم هيكل VIN) أولاً.';
+    }
+    if (vinMismatch) {
+      return 'رقم الهيكل المقروء لا يطابق المركبة المختارة.';
+    }
+    if (vehicleUnsupported) return 'المركبة المختارة غير مدعومة للفحص.';
+    return null;
   }
 
   bool get _hasRegisteredVehicle =>
@@ -1511,7 +1714,9 @@ class AppController extends ChangeNotifier {
   String? _healthRemoteError;
   String? get healthRemoteError => _healthRemoteError;
 
-  Future<bool> saveLatestHealthScanToServer() async {
+  /// حفظ جلسة فحص على الخادم. بلا [scanId]: أحدث جلسة مكتملة (السلوك
+  /// السابق). مع [scanId]: تلك الجلسة تحديداً (مكتملة أو جزئية).
+  Future<bool> saveLatestHealthScanToServer({String? scanId}) async {
     if (_healthRemoteSaving) return false;
     final vehicle = _vehicleDetails;
     if (vehicle == null ||
@@ -1528,9 +1733,14 @@ class AppController extends ChangeNotifier {
       return false;
     }
     final matching = _healthScans.where((item) =>
-        item.vehicleId == vehicleId && item.status == ScanStatus.completed);
+        item.vehicleId == vehicleId &&
+        (scanId == null
+            ? item.status == ScanStatus.completed
+            : item.id == scanId && item.status != ScanStatus.failed));
     if (matching.isEmpty) {
-      _healthRemoteError = 'لا توجد جلسة فحص مكتملة محفوظة لهذه المركبة.';
+      _healthRemoteError = scanId == null
+          ? 'لا توجد جلسة فحص مكتملة محفوظة لهذه المركبة.'
+          : 'جلسة الفحص المطلوبة غير موجودة في السجل المحلي أو فاشلة.';
       notifyListeners();
       return false;
     }
@@ -1583,9 +1793,45 @@ class AppController extends ChangeNotifier {
         );
       }
       _confirmedRemoteScans.add(key);
+      unawaited(evaluateRemoteHealthScore(latestScanId: scan.id));
       return true;
     } catch (error) {
       _healthRemoteError = 'تعذر تأكيد حفظ الفحص على الخادم: $error';
+      // فشل الشبكة/الخادم: تُحفظ الجلسة في صندوق الإرسال وتُعاد لاحقاً.
+      final retryable = error is HealthRepositoryException
+          ? (error.statusCode == null || error.statusCode! >= 500)
+          : true;
+      if (retryable) {
+        final snapshot = scan.copyWith(vin: VehicleVin.normalize(vehicle.vin));
+        unawaited(_enqueueSubmission(
+          id: 'scan:${scan.id}',
+          kind: PendingSubmissionKind.scan,
+          vehicleId: vehicleId,
+          payload: <String, dynamic>{
+            'scan': snapshot.toJson(),
+            'vehicleSnapshot': <String, dynamic>{
+              'vin': snapshot.vin,
+              'vehicle_name': vehicle.name,
+              if (vehicle.make != null) 'make': vehicle.make,
+              if (vehicle.model != null) 'model': vehicle.model,
+              if (vehicle.year != null) 'year': vehicle.year,
+            },
+            'sensorReadings': _healthReadings
+                .where((reading) =>
+                    reading.vehicleId == vehicleId && reading.scanId == scan.id)
+                .map((reading) => <String, dynamic>{
+                      'key': reading.key,
+                      'value': reading.value,
+                      'unit': reading.unit,
+                      'recordedAt':
+                          reading.recordedAt.toUtc().toIso8601String(),
+                    })
+                .toList(),
+          },
+        ));
+        _healthRemoteError = '$_healthRemoteError — حُفظت للإرسال تلقائياً عند '
+            'توفر الاتصال.';
+      }
       return false;
     } finally {
       _healthRemoteSaving = false;
@@ -1900,6 +2146,13 @@ class AppController extends ChangeNotifier {
     List<EcuModuleInfo> modules = const <EcuModuleInfo>[],
     List<UnavailableFeature> unavailable = const <UnavailableFeature>[],
     DateTime? startedAt,
+    List<String> pendingCodes = const <String>[],
+    List<String> permanentCodes = const <String>[],
+    Map<String, DtcState> states = const <String, DtcState>{},
+    Map<String, String> ecuByCode = const <String, String>{},
+    Map<String, dynamic>? details,
+    ScanStatus status = ScanStatus.completed,
+    String? rawCommand,
   }) async {
     try {
       await _syncHealthIdentity(allowDefault: true);
@@ -1916,7 +2169,7 @@ class AppController extends ChangeNotifier {
         ...extraRaw,
         DiagnosticRawRecord(
           id: 'raw-${now.microsecondsSinceEpoch}-dtc',
-          command: mode == ScanMode.freezeFrame ? '02' : '03',
+          command: rawCommand ?? (mode == ScanMode.freezeFrame ? '02' : '03'),
           rawResponse: response,
           decodedSummary: codes.isEmpty ? 'لا أكواد' : codes.join('، '),
           recordedAt: now,
@@ -1930,10 +2183,17 @@ class AppController extends ChangeNotifier {
         mode: mode,
         startedAt: startedAt ?? now,
         completedAt: now,
-        status: ScanStatus.completed,
+        status: status,
         readOnly: true,
         adapterName: connectedDeviceName,
         vin: registeredVin,
+        protocol: _lastScanResult?.protocol ?? '',
+        pendingCodes: pendingCodes,
+        permanentCodes: permanentCodes,
+        firmwareVersion: firmwareLabel,
+        odometerKm: maintenanceCenter.currentOdometer?.km,
+        odometerSource: maintenanceCenter.currentOdometer?.source.name,
+        details: details,
         modules: modules,
         rawRecords: raw,
         dtcCodes: codes,
@@ -1956,17 +2216,28 @@ class AppController extends ChangeNotifier {
         notes: 'جلسة قراءة فقط — لم يُنفَّذ أي مسح أو برمجة.',
       );
 
+      final before = <String, DtcRecord>{
+        for (final record in await healthRepository.getDtcRecords(vehicleId))
+          record.code: record,
+      };
+      final observed = <String>{...codes, ...pendingCodes, ...permanentCodes};
       await healthRepository.saveScan(scan);
-      await healthRepository.recordDtcObservation(
-        vehicleId: vehicleId,
-        scanId: scanId,
-        codes: codes,
-        observedAt: now,
-        source: ObservationOrigin.ecu,
-        protocol: scan.protocol,
-        raw: response,
-        freezeFrameCodes: freezeFrameCodes,
-      );
+      if (status != ScanStatus.failed) {
+        await healthRepository.recordDtcObservation(
+          vehicleId: vehicleId,
+          scanId: scanId,
+          codes: observed.toList(),
+          observedAt: now,
+          source: ObservationOrigin.ecu,
+          protocol: scan.protocol,
+          raw: response,
+          freezeFrameCodes: freezeFrameCodes,
+          states: states,
+          ecuByCode: ecuByCode,
+          odometerKm: maintenanceCenter.currentOdometer?.km,
+        );
+        _postDtcScanAlerts(vehicleId, scanId, before, observed);
+      }
       await _touchHealthProfile(scanAt: now);
       await loadHealthData(showLoading: false);
     } on HealthRepositoryException catch (error) {
@@ -2024,6 +2295,12 @@ class AppController extends ChangeNotifier {
 
   Future<bool> _performFirstConnectionScan() async {
     if (_healthScanning || !canDiagnose) return false;
+    if (firmwareV2) {
+      // فيرموير v2: الفحص الأول = الفحص الشامل للقراءة فقط.
+      final result =
+          await runComprehensiveScan(mode: ScanMode.firstConnection);
+      return result != null && result.completeness != ScanCompleteness.failed;
+    }
     final registeredVehicleId = _vehicleDetails!.id;
     _healthScanning = true;
     _healthFirstScanActive = true;
@@ -2642,12 +2919,15 @@ class AppController extends ChangeNotifier {
       return;
     }
     _liveEnabled = enabled;
+    if (enabled) _liveSessionStartedAt = DateTime.now();
     notifyListeners();
     if (enabled) {
       unawaited(_liveTick());
       _liveTimer?.cancel();
-      _liveTimer =
-          Timer.periodic(_liveRefreshInterval, (_) => unawaited(_liveTick()));
+      _liveTimer = Timer.periodic(
+        firmwareV2 ? _liveRefreshIntervalV2 : _liveRefreshInterval,
+        (_) => unawaited(_liveTick()),
+      );
     } else {
       _liveTimer?.cancel();
       _liveTimer = null;
@@ -2662,6 +2942,11 @@ class AppController extends ChangeNotifier {
     _liveCoolant = null;
     _liveBattery = null;
     _liveLastUpdate = null;
+    _liveAlerts.reset();
+    _liveSupportedPids = null;
+    _liveTickCount = 0;
+    if (_liveRecording) unawaited(stopLiveRecording());
+    unawaited(baseline.flush());
     unawaited(flushHealthReadings());
     if (_liveEnabled) {
       _liveEnabled = false;
@@ -2675,6 +2960,7 @@ class AppController extends ChangeNotifier {
         _busy ||
         _liveFetching ||
         _fuelTrimReading ||
+        _comprehensiveScanning ||
         vehicleUnsupported) {
       return;
     }
@@ -2682,88 +2968,14 @@ class AppController extends ChangeNotifier {
     final activeId = _vehicleDetails!.id;
     notifyListeners();
     try {
-      final rpm = await _readLiveMetric<num>(
-        label: 'RPM',
-        command: '010C\r',
-        parse: (response) =>
-            ObdParser.parsePid(pid: 0x0C, response: response).value,
-      );
+      final values = firmwareV2
+          ? await _readLiveValuesV2()
+          : await _readLiveValuesLegacy();
       if (!canDiagnose || !_liveEnabled || _vehicleDetails?.id != activeId) {
         return;
       }
-      final speed = await _readLiveMetric<num>(
-        label: 'Speed',
-        command: '010D\r',
-        parse: (response) =>
-            ObdParser.parsePid(pid: 0x0D, response: response).value,
-      );
-      if (!canDiagnose || !_liveEnabled || _vehicleDetails?.id != activeId) {
-        return;
-      }
-      final coolant = await _readLiveMetric<num>(
-        label: 'حرارة التبريد',
-        command: ObdCommands.readCoolantTemperature,
-        parse: (response) =>
-            ObdParser.parsePid(pid: 0x05, response: response).value,
-      );
-      if (!canDiagnose || !_liveEnabled || _vehicleDetails?.id != activeId) {
-        return;
-      }
-      final double? battery = await _readLiveMetric<double>(
-        label: 'BATT',
-        command: ObdCommands.battery,
-        parse: (response) => double.tryParse(
-            response.trim().replaceAll(RegExp(r'[^0-9.\-]'), '')),
-      );
-
-      if (!canDiagnose || !_liveEnabled || _vehicleDetails?.id != activeId) {
-        return;
-      }
-
       // لا نعرض إلا قيماً ردّ بها الجهاز فعلاً — لا بيانات مصطنعة.
-      _liveRpm = rpm;
-      _liveSpeed = speed;
-      _liveCoolant = coolant;
-      _liveBattery = battery;
-      _liveLastUpdate =
-          rpm == null && speed == null && coolant == null && battery == null
-              ? null
-              : DateTime.now();
-
-      // حفظ سلسلة زمنية محلية للتقييم الصحي — لا تُكتب إلا قيم
-      // ردّ بها الجهاز فعلاً، وبمخزن مؤقت يقلل الكتابة على القرص.
-      if (_healthVehicleId != null) {
-        if (rpm != null) {
-          _queueHealthReading(
-            _healthReading(key: HealthSensorKeys.rpm, value: rpm, pid: 0x0C),
-          );
-        }
-        if (speed != null) {
-          _queueHealthReading(
-            _healthReading(
-                key: HealthSensorKeys.speed, value: speed, pid: 0x0D),
-          );
-        }
-        if (coolant != null) {
-          _queueHealthReading(
-            _healthReading(
-              key: HealthSensorKeys.coolant,
-              value: coolant,
-              pid: 0x05,
-            ),
-          );
-        }
-        if (battery != null) {
-          _queueHealthReading(
-            _healthReading(
-              key: HealthSensorKeys.battery,
-              value: battery,
-              source: ObservationOrigin.adapter,
-            ),
-          );
-        }
-      }
-      notifyListeners();
+      _ingestLiveValues(values, DateTime.now());
     } finally {
       _liveFetching = false;
       notifyListeners();
@@ -2841,4 +3053,1714 @@ class AppController extends ChangeNotifier {
       return null;
     }
   }
+
+  // ============================================================
+  // الجهاز والفيرموير (بروتوكول BLE v2) — حالة منفصلة عن المركبة
+  // ============================================================
+
+  bool _userRequestedDisconnect = false;
+  String _lastConnectedDeviceName = '';
+  VehicleLinkState _lastVehicleLink = VehicleLinkState.unknown;
+
+  FirmwareInfo? get firmwareInfo => bleService.firmwareInfo;
+  DeviceRuntimeStatus? get deviceStatus => bleService.deviceStatus;
+  VehicleLinkState get vehicleLink => bleService.vehicleLink;
+  BleLinkStats get linkStats => bleService.stats;
+  int? get bleMtu => bleService.mtu;
+  String? get lastKnownDeviceName => bleService.lastDeviceName;
+
+  /// فيرموير يدعم بروتوكول v2 (تمرير OBD للقراءة فقط، VER?/CAP?).
+  bool get firmwareV2 =>
+      firmwareInfo != null &&
+      !firmwareInfo!.isLegacy &&
+      firmwareInfo!.supportsObdPassthrough;
+
+  String? get firmwareLabel {
+    final info = firmwareInfo;
+    if (info == null) return null;
+    return info.isLegacy
+        ? 'firmware BLE v1 (legacy)'
+        : '${info.name ?? 'firmware'} ${info.version ?? '?'} / BLE v${info.protocolVersion}';
+  }
+
+  /// قراءة STAT? (v2)؛ null عند عدم الرد أو فيرموير v1.
+  Future<DeviceRuntimeStatus?> refreshDeviceStatus() async {
+    final status = await bleService.refreshDeviceStatus();
+    notifyListeners();
+    return status;
+  }
+
+  BluetoothAdapterState get bluetoothAdapterState => bleService.adapterState;
+  String? get lastDeviceId => bleService.lastDeviceId;
+  DateTime? get connectedAt => bleService.connectedAt;
+  String? get connectedDeviceId =>
+      bleService.connectedDevice?.remoteId.toString();
+
+  Future<void> _autoReconnect() async {
+    if (connected || _status == ObdConnectionStatus.connecting) return;
+    try {
+      if (await bleService.reconnectToLastDevice()) {
+        unawaited(_maybeRunFirstConnectionScan());
+      }
+    } catch (error) {
+      log('BLE: تعذر الاتصال التلقائي بآخر جهاز: $error');
+    }
+  }
+
+  /// إعادة الاتصال يدوياً بآخر جهاز معروف.
+  Future<bool> reconnectLastDevice() async {
+    _error = null;
+    _busy = true;
+    notifyListeners();
+    try {
+      final ok = await bleService.reconnectToLastDevice();
+      if (!ok) _error = 'تعذر الاتصال بآخر جهاز معروف.';
+      return ok;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  void _onDeviceInfoChanged() {
+    final link = bleService.vehicleLink;
+    if (link != _lastVehicleLink) {
+      final previous = _lastVehicleLink;
+      _lastVehicleLink = link;
+      final vehicleId = _healthVehicleId;
+      if (previous == VehicleLinkState.active &&
+          (link == VehicleLinkState.noResponse ||
+              link == VehicleLinkState.standby) &&
+          connected &&
+          vehicleId != null) {
+        unawaited(notificationCenter.post(alertRules.vehicleCommunicationLost(
+          vehicleId,
+          link == VehicleLinkState.standby
+              ? 'دخل الجهاز وضع الاستعداد (STAT?: STBY=1).'
+              : 'الجهاز متصل بالبلوتوث لكن ECU لا تستجيب (STAT?: OBD=0 أو ERR:NO_OBD).',
+        )));
+      }
+    }
+    notifyListeners();
+  }
+
+  // ============================================================
+  // المركبة النشطة: حفظ آخر اختيار وربط الجهاز بالمركبة
+  // ============================================================
+
+  static const String _selectedVehicleKey = 'selected_vehicle_v1';
+  static const String _deviceVehicleMapKey = 'device_vehicle_map_v1';
+
+  void _onActiveVehicleChanged() {
+    final details = _vehicleDetails;
+    _liveAlerts.reset();
+    // قراءات المركبة السابقة لا تُعرض تحت هوية المركبة الجديدة.
+    _liveValues.clear();
+    _lastHealthQueued.clear();
+    _liveRecordings = <Map<String, dynamic>>[];
+    _liveSessionStartedAt = null;
+    if (details == null) {
+      maintenanceCenter.clear();
+      unawaited(tripLog.load(null));
+      return;
+    }
+    final id = 'vehicle:${details.id.trim()}';
+    unawaited(maintenanceCenter.load(id));
+    unawaited(tripLog.load(id));
+    unawaited(baseline.load(id));
+    unawaited(_loadLiveRecordingsFor(id));
+    unawaited(_loadMultiAnalysisCache(id));
+    _remoteHealthScore = null;
+    _remoteHealthScoreHistory = const <HealthScorePoint>[];
+    _remoteHealthScoreError = null;
+    unawaited(refreshBackendNotifications());
+    unawaited(refreshRemoteHealthScore());
+    unawaited(_persistSelectedVehicle(details));
+    unawaited(_associateDeviceWithVehicle());
+  }
+
+  Future<void> _persistSelectedVehicle(VehicleDetailsRecord details) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_selectedVehicleKey, jsonEncode(details.toJson()));
+    } catch (error) {
+      log('VEHICLE: تعذر حفظ المركبة المختارة: $error');
+    }
+  }
+
+  VehicleDetailsRecord? _decodeVehicle(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final vin = raw['vin'];
+    if (id is! String || id.trim().isEmpty || vin is! String) return null;
+    if (!VehicleVin.isValid(VehicleVin.normalize(vin))) return null;
+    return VehicleDetailsRecord.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  /// استعادة آخر مركبة مسجّلة اختارها المستخدم (بيانات من الخادم سابقاً).
+  Future<void> _restoreLastVehicle() async {
+    if (_vehicleDetails != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_selectedVehicleKey);
+      if (raw == null) return;
+      final record = _decodeVehicle(jsonDecode(raw));
+      if (record == null || _vehicleDetails != null) return;
+      _applyRestoredVehicle(record, 'restore');
+    } catch (error) {
+      log('VEHICLE: تعذر استعادة آخر مركبة: $error');
+    }
+  }
+
+  void _applyRestoredVehicle(VehicleDetailsRecord record, String reason) {
+    _vehicleDetails = record;
+    _vehicleDetailsError = null;
+    log('VEHICLE: استُعيدت المركبة "${record.name}" ($reason)');
+    notifyListeners();
+    _onActiveVehicleChanged();
+    unawaited(_syncHealthIdentity(allowDefault: _healthLoaded));
+    if (_healthLoaded) unawaited(loadHealthData());
+  }
+
+  Future<void> _associateDeviceWithVehicle() async {
+    final device = bleService.connectedDevice;
+    final details = _vehicleDetails;
+    if (device == null || details == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_deviceVehicleMapKey);
+      final map = raw == null
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      map[device.remoteId.toString()] = details.toJson();
+      await prefs.setString(_deviceVehicleMapKey, jsonEncode(map));
+    } catch (error) {
+      log('VEHICLE: تعذر ربط الجهاز بالمركبة: $error');
+    }
+  }
+
+  /// عند الاتصال: إن لم تُختر مركبة، تُستعاد المركبة المرتبطة بهذا الجهاز.
+  Future<void> _autoAssociateVehicle() async {
+    final device = bleService.connectedDevice;
+    if (device == null) return;
+    if (_vehicleDetails != null) {
+      await _associateDeviceWithVehicle();
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_deviceVehicleMapKey);
+      if (raw == null) return;
+      final map = jsonDecode(raw);
+      if (map is! Map) return;
+      final record = _decodeVehicle(map[device.remoteId.toString()]);
+      if (record != null && _vehicleDetails == null) {
+        _applyRestoredVehicle(record, 'device association');
+      }
+    } catch (error) {
+      log('VEHICLE: تعذر قراءة ربط الجهاز بالمركبة: $error');
+    }
+  }
+
+  // ============================================================
+  // الفحص الشامل (قراءة فقط)
+  // ============================================================
+
+  bool _comprehensiveScanning = false;
+  bool get comprehensiveScanning => _comprehensiveScanning;
+  ScanProgress? _scanProgress;
+  ScanProgress? get scanProgress => _scanProgress;
+  ComprehensiveScanResult? _lastScanResult;
+  ComprehensiveScanResult? get lastScanResult => _lastScanResult;
+  List<ScannedDtc> _scannedDtcs = <ScannedDtc>[];
+
+  /// الأكواد بحالتها ووحدة التحكم المبلّغة (آخر قراءة).
+  List<ScannedDtc> get scannedDtcs => List.unmodifiable(_scannedDtcs);
+  List<FreezeFrameRecord> _freezeFrames = <FreezeFrameRecord>[];
+  List<FreezeFrameRecord> get freezeFrames => List.unmodifiable(_freezeFrames);
+
+  /// حالات كود معيّن في آخر قراءة (stored/pending/permanent...).
+  List<ScannedDtc> dtcEntries(String code) => _scannedDtcs
+      .where((item) => item.code.toUpperCase() == code.toUpperCase())
+      .toList(growable: false);
+
+  void cancelComprehensiveScan() => scanService.cancel();
+
+  /// معرّف جلسة السجل لآخر فحص شامل (لحفظه على الخادم مثلاً).
+  String? get lastScanSessionId => _lastScanResult == null
+      ? null
+      : 'scan-${_lastScanResult!.startedAt.microsecondsSinceEpoch}';
+
+  DateTime? _codesClearedAt;
+
+  /// وقت آخر مسح ناجح للأكواد عبر التطبيق (نتائج الفحص قبله قديمة).
+  DateTime? get codesClearedAt => _codesClearedAt;
+
+  /// قاعدة واحدة للعطل "الحرج" من تحليل الخادم (تنبيهات + واجهة + تقرير).
+  static bool isCriticalFault(DtcFault fault) {
+    final severity = (fault.severity ?? '').toLowerCase();
+    return severity.contains('critical') ||
+        severity.contains('حرج') ||
+        (fault.severityPercentage ?? 0) >= 85;
+  }
+
+  void _applyScannedDtcs(List<ScannedDtc> dtcs) {
+    _scannedDtcs = dtcs;
+    _dtcCodes = dtcs.map((item) => item.code).toSet().toList();
+    _hasReadDtc = true;
+    _error = null;
+    tripLog.onDtcCodes(_dtcCodes);
+    // البيانات أثناء الأعطال المؤكدة لا تُعد مرجعاً سليماً لخط الأساس.
+    baseline.setActiveFaultContext(dtcs
+        .where((item) =>
+            item.state == DtcState.stored ||
+            item.state == DtcState.confirmed ||
+            item.state == DtcState.permanent)
+        .map((item) => item.code)
+        .toSet()
+        .toList());
+  }
+
+  Map<String, DtcState> _statesOf(List<ScannedDtc> dtcs) {
+    // الأولوية: دائم > مؤكد/مخزّن > معلّق > غيره.
+    int rank(DtcState state) => switch (state) {
+          DtcState.permanent => 4,
+          DtcState.confirmed => 3,
+          DtcState.stored => 3,
+          DtcState.pending => 2,
+          _ => 1,
+        };
+    final states = <String, DtcState>{};
+    for (final item in dtcs) {
+      final current = states[item.code];
+      if (current == null || rank(item.state) > rank(current)) {
+        states[item.code] = item.state;
+      }
+    }
+    return states;
+  }
+
+  Map<String, String> _ecuOf(List<ScannedDtc> dtcs) => <String, String>{
+        for (final item in dtcs)
+          if (item.ecuId.isNotEmpty) item.code: item.ecuId,
+      };
+
+  Future<String?> _readDtcV2(VehicleDetailsRecord sessionVehicle) async {
+    if (vehicleUnsupported || !_guardDiagnostics()) return null;
+    _resetDtcAnalysis();
+    _busy = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final quick = await scanService.readDtcsQuick();
+      if (_vehicleDetails?.id != sessionVehicle.id || vinMismatch) return null;
+      final codes = quick.dtcs.map((item) => item.code).toSet().toList();
+      await _saveRecord(
+        title: 'قراءة أكواد الأعطال (03/07/0A)',
+        result: !quick.ok
+            ? (quick.error ?? 'فشل')
+            : codes.isEmpty
+                ? 'لا أكواد'
+                : quick.dtcs
+                    .map((d) => '${d.code} (${d.state.label}'
+                        '${d.ecuId.isEmpty ? '' : ' @${d.ecuId}'})')
+                    .join('، '),
+        success: quick.ok,
+        rawResponse: quick.raw,
+      );
+      if (!quick.ok) {
+        _error = 'قراءة أكواد الأعطال: ${quick.error ?? 'لا رد صالح من ECU'}';
+        return null;
+      }
+      _applyScannedDtcs(quick.dtcs);
+      _lastScanCompletedAt = DateTime.now();
+      _reportMilStatus = null;
+      _lastScanLiveMetrics = _liveMetricsSnapshot();
+      unawaited(_refreshMilStatus());
+      notifyListeners();
+
+      final sessionId = 'scan-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      if (!_healthFirstScanActive) {
+        final stored = quick.dtcs
+            .where((d) => d.state == DtcState.stored)
+            .map((d) => d.code)
+            .toSet()
+            .toList();
+        await _persistDtcScan(
+          codes: stored,
+          response: quick.raw,
+          mode: ScanMode.dtcScan,
+          scanId: sessionId,
+          registeredVehicleId: sessionVehicle.id,
+          registeredVin: sessionVehicle.vin,
+          pendingCodes: quick.dtcs
+              .where((d) => d.state == DtcState.pending)
+              .map((d) => d.code)
+              .toSet()
+              .toList(),
+          permanentCodes: quick.dtcs
+              .where((d) => d.state == DtcState.permanent)
+              .map((d) => d.code)
+              .toSet()
+              .toList(),
+          states: _statesOf(quick.dtcs),
+          ecuByCode: _ecuOf(quick.dtcs),
+          details: <String, dynamic>{
+            'dtcs': quick.dtcs.map((d) => d.toJson()).toList(),
+          },
+          rawCommand: 'OBDH 03/07/0A',
+        );
+      }
+      unawaited(analyzeDtcCodes(codes,
+          scanId: _healthFirstScanActive ? null : sessionId,
+          vehicleId: sessionVehicle.id));
+      return quick.raw;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// فحص شامل للقراءة فقط عبر كل الأوضاع المتاحة فعلاً (انظر
+  /// [DiagnosticScanService]). يوقف الاستطلاع الحي مؤقتاً لتجنّب التداخل.
+  /// [enhanced] يجرّب قراءة UDS (تجريبي) من الوحدات المكتشفة فقط.
+  Future<ComprehensiveScanResult?> runComprehensiveScan({
+    bool enhanced = false,
+    ScanMode mode = ScanMode.comprehensive,
+  }) async {
+    if (_comprehensiveScanning) return null;
+    if (!_requireRegisteredVehicleForDiagnostics()) return null;
+    if (vehicleUnsupported || !_guardDiagnostics()) return null;
+    final sessionVehicle = _vehicleDetails!;
+    _comprehensiveScanning = true;
+    _healthScanning = true;
+    _scanProgress = null;
+    _error = null;
+    _resetDtcAnalysis();
+    notifyListeners();
+    try {
+      final result = await scanService.run(
+        enhanced: enhanced,
+        onProgress: (progress) {
+          _scanProgress = progress;
+          notifyListeners();
+        },
+      );
+      if (_vehicleDetails?.id != sessionVehicle.id) return null;
+      _lastScanResult = result;
+
+      if (result.vin != null) {
+        _vin = result.vin;
+        if (vinMismatch) {
+          _error = 'رقم الهيكل المقروء من المركبة لا يطابق المركبة المختارة. '
+              'اختر المركبة الصحيحة قبل حفظ نتائج الفحص.';
+          return result;
+        }
+      }
+      if (result.odometer != null) {
+        await maintenanceCenter.recordOdometer(result.odometer!);
+        _enqueueOdometer(result.odometer!);
+      }
+      if (result.milOn != null) {
+        _lastMilStatus = MilStatus(
+          milOn: result.milOn!,
+          dtcCount: result.milDtcCount ?? 0,
+          readinessReported: result.readinessReported,
+          readiness: <MilReadinessTest>[
+            for (final name in result.readinessIncomplete)
+              MilReadinessTest(name: name, incomplete: true),
+            for (final name in result.readinessComplete)
+              MilReadinessTest(name: name, incomplete: false),
+          ],
+        );
+        _reportMilStatus = _lastMilStatus;
+      }
+
+      final failed = result.completeness == ScanCompleteness.failed;
+      if (!failed) {
+        _applyScannedDtcs(result.dtcs);
+        _freezeFrames = result.freezeFrames;
+        _freezeFrameCodes = result.freezeFrames
+            .map((frame) => frame.triggerDtc)
+            .whereType<String>()
+            .toSet()
+            .toList();
+        _lastScanCompletedAt = DateTime.now();
+        _lastScanLiveMetrics = <String, String>{
+          for (final entry in result.liveSnapshot.entries)
+            (PidCatalog.byKey(entry.key)?.label ??
+                    HealthSensorKeys.label(entry.key)):
+                '${entry.value} ${PidCatalog.byKey(entry.key)?.unit ?? HealthSensorKeys.unit(entry.key)}',
+          if (result.adapterVoltage != null)
+            'جهد البطارية (مقاس بالجهاز)': '${result.adapterVoltage} V',
+        };
+      }
+      final summary = failed
+          ? 'فشل الفحص: ${result.steps.where((s) => s.status == ScanStepStatus.failed).map((s) => s.detail).join(' • ')}'
+          : '${result.completeness.label}: مخزّنة ${result.storedCodes.length}، '
+              'معلّقة ${result.pendingCodes.length}، دائمة ${result.permanentCodes.length}';
+      await _saveRecord(
+        title: 'قراءة أكواد الأعطال — فحص شامل',
+        result: summary,
+        success: !failed,
+        rawResponse: result.steps
+            .map((step) => '[${step.status.label}] ${step.label}'
+                '${step.command == null ? '' : ' (${step.command})'}: '
+                '${step.raw ?? step.detail}')
+            .join('\n'),
+      );
+
+      final sessionId = 'scan-${result.startedAt.microsecondsSinceEpoch}';
+      _healthFirstScanActive = false;
+      await _persistDtcScan(
+        codes: result.storedCodes,
+        response: summary,
+        mode: mode,
+        scanId: sessionId,
+        registeredVehicleId: sessionVehicle.id,
+        registeredVin: sessionVehicle.vin,
+        freezeFrameCodes: _freezeFrameCodes,
+        startedAt: result.startedAt,
+        pendingCodes: result.pendingCodes,
+        permanentCodes: result.permanentCodes,
+        states: _statesOf(result.dtcs),
+        ecuByCode: _ecuOf(result.dtcs),
+        details: result.toJson(),
+        status: failed
+            ? ScanStatus.failed
+            : result.completeness == ScanCompleteness.partial
+                ? ScanStatus.partial
+                : ScanStatus.completed,
+        rawCommand: 'COMPREHENSIVE',
+        modules: <EcuModuleInfo>[
+          for (final ecu in result.ecus)
+            EcuModuleInfo(
+              id: ecu.id,
+              name: ecu.displayName,
+              address: ecu.id,
+              protocol: result.protocol ?? '',
+              reachable: true,
+              notes: 'أوضاع استجابت: ${ecu.respondedModes.join('، ')}'
+                  '${ecu.udsResult == null ? '' : ' • UDS: ${ecu.udsResult}'}',
+            ),
+        ],
+        unavailable: <UnavailableFeature>[
+          for (final step in result.steps)
+            if (step.status == ScanStepStatus.unsupported ||
+                step.status == ScanStepStatus.failed)
+              UnavailableFeature(feature: step.label, reason: step.detail),
+          for (final system in result.systems)
+            if (system.state == SystemScanState.unsupported)
+              UnavailableFeature(feature: system.system.label, reason: system.reason),
+        ],
+      );
+      if (!failed) {
+        unawaited(analyzeDtcCodes(result.allCodes,
+            scanId: sessionId, vehicleId: sessionVehicle.id));
+        final vehicleKey = 'vehicle:${sessionVehicle.id.trim()}';
+        unawaited(_enqueueSubmission(
+          id: 'capabilities:$vehicleKey',
+          kind: PendingSubmissionKind.capabilities,
+          vehicleId: vehicleKey,
+          payload: <String, dynamic>{
+            'vehicleId': vehicleKey,
+            'updatedAt': DateTime.now().toUtc().toIso8601String(),
+            'firmware': result.firmware,
+            'legacyFirmware': result.legacyFirmware,
+            'protocol': result.protocol,
+            'supportedPids': result.supportedPids.toList()..sort(),
+            'ecus': result.ecus.map((ecu) => ecu.toJson()).toList(),
+            'systems': result.systems.map((item) => item.toJson()).toList(),
+            'scanId': sessionId,
+          },
+        ));
+        unawaited(refreshBackendNotifications());
+      }
+      return result;
+    } catch (error) {
+      _error = 'تعذر إكمال الفحص الشامل: $error';
+      log('SCAN: $error');
+      return null;
+    } finally {
+      _comprehensiveScanning = false;
+      _healthScanning = false;
+      _scanProgress = null;
+      notifyListeners();
+    }
+  }
+
+  /// ملاحظات المستخدم على جلسة فحص محفوظة (§7.2).
+  Future<bool> updateSessionNotes(String scanId, String notes) async {
+    final vehicleId = _healthVehicleId;
+    if (vehicleId == null) return false;
+    try {
+      final scans = await healthRepository.getScans(vehicleId);
+      final scan = scans.where((item) => item.id == scanId).firstOrNull;
+      if (scan == null) return false;
+      await healthRepository.saveScan(scan.copyWith(userNotes: notes.trim()));
+      await loadHealthData(showLoading: false);
+      return true;
+    } catch (error) {
+      _healthError = 'تعذر حفظ ملاحظات الجلسة: $error';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // ============================================================
+  // التنبيهات المحلية
+  // ============================================================
+
+  void _postDtcScanAlerts(String vehicleId, String scanId,
+      Map<String, DtcRecord> before, Set<String> observed) {
+    final newCodes = observed.where((code) => !before.containsKey(code));
+    final recurring = observed.where((code) {
+      final previous = before[code];
+      return previous != null &&
+          (!previous.activeInLatestScan || previous.manuallyClearedAt != null);
+    });
+    final alerts = alertRules.evaluateDtcScan(
+      vehicleId: vehicleId,
+      sessionId: scanId,
+      newCodes: newCodes,
+      recurringCodes: recurring,
+    );
+    if (alerts.isNotEmpty) unawaited(notificationCenter.postAll(alerts));
+  }
+
+  void _postCriticalFaultAlerts(DtcAnalysisResult result, String? scanId) {
+    final vehicleId = _healthVehicleId;
+    if (vehicleId == null) return;
+    final critical = <String>[];
+    final descriptions = <String, String>{};
+    for (final fault in result.faults) {
+      final code = fault.code;
+      if (code.isEmpty) continue;
+      if (!isCriticalFault(fault)) continue;
+      critical.add(code);
+      final title = fault.title ?? fault.nameEn ?? '';
+      if (title.isNotEmpty) descriptions[code] = title;
+    }
+    if (critical.isEmpty) return;
+    unawaited(notificationCenter.postAll(alertRules.evaluateDtcScan(
+      vehicleId: vehicleId,
+      sessionId: scanId ?? 'analysis',
+      criticalCodes: critical,
+      descriptions: descriptions,
+    )));
+  }
+
+  void _onMaintenanceChanged() {
+    final vehicleId = maintenanceCenter.vehicleId;
+    if (vehicleId != null &&
+        vehicleId.startsWith('vehicle:') &&
+        !maintenanceCenter.loading &&
+        (maintenanceCenter.items.isNotEmpty ||
+            maintenanceCenter.odometerHistory.isNotEmpty)) {
+      _maintenancePlanDebounce?.cancel();
+      _maintenancePlanDebounce = Timer(const Duration(seconds: 5), () {
+        if (maintenanceCenter.vehicleId != vehicleId) return;
+        unawaited(_enqueueSubmission(
+          id: 'maintenancePlan:$vehicleId',
+          kind: PendingSubmissionKind.maintenancePlan,
+          vehicleId: vehicleId,
+          payload: maintenanceCenter.toBackendPayload(),
+        ));
+      });
+    }
+    if (vehicleId != null) {
+      final alerts = alertRules.evaluateMaintenance(
+        vehicleId: vehicleId,
+        items: maintenanceCenter.dueSoon,
+      );
+      if (alerts.isNotEmpty) unawaited(notificationCenter.postAll(alerts));
+    }
+    notifyListeners();
+  }
+
+  void _onTripCompleted(TripSummary trip) {
+    log('TRIP: انتهت رحلة ${trip.id} (${trip.completeness.name}، '
+        '${trip.distanceKm?.toStringAsFixed(2) ?? '?'} km)');
+    // الرحلات "غير الكافية" لا تُرسل؛ الجزئية تُرسل موسومة بحالتها.
+    if (trip.completeness == TripCompleteness.insufficient) return;
+    if (!trip.vehicleId.startsWith('vehicle:')) return;
+    unawaited(_enqueueSubmission(
+      id: trip.id,
+      kind: PendingSubmissionKind.trip,
+      vehicleId: trip.vehicleId,
+      payload: trip.toBackendPayload(),
+    ));
+  }
+
+  BaselineController _createBaselineController() => BaselineController(
+        store: BaselineStore(),
+        odometer: () => maintenanceCenter.currentOdometer,
+        // يُرسل مباشرة (لا عبر الصندوق المؤجل): المتحكم يحتفظ بالنافذة
+        // عند الفشل ويعرض رسالة الخطأ بنفسه.
+        submit: (batch) async {
+          await healthBackend.submitBaselineCollection(
+              batch.vehicleId, batch.toJson());
+        },
+        fetchRemote: healthBackend.getBaseline,
+      );
+
+  // ============================================================
+  // تقارير غير مرتبطة بفحص أعطال (صيانة، خط أساس، تحليل، مقارنة)
+  // ============================================================
+
+  /// توليد تقرير من أقسام جاهزة (لا يتطلب فحص أعطال سابقاً) — لأنواع
+  /// الصيانة وخط الأساس والتحليل الذكي والمقارنات.
+  Future<Uint8List?> generateSectionReport({
+    required ReportOptions options,
+    required List<ReportSection> sections,
+    DateTime? referenceTime,
+  }) async {
+    if (_reportGenerating) return null;
+    if (!_requireRegisteredVehicleForDiagnostics()) {
+      _reportError = _error;
+      return null;
+    }
+    if (sections.isEmpty) {
+      _reportError = 'لا توجد بيانات فعلية لهذا التقرير بعد.';
+      notifyListeners();
+      return null;
+    }
+    _reportGenerating = true;
+    _reportError = null;
+    notifyListeners();
+    try {
+      final details = _vehicleDetails!;
+      final data = DiagnosticReportData(
+        vehicleLabel: details.name,
+        vin: details.vin,
+        scannedAt: referenceTime ?? DateTime.now(),
+        dtcCodes: const <String>[],
+        freezeFrameCodes: const <String>[],
+        milStatus: null,
+        liveMetrics: const <String, String>{},
+        analysis: null,
+        deviceName: bleService.lastDeviceName,
+        firmwareLabel: firmwareLabel,
+        odometerKm: maintenanceCenter.currentOdometer?.km,
+        odometerSource: maintenanceCenter.currentOdometer?.source.name,
+        extraSections: sections,
+      );
+      return await DiagnosticReportService().build(data, options: options);
+    } catch (error) {
+      _reportError = 'تعذر توليد التقرير: $error';
+      return null;
+    } finally {
+      _reportGenerating = false;
+      notifyListeners();
+    }
+  }
+
+  /// أقسام تقرير الصيانة من خطة الصيانة وسجلها الفعلي.
+  List<ReportSection> maintenanceReportSections() {
+    final statuses = maintenanceCenter.statuses;
+    final odometer = maintenanceCenter.currentOdometer;
+    final vehicleId = maintenanceCenter.vehicleId;
+    final history = _healthMaintenance
+        .where((record) => record.vehicleId == vehicleId)
+        .toList();
+    if (statuses.isEmpty && history.isEmpty) return const <ReportSection>[];
+    return <ReportSection>[
+      ReportSection(
+        title: 'جدول الصيانة',
+        paragraphs: <String>[
+          odometer == null
+              ? 'العدّاد الحالي غير معروف — الاستحقاقات حسب المسافة غير محسوبة.'
+              : 'العدّاد الحالي: ${odometer.km.toStringAsFixed(0)} km (${odometer.source.label}).',
+          'الفترات المعروضة هي ما ضبطه المستخدم؛ راجع جدول الشركة المصنّعة.',
+        ],
+        headers: const <String>['البند', 'الحالة', 'المتبقي', 'الاستحقاق التالي'],
+        rows: <List<String>>[
+          for (final status in statuses)
+            <String>[
+              status.item.title,
+              status.state.label,
+              [
+                if (status.remainingKm != null)
+                  '${status.remainingKm!.toStringAsFixed(0)} km',
+                if (status.remainingDays != null) '${status.remainingDays} يوم',
+              ].join(' / ').ifEmpty('—'),
+              [
+                if (status.nextDueKm != null)
+                  '${status.nextDueKm!.toStringAsFixed(0)} km',
+                if (status.nextDueDate != null)
+                  status.nextDueDate!.toIso8601String().substring(0, 10),
+              ].join(' / ').ifEmpty(status.reasons.join('، ').ifEmpty('—')),
+            ],
+        ],
+      ),
+      if (history.isNotEmpty)
+        ReportSection(
+          title: 'سجل الصيانة والإصلاح',
+          headers: const <String>['التاريخ', 'النوع', 'العنوان', 'العدّاد'],
+          rows: <List<String>>[
+            for (final record in history)
+              <String>[
+                record.performedAt.toIso8601String().substring(0, 10),
+                record.type.label,
+                record.title,
+                record.odometerKm == null
+                    ? '—'
+                    : '${record.odometerKm!.toStringAsFixed(0)} km',
+              ],
+          ],
+        ),
+    ];
+  }
+
+  /// أقسام تقرير خط الأساس (حالة الجمع المحلي + نتيجة الخادم إن وُجدت).
+  List<ReportSection> baselineReportSections() {
+    final completeness = baseline.completeness;
+    final remote = baseline.remote;
+    final sections = <ReportSection>[];
+    if (completeness != null) {
+      sections.add(ReportSection(
+        title: 'جمع بيانات خط الأساس (محلي)',
+        paragraphs: <String>[
+          '${completeness.localStatus.label} — اكتمال '
+              '${(completeness.overall * 100).round()}%. هذه حالة الجمع المحلي '
+              'وليست خط الأساس المعتمد (يُنشئه الخادم).',
+        ],
+        headers: const <String>['الحساس', 'التقدّم'],
+        rows: <List<String>>[
+          for (final entry in completeness.perKey.entries)
+            <String>[
+              HealthSensorKeys.label(entry.key),
+              '${(entry.value * 100).round()}%',
+            ],
+        ],
+      ));
+    }
+    if (remote != null) {
+      sections.add(ReportSection(
+        title: 'نتيجة خط الأساس من الخادم',
+        paragraphs: <String>[
+          'الحالة: ${remote.status ?? 'غير محددة'}'
+              '${remote.completeness == null ? '' : ' • الاكتمال ${(remote.completeness! * 100).round()}%'}'
+              '${remote.confidence == null ? '' : ' • الثقة ${(remote.confidence! * 100).round()}%'}',
+          'الانحراف عن خط الأساس لا يعني عطلاً مؤكداً.',
+          ...remote.recommendations,
+        ],
+        headers: const <String>['الحساس', 'الظرف', 'المرجع', 'الحالي', 'الانحراف'],
+        rows: <List<String>>[
+          for (final deviation in remote.deviations)
+            <String>[
+              HealthSensorKeys.label(deviation.sensorKey),
+              deviation.condition?.label ?? deviation.conditionName ?? '—',
+              deviation.referenceMean?.toStringAsFixed(2) ?? '—',
+              deviation.currentMean?.toStringAsFixed(2) ?? '—',
+              deviation.deviationPct == null
+                  ? '—'
+                  : '${deviation.deviationPct!.toStringAsFixed(1)}%',
+            ],
+        ],
+      ));
+    }
+    return sections;
+  }
+
+  /// مقارنة قبل/بعد إصلاح محدد (من التحقق المسجل في سجل الصيانة).
+  List<ReportSection> prePostRepairSections(String maintenanceRecordId) {
+    final record = _healthMaintenance
+        .where((item) => item.id == maintenanceRecordId)
+        .firstOrNull;
+    if (record == null) return const <ReportSection>[];
+    final verification = record.verification;
+    return <ReportSection>[
+      ReportSection(
+        title: 'الإصلاح: ${record.title}',
+        paragraphs: <String>[
+          'التاريخ: ${record.performedAt.toIso8601String().substring(0, 10)} • '
+              '${record.type.label}${record.workshop.isEmpty ? '' : ' • ${record.workshop}'}',
+          if (record.partsReplaced.isNotEmpty)
+            'القطع المستبدلة: ${record.partsReplaced.join('، ')}',
+          if (verification == null)
+            'لم يُتحقق من الإصلاح بعد — يلزم فحص مكتمل بعد الإصلاح.'
+          else
+            'نتيجة التحقق: ${verification.outcome.label}. ${verification.notes}',
+          'اختفاء الكود أو مسحه لا يثبت نجاح الإصلاح بحد ذاته.',
+        ],
+        headers: const <String>['البند', 'قبل', 'بعد'],
+        rows: <List<String>>[
+          <String>[
+            'تقييم الصحة (محلي)',
+            record.scoreBefore?.round().toString() ?? '—',
+            verification?.scoreAfter?.round().toString() ?? '—',
+          ],
+          <String>[
+            'الأكواد',
+            record.dtcCodesBefore.isEmpty ? '—' : record.dtcCodesBefore.join('، '),
+            verification == null
+                ? '—'
+                : [
+                    if (verification.persistingCodes.isNotEmpty)
+                      'مستمرة: ${verification.persistingCodes.join('، ')}',
+                    if (verification.newCodes.isNotEmpty)
+                      'جديدة: ${verification.newCodes.join('، ')}',
+                    if (verification.resolvedCodes.isNotEmpty)
+                      'اختفت: ${verification.resolvedCodes.join('، ')}',
+                  ].join(' • ').ifEmpty('لا أكواد'),
+          ],
+        ],
+      ),
+      ...baselineReportSections().where((section) =>
+          section.title == 'نتيجة خط الأساس من الخادم'),
+    ];
+  }
+
+  // ============================================================
+  // تكامل الخادم: الإرسال المؤجل، التنبيهات، درجة الصحة، التحليل المتعدد
+  // ============================================================
+
+  static final Random _idRandom = Random.secure();
+
+  /// معرّف طلب فريد (لا توجد حزمة uuid في المشروع).
+  String _newRequestId(String prefix) {
+    final bytes = List<int>.generate(8, (_) => _idRandom.nextInt(256));
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '$prefix-${DateTime.now().toUtc().microsecondsSinceEpoch}-$hex';
+  }
+
+  Future<void> _enqueueSubmission({
+    required String id,
+    required String kind,
+    required String vehicleId,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      await outbox.enqueue(PendingSubmission(
+        id: id,
+        kind: kind,
+        vehicleId: vehicleId,
+        payload: payload,
+        createdAt: DateTime.now().toUtc(),
+      ));
+      unawaited(syncPendingSubmissions());
+    } catch (error) {
+      log('OUTBOX: تعذر إضافة $kind ($id): $error');
+    }
+  }
+
+  void _enqueueOdometer(OdometerReading reading) {
+    final vehicleId = maintenanceCenter.vehicleId ?? _healthVehicleId;
+    if (vehicleId == null || !vehicleId.startsWith('vehicle:')) return;
+    unawaited(_enqueueSubmission(
+      id: HealthBackendApi.odometerIdempotencyKey(vehicleId, reading),
+      kind: PendingSubmissionKind.odometer,
+      vehicleId: vehicleId,
+      payload: reading.toJson(),
+    ));
+  }
+
+  bool _syncing = false;
+
+  /// إرسال ما في صندوق الإرسال المؤجل (عند بدء التطبيق، دورياً، بعد كل
+  /// إضافة، أو يدوياً). يعيد عدد العناصر المرسلة بنجاح.
+  Future<int> syncPendingSubmissions() async {
+    if (_syncing) return 0;
+    _syncing = true;
+    try {
+      return await outbox.flush(_sendPending);
+    } catch (error) {
+      log('OUTBOX: فشل الإرسال: $error');
+      return 0;
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  Future<void> _sendPending(PendingSubmission item) async {
+    switch (item.kind) {
+      case PendingSubmissionKind.trip:
+        await healthBackend.submitTrip(item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.odometer:
+        final reading = OdometerReading.fromJson(item.payload);
+        if (reading == null) {
+          throw const HealthApiException(
+            'قراءة العدّاد المحفوظة غير صالحة.',
+            kind: HealthApiErrorKind.validation,
+          );
+        }
+        await healthBackend.submitOdometer(item.vehicleId, reading);
+        return;
+      case PendingSubmissionKind.maintenancePlan:
+        await healthBackend.putMaintenancePlan(item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.capabilities:
+        await healthBackend.putCapabilities(item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.liveRecording:
+        await healthBackend.submitLiveRecording(item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.baseline:
+        await healthBackend.submitBaselineCollection(
+            item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.scan:
+        final scanJson = item.payload['scan'];
+        if (scanJson is! Map) {
+          throw const HealthApiException(
+            'جلسة الفحص المحفوظة غير صالحة.',
+            kind: HealthApiErrorKind.validation,
+          );
+        }
+        await remoteHealthRepository.saveScanConfirmed(
+          DiagnosticScanSession.fromJson(Map<String, dynamic>.from(scanJson)),
+          vehicleSnapshot: Map<String, dynamic>.from(
+              (item.payload['vehicleSnapshot'] as Map?) ?? const {}),
+          sensorReadings: <Map<String, dynamic>>[
+            for (final reading
+                in (item.payload['sensorReadings'] as List?) ?? const [])
+              if (reading is Map) Map<String, dynamic>.from(reading),
+          ],
+        );
+        return;
+      default:
+        throw HealthApiException(
+          'نوع إرسال غير معروف: ${item.kind}',
+          kind: HealthApiErrorKind.validation,
+        );
+    }
+  }
+
+  // ---- التنبيهات القادمة من الخادم ----
+
+  DateTime? _lastNotificationSync;
+  bool _backendNotificationsUnavailable = false;
+  bool get backendNotificationsUnavailable => _backendNotificationsUnavailable;
+
+  Future<void> refreshBackendNotifications() async {
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null) return;
+    try {
+      final items = await healthBackend.getNotifications(vehicleId,
+          since: _lastNotificationSync);
+      _lastNotificationSync = DateTime.now().toUtc();
+      _backendNotificationsUnavailable = false;
+      if (items.isNotEmpty) await notificationCenter.ingestBackend(items);
+    } on HealthApiException catch (error) {
+      // الواجهة غير منشورة بعد: حالة متوقعة، لا تُعرض كخطأ.
+      _backendNotificationsUnavailable = error.isEndpointUnavailable;
+      if (!error.isEndpointUnavailable) {
+        log('NOTIFICATIONS: ${error.message}');
+      }
+    } catch (error) {
+      log('NOTIFICATIONS: $error');
+    }
+  }
+
+  String? get _activeVehicleKey {
+    final details = _vehicleDetails;
+    if (details == null || details.id.trim().isEmpty) return null;
+    return 'vehicle:${details.id.trim()}';
+  }
+
+  // ---- درجة صحة المركبة من الخادم (منفصلة عن التقدير المحلي) ----
+
+  RemoteHealthScore? _remoteHealthScore;
+  RemoteHealthScore? get remoteHealthScore => _remoteHealthScore;
+  List<HealthScorePoint> _remoteHealthScoreHistory = const <HealthScorePoint>[];
+  List<HealthScorePoint> get remoteHealthScoreHistory =>
+      _remoteHealthScoreHistory;
+  String? _remoteHealthScoreError;
+  String? get remoteHealthScoreError => _remoteHealthScoreError;
+  bool _remoteHealthScoreUnavailable = false;
+
+  /// الخادم لا يوفر واجهة درجة الصحة بعد (404/501).
+  bool get remoteHealthScoreUnavailable => _remoteHealthScoreUnavailable;
+  bool _remoteHealthScoreLoading = false;
+  bool get remoteHealthScoreLoading => _remoteHealthScoreLoading;
+
+  Future<void> refreshRemoteHealthScore() async {
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null || _remoteHealthScoreLoading) return;
+    _remoteHealthScoreLoading = true;
+    notifyListeners();
+    try {
+      final previous = _remoteHealthScore;
+      final score = await healthBackend.getHealthScore(vehicleId);
+      final history = await healthBackend.getHealthScoreHistory(vehicleId);
+      if (_activeVehicleKey != vehicleId) return;
+      _remoteHealthScore = score;
+      _remoteHealthScoreHistory = history;
+      _remoteHealthScoreError = null;
+      _remoteHealthScoreUnavailable = false;
+      final before = previous?.overallScore;
+      final after = score?.overallScore;
+      if (before != null && after != null) {
+        final alert =
+            alertRules.healthScoreDropped(vehicleId, before.toDouble(), after.toDouble());
+        if (alert != null) unawaited(notificationCenter.post(alert));
+      }
+    } on HealthApiException catch (error) {
+      _remoteHealthScoreUnavailable = error.isEndpointUnavailable;
+      _remoteHealthScoreError =
+          error.isEndpointUnavailable ? null : error.message;
+    } catch (error) {
+      _remoteHealthScoreError = 'تعذر جلب درجة الصحة من الخادم: $error';
+    } finally {
+      _remoteHealthScoreLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// طلب تقييم جديد من الخادم بعد حفظ جلسة فحص عليه.
+  Future<void> evaluateRemoteHealthScore({String? latestScanId}) async {
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null) return;
+    try {
+      final score = await healthBackend.evaluateHealthScore(
+        vehicleId: vehicleId,
+        requestId: _newRequestId('score'),
+        latestScanId: latestScanId,
+      );
+      if (_activeVehicleKey != vehicleId) return;
+      _remoteHealthScore = score;
+      _remoteHealthScoreUnavailable = false;
+      notifyListeners();
+      unawaited(refreshRemoteHealthScore());
+    } on HealthApiException catch (error) {
+      _remoteHealthScoreUnavailable = error.isEndpointUnavailable;
+      if (!error.isEndpointUnavailable) {
+        _remoteHealthScoreError = error.message;
+      }
+      notifyListeners();
+    } catch (error) {
+      log('HEALTH SCORE: $error');
+    }
+  }
+
+  // ---- التحليل الذكي لجلسات متعددة (عبر الخادم فقط) ----
+
+  static const String _multiAnalysisPrefix = 'multi_analysis_v1.';
+  bool _multiAnalysisRunning = false;
+  bool get multiAnalysisRunning => _multiAnalysisRunning;
+  String? _multiAnalysisStatusText;
+  String? get multiAnalysisStatusText => _multiAnalysisStatusText;
+  MultiSessionAnalysisResult? _multiAnalysisResult;
+  MultiSessionAnalysisResult? get multiAnalysisResult => _multiAnalysisResult;
+  String? _multiAnalysisError;
+  String? get multiAnalysisError => _multiAnalysisError;
+  bool _multiAnalysisEndpointUnavailable = false;
+  bool get multiAnalysisEndpointUnavailable =>
+      _multiAnalysisEndpointUnavailable;
+  bool _multiAnalysisPollCancelled = false;
+  String? _multiAnalysisRequestId;
+  String? _multiAnalysisSelectionKey;
+  List<MultiSessionAnalysisResult> _multiAnalysisHistory =
+      <MultiSessionAnalysisResult>[];
+
+  /// نتائج تحليلات سابقة لهذه المركبة (نسخة محلية لما أعاده الخادم).
+  List<MultiSessionAnalysisResult> get multiAnalysisHistory =>
+      List.unmodifiable(_multiAnalysisHistory);
+
+  /// معاينة الحمولة قبل الإرسال (يرمي ArgumentError برسالة عربية).
+  Map<String, dynamic> previewMultiSessionPayload(List<String> scanIds) {
+    final vehicle = _vehicleDetails;
+    final vehicleId = _activeVehicleKey;
+    if (vehicle == null || vehicleId == null) {
+      throw ArgumentError('اختر مركبة مسجّلة أولاً.');
+    }
+    final selected = _healthScans
+        .where((scan) => scanIds.contains(scan.id))
+        .toList(growable: false);
+    return buildMultiSessionPayload(
+      requestId: _multiAnalysisRequestId ?? 'preview',
+      vehicle: <String, dynamic>{
+        'vehicleId': vehicleId,
+        'vin': vehicle.vin,
+        'vehicle_name': vehicle.name,
+        if (vehicle.make != null) 'make': vehicle.make,
+        if (vehicle.model != null) 'model': vehicle.model,
+        if (vehicle.year != null) 'year': vehicle.year,
+      },
+      sessions: selected,
+      dtcHistory: _healthDtcRecords,
+      maintenance: _healthMaintenance
+          .where((record) => record.vehicleId == vehicleId)
+          .toList(),
+    );
+  }
+
+  /// تجميع الجلسات المختارة زمنياً وإرسالها للخادم للتحليل (Gemini يعمل
+  /// في الخادم فقط). نفس الاختيار يعيد استخدام نفس requestId لمنع
+  /// التكرار. إن أعاد الخادم حالة "قيد المعالجة" يُستعلم دورياً حتى 3 دقائق.
+  Future<MultiSessionAnalysisResult?> submitMultiSessionAnalysis(
+      List<String> scanIds) async {
+    if (_multiAnalysisRunning) return null;
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null) {
+      _multiAnalysisError = 'اختر مركبة مسجّلة أولاً.';
+      notifyListeners();
+      return null;
+    }
+    final selectionKey = ([...scanIds]..sort()).join(',');
+    if (selectionKey != _multiAnalysisSelectionKey) {
+      _multiAnalysisSelectionKey = selectionKey;
+      _multiAnalysisRequestId = _newRequestId('msa');
+    }
+    final Map<String, dynamic> payload;
+    try {
+      payload = previewMultiSessionPayload(scanIds)
+        ..['requestId'] = _multiAnalysisRequestId;
+    } on ArgumentError catch (error) {
+      _multiAnalysisError = '${error.message}';
+      notifyListeners();
+      return null;
+    }
+
+    _multiAnalysisRunning = true;
+    _multiAnalysisPollCancelled = false;
+    _multiAnalysisError = null;
+    _multiAnalysisEndpointUnavailable = false;
+    _multiAnalysisStatusText = 'جارٍ إرسال الجلسات إلى الخادم…';
+    notifyListeners();
+    try {
+      var result = await healthBackend.submitMultiSessionAnalysis(
+        vehicleId: vehicleId,
+        payload: payload,
+        requestId: _multiAnalysisRequestId!,
+      );
+      final deadline = DateTime.now().add(const Duration(minutes: 3));
+      var delay = const Duration(seconds: 3);
+      while (result.isPending &&
+          !_multiAnalysisPollCancelled &&
+          DateTime.now().isBefore(deadline) &&
+          result.analysisId != null) {
+        _multiAnalysisStatusText = 'التحليل قيد المعالجة على الخادم…';
+        notifyListeners();
+        await Future<void>.delayed(delay);
+        if (_multiAnalysisPollCancelled) break;
+        result = await healthBackend.getAnalysis(vehicleId, result.analysisId!);
+        delay = Duration(seconds: (delay.inSeconds * 2).clamp(3, 20));
+      }
+      if (_activeVehicleKey != vehicleId) return null;
+      _multiAnalysisResult = result;
+      if (result.isPending) {
+        _multiAnalysisStatusText = _multiAnalysisPollCancelled
+            ? 'أُوقفت المتابعة؛ يمكن استرجاع النتيجة لاحقاً.'
+            : 'لم يكتمل التحليل خلال 3 دقائق؛ أعد المحاولة لاحقاً.';
+      } else if (result.isFailed) {
+        _multiAnalysisError = 'أبلغ الخادم بفشل التحليل.';
+        _multiAnalysisStatusText = null;
+      } else {
+        _multiAnalysisStatusText = result.isPartial
+            ? 'وصلت نتيجة جزئية من الخادم.'
+            : 'اكتمل التحليل.';
+        await _cacheMultiAnalysis(vehicleId, result);
+      }
+      return result;
+    } on HealthApiException catch (error) {
+      _multiAnalysisEndpointUnavailable = error.isEndpointUnavailable;
+      _multiAnalysisError = error.isEndpointUnavailable
+          ? 'خدمة التحليل متعدد الجلسات غير متاحة على الخادم بعد.'
+          : error.message;
+      _multiAnalysisStatusText = null;
+      return null;
+    } catch (error) {
+      _multiAnalysisError = 'تعذر إكمال التحليل: $error';
+      _multiAnalysisStatusText = null;
+      return null;
+    } finally {
+      _multiAnalysisRunning = false;
+      notifyListeners();
+    }
+  }
+
+  void cancelMultiAnalysisPolling() {
+    _multiAnalysisPollCancelled = true;
+  }
+
+  /// استئناف متابعة تحليل ما زال "قيد المعالجة" بمعرّفه دون إعادة الإرسال.
+  Future<MultiSessionAnalysisResult?> resumeMultiAnalysis() async {
+    final current = _multiAnalysisResult;
+    final vehicleId = _activeVehicleKey;
+    if (_multiAnalysisRunning ||
+        current == null ||
+        !current.isPending ||
+        current.analysisId == null ||
+        vehicleId == null) {
+      return current;
+    }
+    _multiAnalysisRunning = true;
+    _multiAnalysisPollCancelled = false;
+    _multiAnalysisError = null;
+    _multiAnalysisStatusText = 'جارٍ استئناف متابعة التحليل…';
+    notifyListeners();
+    try {
+      var result = current;
+      final deadline = DateTime.now().add(const Duration(minutes: 3));
+      var delay = const Duration(seconds: 3);
+      while (!_multiAnalysisPollCancelled && DateTime.now().isBefore(deadline)) {
+        result = await healthBackend.getAnalysis(vehicleId, current.analysisId!);
+        if (!result.isPending) break;
+        await Future<void>.delayed(delay);
+        delay = Duration(seconds: (delay.inSeconds * 2).clamp(3, 20));
+      }
+      if (_activeVehicleKey != vehicleId) return null;
+      _multiAnalysisResult = result;
+      _multiAnalysisStatusText = result.isPending
+          ? 'ما زال التحليل قيد المعالجة؛ أعد المحاولة لاحقاً.'
+          : result.isFailed
+              ? null
+              : 'اكتمل التحليل.';
+      if (result.isFailed) _multiAnalysisError = 'أبلغ الخادم بفشل التحليل.';
+      if (result.isCompleted) await _cacheMultiAnalysis(vehicleId, result);
+      return result;
+    } on HealthApiException catch (error) {
+      _multiAnalysisEndpointUnavailable = error.isEndpointUnavailable;
+      _multiAnalysisError = error.message;
+      return null;
+    } finally {
+      _multiAnalysisRunning = false;
+      notifyListeners();
+    }
+  }
+
+  void clearMultiAnalysisMessages() {
+    _multiAnalysisError = null;
+    _multiAnalysisStatusText = null;
+    notifyListeners();
+  }
+
+  /// حذف نتيجة من النسخة المحلية فقط (الخادم يحتفظ بنسخته).
+  Future<void> deleteCachedMultiAnalysis(MultiSessionAnalysisResult result) async {
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null) return;
+    _multiAnalysisHistory =
+        _multiAnalysisHistory.where((item) => !identical(item, result)).toList();
+    if (identical(_multiAnalysisResult, result)) _multiAnalysisResult = null;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        '$_multiAnalysisPrefix$vehicleId',
+        jsonEncode(_multiAnalysisHistory.map((item) => item.toJson()).toList()),
+      );
+    } catch (error) {
+      log('ANALYSIS: تعذر تحديث النتائج المحفوظة: $error');
+    }
+  }
+
+  void showCachedMultiAnalysis(MultiSessionAnalysisResult result) {
+    _multiAnalysisResult = result;
+    _multiAnalysisError = null;
+    _multiAnalysisStatusText = 'نتيجة محفوظة سابقاً.';
+    notifyListeners();
+  }
+
+  Future<void> _cacheMultiAnalysis(
+      String vehicleId, MultiSessionAnalysisResult result) async {
+    _multiAnalysisHistory = <MultiSessionAnalysisResult>[
+      result,
+      ..._multiAnalysisHistory.where((item) =>
+          item.analysisId == null || item.analysisId != result.analysisId),
+    ].take(10).toList();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        '$_multiAnalysisPrefix$vehicleId',
+        jsonEncode(_multiAnalysisHistory.map((item) => item.toJson()).toList()),
+      );
+    } catch (error) {
+      log('ANALYSIS: تعذر حفظ النتيجة محلياً: $error');
+    }
+  }
+
+  Future<void> _loadMultiAnalysisCache(String vehicleId) async {
+    _multiAnalysisHistory = <MultiSessionAnalysisResult>[];
+    _multiAnalysisResult = null;
+    _multiAnalysisError = null;
+    _multiAnalysisStatusText = null;
+    _multiAnalysisSelectionKey = null;
+    _multiAnalysisRequestId = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_multiAnalysisPrefix$vehicleId');
+      final decoded = raw == null ? null : jsonDecode(raw);
+      if (decoded is List && _activeVehicleKey == vehicleId) {
+        _multiAnalysisHistory = decoded
+            .whereType<Map>()
+            .map((item) => MultiSessionAnalysisResult.fromJson(
+                Map<String, dynamic>.from(item)))
+            .toList();
+        notifyListeners();
+      }
+    } catch (error) {
+      log('ANALYSIS: تعذر قراءة النتائج المحفوظة: $error');
+    }
+  }
+
+  // ============================================================
+  // البيانات الحية الموسّعة (v2): PIDs مدعومة فعلاً + استطلاع متدرّج
+  // ============================================================
+
+  static const Duration _liveRefreshIntervalV2 = Duration(seconds: 2);
+  static const Duration liveStaleAfter = Duration(seconds: 12);
+  static const String _liveFavoritesKey = 'live_favorites_v1';
+  static const Duration _healthReadingMinGap = Duration(seconds: 30);
+
+  final Map<String, LiveValue> _liveValues = <String, LiveValue>{};
+  DateTime? _liveSessionStartedAt;
+
+  /// بداية جلسة القراءة الحية الحالية (لفصل القراءات الحالية عن التاريخية).
+  DateTime? get liveSessionStartedAt => _liveSessionStartedAt;
+
+  /// فترة الاستطلاع الفعلية حسب الفيرموير.
+  Duration get liveRefreshInterval =>
+      firmwareV2 ? _liveRefreshIntervalV2 : _liveRefreshInterval;
+  Set<int>? _liveSupportedPids;
+  bool _liveIsCan = false;
+  int _liveTickCount = 0;
+  final Map<String, DateTime> _lastHealthQueued = <String, DateTime>{};
+  Set<String> _favoriteLiveKeys = <String>{};
+  String? _liveError;
+  String? get liveError => _liveError;
+
+  /// كل القراءات الحية منذ بدء الجلسة (الأحدث لكل مفتاح).
+  List<LiveValue> get liveValues {
+    final values = _liveValues.values.toList()
+      ..sort((a, b) => (a.pid ?? 999).compareTo(b.pid ?? 999));
+    return List.unmodifiable(values);
+  }
+
+  LiveValue? liveValue(String key) => _liveValues[key];
+  Set<int> get liveSupportedPids => _liveSupportedPids ?? const <int>{};
+  Set<String> get favoriteLiveKeys => Set.unmodifiable(_favoriteLiveKeys);
+
+  num? _fresh(String key, DateTime now) {
+    final value = _liveValues[key];
+    if (value == null || value.isStaleAt(now, liveStaleAfter)) return null;
+    return value.value;
+  }
+
+  Future<void> _loadLiveFavorites() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _favoriteLiveKeys =
+          (prefs.getStringList(_liveFavoritesKey) ?? const <String>[]).toSet();
+      notifyListeners();
+    } catch (error) {
+      log('LIVE: تعذر تحميل المفضلة: $error');
+    }
+  }
+
+  Future<void> toggleFavoriteLive(String key) async {
+    if (!_favoriteLiveKeys.remove(key)) _favoriteLiveKeys.add(key);
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_liveFavoritesKey, _favoriteLiveKeys.toList());
+    } catch (error) {
+      log('LIVE: تعذر حفظ المفضلة: $error');
+    }
+  }
+
+  Future<Map<String, num>> _readLiveValuesV2() async {
+    if (_liveSupportedPids == null) {
+      final caps = await scanService.probeLiveCapabilities();
+      _liveSupportedPids = caps.supportedPids;
+      _liveIsCan = caps.isCan;
+      _liveError = caps.supportedPids.isEmpty
+          ? 'لم تُعلن المركبة عن PIDs مدعومة (أو لا تواصل مع ECU الآن).'
+          : null;
+    }
+    final supported = _liveSupportedPids!;
+    final tick = _liveTickCount++;
+    final pids = <int>[];
+    for (final definition in PidCatalog.all) {
+      if (!supported.contains(definition.pid)) continue;
+      final due = switch (definition.tier) {
+        PidTier.fast => true,
+        PidTier.medium => tick % 3 == 0,
+        PidTier.slow => tick % 10 == 0,
+        PidTier.once => tick == 0,
+      };
+      final favorite = _favoriteLiveKeys.contains(definition.seriesKey);
+      if (due || (favorite && tick.isEven)) pids.add(definition.pid);
+    }
+    final values = supported.isEmpty
+        ? <String, num>{}
+        : await scanService.readLiveValues(
+            pids,
+            canProtocol: _liveIsCan,
+            priority: CommandPriority.low,
+          );
+    if (tick % 5 == 0) {
+      final battery = await _readLiveMetric<double>(
+        label: 'BATT',
+        command: ObdCommands.battery,
+        parse: (response) => double.tryParse(response.trim()),
+      );
+      if (battery != null) values[HealthSensorKeys.battery] = battery;
+    }
+    return values;
+  }
+
+  Future<Map<String, num>> _readLiveValuesLegacy() async {
+    final values = <String, num>{};
+    final rpm = await _readLiveMetric<num>(
+      label: 'RPM',
+      command: '010C\r',
+      parse: (response) =>
+          ObdParser.parsePid(pid: 0x0C, response: response).value,
+    );
+    if (rpm != null) values[HealthSensorKeys.rpm] = rpm;
+    final speed = await _readLiveMetric<num>(
+      label: 'Speed',
+      command: '010D\r',
+      parse: (response) =>
+          ObdParser.parsePid(pid: 0x0D, response: response).value,
+    );
+    if (speed != null) values[HealthSensorKeys.speed] = speed;
+    final coolant = await _readLiveMetric<num>(
+      label: 'حرارة التبريد',
+      command: ObdCommands.readCoolantTemperature,
+      parse: (response) =>
+          ObdParser.parsePid(pid: 0x05, response: response).value,
+    );
+    if (coolant != null) values[HealthSensorKeys.coolant] = coolant;
+    final battery = await _readLiveMetric<double>(
+      label: 'BATT',
+      command: ObdCommands.battery,
+      parse: (response) => double.tryParse(
+          response.trim().replaceAll(RegExp(r'[^0-9.\-]'), '')),
+    );
+    if (battery != null) values[HealthSensorKeys.battery] = battery;
+    return values;
+  }
+
+  /// استيعاب قيم دورة استطلاع واحدة: لوحة القيم، السلاسل الزمنية للصحة،
+  /// التسجيل، ثم التوزيع على التنبيهات/الرحلات/خط الأساس/العدّاد.
+  void _ingestLiveValues(Map<String, num> values, DateTime now) {
+    for (final entry in values.entries) {
+      final definition = PidCatalog.byKey(entry.key);
+      final existing = _liveValues[entry.key];
+      if (existing != null) {
+        existing.update(entry.value, now);
+      } else {
+        _liveValues[entry.key] = LiveValue(
+          key: entry.key,
+          label: definition?.label ?? HealthSensorKeys.label(entry.key),
+          unit: definition?.unit ?? HealthSensorKeys.unit(entry.key),
+          value: entry.value,
+          at: now,
+          category: definition?.category ??
+              (entry.key == HealthSensorKeys.battery
+                  ? PidCategory.electrical
+                  : null),
+          pid: definition?.pid,
+          source: entry.key == HealthSensorKeys.battery ? 'adapter' : 'ecu',
+          decimals: definition?.decimals ?? 2,
+        );
+      }
+    }
+
+    _liveRpm = _fresh(HealthSensorKeys.rpm, now);
+    _liveSpeed = _fresh(HealthSensorKeys.speed, now);
+    _liveCoolant = _fresh(HealthSensorKeys.coolant, now);
+    _liveBattery = _fresh(HealthSensorKeys.battery, now)?.toDouble();
+    if (values.containsKey(HealthSensorKeys.stft)) {
+      _liveStft = values[HealthSensorKeys.stft];
+      _fuelTrimLastUpdate = now;
+    }
+    if (values.containsKey(HealthSensorKeys.ltft)) {
+      _liveLtft = values[HealthSensorKeys.ltft];
+      _fuelTrimLastUpdate = now;
+    }
+    if (values.isNotEmpty) _liveLastUpdate = now;
+
+    if (_healthVehicleId != null) {
+      for (final entry in values.entries) {
+        final definition = PidCatalog.byKey(entry.key);
+        final isHealthKey =
+            definition?.key != null || entry.key == HealthSensorKeys.battery;
+        if (!isHealthKey) continue;
+        final last = _lastHealthQueued[entry.key];
+        if (last != null && now.difference(last) < _healthReadingMinGap) {
+          continue;
+        }
+        _lastHealthQueued[entry.key] = now;
+        _queueHealthReading(_healthReading(
+          key: entry.key,
+          value: entry.value,
+          pid: definition?.pid,
+          source: entry.key == HealthSensorKeys.battery
+              ? ObservationOrigin.adapter
+              : ObservationOrigin.ecu,
+        ));
+      }
+    }
+
+    if (values.isEmpty) return;
+    final sample = LiveSample(at: now.toUtc(), values: Map.unmodifiable(values));
+    if (_liveRecording) {
+      _recordedSamples.add(sample);
+      if (_recordedSamples.length > _maxRecordedSamples) {
+        _recordedSamples.removeAt(0);
+      }
+    }
+    _onLiveSample(sample);
+  }
+
+  void _onLiveSample(LiveSample sample) {
+    final vehicleId = _healthVehicleId;
+    if (vehicleId != null && vehicleId.startsWith('vehicle:')) {
+      final alerts = _liveAlerts.evaluate(vehicleId, sample);
+      if (alerts.isNotEmpty) unawaited(notificationCenter.postAll(alerts));
+    }
+    tripLog.onLiveSample(sample);
+    baseline.onLiveSample(sample);
+    final odometer = sample[HealthSensorKeys.odometer];
+    if (odometer != null) {
+      final reading = OdometerReading(
+        km: odometer.toDouble(),
+        source: OdometerSource.ecu,
+        recordedAt: sample.at,
+        note: 'PID 01A6',
+      );
+      unawaited(maintenanceCenter.recordOdometer(reading));
+      _enqueueOdometer(reading);
+    }
+  }
+
+  // ============================================================
+  // تسجيل البيانات الحية
+  // ============================================================
+
+  static const int _maxRecordedSamples = 7200;
+  static const String _liveRecordingsPrefix = 'live_recordings_v1.';
+  bool _liveRecording = false;
+  bool get liveRecording => _liveRecording;
+  DateTime? _liveRecordingStartedAt;
+  DateTime? get liveRecordingStartedAt => _liveRecordingStartedAt;
+  final List<LiveSample> _recordedSamples = <LiveSample>[];
+  int get liveRecordedSampleCount => _recordedSamples.length;
+  List<Map<String, dynamic>> _liveRecordings = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> get liveRecordings =>
+      List.unmodifiable(_liveRecordings);
+
+  void startLiveRecording() {
+    if (_liveRecording) return;
+    if (!_liveEnabled) toggleLive(true);
+    if (!_liveEnabled) return;
+    _recordedSamples.clear();
+    _liveRecording = true;
+    _liveRecordingStartedAt = DateTime.now().toUtc();
+    notifyListeners();
+  }
+
+  /// إنهاء التسجيل وحفظ ملخص (ونسخة مخفّضة من العينات) محلياً.
+  Future<Map<String, dynamic>?> stopLiveRecording() async {
+    if (!_liveRecording) return null;
+    _liveRecording = false;
+    final startedAt = _liveRecordingStartedAt ?? DateTime.now().toUtc();
+    _liveRecordingStartedAt = null;
+    final samples = List<LiveSample>.from(_recordedSamples);
+    _recordedSamples.clear();
+    notifyListeners();
+    final vehicleId = _healthVehicleId;
+    if (samples.isEmpty || vehicleId == null) return null;
+
+    final stats = <String, Map<String, dynamic>>{};
+    for (final sample in samples) {
+      for (final entry in sample.values.entries) {
+        final item = stats.putIfAbsent(entry.key, () {
+          final definition = PidCatalog.byKey(entry.key);
+          return <String, dynamic>{
+            'label': definition?.label ?? HealthSensorKeys.label(entry.key),
+            'unit': definition?.unit ?? HealthSensorKeys.unit(entry.key),
+            'min': entry.value,
+            'max': entry.value,
+            'sum': 0.0,
+            'count': 0,
+          };
+        });
+        if (entry.value < (item['min'] as num)) item['min'] = entry.value;
+        if (entry.value > (item['max'] as num)) item['max'] = entry.value;
+        item['sum'] = (item['sum'] as double) + entry.value;
+        item['count'] = (item['count'] as int) + 1;
+      }
+    }
+    for (final item in stats.values) {
+      item['avg'] = (item['sum'] as double) / (item['count'] as int);
+      item.remove('sum');
+    }
+    final step = (samples.length / 600).ceil().clamp(1, samples.length);
+    final recording = <String, dynamic>{
+      'id': 'rec-${startedAt.microsecondsSinceEpoch}',
+      'vehicleId': vehicleId,
+      'startedAt': startedAt.toIso8601String(),
+      'endedAt': samples.last.at.toIso8601String(),
+      'sampleCount': samples.length,
+      'firmware': firmwareLabel,
+      'summary': stats,
+      'samples': <Map<String, dynamic>>[
+        for (var i = 0; i < samples.length; i += step) samples[i].toJson(),
+      ],
+      'downsampleStep': step,
+    };
+    _liveRecordings = [recording, ..._liveRecordings].take(20).toList();
+    if (vehicleId.startsWith('vehicle:')) {
+      unawaited(_enqueueSubmission(
+        id: recording['id'] as String,
+        kind: PendingSubmissionKind.liveRecording,
+        vehicleId: vehicleId,
+        payload: <String, dynamic>{
+          ...recording,
+          'recordingId': recording['id'],
+        },
+      ));
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          '$_liveRecordingsPrefix$vehicleId', jsonEncode(_liveRecordings));
+    } catch (error) {
+      log('LIVE: تعذر حفظ التسجيل: $error');
+    }
+    notifyListeners();
+    return recording;
+  }
+
+  Future<void> loadLiveRecordings() async {
+    final details = _vehicleDetails;
+    await _loadLiveRecordingsFor(
+        details == null ? _healthVehicleId : 'vehicle:${details.id.trim()}');
+  }
+
+  Future<void> _loadLiveRecordingsFor(String? vehicleId) async {
+    // قد يُستدعى أثناء بناء الواجهة (didChangeDependencies): لا إشعار متزامن.
+    await Future<void>.value();
+    if (vehicleId == null) {
+      if (_liveRecordings.isNotEmpty) {
+        _liveRecordings = <Map<String, dynamic>>[];
+        notifyListeners();
+      }
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_liveRecordingsPrefix$vehicleId');
+      final decoded = raw == null ? null : jsonDecode(raw);
+      _liveRecordings = decoded is List
+          ? decoded
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList()
+          : <Map<String, dynamic>>[];
+      notifyListeners();
+    } catch (error) {
+      log('LIVE: تعذر قراءة التسجيلات: $error');
+    }
+  }
+}
+
+extension _EmptyFallback on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
 }

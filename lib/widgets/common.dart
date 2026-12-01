@@ -92,6 +92,7 @@ class StatusPill extends StatelessWidget {
         return palette.isDark ? AppColors.oliveLight : AppColors.success;
       case ObdConnectionStatus.connecting:
       case ObdConnectionStatus.scanning:
+      case ObdConnectionStatus.reconnecting:
         return AppColors.warning;
       case ObdConnectionStatus.error:
         return AppColors.error;
@@ -107,6 +108,7 @@ class StatusPill extends StatelessWidget {
       ObdConnectionStatus.connected => 'متصل',
       ObdConnectionStatus.connecting => 'جارٍ الاتصال',
       ObdConnectionStatus.scanning => 'جارٍ البحث',
+      ObdConnectionStatus.reconnecting => 'إعادة الاتصال',
       ObdConnectionStatus.error => 'خطأ بالاتصال',
       ObdConnectionStatus.disconnected => 'غير متصل',
     };
@@ -128,7 +130,8 @@ class StatusPill extends StatelessWidget {
               ObdConnectionStatus.connected =>
                 Icons.bluetooth_connected_rounded,
               ObdConnectionStatus.connecting ||
-              ObdConnectionStatus.scanning =>
+              ObdConnectionStatus.scanning ||
+              ObdConnectionStatus.reconnecting =>
                 Icons.bluetooth_searching_rounded,
               ObdConnectionStatus.error => Icons.bluetooth_disabled_rounded,
               ObdConnectionStatus.disconnected => Icons.bluetooth_rounded,

@@ -30,6 +30,19 @@
 #include "FreematicsOLED.h"
 #endif
 
+/*******************************************************************************
+  Firmware identity / BLE application protocol version
+  - FIRMWARE_VERSION: bumped for every change made on top of upstream
+    telelogger (see FIRMWARE_MODIFICATIONS.md in the app repository).
+  - BLE_PROTOCOL_VERSION: 1 = original ASCII command set (upstream + DTC patch),
+    2 = adds VER?/CAP?/STAT?, #tag: request matching, read-only OBD/OBDH/UDS
+    passthrough, PROTO?, MTU-aware chunked responses. All v1 commands keep
+    their v1 behaviour (see BLUETOOTH_PROTOCOL_SPECIFICATION.md).
+*******************************************************************************/
+#define FIRMWARE_NAME "telelogger"
+#define FIRMWARE_VERSION "5.1.0"
+#define BLE_PROTOCOL_VERSION 2
+
 // states
 #define STATE_STORAGE_READY 0x1
 #define STATE_OBD_READY 0x2
@@ -119,7 +132,10 @@ bool serverSetup(IPAddress& ip);
 void serverProcess(int timeout);
 void processMEMS(CBuffer* buffer);
 bool processGPS(CBuffer* buffer);
-void processBLE(int timeout);
+// obdSafe=false when called from OBD::idleTasks(), i.e. while an OBD
+// transaction with the co-processor is in flight. Commands that need the
+// OBD link are then deferred instead of being nested into that transaction.
+void processBLE(int timeout, bool obdSafe = true);
 
 class State {
 public:
@@ -140,7 +156,8 @@ protected:
 #if ENABLE_MEMS
     processMEMS(0);
 #endif
-    processBLE(0);
+    // an OBD request is in flight: never start another one from here
+    processBLE(0, false);
   }
 };
 
@@ -1220,21 +1237,246 @@ void loadConfig()
 #endif
 }
 
-void processBLE(int timeout)
-{
+/*******************************************************************************
+  BLE command processing (application protocol v2, backward compatible with v1)
+  See BLUETOOTH_PROTOCOL_SPECIFICATION.md for the full command reference.
+*******************************************************************************/
 #if ENABLE_BLE
-  static byte echo = 0;
-  char* cmd;
-  if (!(cmd = ble_recv_command(timeout))) {
+#define BLE_RESP_MAX 400              /* bytes, sent in MTU-sized chunks */
+#define PID_CACHE_MAX_AGE_MS 15000    /* older cached PID values are re-read */
+#define OBD_PASSTHRU_TIMEOUT 3000     /* ms, modes 01/02/05/06/09 */
+#define OBD_PASSTHRU_DTC_TIMEOUT 5000 /* ms, modes 03/07/0A */
+
+static byte bleEcho = 0;
+// One deferred command (raw buffer incl. optional #tag:) that needs the OBD
+// link but arrived while an OBD transaction was in flight (idleTasks()).
+static char* blePendingCmd = 0;
+
+static bool bleIsHex(const char* s, int minLen, int maxLen)
+{
+  int len = strlen(s);
+  if (len < minLen || len > maxLen || (len & 1)) return false;
+  for (int i = 0; i < len; i++) {
+    if (!isxdigit((unsigned char)s[i])) return false;
+  }
+  return true;
+}
+
+// Copy an ELM-style multi-line reply into `out`: CR/LF runs become a single
+// '\n', the '>' prompt and non-printable bytes are dropped, edges trimmed.
+// The final '\r' terminator is added by the caller, so a reply never contains
+// '\r' before its end and the app can frame responses on '\r'.
+static int bleSanitize(const char* in, char* out, int outSize)
+{
+  int n = 0;
+  bool pendingNewline = false;
+  if (outSize <= 0) return 0;
+  for (const char* p = in; *p && n < outSize - 2; p++) {
+    unsigned char c = (unsigned char)*p;
+    if (c == '\r' || c == '\n') {
+      if (n > 0) pendingNewline = true;
+      continue;
+    }
+    if (c == '>' || c < 0x20 || c > 0x7e) continue;
+    if (pendingNewline) {
+      out[n++] = '\n';
+      pendingNewline = false;
+      if (n >= outSize - 2) break;
+    }
+    out[n++] = (char)c;
+  }
+  while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '\n')) n--;
+  while (n > 0 && out[0] == ' ') {
+    memmove(out, out + 1, n - 1);
+    n--;
+  }
+  out[n] = 0;
+  return n;
+}
+
+// Returns true and the value when a fresh polled value exists for `pid`.
+static bool bleCachedPid(byte pid, int* value)
+{
+  for (byte i = 0; i < sizeof(obdData) / sizeof(obdData[0]); i++) {
+    if (obdData[i].pid == pid) {
+      if (obdData[i].ts && millis() - obdData[i].ts < PID_CACHE_MAX_AGE_MS) {
+        if (value) *value = obdData[i].value;
+        return true;
+      }
+      return false;
+    }
+  }
+  return false;
+}
+
+static bool bleNeedsObdLink(const char* cmd)
+{
+  if (!strncmp(cmd, "OBD ", 4) || !strncmp(cmd, "OBDH ", 5) ||
+      !strncmp(cmd, "UDS ", 4) || !strcmp(cmd, "PROTO?")) {
+    return true;
+  }
+  if (!memcmp(cmd, "01", 2)) {
+    return !bleCachedPid(hex2uint8(cmd + 2), 0);
+  }
+  return false;
+}
+
+// Read-only OBD-II passthrough. Only diagnostic *read* services are allowed:
+// 01 live data, 02 freeze frame, 03 stored DTC, 05 O2 test results,
+// 06 on-board monitor results, 07 pending DTC, 09 vehicle info, 0A permanent
+// DTC. Mode 04 (clear) and 08 (control/actuator tests) are refused.
+static int bleObdPassthrough(const char* hex, bool headers, char* out, int outSize)
+{
+  static const char* allowedModes[] = {"01", "02", "03", "05", "06", "07", "09", "0A"};
+  if (!bleIsHex(hex, 2, 12)) return snprintf(out, outSize, "ERR:FORMAT");
+  char req[16];
+  int len = strlen(hex);
+  for (int i = 0; i < len; i++) req[i] = toupper((unsigned char)hex[i]);
+  req[len] = 0;
+  bool allowed = false;
+  for (byte i = 0; i < sizeof(allowedModes) / sizeof(allowedModes[0]); i++) {
+    if (!memcmp(req, allowedModes[i], 2)) {
+      allowed = true;
+      break;
+    }
+  }
+  if (!allowed) return snprintf(out, outSize, "ERR:DENIED");
+  if (!state.check(STATE_OBD_READY) || !obd.link) return snprintf(out, outSize, "ERR:NO_OBD");
+
+  bool dtcMode = !memcmp(req, "03", 2) || !memcmp(req, "07", 2) || !memcmp(req, "0A", 2);
+  req[len] = '\r';
+  req[len + 1] = 0;
+  char rx[256];
+  char tmp[32];
+  if (headers) obd.link->sendCommand("ATH1\r", tmp, sizeof(tmp), 1000);
+  int rxLen = obd.link->sendCommand(req, rx, sizeof(rx),
+      dtcMode ? OBD_PASSTHRU_DTC_TIMEOUT : OBD_PASSTHRU_TIMEOUT);
+  // always restore the header mode expected by COBD::readPID()
+  if (headers) obd.link->sendCommand("ATH0\r", tmp, sizeof(tmp), 1000);
+  if (rxLen <= 0) return snprintf(out, outSize, "ERR:TIMEOUT");
+  rx[rxLen < (int)sizeof(rx) ? rxLen : (int)sizeof(rx) - 1] = 0;
+  int n = bleSanitize(rx, out, outSize);
+  return n > 0 ? n : snprintf(out, outSize, "ERR:EMPTY");
+}
+
+// Asks the co-processor which protocol it negotiated (ELM327 ATDPN/ATDP).
+static int bleProtocolQuery(char* out, int outSize)
+{
+  if (!state.check(STATE_OBD_READY) || !obd.link) return snprintf(out, outSize, "ERR:NO_OBD");
+  char rx[64];
+  char dpn[24] = {0};
+  char dp[48] = {0};
+  int len = obd.link->sendCommand("ATDPN\r", rx, sizeof(rx), 1000);
+  if (len > 0) {
+    rx[len < (int)sizeof(rx) ? len : (int)sizeof(rx) - 1] = 0;
+    bleSanitize(rx, dpn, sizeof(dpn));
+  }
+  len = obd.link->sendCommand("ATDP\r", rx, sizeof(rx), 1000);
+  if (len > 0) {
+    rx[len < (int)sizeof(rx) ? len : (int)sizeof(rx) - 1] = 0;
+    bleSanitize(rx, dp, sizeof(dp));
+  }
+  if (!dpn[0] && !dp[0]) return snprintf(out, outSize, "ERR:TIMEOUT");
+  for (char* p = dpn; *p; p++) if (*p == '\n' || *p == ';') *p = ' ';
+  for (char* p = dp; *p; p++) if (*p == '\n' || *p == ';') *p = ' ';
+  return snprintf(out, outSize, "DPN=%s;DP=%s", dpn[0] ? dpn : "?", dp[0] ? dp : "?");
+}
+
+// Experimental, read-only UDS (ISO 14229) request to ONE physical ECU address
+// on 11-bit ISO 15765-4 CAN. Only 0x19 0x01/0x02 (read DTC information) and
+// 0x22 (read data by identifier) are accepted, only for the standard OBD
+// request IDs 7E0..7E7 (no address scanning, no session changes, no security
+// access, no writes). Format: "UDS 7E0 1902FF".
+static int bleUdsRequest(const char* args, char* out, int outSize)
+{
+  if (strlen(args) != 10 || args[3] != ' ') return snprintf(out, outSize, "ERR:FORMAT");
+  char hdr[4] = {args[0], (char)toupper((unsigned char)args[1]), args[2], 0};
+  if (hdr[0] != '7' || hdr[1] != 'E' || hdr[2] < '0' || hdr[2] > '7') {
+    return snprintf(out, outSize, "ERR:DENIED");
+  }
+  const char* hex = args + 4;
+  if (!bleIsHex(hex, 6, 6)) return snprintf(out, outSize, "ERR:FORMAT");
+  byte service = hex2uint8(hex);
+  byte sub = hex2uint8(hex + 2);
+  bool allowed = (service == 0x19 && (sub == 0x01 || sub == 0x02)) || service == 0x22;
+  if (!allowed) return snprintf(out, outSize, "ERR:DENIED");
+  if (!state.check(STATE_OBD_READY) || !obd.link) return snprintf(out, outSize, "ERR:NO_OBD");
+
+  char rx[256];
+  char tmp[48];
+  char proto[24] = {0};
+  int len = obd.link->sendCommand("ATDPN\r", tmp, sizeof(tmp), 1000);
+  if (len > 0) {
+    tmp[len < (int)sizeof(tmp) ? len : (int)sizeof(tmp) - 1] = 0;
+    bleSanitize(tmp, proto, sizeof(proto));
+  }
+  // ATDPN answers e.g. "6" or "A6": 6 = CAN 11-bit 500k, 8 = CAN 11-bit 250k
+  char last = 0;
+  for (char* p = proto; *p; p++) if (isxdigit((unsigned char)*p)) last = toupper((unsigned char)*p);
+  if (last != '6' && last != '8') return snprintf(out, outSize, "ERR:PROTOCOL");
+
+  char req[24];
+  snprintf(req, sizeof(req), "ATSH %s\r", hdr);
+  obd.link->sendCommand(req, tmp, sizeof(tmp), 1000);
+  snprintf(req, sizeof(req), "%s\r", hex);
+  for (char* p = req; *p; p++) *p = toupper((unsigned char)*p);
+  int rxLen = obd.link->sendCommand(req, rx, sizeof(rx), OBD_PASSTHRU_TIMEOUT);
+  // restore the functional (broadcast) OBD request header
+  obd.link->sendCommand("ATSH 7DF\r", tmp, sizeof(tmp), 1000);
+  if (rxLen <= 0) return snprintf(out, outSize, "ERR:TIMEOUT");
+  rx[rxLen < (int)sizeof(rx) ? rxLen : (int)sizeof(rx) - 1] = 0;
+  int n = bleSanitize(rx, out, outSize);
+  return n > 0 ? n : snprintf(out, outSize, "ERR:EMPTY");
+}
+
+static void bleSendBusy(char* raw, const char* tag)
+{
+  char buf[24];
+  int n = tag[0] ? snprintf(buf, sizeof(buf), "#%s:ERR:BUSY\r", tag) : snprintf(buf, sizeof(buf), "ERR:BUSY\r");
+  ble_send_response(buf, n, raw);
+}
+
+static void bleHandleCommand(char* raw, bool obdSafe)
+{
+  char* cmd = raw;
+  char tag[8] = {0};
+  char *p = strchr(cmd, '\r');
+  if (p) *p = 0;
+  p = strchr(cmd, '\n');
+  if (p) *p = 0;
+
+  // optional request tag "#<1-6 alnum>:" echoed back as reply prefix (v2)
+  if (cmd[0] == '#') {
+    char* colon = strchr(cmd, ':');
+    int tagLen = colon ? (int)(colon - cmd - 1) : 0;
+    bool valid = tagLen >= 1 && tagLen <= 6;
+    for (int i = 1; valid && i <= tagLen; i++) {
+      if (!isalnum((unsigned char)cmd[i])) valid = false;
+    }
+    if (valid) {
+      memcpy(tag, cmd + 1, tagLen);
+      tag[tagLen] = 0;
+      cmd = colon + 1;
+    }
+  }
+
+  if (!obdSafe && bleNeedsObdLink(cmd)) {
+    if (!blePendingCmd) {
+      // answered from processBLE() once the current OBD transaction ends
+      blePendingCmd = raw;
+      Serial.print("[BLE] deferred ");
+      Serial.println(cmd);
+    } else {
+      bleSendBusy(raw, tag);
+    }
     return;
   }
 
-  char *p = strchr(cmd, '\r');
-  if (p) *p = 0;
-  char buf[48];
+  char buf[BLE_RESP_MAX];
   int bufsize = sizeof(buf);
   int n = 0;
-  if (echo) n += snprintf(buf + n, bufsize - n, "%s\r", cmd);
+  if (tag[0]) n += snprintf(buf + n, bufsize - n, "#%s:", tag);
+  if (bleEcho) n += snprintf(buf + n, bufsize - n, "%s\r", cmd);
   Serial.print("[BLE] ");
   Serial.print(cmd);
   if (!strcmp(cmd, "UPTIME") || !strcmp(cmd, "TICK")) {
@@ -1310,10 +1552,10 @@ void processBLE(int timeout)
     n += snprintf(buf + n, bufsize - n, "%f", (float)sqrt(acc[0]*acc[0] + acc[1]*acc[1] + acc[2]*acc[2]));
 #endif
   } else if (!strcmp(cmd, "ATE0")) {
-    echo = 0;
+    bleEcho = 0;
     n += snprintf(buf + n, bufsize - n, "OK");
   } else if (!strcmp(cmd, "ATE1")) {
-    echo = 1;
+    bleEcho = 1;
     n += snprintf(buf + n, bufsize - n, "OK");
   } else if (!strcmp(cmd, "FS")) {
     n += snprintf(buf + n, bufsize - n, "%u",
@@ -1323,22 +1565,49 @@ void processBLE(int timeout)
     logger.size()
 #endif
       );
+  // ---------------- protocol v2 commands ----------------
+  } else if (!strcmp(cmd, "VER?")) {
+    n += snprintf(buf + n, bufsize - n, "FW=%s %s;BLEP=%d;BUILD=%s",
+        FIRMWARE_NAME, FIRMWARE_VERSION, BLE_PROTOCOL_VERSION, __DATE__);
+  } else if (!strcmp(cmd, "CAP?")) {
+    n += snprintf(buf + n, bufsize - n,
+        "BLEP=%d;OBD=%d;GNSS=%d;MEMS=%d;STORAGE=%d;WIFI=%d;DEV=%u;MTU=%d;TAGS=1;"
+        "CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS;OBDMODES=01,02,03,05,06,07,09,0A;"
+        "UDS=1901,1902,22;MAXRESP=%d",
+        BLE_PROTOCOL_VERSION, ENABLE_OBD ? 1 : 0, GNSS != GNSS_NONE ? 1 : 0,
+        ENABLE_MEMS ? 1 : 0, STORAGE != STORAGE_NONE ? 1 : 0, ENABLE_WIFI ? 1 : 0,
+        (unsigned int)sys.devType, ble_get_mtu(), BLE_RESP_MAX);
+  } else if (!strcmp(cmd, "STAT?")) {
+    n += snprintf(buf + n, bufsize - n,
+        "OBD=%d;STBY=%d;WORK=%d;GPS=%d;MEMS=%d;STOR=%d;V=%.2f;UP=%lu;OBDERR=%u;OBDTO=%u;VIN=%d",
+        state.check(STATE_OBD_READY) ? 1 : 0, state.check(STATE_STANDBY) ? 1 : 0,
+        state.check(STATE_WORKING) ? 1 : 0, state.check(STATE_GPS_READY) ? 1 : 0,
+        state.check(STATE_MEMS_READY) ? 1 : 0, state.check(STATE_STORAGE_READY) ? 1 : 0,
+        batteryVoltage, millis(), (unsigned int)obd.errors, (unsigned int)timeoutsOBD,
+        vin[0] ? 1 : 0);
+  } else if (!strcmp(cmd, "PROTO?")) {
+    n += bleProtocolQuery(buf + n, bufsize - n);
+  } else if (!strncmp(cmd, "OBDH ", 5)) {
+    n += bleObdPassthrough(cmd + 5, true, buf + n, bufsize - n);
+  } else if (!strncmp(cmd, "OBD ", 4)) {
+    n += bleObdPassthrough(cmd + 4, false, buf + n, bufsize - n);
+  } else if (!strncmp(cmd, "UDS ", 4)) {
+    n += bleUdsRequest(cmd + 4, buf + n, bufsize - n);
+  // -------------------------------------------------------
   } else if (!memcmp(cmd, "01", 2)) {
+    // v1 behaviour: firmware-normalised decimal value. v2 change: a cached
+    // value is only used when it was actually read within the last
+    // PID_CACHE_MAX_AGE_MS (v1 returned a fabricated "0" for PIDs that were
+    // never read, e.g. unsupported ones) and live reads are never nested
+    // inside another OBD transaction (see bleNeedsObdLink()).
     byte pid = hex2uint8(cmd + 2);
-    for (byte i = 0; i < sizeof(obdData) / sizeof(obdData[0]); i++) {
-      if (obdData[i].pid == pid) {
-        n += snprintf(buf + n, bufsize - n, "%d", obdData[i].value);
-        pid = 0;
-        break;
-      }
-    }
-    if (pid) {
-      int value;
-      if (obd.readPID(pid, value)) {
-        n += snprintf(buf + n, bufsize - n, "%d", value);
-      } else {
-        n += snprintf(buf + n, bufsize - n, "N/A");
-      }
+    int value;
+    if (bleCachedPid(pid, &value)) {
+      n += snprintf(buf + n, bufsize - n, "%d", value);
+    } else if (state.check(STATE_OBD_READY) && (pid == 0 || obd.isValidPID(pid)) && obd.readPID(pid, value)) {
+      n += snprintf(buf + n, bufsize - n, "%d", value);
+    } else {
+      n += snprintf(buf + n, bufsize - n, "N/A");
     }
   } else if (!strcmp(cmd, "VIN")) {
     n += snprintf(buf + n, bufsize - n, "%s", vin[0] ? vin : "N/A");
@@ -1360,14 +1629,12 @@ void processBLE(int timeout)
     // لكل كود، مثال كودين: "43 02 01 08 01 09" -> P0108، P0109.
     // الصيغة القياسية (عدد + أزواج) تُرسل كما هي للـ Backend للتحليل،
     // وتُفك محلياً في ObdParser.parseDtc في التطبيق.
-    // الأمر "02" (وضع إطار التجميد Freeze Frame) يُجاب من نفس ذاكرة
-    // الأكواد (dtc[]) لكن بايت الوضع في الرد يكون "42" بدل "43" حسب
-    // المعيار القياسي (الرد يكرّر رقم الوضع المطلوب + 0x40). مثال
-    // كودين: "42 02 01 08 01 09" -> P0108، P0109.
-    // الأمر "03" (المُرسل من التطبيق أساساً) بمعناه الحي: يُسجّل
-    // طلب قراءة حية يُنفذ في process() خارج معاملة OBD جارية،
-    // فيصبح الرد التالي على "03"/"DTCS?" محدثاً من ECU. الأمر "02"
-    // يُسجّل الطلب نفسه كي يُحدَّث الرد التالي من ECU قبل الإرسال.
+    // الأمر "02" (قديم v1): يُجاب من نفس ذاكرة الأكواد (dtc[]) ببايت
+    // الوضع "42" — هذا ليس إطار تجميد حقيقياً بل نسخة من أكواد وضع 03،
+    // ويبقى كما هو للتوافق مع إصدارات التطبيق القديمة فقط. إطار التجميد
+    // الحقيقي (Mode 02) متاح في v2 عبر "OBD 020200" و"OBD 02xx00".
+    // الأمر "03" بمعناه الحي: يُسجّل طلب قراءة حية يُنفذ في process()
+    // خارج معاملة OBD جارية، فيصبح الرد التالي على "03"/"DTCS?" محدثاً.
     byte count = 0;
     while (count < sizeof(dtc) / sizeof(dtc[0]) && dtc[count]) count++;
     int used = n;
@@ -1394,21 +1661,44 @@ void processBLE(int timeout)
     dtcRefreshRequested = true;
     n += snprintf(buf + n, bufsize - n, "REQ");
   } else if (!strcmp(cmd, "DTCCLR")) {
-    // طلب مسح الأكواد (يُنفذ في process() عند جاهزية OBD)
-    dtcClearRequested = true;
-    n += snprintf(buf + n, bufsize - n, "OK");
+    // طلب مسح الأكواد (يُنفذ في process() عند جاهزية OBD).
+    // v2: حارس أمان — يُرفض المسح إذا كانت آخر سرعة مقروءة حديثاً > 0
+    // (لا تُنفذ عمليات تؤثر على ECU أثناء حركة المركبة).
+    int speed = 0;
+    if (bleCachedPid(PID_SPEED, &speed) && speed > 0) {
+      n += snprintf(buf + n, bufsize - n, "ERR:MOVING");
+    } else {
+      dtcClearRequested = true;
+      n += snprintf(buf + n, bufsize - n, "OK");
+    }
   } else {
     n += snprintf(buf + n, bufsize - n, "ERROR");
   }
   Serial.print(" -> ");
   Serial.println((p = strchr(buf, '\r')) ? p + 1 : buf);
+  if (n > bufsize - 1) n = bufsize - 1;  // snprintf may report truncated length
   if (n < bufsize - 1) {
     buf[n++] = '\r';
   } else {
     n = bufsize - 1;
+    buf[n - 1] = '\r';
   }
   buf[n] = 0;
-  ble_send_response(buf, n, cmd);
+  ble_send_response(buf, n, raw);
+}
+#endif
+
+void processBLE(int timeout, bool obdSafe)
+{
+#if ENABLE_BLE
+  if (obdSafe && blePendingCmd) {
+    char* deferred = blePendingCmd;
+    blePendingCmd = 0;
+    bleHandleCommand(deferred, true);
+  }
+  char* cmd = ble_recv_command(timeout);
+  if (!cmd) return;
+  bleHandleCommand(cmd, obdSafe);
 #else
   if (timeout) delay(timeout);
 #endif
