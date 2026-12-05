@@ -5,6 +5,10 @@
 
 **No Freematics device, vehicle or deployed backend was available.** Nothing in this report claims hardware, vehicle or live-backend verification.
 
+> **Part 4 (§23–§28, 2026-12-05)** covers the UI/UX redesign and animations: `flutter analyze` clean, `flutter test` **555 passed / 0 failed**.
+>
+> **Part 2 (§8–§14, 2026-12-02)** covers firmware 5.2.0: vehicle protocol detection and the Golf Mk4 issue (`Improve_Freematics_Firmware.md`). Part 1 (§1–§7) is the earlier 5.1.0 work and is unchanged.
+
 ## 1. Summary
 
 | Check | Before this work | After |
@@ -164,3 +168,423 @@ All 148 pre-existing tests still pass. Two pre-existing tests were updated becau
 | **Physical Freematics ONE+ (no vehicle)** | Flash v5.1.0 (after backup), `VER?`/`CAP?`/`STAT?`, chunked `CAP?` reply at MTU 23 and at 247, tag matching, reconnect after `RESET`, `OBD 04` → `ERR:DENIED`, standby/wake behaviour |
 | **Real vehicle** | Comprehensive scan on a CAN 11-bit, a CAN 29-bit and a K-Line vehicle; DTC states versus a reference scan tool; freeze frame values; readiness; Mode 06; UDS on an ECU at 7E0; `DTCCLR` blocked while moving; live data rates and bus load; trip distance versus the odometer |
 | **Backend implementation** | Every N-endpoint plus H3/H8/H9/H10 modifications; multi-session analysis quality; health score; baseline generation; notifications; authentication |
+
+---
+
+# Part 2 — Firmware 5.2.0: vehicle protocol detection (2026-12-02)
+
+**Environment:**
+- macOS; Flutter 3.44.8, Dart 3.12.2.
+- PlatformIO Core 6.2.0 with `espressif32@5.2.0`.
+- Host C++: Apple clang 21.0.0.
+
+**No Freematics device and no vehicle (including the Golf Mk4) were available.** All results below come from compilation, host simulation, or Flutter tests with a scripted device.
+
+## 8. Executed, passed and failed tests
+
+| Suite | Category | Tests | Checks | Passed | Failed |
+|---|---|---|---|---|---|
+| `firmware_tests/obd_tests.cpp`: real `FreematicsOBD.cpp` against a simulated co-processor and vehicle | Simulation (host) | 33 | 191 | 33 | 0 |
+| `firmware_tests/engine_tests.cpp`: detection engine and BLE commands extracted verbatim from `telelogger.ino` | Simulation (host) | 20 | 246 | 20 | 0 |
+| `test/protocol_detection_test.dart`: parsers, connection phases, bus derivation, report | Unit | 20 | — | 20 | 0 |
+| `test/vehicle_connection_tools_test.dart`: service and controller with a scripted 5.2.0 / 5.1.0 device | Simulation (app) | 9 | — | 9 | 0 |
+| `test/vehicle_connection_card_test.dart`: connection card at 360 px, Arabic, RTL | Widget | 4 | — | 4 | 0 |
+| Whole Flutter suite (`flutter test`) | All | **464** | — | **464** | **0** |
+| `flutter analyze` | Static analysis | — | — | No issues | — |
+| Firmware build, 5.2.0 | Compilation | 1 | — | SUCCESS | — |
+| Firmware build, 5.1.0 rollback image (commit `3b60431`) | Compilation | 1 | — | SUCCESS | — |
+
+Commands:
+```bash
+sh firmware_tests/run_tests.sh
+flutter analyze
+flutter test
+pio run -d Freematics-master/firmware_v5/telelogger -c <pinned copy of platformio.ini>
+```
+
+Failures found and fixed during development (all were test or design errors; none remain):
+- the engine's BLE gap check measured a manual clock jump;
+- the `PIDS` count was wrong because the library presets the PID map → replaced by `PID00`;
+- a log reply field was too short (24 → 32 characters);
+- 5.1.0-style `obd.init()` recovery would not reset an `ATSP` stored in the co-processor → recovery now uses the automatic search with `ATSP 0`;
+- caching the ATDPN number after an automatic search could store the wrong CAN 250k variant → the id is derived from the `ATDP` text;
+- in app tests, two wrong expectations (P=0 is the automatic search; `BE3EB811` has 17 bits set).
+
+## 9. Firmware compilation results
+
+| Build | RAM | Flash | `firmware.bin` SHA-256 |
+|---|---|---|---|
+| 5.1.0 (rollback, commit `3b60431`) | 52,224 B (15.9 %) | 1,512,497 B (48.1 %) | `ff09c5a1bb322449c478e1d3922e1dffab632d8b8c7e846eb1e3703aa499e9c9` |
+| **5.2.0** | **53,720 B (16.4 %)** | **1,524,429 B (48.5 %)** | `40403f1b0fd1ed7b0dbabd01d92035b3ccca504337deba0aec0cbe6bbd450309` |
+
+Images and `SHA256SUMS`: `firmware_release/telelogger-5.2.0/` and `firmware_release/telelogger-5.1.0-rollback/`. Board `esp-wrover-kit`, `huge_app.csv`, `espressif32@5.2.0`. **Not flashed.**
+
+## 10. Protocol detection test results (simulation)
+
+The simulated vehicle answers like an ISO 9141-2 / KWP2000 / CAN ECU:
+- 5-baud first answer after 2.6 s, fast init 250 ms, CAN 40 ms.
+- The simulated co-processor implements ELM-style `ATZ`, `ATSP`, `ATDPN`, `ATDP`, `ATKW0`, `ATST`, the `SEARCHING...` and `BUS INIT` texts, and the error texts.
+
+**Nothing here was measured on hardware.**
+
+| Scenario | Test | Result |
+|---|---|---|
+| 5-baud K-Line ECU with the 5.1.0 1 s probe | `legacy_init_fails_on_5baud_kline_without_progress_text` | Fails, which reproduces the defect |
+| Same ECU with the 5.2.0 6 s probe | `new_init_connects_5baud_kline_without_progress_text` | Connects |
+| Golf-like ISO 9141-2 car, automatic search does not reach K-Line | `detect_golf_like_iso9141_when_auto_search_skips_kline`, `golf_like_kline_car_found_by_first_full_round` | Found in the first full round (5 s after the failed boot round). Cached in NVS. BLE serviced 926 times, longest gap 70 ms. |
+| Non-standard K-Line key bytes | `detect_kline_compat_pass_for_nonstandard_keywords` | Found by the `KCOMPAT` pass (`ATKW0`) |
+| CAN vehicle that worked with 5.1.0 | `legacy_init_unchanged_for_can_vehicle`, `boot_round_on_can_vehicle_connects_and_remembers_protocol` | Unchanged; boot round 695 ms, one attempt |
+| Next boot | `next_boot_uses_remembered_protocol_first`, `detect_uses_cached_protocol_first` | One `CACHED` attempt |
+| Ignition off | `detect_ignition_off_is_bounded_and_reports_reason`, `schedule_short_rounds_and_full_round_backoff` | Full round 59.7 s, reason `TIMEOUT`; back-off 60/120/240/300 s; short rounds every 5 s |
+| Engine start | `engine_start_triggers_round_at_once` | Round starts at once on a voltage rise |
+| Wrong manual protocol | `detect_manual_wrong_protocol_fails_cleanly`, `manual_selection_rounds_try_only_that_protocol` | Fails with a reason; only that protocol is tried; no loop |
+| Manual selection validation | `manual_selection_validation_and_persistence` | J1850 → `ERR:UNSUPPORTED`; bad format → `ERR:FORMAT`; stored in NVS |
+| Selection change, `OFF` during a round | `selection_change_aborts_running_round_and_restarts`, `device_off_command_aborts_round`, `detect_round_can_be_aborted` | Round aborted (`ABORTED`), restarted as appropriate |
+| Delayed or stale reply | `stale_reply_is_flushed_before_next_init`, `readpid_ignores_late_reply_of_previous_request` | Not misread |
+| Invalid, checksum and bus errors | `invalid_and_checksum_replies`, `bus_init_error_recognised_after_progress_text`, `classify_known_error_texts` | `INVALID` / `DATA_ERROR` / `BUS_INIT` reported |
+| Protocol not accepted / co-processor dead | `protocol_rejected_by_coprocessor`, `detect_coprocessor_not_answering_aborts_round`, `co_processor_not_answering` | `PROTO_REJECTED` / `NO_ADAPTER`, round stops at once |
+| Session loss | `recovery_same_protocol_then_automatic_search`, `recovery_fails_when_ignition_off` (9.8 s), `recovery_with_manual_selection_keeps_it` | Same protocol, then automatic search; then "ECU OFF" |
+| BLE commands | `reset_and_detect_commands`, `clear_and_hint_commands`, `det_status_reply`, `protos_reply_lists_only_supported_protocols` (280 B), `detlog_pages_cover_the_whole_ring_buffer` (24 entries, 8 pages) | Replies as specified in `BLUETOOTH_PROTOCOL_SPECIFICATION.md` §8.7 |
+| CAN 250k numbering | `protocol_from_description_is_numbering_independent`, `can_bits_from_description` | 8/9 identified from the `ATDP` text |
+| App: Bluetooth ≠ vehicle | `Bluetooth alone is never a vehicle connection`, `Bluetooth connected is not vehicle connected` | Never "connected to the vehicle" without ECU confirmation |
+| App: tools | `retry, full detection, reset and clear map to device commands`, `manual selection accepts only protocols the device lists`, card widget tests | Correct commands; errors shown |
+| App: export | `exported log has no VIN and a masked device id`, `contains the logged fields and no personal data` | Report has all fields, no VIN or location, masked id |
+
+## 11. Regression test results
+
+- **Flutter:** all 431 tests that existed before this phase still pass, unmodified (464 total with the 33 new ones). This covers the existing DTC, freeze-frame, live-data, VIN, vehicle-information, scan and BLE protocol tests.
+- **Firmware commands:** every 5.1.0 command is still dispatched unchanged; only reply fields were added (`STAT?`, `PROTO?`, `CAP?`). The app's existing BLE tests (`ble_protocol_v2_test`, `ble_command_whitelist_test`) pass.
+- **CAN vehicles:** simulation only (see §10). **A regression test on a real vehicle that worked with 5.1.0 is still required** (§13, R2).
+
+## 12. Tests requiring physical hardware (ONE+ Model B, no vehicle)
+
+| # | Test | Expected |
+|---|---|---|
+| H1 | Back up the flash (`FIRMWARE_MODIFICATIONS.md` §49), flash 5.2.0 (§50), check `VER?` / `CAP?` | `FW=telelogger 5.2.0`; `CMDS` lists `DET?` … `PHINT=` |
+| H2 | `DET?`, `PROTOS?`, `DETLOG?` over BLE; MTU 23 and 247 | Complete replies; `DETLOG?` paging |
+| H3 | `ATKW0`, `ATST FF`, `ATSP 0`, `ATSP 10`, `ATDP`, `ATDPN` acceptance by the co-processor | Read from `DETLOG?` `X=` and `RES` (`OK` vs `?`). Record the results in `PROTOCOL_COMPATIBILITY_MATRIX.md`. |
+| H4 | App responsiveness during a full round with no vehicle | `DET?` answers within about 1 s; the card shows progress |
+| H5 | `OFF` / `ON`, `RESET`, power loss during a round | Round aborted; no stuck state; detection resumes |
+| H6 | Rollback: flash the 5.1.0 rollback image, then the backup | Device returns to its previous state |
+
+**Hardware results so far (2026-12-05, the user's ONE+, USB power, no vehicle):**
+
+| # | Result | Evidence |
+|---|---|---|
+| H1 | **Partly done.** Backup skipped at the user's request (they hold one elsewhere). 5.2.0 flashed at 115200 baud, all four parts hash-verified. Boot log checked over serial. `VER?` / `CAP?` over BLE **not yet checked**. | Boot log: `CPU:160MHz FLASH:16MB`, `[DET] selection:0 last:0`, `[DET] round 1 (BOOT) … UNABLE`, `OBD:NO`, then `[DET] round 2 (FULL), 8 candidate(s)`: CAN 11/29 at 500/250 `NO_DATA`, KWP fast and 5-baud `BUS_ERROR`. With no vehicle, the device does **not** report a connection, as specified. |
+| H2–H6 | Not run yet | — |
+
+Also seen in the boot log, not caused by 5.2.0: `NO SD CARD`, `NO SIM CARD`, and two `[E] … GAP_EVT, event 4/6` lines from `ble_spp_server.c`. Those two are advertising-setup events that the BLE code logs at error level; they are not failures.
+
+**First vehicle log (2026-12-05, exported from the app; the user's Golf Mk4, petrol; 12.8–13.0 V, so the engine was most likely off):**
+
+- App and device: firmware `telelogger 5.2.0`, BLE v2, MTU 247. The app reads and exports the detection log (H2 partly confirmed).
+- 15 failed rounds. `AUTO`: `UNABLE TO CONNECT` (2.5 s). CAN 11/29 at 500/250: `NO DATA` (64 ms each), as expected for a car without CAN diagnostics. KWP fast (128 ms), KWP 5-baud and ISO 9141-2 (2162 ms each): reply `BUS|INIT:|...ERROR`, logged as `BUS_ERROR`.
+- Manual `VAG KW1281`: `ATSP 10` answered `?`, so `PROTO_REJECTED` in 13 ms. **The co-processor does not implement KW1281.**
+- The stored selection stayed at KW1281 (manual) after the rejection, as designed. The user must press "Clear stored protocol" to return to automatic detection.
+- **Firmware bug found:** the excerpt shows line breaks between `BUS`, `INIT:` and `...ERROR`. `obdClassifyReply()` only matches the exact text `BUS INIT`, and the UART link only records progress when `...` arrives before the prompt. So this reply is classified `BUS_ERROR` instead of `BUS_INIT`. `obdKlineEvidence()` is never true, so **the K-Line compatibility pass (`KCOMPAT`, `ATKW0`/`ATST`) never ran**: each full round had 8 attempts and no `KCOMPAT` entry. **Fixed in 5.2.1** (`FIRMWARE_MODIFICATIONS.md` §54): host tests now library 38 / 219 checks and engine 20 / 246 checks, 0 failures, and the build succeeded. 5.2.1 is **not yet flashed or tested on the car**.
+- Minor: in the exported log, `END` entries carry timestamps earlier than the `TRY` entries of the same round. Not yet investigated.
+
+**Second vehicle log (2026-12-05, same Golf Mk4 petrol, firmware 5.2.1, selection AUTO, 12.7–12.9 V, so the engine was not running):**
+
+- The 5.2.1 fix works as intended. The K-Line attempts are now `BUS_INIT` with 2 probes each, and the full round ran the compatibility pass: `KCOMPAT` on KWP 5-baud and ISO 9141-2, 10 attempts in 45.9 s.
+- **H3 answered:** on both `KCOMPAT` attempts `adapter-cmds ok/rejected=0/3` (bit mask), so the co-processor **rejects both `ATKW0` and `ATST FF`**. With the first log, it also rejects `ATSP 10` (KW1281). It accepts `ATSP 0`.
+- Every K-Line init still answered `BUS INIT: ...ERROR`: fast init after 128 ms, 5-baud after 2162 ms. CAN: `NO DATA`. `AUTO`: `UNABLE TO CONNECT`.
+- **Result R1: not connected.** The firmware has no further option: the co-processor offers no keyword-tolerant init and no KW1281. Two causes remain, and the data cannot separate them:
+  - (a) nothing answers on the car's K-Line, for example an interrupted line or an aftermarket radio pulling it low;
+  - (b) the ECU answers in a way this co-processor cannot accept.
+- **Next physical checks:**
+  - try a generic ELM327 adapter and app on the same car: if it connects, (b); if not, (a);
+  - pin 7 against pin 4 with the ignition ON should read about battery voltage;
+  - try the ONE+ on a CAN vehicle (2008 or newer) to confirm the device itself (R2).
+
+## 13. Tests requiring real vehicles
+
+**R1 — VW Golf Mk4 2002 (priority).** Follow these steps and export the detection log at the end:
+
+1. Note the engine code (sticker in the boot or the service book), petrol or diesel, market, and whether an aftermarket radio is fitted.
+2. Check the OBD connector:
+   - pin 16 has battery voltage and pins 4/5 are ground;
+   - with the ignition ON, pin 7 (K-Line) against pin 4 normally idles near battery voltage. 0 V or a floating reading suggests an interrupted K-Line (check the radio harness).
+   - If available, confirm with a known-good generic scan tool.
+3. Plug in the ONE+ (5.2.0) and connect the app. Ignition ON, engine off. Wait for the boot round, then the first full round (about 5 s later).
+   - Expected: the card shows "Detecting" with the protocol being tried, then "Connected to the vehicle control unit" or a reason.
+4. If it is not connected after about 70 s, press "Full detection" and wait for it to finish (about 60 s).
+5. Start the engine. A round should run at once (voltage rise).
+6. Export the detection log (Device management → "Export detection log" → copy or PDF). Interpret it with `PROTOCOL_DETECTION_ANALYSIS.md` §10.5.
+7. If K-Line attempts show `BUS_INIT` or `DATA_ERROR` but no protocol works, select "VAG KW1281 (experimental)", confirm, and export the log again. Then return to automatic detection.
+8. If connected: read DTCs, live data and VIN in the app. Switch the ignition off and on, and check the cached protocol connects in one attempt (`DETLOG?` shows `CACHED`).
+9. Report: the protocol found (or the reasons), the round duration, and whether DTC, live data and VIN work.
+
+**Acceptance for the Golf:**
+- *Generic-OBD variant:* the vehicle is shown as connected only after a valid `0100` reply, DTC and live data work, and a reconnect after an ignition cycle succeeds.
+- *Otherwise:* the log identifies the cause (no K-Line, or KW1281-only ECU). **Until this is done, the Golf issue is not considered resolved.**
+
+**R2–R11 — protocol and recovery matrix.**
+
+| # | Vehicle | Checks |
+|---|---|---|
+| R2 | CAN 11/500 vehicle that worked with 5.1.0 (regression) | Boot connects (`AUTO` then `CACHED`); DTC, freeze frame, live data, VIN, vehicle information and scan unchanged; `UDS 7E0 1902FF` allowed |
+| R3 | CAN 29/500 vehicle | `BITS=29`; UDS refused with `ERR:PROTOCOL` |
+| R4 | CAN 11/250 or 29/250 vehicle | Correct id (9 / 8) and `BITS` |
+| R5 | ISO 9141-2 vehicle (pre-2004 Asian or European) | Found by a full round; cached; reconnect in one attempt |
+| R6 | KWP2000 5-baud vehicle | Same |
+| R7 | KWP2000 fast-init vehicle | Same |
+| R8 | Manual selection: correct protocol, then a wrong one | Correct → connects; wrong → reason shown, no loop; "Clear stored protocol" returns to automatic |
+| R9 | Ignition off during a session, then on | "ECU OFF" / standby; reconnect when the ignition is on again |
+| R10 | BLE disconnect and reconnect during a round | Round continues; the app shows the right phase after reconnecting |
+| R11 | 30 min drive with live data | No session drop; no detection rounds while connected |
+
+## 14. Unverified protocols and remaining issues
+
+- **Unverified, all of them:** automatic search, CAN 11/500, 29/500, 11/250, 29/250, KWP2000 fast, KWP2000 5-baud, ISO 9141-2 and VAG KW1281 (experimental) are implemented but not hardware-verified. J1850 PWM/VPW are not supported by the hardware. See `PROTOCOL_COMPATIBILITY_MATRIX.md`.
+- **Co-processor unknowns:** `ATKW0`/`ATST`/`ATIIA` support, KW1281 behaviour and the automatic-search order.
+- **Behaviour:**
+  - A full round on a silent K-Line vehicle takes about 60 s; OBD-dependent BLE commands wait during it.
+  - The detection log is RAM-only (24 entries).
+- **Not tested:**
+  - the PDF/share sheet of the log export on a phone;
+  - an APK build (left to the user's own terminal, see Part 1 §6).
+- **The Golf Mk4 issue is not confirmed fixed.**
+
+---
+
+# Part 3 — AI Vehicle Assistant, app side (2026-12-03)
+
+Scope: `AI_VEHICLE_ASSISTANT_REQUIREMENTS.md`. Implementation: `AI_VEHICLE_ASSISTANT_IMPLEMENTATION.md`. Backend contract: `AI_VEHICLE_ASSISTANT_BACKEND_REQUIREMENTS.md`.
+
+> **All Backend responses in these tests are simulated** (`package:http/testing.dart` `MockClient`) and are clearly labelled as such in each test file. They prove the app follows the documented contract. They do **not** prove a real Backend works: the assistant endpoints are not deployed, and **no real Backend integration has been verified**.
+
+## 15. Executed, passed and failed tests
+
+| Run | Executed | Passed | Failed |
+|---|---|---|---|
+| `flutter analyze` | whole project | No issues | — |
+| `flutter test` (full suite) | 526 | 526 | 0 |
+| of which pre-existing tests (unmodified) | 464 | 464 | 0 |
+| of which new assistant tests | 62 | 62 | 0 |
+
+New tests by file:
+
+| File | Tests | Covers |
+|---|---|---|
+| `test/ai_assistant_api_test.dart` | 19 | API contract (§17 of this part) |
+| `test/vehicle_assistant_controller_test.dart` | 18 | Conversation, streaming, recovery, isolation |
+| `test/assistant_context_builder_test.dart` | 15 | Live snapshots, references, sync status, local suggestions, Markdown |
+| `test/vehicle_assistant_screen_test.dart` | 10 | UI states, RTL/English, rendering, actions, navigation |
+
+Problems the new tests found during development, all fixed before this report:
+- two `RenderFlex` overflows at 360 px (user-bubble status row, list-block titles);
+- a missing `Material` ancestor for list tiles inside the answer card;
+- attachment chips hidden off-screen (now wrapped and all visible);
+- a test-only hang (awaiting a stream close inside the fake-async zone).
+
+## 16. Mock integration test results (by spec §20 category)
+
+| Spec §20 item | Test(s) | Result |
+|---|---|---|
+| **Conversations** | | |
+| Creating conversations | controller "creates the conversation, streams, and keeps one copy of each message"; API "create: vehicle-scoped path, idempotency key, body" | Passed |
+| Sending messages / receiving responses | same; "events arrive in order…" | Passed |
+| Continuing / retrieving history | "open, regenerate (replaces the answer)…" (A3 + A6, oldest-first display) | Passed |
+| Retrying failed requests | "a failure before the server received it can be retried with the same id"; "poll timeout leaves a failed answer that can be retried" | Passed |
+| Regenerating responses | "open, regenerate… and failed regenerate restores" | Passed |
+| Cancelling requests | "cancel stops the stream, keeps partial text, notifies the server"; widget "streaming shows partial text and the stop button cancels" | Passed |
+| Displaying errors | API 401/403/404/429; widget backend-unavailable state | Passed |
+| Submitting feedback | "feedback is optimistic and reverted on failure"; widget feedback in the conversation test | Passed |
+| **Vehicle context** | | |
+| Correct vehicle ID | API path and body checks; widget "conversation…" (`vehicleId` in the body) | Passed |
+| Cross-vehicle leakage, wrong-conversation replies | "a reply that belongs to another vehicle is never shown"; API "another vehicle in the list is rejected", "a reply for another vehicle…", "foreign vehicle aborts"; "a request can never carry another vehicle attachment" | Passed |
+| Switching vehicles | "switching vehicle mid-stream drops late events and all state"; widget "AppController switches the assistant with the active vehicle" | Passed |
+| Vehicles without diagnostic or sensor history | "a vehicle without data gets only general questions"; sensor history `null` without readings; widget home "overview without invented values" | Passed |
+| Missing data / historical data | "nothing fresh → no snapshot"; "sensor history gives statistics…" | Passed |
+| Unsynchronised records | "sessions: id only when confirmed…"; "recording attachment…"; API `localRecords` with `syncStatus` | Passed |
+| Unauthorised vehicle references | "attachments of another vehicle are refused"; "records of unregistered identities are refused"; action/evidence ownership checks | Passed |
+| **Live data** | | |
+| Attaching snapshots / submitting live data | context "stale readings are excluded…"; API `liveData` body | Passed |
+| Reading timestamps | `sampledAt` equals the live value timestamp | Passed |
+| Bluetooth disconnection | widget: live-unavailable notice, `liveData.available=false` with reason; "a live snapshot never sends an OBD command" | Passed |
+| Unsupported sensors / incomplete data | only sensors present and selected are sent; stale keys listed in `excludedStale` | Passed |
+| Stale readings | "nothing fresh → no snapshot" | Passed |
+| Existing live-data functionality preserved | `live_data_screen_test.dart` unchanged and passing | Passed |
+| No diagnostic communication conflicts | snapshot built from existing values; no BLE command sent | Passed |
+| **Backend API** | | |
+| Success, connection failure, timeout | controller offline test; idle-stream and poll timeouts | Passed |
+| Invalid responses | `CONTEXT_MISMATCH`; invalid stream event handling | Passed |
+| Unauthorised | 403 not retried | Passed |
+| Rate limiting | 429 + `Retry-After` 3 s honoured | Passed |
+| Streaming interruptions | "a stream that ends without done…"; controller recovery | Passed |
+| Duplicate requests | same `Idempotency-Key` on recovery and retry; no duplicate messages | Passed |
+| Request cancellation | API "cancelling the subscription cancels the HTTP body stream" | Passed |
+| Backend unavailability | 404 → `endpointUnavailable`; stream 404 → JSON fallback | Passed |
+| Invalid evidence references | widget "allowlist, parameters and vehicle ownership" (source block reasons) | Passed |
+| Unsupported suggested actions | same; widget "unsupported action — not executed" | Passed |
+| **User interface** | | |
+| Arabic rendering, RTL | widget conversation test; Markdown RTL test | Passed |
+| English rendering | "English UI and LTR answer" | Passed |
+| Markdown, tables | Markdown test; conversation test (`Table`) | Passed |
+| Evidence, DTC cards, sensor cards, suggested actions | conversation test | Passed |
+| Navigation to referenced records | conversation test (sensor evidence → chart sheet; action → baseline screen) | Passed |
+| Long conversations and responses | "long conversation renders with "load older" and no overflow" | Passed |
+| Loading/error states, vehicle switching | home and not-selected tests; controller switching | Passed |
+
+## 17. API contract test results
+
+The simulated server checks each request the app sends: method, path (`/api/health/vehicles/vehicle%3Aveh-1/assistant/...`), `Idempotency-Key`, `Authorization`, `Accept: text/event-stream`, query (`limit`, `offset`, `q`, `language`) and the body (`vehicleId`, `context.*` ids, `localRecords` with `source`/`collectedAt`/`syncStatus`, `liveData`). All 19 API tests passed; they match `AI_VEHICLE_ASSISTANT_BACKEND_REQUIREMENTS.md` §6–§8.
+
+## 18. Regression test results
+
+All 464 pre-existing tests pass unmodified. They cover Bluetooth communication, OBD diagnostics, DTC analysis, live data, health history, maintenance, baseline, health score, historical AI analysis, PDF reports, vehicle management and the existing Backend integrations.
+
+Assistant hooks added to existing screens are optional or appear only for the active registered vehicle. Screens built without `AppScope` behave as before.
+
+## 19. Actual Backend integration results
+
+**None.** The endpoints A1–A15 do not exist on the Backend. No request was sent to a real server.
+
+## 20. Unverified functionality and known issues
+
+- Every AI answer, streaming, history, rename/delete, feedback, server suggestions and cancellation on a real Backend — **Requires Backend Implementation**, then integration testing.
+- Behaviour behind a real proxy (SSE buffering, idle timeouts on Render) — not tested.
+- Live snapshots with a real Freematics ONE+ and vehicle — not tested here (the logic is tested with values injected through the existing live-data model).
+- PDF share of an answer on a phone, and copy/share platform sheets — not exercised in tests.
+- The English UI is implemented and tested, but the app locale is fixed to Arabic (existing app setting).
+- No APK build was run (left to the user's terminal).
+
+## 21. Tests requiring Backend implementation
+
+- **End-to-end Q&A** against A1/A7/A8/A13: answers contain only this vehicle's evidence; evidence ids open the right records.
+- **Idempotent replay and recovery:** kill the connection mid-stream and check the recovered answer has no duplicates.
+- **Cancellation (A14)** and request status retention.
+- **Search (A2 `q`), rename, delete, feedback storage.**
+- **Prompt-injection set:** instructions placed in notes, titles and comments must not change behaviour.
+- **Rate limits** with `Retry-After`.
+- **Authorisation:** a foreign vehicle, conversation, message or request returns 403/404.
+
+## 22. Tests requiring physical vehicle data
+
+- **Live snapshot:** while connected to a running vehicle, confirm the readings, timestamps, operating condition (idle, cruise, …) and stale exclusion against the live data screen.
+- **Session summary** (min/max/avg) over a drive; recorded-period attachment after "stop recording".
+- **Assistant answers** that use real DTC/freeze-frame/maintenance history, checked by a technician for accuracy and safety wording.
+
+---
+
+# Part 4 — UI/UX redesign and animations (2026-12-05)
+
+Scope: `UI_UX_REDESIGN_AND_ANIMATION_REQUIREMENTS.md`. Audit: `UI_UX_AUDIT.md`. Changes: `UI_UX_IMPROVEMENTS.md`. Standards: `DESIGN_SYSTEM.md`, `ANIMATION_GUIDELINES.md`.
+
+> Everything in this part ran on macOS in the Flutter test environment (widget tests render with a test font and a virtual screen). **No phone, Freematics device, vehicle or deployed backend was used.** Nothing here claims on-device frame rates, battery figures or real-vehicle behaviour.
+
+## 23. Executed, passed and failed tests
+
+| Run | Before this work | After |
+|---|---|---|
+| `flutter analyze` | No issues | **No issues** |
+| `flutter test` (full suite) | 526 passed, 0 failed | **555 passed, 0 failed** |
+| of which pre-existing tests | 526 | 526 passed (4 test files adjusted, see §27) |
+| of which new UI/UX tests | — | **29 passed** (`test/ui_design_system_test.dart`) |
+| `dart format` on changed UI files | — | applied |
+| APK / Gradle build | not run (left to the user, see the memory note on Gradle daemons) | not run |
+
+Failures found while developing, all fixed before this report:
+
+| Found by | Problem | Fix |
+|---|---|---|
+| Existing assistant tests (×4) | 23 px `RenderFlex` overflow in the answer header at 360 px once the timestamp grew to 11 px | Name and timestamp are both flexible with ellipsis |
+| Existing scanner, faults, maintenance, sync, AI-analysis and baseline tests | Items below the first viewport were never built (lazy lists), because the larger minimum text size made content taller | Faults/maintenance empty states made compact; tests scroll to the item (§27) |
+| Existing scanner colour test (dark) | Expected the light green in dark mode | The test now expects the theme's readable green (§27) |
+| New contrast test | Light-mode `warning #A8701F` measured **4.2:1** on white | Darkened to `#9A6414` (5.0:1) |
+| New pulse test | Asserted `hasScheduledFrame`, which other widgets also trigger | Asserts the active-ticker count instead; a probe confirmed the component stops correctly |
+
+## 24. UI/UX test results (new tests, `test/ui_design_system_test.dart`)
+
+| Area (spec §18) | Test | Result |
+|---|---|---|
+| Colours / dark mode / accessibility | Semantic colours (success, warning, error, info, maintenance, text) ≥ 4.5:1 on the card, light **and** dark | ✅ |
+| Colours | `readable()` swaps semantic colours in dark mode only | ✅ |
+| Accessibility | Every `StatusTone` has an icon and a text label | ✅ |
+| Typography | Body/label styles ≥ 11 px; scale values | ✅ |
+| Diagnostic data | `severityToneOf` never invents a severity without data | ✅ |
+| Error states | `FriendlyError`: Arabic sentences pass through; technical text → plain language with details kept | ✅ |
+| Error states | `ErrorBanner`: friendly first, details on demand, retry works, close has a tooltip | ✅ |
+| Empty / offline states | `EmptyState.kind(offline)` icon + retry | ✅ |
+| Interaction | `confirmAction` returns true only on explicit confirm | ✅ |
+| Interaction | Disabled `ActionTile` shows its reason and ignores taps | ✅ |
+| **Responsive + RTL + LTR + dark + large text** | Shared components at 320 px, 1.6× text, dark theme, **RTL and LTR**: no overflow | ✅ (2 tests) |
+| Animation | `AnimatedNumber` settles on the exact value; the screen reader hears the final value; `null` → "—" | ✅ |
+| **Reduced motion** | Numbers, bars, ring, pulse, scan pulse, skeleton show final state with **no scheduled frames** | ✅ |
+| Loading states | `AnimatedProgressBar` semantics value; `null` + busy = indeterminate | ✅ |
+| Data honesty | `ScoreRing` without a score shows "—" and "غير متاح" | ✅ |
+| Animation performance | `ScanPulse` runs only while active **and** visible (`TickerMode`) | ✅ |
+| Progressive disclosure | `MotionExpandable` hides details until tapped | ✅ |
+| Charts | Touching the line chart selects a reading | ✅ |
+| Performance | `LiveValue.history` keeps the same identity until a new reading | ✅ |
+| Policy | `AppPolicies`: reduce motion on, text scale capped at 1.6×, haptics flag passed | ✅ |
+| Safety | Vehicle not treated as moving without a fresh speed reading | ✅ |
+| Settings persistence | Reduce motion + haptics saved and restored | ✅ |
+| **Navigation** | Back from the Settings tab returns to Home | ✅ |
+| **Responsive** | ≥ 840 px shows a `NavigationRail` (dark theme, no exceptions) | ✅ |
+| Dashboard | Hero shows the connection action and "choose your vehicle" when disconnected | ✅ |
+| Settings | Reduce motion toggles and persists; advanced tools collapsed by default | ✅ |
+| Error states | Fault details: final state is a clear `EmptyState`; no "HTTP"/"Exception" text shown | ✅ |
+
+The existing screen tests cover the redesigned screens at 360 px in Arabic/RTL. They still pass: scanner, live data, maintenance, notifications, trips, sync, AI analysis, reports, assistant, connection card, health, baseline, health record, widget/home. Several of them check "no overflow" while scrolling the whole screen.
+
+## 25. Animation performance results
+
+| Check | How | Result |
+|---|---|---|
+| Loops stop when the screen is hidden | `TickerMode` test on `ScanPulse`, plus `MotionSkeleton` (pre-existing test) | ✅ verified |
+| Loops stop under reduced motion | Reduced-motion test (no scheduled frames) | ✅ verified |
+| Live values never delayed | Code review + design: the number is not tweened; arc tween 320 ms vs ≥ 2 s poll | ✅ by design (not frame-measured) |
+| Chart repaint only on new data | `LiveValue.history` identity test + `shouldRepaint` covering all inputs | ✅ verified (unit level) |
+| 60 fps, CPU, memory, battery during live data / scans / AI streaming | Requires `flutter run --profile` + DevTools on a phone | ⏳ **not measured** |
+
+## 26. Accessibility test results
+
+| Item | Status |
+|---|---|
+| Contrast of semantic colours (both themes) | ✅ automated |
+| Touch targets ≥ 48 (theme) / ≥ 44 (custom targets changed in this work) | ✅ by theme + code review; not audited for every widget |
+| Tooltips on icon-only buttons | ✅ scripted scan of `lib/`: none missing after the fixes |
+| Large text (1.6×) without overflow | ✅ shared components (automated); full screens at 1.6× not automated |
+| Screen-reader labels (gauge, ring, bars, steps, tiles, checkbox) | ✅ added; semantics asserted for number, bar and ring. **TalkBack/VoiceOver walk-through: ⏳ needs a phone** |
+| Reduced motion (OS + in-app + driving) | ✅ policy + components tested; **OS toggle on a real phone: ⏳** |
+
+## 27. Regression results and adjusted existing tests
+
+The full regression suite passes (555/555). The Bluetooth, OBD protocol, protocol detection, DTC, freeze frame, live data, health, baseline, maintenance, trips, notifications, AI assistant, AI analysis, PDF report, backend contract and vehicle management tests ran unchanged and passed.
+
+Existing tests changed, with assertions kept:
+
+| Test | Change | Why |
+|---|---|---|
+| `diagnostic_scanner_screen_test` — systems colour (dark) | Expects `Palette.dark.success` (readable green) instead of `AppColors.success`; the "not green" checks cover both greens | Dark mode now uses the 4.5:1 green |
+| `diagnostic_scanner_screen_test` — partial result | Test viewport 9000 → 12000 px | Content is ~5 % taller with the larger minimum text |
+| `maintenance_center_screen_test` — dialogs | `ensureVisible` before "تسجيل صيانة", scroll back up before "تحديث يدوي" | New summary strip moves the card below 600 px |
+| `ai_reports_sync_screens_test` — session sheet | Scrolls until the 2nd session tile is built | Taller tiles |
+| `ai_reports_sync_screens_test` — sync delete | `ensureVisible` before tapping "حذف" | Taller cards |
+| `baseline_controller_test` — screen | `scrollUntilVisible` before "الجمع المحلي على هذا الجهاز" | New deviation markers make the first card taller |
+
+## 28. Remaining issues and unverified functionality
+
+**Needs a phone (not verified):**
+- Visual check of every redesigned screen in light/dark, Arabic, at small (≤ 360 dp) and large phones and a tablet.
+- Frame rate, CPU, memory and battery during live data, scans, AI streaming and PDF generation (`flutter run --profile`).
+- TalkBack/VoiceOver walk-through.
+- OS "remove animations" toggle.
+- Haptics feel.
+- Bluetooth-off and permission recovery buttons.
+
+**Needs the Freematics device and a vehicle (not verified):**
+- Discovery/connection/protocol-step animations against real phase changes.
+- Scan progress pacing.
+- Automatic motion reduction while driving (speed ≥ 5 km/h from live data).
+- Gauge arc behaviour at real poll rates.
+
+**Known limitations:**
+- **No English UI.** There is no localisation layer: about 3,000 Arabic strings are in widgets. Components are direction-aware and tested in LTR, but an English UI needs a separate ARB migration (`UI_UX_AUDIT.md` R2).
+- The "مؤقت" (temporary) home page is still reachable from the dashboard. Removing it needs the user's approval (`UI_UX_AUDIT.md` N6).
+- Swipe-to-delete a notification has no undo (the notification center has no restore API; adding one is a data-layer change).
+- Gauge ranges stay the PID encoding range (spec §9: no arbitrary "healthy" ranges).
+- No before/after screenshots: APK builds and device runs are left to the user.

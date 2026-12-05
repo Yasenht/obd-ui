@@ -340,7 +340,9 @@ void main() {
 
     testWidgets('نتائج فحص جزئي تُعرض كاملة بلا فيض عند عرض 360',
         (tester) async {
-      _setPhoneSize(tester, height: 9000);
+      // نافذة طويلة جداً حتى تُبنى كل بطاقات النتيجة دفعة واحدة (المحتوى
+      // أطول بعد رفع حجم الخط الأدنى إلى 11–12 للوصولية).
+      _setPhoneSize(tester, height: 12000);
       final controller =
           _ResultController(result: _richResult(), vehicle: _vehicle());
       await tester.pumpWidget(_app(controller, const DiagnosticScannerScreen()));
@@ -445,9 +447,13 @@ void main() {
             .style!
             .color!;
 
-        // ضبط مرجعي: النظام الذي فُحص بلا أكواد وحده بالأخضر.
+        // ضبط مرجعي: النظام الذي فُحص بلا أكواد وحده بالأخضر (النسخة
+        // المقروءة من الأخضر في الوضع الداكن، انظر Palette.success).
+        final green = dark ? Palette.dark.success : Palette.light.success;
+        bool isGreen(Color? color) =>
+            color == AppColors.success || color == AppColors.successOnDark;
         expect(find.text(SystemScanState.noFaults.label), findsOneWidget);
-        expect(tagColor(VehicleSystemId.engine), AppColors.success);
+        expect(tagColor(VehicleSystemId.engine), green);
 
         for (final status in systems.skip(1)) {
           final tag = find.byKey(ValueKey('system-state-${status.system.name}'));
@@ -461,16 +467,16 @@ void main() {
                 matching: find.text(SystemScanState.noFaults.label)),
             findsNothing,
           );
-          expect(tagColor(status.system), isNot(AppColors.success));
+          expect(isGreen(tagColor(status.system)), isFalse);
 
           final tile = find.byKey(ValueKey('system-${status.system.name}'));
           for (final icon in tester.widgetList<Icon>(
               find.descendant(of: tile, matching: find.byType(Icon)))) {
-            expect(icon.color, isNot(AppColors.success));
+            expect(isGreen(icon.color), isFalse);
           }
           for (final text in tester.widgetList<Text>(
               find.descendant(of: tile, matching: find.byType(Text)))) {
-            expect(text.style?.color, isNot(AppColors.success));
+            expect(isGreen(text.style?.color), isFalse);
           }
         }
 

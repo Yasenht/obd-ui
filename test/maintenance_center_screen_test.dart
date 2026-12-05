@@ -170,6 +170,9 @@ void main() {
     expect(controller.statuses.single.remainingKm, 1500);
 
     // تسجيل الصيانة بالقيمة المعبّأة من العداد.
+    // شريط ملخص الحالة أعلى الخطة يدفع البطاقة للأسفل: نمرّر إليها أولاً.
+    await tester.ensureVisible(find.text('تسجيل صيانة').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تسجيل صيانة').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('مُعبّأة من آخر قراءة'), findsOneWidget);
@@ -182,7 +185,10 @@ void main() {
     expect(
         controller.items.single.lastServiceOdometerSource, OdometerSource.ecu);
 
-    // تحديث العداد يدوياً.
+    // تحديث العداد يدوياً (بطاقة العداد في أعلى القائمة).
+    await tester.scrollUntilVisible(find.text('تحديث يدوي'), -300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('تحديث يدوي'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '١٠٤٠٠٠');

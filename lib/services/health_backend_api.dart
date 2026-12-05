@@ -115,6 +115,8 @@ class HealthBackendApi {
     this.timeout = const Duration(seconds: 30),
     this.analysisTimeout = const Duration(seconds: 120),
     this.maxRetries = 2,
+    this.assistantFirstByteTimeout = const Duration(seconds: 30),
+    this.assistantIdleTimeout = const Duration(seconds: 45),
     Future<void> Function(Duration)? sleep,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null,
@@ -132,6 +134,12 @@ class HealthBackendApi {
 
   /// عدد المحاولات الإضافية بعد الأولى (التأخير 1ث، 2ث، 4ث...).
   final int maxRetries;
+
+  /// بث رد المساعد: أقصى انتظار لبدء الاستجابة.
+  final Duration assistantFirstByteTimeout;
+
+  /// بث رد المساعد: أقصى صمت بين سطرين (الخادم يرسل نبضة كل 15 ث).
+  final Duration assistantIdleTimeout;
   final Future<void> Function(Duration) _sleep;
 
   /// أقصى انتظار يُقبل من ترويسة Retry-After.
@@ -477,6 +485,644 @@ class HealthBackendApi {
     );
     if (data == null) return null;
     return _requireMap(data);
+  }
+
+  // ==================================================================
+  // المساعد الذكي للمركبة (AI Vehicle Assistant)
+  // ==================================================================
+  //
+  // كل المسارات تحت `health/vehicles/{v}/assistant/...` مثل بقية واجهات
+  // الصحة: هوية المركبة في المسار تتيح للخادم التحقق من الملكية قبل أي
+  // بحث عن محادثة، وتمنع خلط محادثات مركبتين. كل استجابة يُتحقق من أنها
+  // تخص المركبة (والمحادثة) المطلوبة قبل قبولها. العقد الكامل في
+  // `AI_VEHICLE_ASSISTANT_BACKEND_REQUIREMENTS.md`.
+
+  /// `POST health/vehicles/{v}/assistant/conversations`.
+  Future<AssistantConversation> createAssistantConversation({
+    required String vehicleId,
+    required String requestId,
+    required String language,
+    String? title,
+    String? source,
+  }) async {
+    final key = _requireKey(requestId, 'requestId');
+    final cleanTitle = _assistantTitle(title, required: false);
+    final data = await _send(
+      'POST',
+      _assistantPath(vehicleId, 'conversations'),
+      body: <String, dynamic>{
+        'requestId': key,
+        'vehicleId': vehicleId.trim(),
+        'language': language,
+        if (cleanTitle != null) 'title': cleanTitle,
+        if (source != null && source.trim().isNotEmpty) 'source': source.trim(),
+      },
+      idempotencyKey: key,
+    );
+    return _assistantConversation(data, vehicleId);
+  }
+
+  /// `GET health/vehicles/{v}/assistant/conversations?limit=&offset=&q=`
+  /// (الأحدث نشاطاً أولاً). [query] بحث في العناوين/المحتوى إن دعمه الخادم.
+  Future<HealthApiPage<AssistantConversation>> listAssistantConversations(
+    String vehicleId, {
+    int limit = 20,
+    int offset = 0,
+    String? query,
+  }) async {
+    _requirePaging(limit, offset);
+    final q = query?.trim() ?? '';
+    final data = await _send(
+      'GET',
+      _assistantPath(vehicleId, 'conversations'),
+      query: <String, String>{
+        'limit': '$limit',
+        'offset': '$offset',
+        if (q.isNotEmpty) 'q': q.length > 100 ? q.substring(0, 100) : q,
+      },
+    );
+    final items = <AssistantConversation>[];
+    for (final item in _listOf(data)) {
+      items.add(_assistantConversation(item, vehicleId));
+    }
+    return HealthApiPage<AssistantConversation>(
+      items: List<AssistantConversation>.unmodifiable(items),
+      limit: limit,
+      offset: offset,
+      totalCount: _totalCount(data),
+    );
+  }
+
+  /// `GET health/vehicles/{v}/assistant/conversations/{c}`.
+  Future<AssistantConversation> getAssistantConversation(
+      String vehicleId, String conversationId) async {
+    final data = await _send(
+      'GET',
+      _assistantPath(vehicleId,
+          'conversations/${Uri.encodeComponent(_requireKey(conversationId, 'conversationId'))}'),
+    );
+    final conversation = _assistantConversation(data, vehicleId);
+    if (conversation.id != conversationId.trim()) {
+      throw _assistantMismatch();
+    }
+    return conversation;
+  }
+
+  /// `PATCH health/vehicles/{v}/assistant/conversations/{c}` بجسم `{title}`.
+  Future<AssistantConversation> renameAssistantConversation(
+    String vehicleId,
+    String conversationId,
+    String title,
+  ) async {
+    final id = _requireKey(conversationId, 'conversationId');
+    final data = await _send(
+      'PATCH',
+      _assistantPath(vehicleId, 'conversations/${Uri.encodeComponent(id)}'),
+      body: <String, dynamic>{'title': _assistantTitle(title, required: true)},
+      idempotent: true,
+    );
+    final conversation = _assistantConversation(data, vehicleId);
+    if (conversation.id != id) throw _assistantMismatch();
+    return conversation;
+  }
+
+  /// `DELETE health/vehicles/{v}/assistant/conversations/{c}` — حذف نهائي
+  /// (الواجهة تطلب تأكيداً صريحاً قبل الاستدعاء).
+  Future<void> deleteAssistantConversation(
+      String vehicleId, String conversationId) async {
+    final id = _requireKey(conversationId, 'conversationId');
+    await _send(
+      'DELETE',
+      _assistantPath(vehicleId, 'conversations/${Uri.encodeComponent(id)}'),
+    );
+  }
+
+  /// `GET health/vehicles/{v}/assistant/conversations/{c}/messages?limit=&offset=`
+  /// (الأحدث أولاً؛ الواجهة تعكس الترتيب للعرض).
+  Future<HealthApiPage<AssistantMessage>> listAssistantMessages(
+    String vehicleId,
+    String conversationId, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    _requirePaging(limit, offset);
+    final id = _requireKey(conversationId, 'conversationId');
+    final data = await _send(
+      'GET',
+      _assistantPath(
+          vehicleId, 'conversations/${Uri.encodeComponent(id)}/messages'),
+      query: <String, String>{'limit': '$limit', 'offset': '$offset'},
+    );
+    final messages = <AssistantMessage>[];
+    for (final item in _listOf(data)) {
+      final message = AssistantMessage.fromJson(item);
+      if (message == null) continue;
+      messages.add(_checkAssistantMessage(message, vehicleId, id));
+    }
+    return HealthApiPage<AssistantMessage>(
+      items: List<AssistantMessage>.unmodifiable(messages),
+      limit: limit,
+      offset: offset,
+      totalCount: _totalCount(data),
+    );
+  }
+
+  /// `POST health/vehicles/{v}/assistant/conversations/{c}/messages` بلا بث.
+  ///
+  /// قد يعيد الخادم الرد مكتملاً (200) أو حالة معلّقة (202) يُستعلم عنها
+  /// عبر [getAssistantRequest]. `requestId` هو مفتاح التكرار: إعادة الإرسال
+  /// بنفس المعرّف تعيد النتيجة نفسها ولا تنشئ رسالة مكررة.
+  Future<AssistantExchange> sendAssistantMessage(
+      AssistantMessageRequest request) async {
+    final data = await _send(
+      'POST',
+      _assistantPath(request.vehicleId,
+          'conversations/${Uri.encodeComponent(request.conversationId)}/messages'),
+      body: request.toJson(),
+      idempotencyKey: request.requestId,
+      timeout: analysisTimeout,
+    );
+    return _checkExchange(
+      AssistantExchange.fromJson(_requireMap(data),
+          requestId: request.requestId),
+      request.vehicleId,
+      request.conversationId,
+    );
+  }
+
+  /// `POST health/vehicles/{v}/assistant/conversations/{c}/messages/stream`
+  /// (Server-Sent Events). إن أجاب الخادم بـ JSON عادي بدل البث تُحوَّل
+  /// النتيجة إلى أحداث مكافئة؛ 404/405/501 تظهر كخطأ
+  /// [HealthApiErrorKind.endpointUnavailable] ليعود المستدعي إلى
+  /// [sendAssistantMessage] بنفس `requestId`.
+  ///
+  /// إلغاء الاشتراك يقطع الاتصال (AbortableRequest).
+  Stream<AssistantStreamEvent> streamAssistantMessage(
+          AssistantMessageRequest request) =>
+      _assistantStream(
+        _assistantPath(request.vehicleId,
+            'conversations/${Uri.encodeComponent(request.conversationId)}/messages/stream'),
+        request.toJson(),
+        requestId: request.requestId,
+        vehicleId: request.vehicleId,
+        conversationId: request.conversationId,
+      );
+
+  /// `POST health/vehicles/{v}/assistant/messages/{m}/regenerate`.
+  Future<AssistantExchange> regenerateAssistantMessage({
+    required String vehicleId,
+    required String conversationId,
+    required String messageId,
+    required String requestId,
+    required String language,
+  }) async {
+    final key = _requireKey(requestId, 'requestId');
+    final data = await _send(
+      'POST',
+      _assistantPath(vehicleId,
+          'messages/${Uri.encodeComponent(_requireKey(messageId, 'messageId'))}/regenerate'),
+      body: _regenerateBody(vehicleId, conversationId, key, language),
+      idempotencyKey: key,
+      timeout: analysisTimeout,
+    );
+    return _checkExchange(
+        AssistantExchange.fromJson(_requireMap(data), requestId: key),
+        vehicleId,
+        conversationId);
+  }
+
+  /// `POST health/vehicles/{v}/assistant/messages/{m}/regenerate/stream`.
+  Stream<AssistantStreamEvent> streamRegenerateAssistantMessage({
+    required String vehicleId,
+    required String conversationId,
+    required String messageId,
+    required String requestId,
+    required String language,
+  }) {
+    final key = _requireKey(requestId, 'requestId');
+    return _assistantStream(
+      _assistantPath(vehicleId,
+          'messages/${Uri.encodeComponent(_requireKey(messageId, 'messageId'))}/regenerate/stream'),
+      _regenerateBody(vehicleId, conversationId, key, language),
+      requestId: key,
+      vehicleId: vehicleId,
+      conversationId: conversationId,
+    );
+  }
+
+  /// `POST health/vehicles/{v}/assistant/messages/{m}/feedback`.
+  Future<void> submitAssistantFeedback({
+    required String vehicleId,
+    required String conversationId,
+    required String messageId,
+    required AssistantFeedbackType type,
+    String? comment,
+  }) async {
+    final id = _requireKey(messageId, 'messageId');
+    final text = sanitizeUserText(comment, maxLength: 1000);
+    await _send(
+      'POST',
+      _assistantPath(vehicleId, 'messages/${Uri.encodeComponent(id)}/feedback'),
+      body: <String, dynamic>{
+        'vehicleId': vehicleId.trim(),
+        'conversationId': _requireKey(conversationId, 'conversationId'),
+        'messageId': id,
+        'feedbackType': type.wireName,
+        if (text != null) 'comment': text,
+      },
+      idempotencyKey:
+          'fb-${_fnv1a('$vehicleId|$id|${type.wireName}|${text ?? ''}')}',
+    );
+  }
+
+  /// `GET health/vehicles/{v}/assistant/suggestions?language=&source=&conversationId=`.
+  Future<List<AssistantSuggestion>> getAssistantSuggestions(
+    String vehicleId, {
+    required String language,
+    String? source,
+    String? conversationId,
+  }) async {
+    final data = await _send(
+      'GET',
+      _assistantPath(vehicleId, 'suggestions'),
+      query: <String, String>{
+        'language': language,
+        if (source != null && source.isNotEmpty) 'source': source,
+        if (conversationId != null && conversationId.isNotEmpty)
+          'conversationId': conversationId,
+      },
+    );
+    List<dynamic>? raw;
+    if (data is List) {
+      raw = data;
+    } else if (data is Map) {
+      final nested =
+          data['suggestions'] ?? data['results'] ?? data['items'] ?? data['questions'];
+      if (nested is List) raw = nested;
+    }
+    if (raw == null) {
+      throw const HealthApiException(
+        'استجابة الخادم لا تحتوي قائمة اقتراحات صالحة.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    return List<AssistantSuggestion>.unmodifiable(<AssistantSuggestion>[
+      for (final item in raw)
+        if (AssistantSuggestion.fromJson(item) case final AssistantSuggestion s)
+          s,
+    ]);
+  }
+
+  /// `GET health/vehicles/{v}/assistant/requests/{requestId}`.
+  Future<AssistantRequestStatus> getAssistantRequest(
+      String vehicleId, String requestId) async {
+    final key = _requireKey(requestId, 'requestId');
+    final data = await _send(
+      'GET',
+      _assistantPath(vehicleId, 'requests/${Uri.encodeComponent(key)}'),
+    );
+    final status = AssistantRequestStatus.fromJson(_requireMap(data),
+        requestId: key);
+    if (status.requestId != key) throw _assistantMismatch();
+    final message = status.message;
+    if (message != null) _checkAssistantMessage(message, vehicleId, null);
+    return status;
+  }
+
+  /// `POST health/vehicles/{v}/assistant/requests/{requestId}/cancel`.
+  /// null إن لم يُعد الخادم حالة (`data: null`).
+  Future<AssistantRequestStatus?> cancelAssistantRequest(
+      String vehicleId, String requestId) async {
+    final key = _requireKey(requestId, 'requestId');
+    final data = await _send(
+      'POST',
+      _assistantPath(vehicleId, 'requests/${Uri.encodeComponent(key)}/cancel'),
+      body: <String, dynamic>{'requestId': key},
+      idempotent: true,
+    );
+    if (data == null) return null;
+    return AssistantRequestStatus.fromJson(_requireMap(data), requestId: key);
+  }
+
+  // ------------------------------------------------- assistant helpers
+
+  String _assistantPath(String vehicleId, String suffix) {
+    // HTTPS إلزامي لكل حركة المساعد (§17).
+    if (!Uri.parse(baseUrl).isScheme('https')) {
+      throw const HealthApiException(
+        'الاتصال بالمساعد الذكي يتطلب عنوان خادم HTTPS.',
+        kind: HealthApiErrorKind.validation,
+        code: 'HTTPS_REQUIRED',
+      );
+    }
+    return _vehiclePath(vehicleId, 'assistant/$suffix');
+  }
+
+  static Map<String, dynamic> _regenerateBody(String vehicleId,
+          String conversationId, String requestId, String language) =>
+      <String, dynamic>{
+        'vehicleId': vehicleId.trim(),
+        'conversationId': _requireKey(conversationId, 'conversationId'),
+        'requestId': requestId,
+        'language': language,
+      };
+
+  static HealthApiException _assistantMismatch() => const HealthApiException(
+        'رد الخادم يخص مركبة أو محادثة أخرى — تم تجاهله.',
+        kind: HealthApiErrorKind.invalidResponse,
+        code: 'CONTEXT_MISMATCH',
+      );
+
+  static AssistantConversation _assistantConversation(
+      dynamic data, String vehicleId) {
+    final conversation = AssistantConversation.fromJson(_requireMap(data));
+    if (conversation == null) {
+      throw const HealthApiException(
+        'استجابة الخادم لا تحتوي محادثة صالحة.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    if (conversation.vehicleId != vehicleId.trim()) throw _assistantMismatch();
+    return conversation;
+  }
+
+  static AssistantMessage _checkAssistantMessage(
+      AssistantMessage message, String vehicleId, String? conversationId) {
+    if (message.vehicleId != vehicleId.trim() ||
+        (conversationId != null && message.conversationId != conversationId)) {
+      throw _assistantMismatch();
+    }
+    return message;
+  }
+
+  static AssistantExchange _checkExchange(
+      AssistantExchange exchange, String vehicleId, String conversationId) {
+    if (exchange.conversationId != null &&
+        exchange.conversationId != conversationId) {
+      throw _assistantMismatch();
+    }
+    final user = exchange.userMessage;
+    final assistant = exchange.assistantMessage;
+    if (user != null) _checkAssistantMessage(user, vehicleId, conversationId);
+    if (assistant != null) {
+      _checkAssistantMessage(assistant, vehicleId, conversationId);
+    }
+    return exchange;
+  }
+
+  static String? _assistantTitle(String? raw, {required bool required}) {
+    final text = sanitizeUserText(raw, maxLength: 120);
+    if (text == null && required) {
+      throw const HealthApiException(
+        'عنوان المحادثة مطلوب (حتى 120 حرفاً).',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
+    return text;
+  }
+
+  /// نص من المستخدم: حذف محارف التحكم، دمج المسافات الطويلة، وحد أقصى.
+  static String? sanitizeUserText(String? raw, {required int maxLength}) {
+    if (raw == null) return null;
+    final text = raw
+        .replaceAll(RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]'), '')
+        .trim();
+    if (text.isEmpty) return null;
+    return text.length > maxLength ? text.substring(0, maxLength) : text;
+  }
+
+  /// قارئ Server-Sent Events لطلب POST واحد. لا يعيد المحاولة: البث لا
+  /// يُعاد تشغيله؛ الاسترداد (استعلام حالة الطلب ثم الإرسال بلا بث بنفس
+  /// `requestId`) مسؤولية المستدعي.
+  Stream<AssistantStreamEvent> _assistantStream(
+    String path,
+    Map<String, dynamic> body, {
+    required String requestId,
+    required String vehicleId,
+    required String conversationId,
+  }) {
+    final uri = _uri(path, null);
+    final abort = Completer<void>();
+    StreamSubscription<String>? lines;
+    late final StreamController<AssistantStreamEvent> out;
+
+    void finish([Object? error]) {
+      if (out.isClosed) return;
+      if (error != null) out.addError(error);
+      out.close();
+      if (!abort.isCompleted) abort.complete();
+      unawaited(lines?.cancel());
+    }
+
+    bool accept(AssistantStreamEvent event) {
+      final id = event.requestId;
+      if (id != null && id != requestId) return false; // حدث لطلب آخر
+      try {
+        final message = event.message;
+        if (message != null) {
+          _checkAssistantMessage(message, vehicleId, conversationId);
+        }
+        final user = event.userMessage;
+        if (user != null) _checkAssistantMessage(user, vehicleId, conversationId);
+        if (event.conversationId != null &&
+            event.conversationId != conversationId) {
+          throw _assistantMismatch();
+        }
+      } on HealthApiException catch (error) {
+        finish(error);
+        return false;
+      }
+      return true;
+    }
+
+    Future<void> start() async {
+      final http.StreamedResponse response;
+      try {
+        final request =
+            http.AbortableRequest('POST', uri, abortTrigger: abort.future)
+              ..headers.addAll(
+                  _headers(idempotencyKey: requestId, hasBody: true))
+              ..headers['Accept'] = 'text/event-stream'
+              ..bodyBytes = utf8.encode(jsonEncode(body));
+        response =
+            await _client.send(request).timeout(assistantFirstByteTimeout);
+      } on TimeoutException {
+        finish(const HealthApiException(
+          'لم يبدأ الخادم الرد في الوقت المحدد.',
+          kind: HealthApiErrorKind.timeout,
+          retryable: true,
+        ));
+        return;
+      } on http.RequestAbortedException {
+        finish();
+        return;
+      } on Exception catch (error) {
+        finish(HealthApiException(
+          'تعذّر الاتصال بالخادم. تحقق من الإنترنت وأعد المحاولة. ($error)',
+          kind: HealthApiErrorKind.network,
+          retryable: true,
+        ));
+        return;
+      }
+      if (out.isClosed) return;
+
+      final contentType =
+          (response.headers['content-type'] ?? '').toLowerCase();
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          !contentType.contains('text/event-stream')) {
+        // خطأ، أو خادم أجاب بـ JSON عادي (لا يدعم البث لهذا الطلب).
+        try {
+          final full =
+              await http.Response.fromStream(response).timeout(analysisTimeout);
+          final data = _interpret(full).data;
+          final exchange = _checkExchange(
+              AssistantExchange.fromJson(_requireMap(data),
+                  requestId: requestId),
+              vehicleId,
+              conversationId);
+          if (out.isClosed) return;
+          out.add(AssistantStreamEvent(
+            type: AssistantStreamEventType.ack,
+            requestId: exchange.requestId,
+            conversationId: conversationId,
+            userMessage: exchange.userMessage,
+            userMessageId: exchange.userMessage?.id,
+            assistantMessageId: exchange.assistantMessage?.id,
+          ));
+          final assistant = exchange.assistantMessage;
+          if (assistant != null &&
+              assistant.status == AssistantMessageStatus.completed) {
+            out.add(AssistantStreamEvent(
+                type: AssistantStreamEventType.message,
+                requestId: exchange.requestId,
+                message: assistant));
+          } else {
+            out.add(AssistantStreamEvent(
+                type: AssistantStreamEventType.status,
+                requestId: exchange.requestId,
+                stage: exchange.status.name));
+          }
+          out.add(AssistantStreamEvent(
+              type: AssistantStreamEventType.done,
+              requestId: exchange.requestId));
+          finish();
+        } on _RetryableFailure catch (failure) {
+          finish(failure.exception);
+        } on HealthApiException catch (error) {
+          finish(error);
+        } on TimeoutException {
+          finish(const HealthApiException(
+            'انتهت مهلة انتظار رد الخادم.',
+            kind: HealthApiErrorKind.timeout,
+            retryable: true,
+          ));
+        } on Exception catch (error) {
+          finish(HealthApiException(
+            'انقطع الاتصال أثناء استلام الرد. ($error)',
+            kind: HealthApiErrorKind.network,
+            retryable: true,
+          ));
+        }
+        return;
+      }
+
+      String? eventName;
+      final data = StringBuffer();
+      var hasData = false;
+      var terminal = false;
+
+      void dispatch() {
+        if (!hasData && eventName == null) return;
+        final name = eventName ?? 'message';
+        final text = data.toString();
+        eventName = null;
+        data.clear();
+        hasData = false;
+        Object? decoded;
+        if (text.isNotEmpty) {
+          try {
+            decoded = jsonDecode(text);
+          } on FormatException {
+            finish(const HealthApiException(
+              'حدث بث غير صالح من الخادم.',
+              kind: HealthApiErrorKind.invalidResponse,
+              code: 'INVALID_STREAM_EVENT',
+            ));
+            return;
+          }
+        }
+        final event = AssistantStreamEvent.parse(name, decoded);
+        if (event == null || !accept(event) || out.isClosed) return;
+        out.add(event);
+        if (event.type == AssistantStreamEventType.done ||
+            event.type == AssistantStreamEventType.error) {
+          terminal = true;
+          finish();
+        }
+      }
+
+      lines = response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .timeout(assistantIdleTimeout)
+          .listen(
+        (line) {
+          if (line.isEmpty) {
+            dispatch();
+            return;
+          }
+          if (line.startsWith(':')) return; // نبضة إبقاء الاتصال
+          final colon = line.indexOf(':');
+          final field = colon < 0 ? line : line.substring(0, colon);
+          var value = colon < 0 ? '' : line.substring(colon + 1);
+          if (value.startsWith(' ')) value = value.substring(1);
+          if (field == 'event') {
+            eventName = value.trim();
+          } else if (field == 'data') {
+            if (hasData) data.write('\n');
+            data.write(value);
+            hasData = true;
+          }
+        },
+        onError: (Object error) {
+          if (out.isClosed) return;
+          finish(error is TimeoutException
+              ? const HealthApiException(
+                  'توقف الخادم عن الإرسال أثناء الرد.',
+                  kind: HealthApiErrorKind.timeout,
+                  code: 'STREAM_IDLE_TIMEOUT',
+                  retryable: true,
+                )
+              : HealthApiException(
+                  'انقطع البث أثناء استلام الرد. ($error)',
+                  kind: HealthApiErrorKind.network,
+                  code: 'STREAM_INTERRUPTED',
+                  retryable: true,
+                ));
+        },
+        onDone: () {
+          dispatch();
+          if (terminal || out.isClosed) return;
+          finish(const HealthApiException(
+            'انتهى البث قبل اكتمال الرد.',
+            kind: HealthApiErrorKind.network,
+            code: 'STREAM_INCOMPLETE',
+            retryable: true,
+          ));
+        },
+        cancelOnError: true,
+      );
+    }
+
+    out = StreamController<AssistantStreamEvent>(
+      onListen: () => unawaited(start()),
+      onCancel: () async {
+        if (!abort.isCompleted) abort.complete();
+        await lines?.cancel();
+      },
+    );
+    return out.stream;
   }
 
   // ==================================================================

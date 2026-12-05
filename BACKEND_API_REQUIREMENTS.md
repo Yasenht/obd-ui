@@ -236,6 +236,8 @@ Legend — **Status**: *Existing & Working* = implemented by the backend per han
 | O1 | GET | `/health/vehicles/{v}/report-data?scanIds=` | Optional | `getReportData` | No | P3 |
 | A1 | POST | `/auth/*` | Optional now, **required for production** | none | No | P0 before public launch |
 
+**AI Vehicle Assistant:** its endpoints (A1–A15, all **New**, under `/api/health/vehicles/{v}/assistant/…`) are specified separately in `AI_VEHICLE_ASSISTANT_BACKEND_REQUIREMENTS.md` (same conventions as this document).
+
 Priorities: **P0** blocks a feature the app already uses; **P1** unlocks an implemented client/controller hook; **P2** completes sync of an existing local feature; **P3** later.
 
 ---

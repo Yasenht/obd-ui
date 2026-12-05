@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/live_value.dart';
 import '../theme/app_colors.dart';
+import 'app_motion.dart';
 
 /// مقياس دائري لقراءة حية واحدة، مُدرَّج على المجال الفيزيائي للـ PID
 /// (حدود الترميز في الكتالوج) — وليس على "مجال طبيعي" عام.
@@ -23,6 +24,7 @@ class LiveGauge extends StatelessWidget {
     this.stale = false,
     this.invalid = false,
     this.height = 104,
+    this.semanticsLabel,
   });
 
   /// null = لم تُقرأ بعد (يُرسم المسار فقط بلا مؤشر).
@@ -37,78 +39,103 @@ class LiveGauge extends StatelessWidget {
   final bool invalid;
   final double height;
 
+  /// اسم القراءة لقارئ الشاشة (مثل «دوران المحرك»).
+  final String? semanticsLabel;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final color = invalid
-        ? AppColors.error
+        ? palette.error
         : stale
             ? palette.textMuted
             : palette.onPrimary;
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: LiveGaugePainter(
-                value: value,
-                min: min,
-                max: max,
-                sessionMin: sessionMin,
-                sessionMax: sessionMax,
-                color: color,
-                trackColor: palette.border,
-                markerColor: palette.textMuted,
-              ),
-            ),
-          ),
-          Align(
-            alignment: const Alignment(0, 0.05),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      valueText,
-                      textDirection: TextDirection.ltr,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: value == null ? palette.textMuted : palette.text,
+    LiveGaugePainter painter(num? shown) => LiveGaugePainter(
+          value: shown,
+          min: min,
+          max: max,
+          sessionMin: sessionMin,
+          sessionMax: sessionMax,
+          color: color,
+          trackColor: palette.border,
+          markerColor: palette.textMuted,
+        );
+    final v = value;
+    // الرقم يُعرض فوراً بالقيمة الحقيقية؛ القوس وحده ينزلق نحوها خلال
+    // ~0.3 ث (أقصر بكثير من فترة الاستطلاع) فلا يتأخر أو يُحرَّف شيء.
+    final Widget arc = v == null || AppMotion.reduced(context)
+        ? CustomPaint(painter: painter(v))
+        : TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: v.toDouble()),
+            duration: AppMotion.value,
+            curve: AppMotion.standard,
+            builder: (context, shown, _) =>
+                CustomPaint(painter: painter(shown)),
+          );
+    final state = invalid
+        ? '، خارج المجال الفيزيائي'
+        : stale
+            ? '، قراءة قديمة'
+            : '';
+    return Semantics(
+      label: '${semanticsLabel == null ? '' : '$semanticsLabel: '}'
+          '${v == null ? 'لم تُقرأ بعد' : '$valueText $unit'}$state',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          children: [
+            Positioned.fill(child: RepaintBoundary(child: arc)),
+            Align(
+              alignment: const Alignment(0, 0.05),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        valueText,
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: AppFontSize.titleLarge,
+                          fontWeight: FontWeight.w800,
+                          color:
+                              value == null ? palette.textMuted : palette.text,
+                        ),
                       ),
                     ),
-                  ),
-                  if (unit.isNotEmpty)
-                    Text(
-                      unit,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: unitDirection(unit),
-                      style: TextStyle(fontSize: 10, color: palette.textMuted),
-                    ),
-                ],
+                    if (unit.isNotEmpty)
+                      Text(
+                        unit,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: unitDirection(unit),
+                        style: TextStyle(
+                            fontSize: AppFontSize.micro,
+                            color: palette.textMuted),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-          // حدّا المقياس عند طرفي القوس: القوس يُملأ مع عقارب الساعة دائماً
-          // (استعارة مادية)، لذا لا يُعكس الاتجاه في RTL.
-          Positioned(
-            left: 0,
-            bottom: 0,
-            child: _EdgeLabel(text: compactNumber(min)),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: _EdgeLabel(text: compactNumber(max)),
-          ),
-        ],
+            // حدّا المقياس عند طرفي القوس: القوس يُملأ مع عقارب الساعة دائماً
+            // (استعارة مادية)، لذا لا يُعكس الاتجاه في RTL.
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: _EdgeLabel(text: compactNumber(min)),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: _EdgeLabel(text: compactNumber(max)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -135,7 +162,8 @@ class _EdgeLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(
         text,
         textDirection: TextDirection.ltr,
-        style: TextStyle(fontSize: 9, color: Palette.of(context).textMuted),
+        style: TextStyle(
+            fontSize: AppFontSize.tick, color: Palette.of(context).textMuted),
       );
 }
 
@@ -249,18 +277,23 @@ class LiveGaugePainter extends CustomPainter {
       oldDelegate.sessionMin != sessionMin ||
       oldDelegate.sessionMax != sessionMax ||
       oldDelegate.color != color ||
-      oldDelegate.trackColor != trackColor;
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.markerColor != markerColor ||
+      oldDelegate.strokeWidth != strokeWidth;
 }
 
 /// مخطط خطي أكبر لسجل قراءة حية: المحور الأفقي زمني فعلي (الفجوات تظهر
-/// كما هي)، مع تسميات أدنى/أعلى على المحور الرأسي وبداية/نهاية الفترة.
-class LiveLineChart extends StatelessWidget {
+/// كما هي)، مع تسميات أدنى/أعلى على المحور الرأسي وبداية/نهاية الفترة،
+/// وخط المتوسط. لمس المخطط أو السحب عليه يحدد أقرب قراءة فعلية ويعرض
+/// قيمتها ووقتها (لا قيم مُستكملة بين النقاط).
+class LiveLineChart extends StatefulWidget {
   const LiveLineChart({
     super.key,
     required this.points,
     this.color,
     this.height = 180,
     this.format,
+    this.unit = '',
   });
 
   final List<LivePoint> points;
@@ -268,30 +301,80 @@ class LiveLineChart extends StatelessWidget {
   final double height;
   final String Function(num value)? format;
 
+  /// وحدة القياس في تلميح النقطة المحددة.
+  final String unit;
+
+  @override
+  State<LiveLineChart> createState() => _LiveLineChartState();
+}
+
+class _LiveLineChartState extends State<LiveLineChart> {
+  double? _touchX;
+
+  void _select(Offset local) {
+    setState(() => _touchX = local.dx);
+    AppHaptics.selection(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
+    final points = widget.points;
     if (points.length < 2) {
       return SizedBox(
-        height: height,
+        height: widget.height,
         child: Center(
           child: Text(
             'قراءتان على الأقل لرسم المخطط',
-            style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.caption, color: palette.textMuted),
           ),
         ),
       );
     }
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: CustomPaint(
-        painter: LiveLineChartPainter(
-          points: points,
-          color: color ?? palette.onPrimary,
-          gridColor: palette.border,
-          labelColor: palette.textMuted,
-          format: format ?? LiveGauge.compactNumber,
+    final format = widget.format ?? LiveGauge.compactNumber;
+    var lo = points.first.value;
+    var hi = lo;
+    var sum = 0.0;
+    for (final p in points) {
+      if (p.value < lo) lo = p.value;
+      if (p.value > hi) hi = p.value;
+      sum += p.value.toDouble();
+    }
+    return Semantics(
+      label: 'مخطط ${points.length} قراءة: الأدنى ${format(lo)}، '
+          'الأعلى ${format(hi)}، المتوسط ${format(sum / points.length)} '
+          '${widget.unit}',
+      hint: 'المس المخطط لعرض قيمة قراءة محددة',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) => _select(d.localPosition),
+        onHorizontalDragStart: (d) => _select(d.localPosition),
+        onHorizontalDragUpdate: (d) =>
+            setState(() => _touchX = d.localPosition.dx),
+        onHorizontalDragEnd: (_) {},
+        onLongPressEnd: (_) => setState(() => _touchX = null),
+        child: RepaintBoundary(
+          child: SizedBox(
+            height: widget.height,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: LiveLineChartPainter(
+                points: points,
+                color: widget.color ?? palette.onPrimary,
+                gridColor: palette.border,
+                labelColor: palette.textMuted,
+                format: format,
+                touchX: _touchX,
+                tooltipColor: palette.isDark
+                    ? AppColors.lightBorder
+                    : AppColors.oliveDark,
+                tooltipTextColor:
+                    palette.isDark ? AppColors.oliveDark : Colors.white,
+                unit: widget.unit,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -305,6 +388,10 @@ class LiveLineChartPainter extends CustomPainter {
     required this.gridColor,
     required this.labelColor,
     required this.format,
+    this.touchX,
+    this.tooltipColor = AppColors.oliveDark,
+    this.tooltipTextColor = Colors.white,
+    this.unit = '',
   });
 
   final List<LivePoint> points;
@@ -312,6 +399,12 @@ class LiveLineChartPainter extends CustomPainter {
   final Color gridColor;
   final Color labelColor;
   final String Function(num value) format;
+
+  /// موضع اللمس الأفقي (null = لا تحديد).
+  final double? touchX;
+  final Color tooltipColor;
+  final Color tooltipTextColor;
+  final String unit;
 
   static String clock(DateTime time) {
     final t = time.toLocal();
@@ -322,7 +415,7 @@ class LiveLineChartPainter extends CustomPainter {
   TextPainter _label(String text) => TextPainter(
         text: TextSpan(
           text: text,
-          style: TextStyle(fontSize: 9.5, color: labelColor),
+          style: TextStyle(fontSize: AppFontSize.tick, color: labelColor),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
@@ -407,11 +500,88 @@ class LiveLineChartPainter extends CustomPainter {
     );
     canvas.drawCircle(
         Offset(x(points.last), y(points.last)), 3.2, Paint()..color = color);
+
+    // خط المتوسط (متقطع) مع تسميته — مرجع من البيانات نفسها، لا "مجال طبيعي".
+    if (!flat) {
+      var sum = 0.0;
+      for (final p in points) {
+        sum += p.value.toDouble();
+      }
+      final mean = sum / points.length;
+      final my = plot.top + (1 - (mean - lo) / span) * plot.height;
+      final dash = Paint()
+        ..color = labelColor.withValues(alpha: 0.7)
+        ..strokeWidth = 1;
+      for (var dx = plot.left; dx < plot.right; dx += 7) {
+        canvas.drawLine(
+            Offset(dx, my), Offset(math.min(dx + 3.5, plot.right), my), dash);
+      }
+      final meanLabel = _label('متوسط ${format(mean)}');
+      meanLabel.paint(canvas,
+          Offset(plot.right - meanLabel.width, my - meanLabel.height - 1));
+    }
+
+    // تحديد نقطة: أقرب قراءة فعلية لموضع اللمس + تلميح بالقيمة والوقت.
+    final tx = touchX;
+    if (tx != null) {
+      var nearest = points.first;
+      var best = double.infinity;
+      for (final p in points) {
+        final d = (x(p) - tx).abs();
+        if (d < best) {
+          best = d;
+          nearest = p;
+        }
+      }
+      final px = x(nearest);
+      final py = y(nearest);
+      canvas.drawLine(
+          Offset(px, plot.top),
+          Offset(px, plot.bottom),
+          Paint()
+            ..color = color.withValues(alpha: 0.5)
+            ..strokeWidth = 1);
+      canvas.drawCircle(Offset(px, py), 5, Paint()..color = color);
+      canvas.drawCircle(
+          Offset(px, py),
+          5,
+          Paint()
+            ..color = tooltipTextColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5);
+      final tip = TextPainter(
+        text: TextSpan(
+          text: '${format(nearest.value)}${unit.isEmpty ? '' : ' $unit'}'
+              '  •  ${clock(nearest.at)}',
+          style: TextStyle(
+              fontSize: AppFontSize.caption,
+              fontWeight: FontWeight.w700,
+              color: tooltipTextColor),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      const pad = 6.0;
+      final w = tip.width + pad * 2;
+      final h = tip.height + pad;
+      final left =
+          (px - w / 2).clamp(0.0, math.max(0.0, size.width - w)).toDouble();
+      final top = math.max(0.0, py - h - 10);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(left, top, w, h), const Radius.circular(6)),
+        Paint()..color = tooltipColor,
+      );
+      tip.paint(canvas, Offset(left + pad, top + pad / 2));
+    }
   }
 
   @override
   bool shouldRepaint(covariant LiveLineChartPainter oldDelegate) =>
       oldDelegate.points != points ||
       oldDelegate.color != color ||
-      oldDelegate.gridColor != gridColor;
+      oldDelegate.gridColor != gridColor ||
+      oldDelegate.labelColor != labelColor ||
+      oldDelegate.touchX != touchX ||
+      oldDelegate.unit != unit;
 }

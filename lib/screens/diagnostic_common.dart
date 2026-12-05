@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 
 /// عناصر واجهة مشتركة بين شاشات الفحص الشامل وأنظمة المركبة وإدارة الجهاز.
@@ -20,6 +21,8 @@ class DiagCard extends StatelessWidget {
     this.subtitle,
     this.iconColor,
     this.trailing,
+    this.onTap,
+    this.semanticsLabel,
   });
 
   final String title;
@@ -29,64 +32,89 @@ class DiagCard extends StatelessWidget {
   final Widget? trailing;
   final Widget child;
 
+  /// يجعل البطاقة كلها قابلة للضغط (مع ردّ فعل ضغط وموجة).
+  final VoidCallback? onTap;
+  final String? semanticsLabel;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final accent = iconColor ?? palette.onPrimary;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(icon, color: accent, size: 21),
+    final accent = palette.readable(iconColor ?? palette.onPrimary);
+    final content = Padding(
+      padding: const EdgeInsets.all(AppSpace.lg - 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: AppSizes.iconBadge,
+                height: AppSizes.iconBadge,
+                decoration: BoxDecoration(
+                  color: palette.tint(accent),
+                  borderRadius: AppRadius.mdAll,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+                child: Icon(icon, color: accent, size: 21),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
                         title,
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                       ),
-                      if (subtitle != null && subtitle!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          subtitle!,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: palette.textMuted,
-                            height: 1.45,
-                          ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          color: palette.textMuted,
+                          height: 1.45,
                         ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpace.sm - 2),
+                trailing!
               ],
-            ),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          child,
+        ],
       ),
+    );
+    final card = Card(
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: () {
+                AppHaptics.selection(context);
+                onTap!();
+              },
+              child: content,
+            ),
+    );
+    if (onTap == null) return card;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: MotionPress(scale: .985, child: card),
     );
   }
 }
@@ -118,55 +146,70 @@ class DiagInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: labelWidth,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: palette.textMuted,
-                fontWeight: FontWeight.w600,
-                height: 1.45,
-              ),
+    final labelText = Text(
+      label,
+      style: TextStyle(
+        fontSize: AppFontSize.caption,
+        color: palette.textMuted,
+        fontWeight: FontWeight.w600,
+        height: 1.45,
+      ),
+    );
+    final valueColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            value,
+            textDirection: ltr ? TextDirection.ltr : null,
+            style: TextStyle(
+              fontSize: ltr ? AppFontSize.caption : AppFontSize.bodySmall,
+              fontFamily: ltr ? 'monospace' : null,
+              fontWeight: FontWeight.w600,
+              color: valueColor == null
+                  ? palette.text
+                  : palette.readable(valueColor!),
+              height: 1.45,
             ),
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
+        ),
+        if (note != null && note!.isNotEmpty)
+          Text(
+            note!,
+            style: TextStyle(
+              fontSize: AppFontSize.micro,
+              color: palette.textMuted,
+              height: 1.4,
+            ),
+          ),
+      ],
+    );
+    return Semantics(
+      container: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.sm - 2),
+        child: LayoutBuilder(builder: (context, constraints) {
+          // على الشاشات الضيقة أو مع تكبير الخط: التسمية فوق القيمة بدل
+          // عمود تسمية ثابت يضغط القيمة أو يقصّها.
+          final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+          final stacked =
+              constraints.maxWidth < labelWidth * 2.2 || scale > 1.3;
+          if (stacked) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    value,
-                    textDirection: ltr ? TextDirection.ltr : null,
-                    style: TextStyle(
-                      fontSize: ltr ? 11.5 : 12,
-                      fontFamily: ltr ? 'monospace' : null,
-                      fontWeight: FontWeight.w600,
-                      color: valueColor ?? palette.text,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-                if (note != null && note!.isNotEmpty)
-                  Text(
-                    note!,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: palette.textMuted,
-                      height: 1.4,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+              children: [labelText, valueColumn],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: labelWidth, child: labelText),
+              const SizedBox(width: AppSpace.sm - 2),
+              Expanded(child: valueColumn),
+            ],
+          );
+        }),
       ),
     );
   }
@@ -190,19 +233,24 @@ class DiagTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    final palette = Palette.of(context);
+    final tone = palette.readable(color);
+    return AnimatedContainer(
+      duration: AppMotion.duration(context, AppMotion.short),
+      curve: AppMotion.standard,
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppSpace.sm + 1, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: color.withValues(alpha: 0.30)),
+        color: palette.tint(tone),
+        borderRadius: AppRadius.pillAll,
+        border: Border.all(color: tone.withValues(alpha: 0.32)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
+            Icon(icon, size: 13, color: tone),
+            const SizedBox(width: AppSpace.xs),
           ],
           Flexible(
             child: Text(
@@ -210,9 +258,10 @@ class DiagTag extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: color,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
+                color: tone,
+                fontSize: AppFontSize.micro,
+                fontWeight: FontWeight.w800,
+                height: 1.3,
               ),
             ),
           ),
@@ -223,7 +272,7 @@ class DiagTag extends StatelessWidget {
 }
 
 // ============================================================
-// لافتة معلومات/تحذير (غير قابلة للإغلاق)
+// لافتة معلومات/تحذير
 // ============================================================
 
 class DiagNotice extends StatelessWidget {
@@ -233,6 +282,8 @@ class DiagNotice extends StatelessWidget {
     this.title,
     this.color,
     this.icon = Icons.info_outline_rounded,
+    this.onDismiss,
+    this.action,
   });
 
   final String? title;
@@ -240,49 +291,74 @@ class DiagNotice extends StatelessWidget {
   final Color? color;
   final IconData icon;
 
+  /// يضيف زر إغلاق (✕) بتلميح مقروء.
+  final VoidCallback? onDismiss;
+
+  /// إجراء اختياري أسفل الرسالة (زر استرداد/إصلاح).
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final accent = color ?? palette.onPrimary;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: accent.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (title != null && title!.isNotEmpty) ...[
+    final accent = palette.readable(color ?? palette.onPrimary);
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: EdgeInsetsDirectional.fromSTEB(AppSpace.md, AppSpace.sm + 2,
+            onDismiss == null ? AppSpace.md : AppSpace.xs, AppSpace.sm + 2),
+        decoration: BoxDecoration(
+          color: palette.tint(accent, 0.08),
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(color: accent.withValues(alpha: 0.28)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icon, size: 18, color: accent),
+            ),
+            const SizedBox(width: AppSpace.sm + 2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null && title!.isNotEmpty) ...[
+                    Text(
+                      title!,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: AppFontSize.bodySmall,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                  ],
                   Text(
-                    title!,
+                    message,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                      color: accent,
+                      fontSize: AppFontSize.caption,
+                      color: palette.text,
+                      height: 1.55,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  if (action != null) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    action!,
+                  ],
                 ],
-                Text(
-                  message,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: palette.text,
-                    height: 1.5,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            if (onDismiss != null)
+              IconButton(
+                tooltip: 'إخفاء',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded,
+                    size: 18, color: palette.textMuted),
+                onPressed: onDismiss,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -304,6 +380,59 @@ class LegacyFirmwareNotice extends StatelessWidget {
           'تمرير أوامر OBD/UDS. لذلك لا يمكن تأكيد سلامة أي نظام. لتفعيل '
           'الفحص الكامل حدّث فيرموير جهاز Freematics وفق التعليمات في '
           'الملف FIRMWARE_MODIFICATIONS.md.',
+    );
+  }
+}
+
+// ============================================================
+// خطورة العطل → نبرة دلالية موحدة
+// ============================================================
+
+/// يحوّل خطورة العطل كما وردت من خدمة التحليل (نص و/أو نسبة) إلى نبرة
+/// دلالية موحدة. لا يخترع خطورة: بلا بيانات تُرجع [StatusTone.neutral].
+StatusTone severityToneOf(String? severity, [double? percentage]) {
+  final text = (severity ?? '').toLowerCase();
+  if (RegExp(r'critical|severe|high|حرج|خطير|عال').hasMatch(text)) {
+    return StatusTone.critical;
+  }
+  if (RegExp(r'medium|moderate|متوسط').hasMatch(text)) {
+    return StatusTone.warning;
+  }
+  if (RegExp(r'low|minor|منخفض|بسيط').hasMatch(text)) return StatusTone.info;
+  if (percentage != null) {
+    if (percentage >= 70) return StatusTone.critical;
+    if (percentage >= 40) return StatusTone.warning;
+    return StatusTone.info;
+  }
+  return StatusTone.neutral;
+}
+
+/// شارة خطورة بأيقونة ونص (لا تعتمد على اللون وحده).
+class SeverityTag extends StatelessWidget {
+  const SeverityTag({super.key, this.severity, this.percentage});
+
+  final String? severity;
+  final double? percentage;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = severityToneOf(severity, percentage);
+    if (tone == StatusTone.neutral &&
+        (severity == null || severity!.trim().isEmpty)) {
+      return const SizedBox.shrink();
+    }
+    final palette = Palette.of(context);
+    final text = severity?.trim().isNotEmpty == true
+        ? severity!.trim()
+        : '${percentage!.toStringAsFixed(0)}%';
+    return Semantics(
+      label: 'الخطورة: $text',
+      excludeSemantics: true,
+      child: DiagTag(
+        label: text,
+        color: tone.color(palette),
+        icon: tone.icon,
+      ),
     );
   }
 }

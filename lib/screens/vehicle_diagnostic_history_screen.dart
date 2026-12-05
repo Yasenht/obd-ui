@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../controllers/app_controller_assistant.dart';
+import '../controllers/app_scope.dart';
 import '../data/remote_health_repository.dart';
 import '../models.dart';
 import '../models/dtc_analysis.dart';
@@ -8,7 +10,12 @@ import '../models/vehicle_health.dart';
 import '../services/dtc_analysis_service.dart';
 import '../services/report_service.dart';
 import '../services/record_ai_analysis.dart';
+import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/common.dart';
+import 'ai_analysis_screen.dart';
+import 'diagnostic_common.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// Remote history is public on the currently documented backend.
 class VehicleDiagnosticHistoryScreen extends StatefulWidget {
@@ -65,60 +72,175 @@ class _VehicleDiagnosticHistoryScreenState
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('سجل تشخيص المركبة'), actions: [
+          // §11: سجل صحة المركبة ← المساعد مع آخر الجلسات المحفوظة.
+          if (AppScope.maybeOf(context)?.assistantVehicleId == _vehicleId)
+            AskAssistantButton(
+              source: 'vehicle_health_history',
+              compact: true,
+              attachments: (c, language) => [
+                for (final record in _records.take(5))
+                  if (record['id'] is String)
+                    c.assistantSessionAttachment(
+                        record['id'] as String, language),
+              ],
+              promptAr: 'قارن بين آخر جلسات الفحص: هل تحسنت حالة مركبتي أم '
+                  'ظهرت مشكلات جديدة؟',
+              promptEn: 'Compare my latest scan sessions: has my vehicle '
+                  'improved or have new problems appeared?',
+            ),
           IconButton(
+              tooltip: 'تحديث السجل',
               onPressed: _loading ? null : () => _load(reset: true),
               icon: const Icon(Icons.refresh)),
         ]),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text(widget.vehicle.name,
-              style: Theme.of(context).textTheme.titleLarge),
-          Text([
-            widget.vehicle.make,
-            widget.vehicle.model,
-            widget.vehicle.year?.toString(),
-            widget.vehicle.vin
-          ].whereType<String>().join(' • ')),
-          const SizedBox(height: 8),
-          const Text('السجل البعيد عام حالياً ولا يتمتع بخصوصية حساب.'),
-          const SizedBox(height: 12),
-          if (_error != null) Text('تعذر تحميل السجل: $_error'),
-          if (!_loading && _error == null && _records.isEmpty)
-            const Text('لا توجد جلسات محفوظة على الخادم.'),
-          ..._records.map((record) => MotionEntrance(
-              key: ValueKey(record['id']),
-              child: Card(
-                  child: ListTile(
-                title:
-                    Text('${record['mode'] ?? ''} • ${record['status'] ?? ''}'),
-                subtitle: Text(
-                    '${record['startedAt'] ?? ''} • ${record['dtcCodes'] is List ? (record['dtcCodes'] as List).length : 0} كود'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: record['id'] is! String
-                    ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => DiagnosticRecordDetailsScreen(
-                              vehicleId: _vehicleId,
-                              scanId: record['id'] as String,
-                              repository: widget.repository),
-                        )),
-              )))),
-          if (_loading) ...[
-            Semantics(
-                label: 'جارٍ تحميل السجل',
-                child: const MotionSkeleton(height: 72)),
-            const SizedBox(height: 8),
-            const MotionSkeleton(height: 72),
-          ],
-          if (!_loading && _error == null && _more && _records.isNotEmpty)
-            OutlinedButton(onPressed: _load, child: const Text('عرض المزيد')),
-          if (!_loading && _error != null)
-            OutlinedButton(
-                onPressed: () => _load(reset: true),
-                child: const Text('إعادة المحاولة')),
-        ]),
+        body: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: kScreenPadding,
+              children: [
+                DiagCard(
+                  title: widget.vehicle.name,
+                  subtitle: [
+                    widget.vehicle.make,
+                    widget.vehicle.model,
+                    widget.vehicle.year?.toString(),
+                  ].whereType<String>().join(' • '),
+                  icon: Icons.directions_car_filled_rounded,
+                  child: DiagInfoRow(
+                      label: 'رقم الهيكل (VIN)',
+                      value: widget.vehicle.vin,
+                      ltr: true),
+                ),
+                const DiagNotice(
+                  icon: Icons.public_rounded,
+                  color: AppColors.warning,
+                  message: 'السجل البعيد عام حالياً ولا يتمتع بخصوصية حساب.',
+                ),
+                const SizedBox(height: AppSpace.md),
+                // المقارنة بين الجلسات موجودة في «التحليل الذكي للجلسات»
+                // (اختيار متعدد + جدول مقارنة) — نصل إليها بدل تكرارها.
+                if (_records.length >= 2)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.md),
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                              builder: (_) => AiAnalysisScreen(
+                                    initialSelection: [
+                                      for (final record in _records.take(2))
+                                        if (record['id'] is String)
+                                          record['id'] as String,
+                                    ],
+                                  ))),
+                      icon: const Icon(Icons.compare_arrows_rounded),
+                      label: const Text('مقارنة الجلسات وتحليلها'),
+                    ),
+                  ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.md),
+                    child: ErrorBanner(
+                      message: 'تعذر تحميل السجل: $_error',
+                      // فشل «عرض المزيد» يعيد المحاولة للصفحة نفسها دون مسح
+                      // ما حُمِّل سابقاً.
+                      onRetry: _loading
+                          ? null
+                          : () => _load(reset: _records.isEmpty),
+                    ),
+                  ),
+                if (!_loading && _error == null && _records.isEmpty)
+                  EmptyState.kind(
+                    StateKind.empty,
+                    title: 'لا توجد جلسات محفوظة على الخادم',
+                    message: 'احفظ جلسة فحص على الخادم من شاشة الصحة لتظهر '
+                        'هنا مع تفاصيلها وتحليلها.',
+                  ),
+                ..._records.map((record) => MotionEntrance(
+                    key: ValueKey(record['id']),
+                    child: _SessionCard(
+                      record: record,
+                      onTap: record['id'] is! String
+                          ? null
+                          : () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => DiagnosticRecordDetailsScreen(
+                                    vehicleId: _vehicleId,
+                                    scanId: record['id'] as String,
+                                    repository: widget.repository),
+                              )),
+                    ))),
+                if (_loading) ...[
+                  Semantics(
+                      label: 'جارٍ تحميل السجل',
+                      child: const MotionSkeleton(height: 72)),
+                  const SizedBox(height: 8),
+                  const MotionSkeleton(height: 72),
+                ],
+                if (!_loading && _error == null && _more && _records.isNotEmpty)
+                  OutlinedButton(
+                      onPressed: _load, child: const Text('عرض المزيد')),
+              ]),
+        ),
       );
+}
+
+/// بطاقة جلسة في الخط الزمني: الوقت بصيغة مقروءة + عدد الأكواد بأيقونة.
+class _SessionCard extends StatelessWidget {
+  const _SessionCard({required this.record, this.onTap});
+
+  final Map<String, dynamic> record;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final codes =
+        record['dtcCodes'] is List ? (record['dtcCodes'] as List).length : 0;
+    final started = DateTime.tryParse('${record['startedAt'] ?? ''}');
+    final tone = codes > 0 ? StatusTone.warning : StatusTone.healthy;
+    final mode = '${record['mode'] ?? ''}';
+    final status = '${record['status'] ?? ''}';
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm + 2),
+      child: ListTile(
+        minVerticalPadding: AppSpace.md,
+        leading: Icon(tone.icon, color: tone.color(palette)),
+        title: Text(
+          started == null
+              ? '$mode • $status'
+              : formatRecordTime(started.toLocal()),
+          style: TextStyle(
+              fontSize: AppFontSize.bodySmall,
+              fontWeight: FontWeight.w700,
+              color: palette.text),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Wrap(
+            spacing: AppSpace.sm - 2,
+            runSpacing: AppSpace.xs,
+            children: [
+              DiagTag(
+                label: codes == 0 ? 'لا أكواد' : '$codes كود',
+                color: tone.color(palette),
+                icon: Icons.qr_code_2_rounded,
+              ),
+              if (mode.isNotEmpty || status.isNotEmpty)
+                DiagTag(
+                  label: [mode, status].where((v) => v.isNotEmpty).join(' • '),
+                  color: palette.textMuted,
+                ),
+            ],
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
 }
 
 class DiagnosticRecordDetailsScreen extends StatefulWidget {
@@ -365,7 +487,18 @@ class _DiagnosticRecordDetailsScreenState
     final analysis = data?['dtcAnalysis'];
     return Scaffold(
         appBar: AppBar(title: const Text('تفاصيل التقرير التشخيصي'), actions: [
+          // §11: تفاصيل جلسة الفحص ← المساعد مع هذه الجلسة.
+          if (AppScope.maybeOf(context)?.assistantVehicleId == widget.vehicleId)
+            AskAssistantButton(
+              source: 'diagnostic_session_details',
+              compact: true,
+              attachments: (c, language) =>
+                  [c.assistantSessionAttachment(widget.scanId, language)],
+              promptAr: 'اشرح نتيجة جلسة الفحص هذه باستخدام سجل مركبتي.',
+              promptEn: 'Explain this scan session using my vehicle history.',
+            ),
           IconButton(
+              tooltip: 'تحديث',
               onPressed: _busy || _aiLoading ? null : _load,
               icon: const Icon(Icons.refresh)),
         ]),
@@ -392,17 +525,15 @@ class _DiagnosticRecordDetailsScreenState
               'unavailable'
             ])
               if (data[field] != null)
-                ExpansionTile(
-                    title: Text(field),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text('${data[field]}'),
-                        ),
-                      ),
-                    ]),
+                ExpansionTile(title: Text(field), children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text('${data[field]}'),
+                    ),
+                  ),
+                ]),
             const SizedBox(height: 12),
             Text('التحليل التشخيصي',
                 style: Theme.of(context).textTheme.titleMedium),

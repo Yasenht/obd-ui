@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import '../controllers/app_controller.dart';
+import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/dtc_analysis.dart';
@@ -9,7 +10,9 @@ import '../models/vehicle_health.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
+import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// أنظمة الكود المعيارية (تُستخدم فقط في شاشة التفاصيل اليدوية
 /// عند غياب بيانات خدمة التحليل — لا تُعرض ضمن بيانات الأعطال).
@@ -49,8 +52,12 @@ class FaultsScreen extends StatelessWidget {
         title: const Text('أعطال السيارة'),
         actions: [
           IconButton(
-            tooltip: 'فحص جديد',
-            onPressed: controller.busy || controller.vehicleDetails == null
+            tooltip: controller.connected
+                ? 'فحص جديد'
+                : 'فحص جديد (يتطلب الاتصال بالجهاز)',
+            onPressed: controller.busy ||
+                    controller.vehicleDetails == null ||
+                    !controller.connected
                 ? null
                 : () => controller.readDtc(),
             icon: const Icon(Icons.refresh_rounded),
@@ -82,46 +89,65 @@ class FaultsScreen extends StatelessWidget {
     Palette palette,
   ) {
     if (controller.busy) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 14),
-            Text('جارٍ قراءة الأكواد من الجهاز...'),
-          ],
-        ),
+      // هيكل القائمة بدل مؤشر دوّار في منتصف الشاشة: لا قفزة في التخطيط.
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.xxl),
+        children: [
+          Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: AppSpace.sm + 2),
+              Expanded(
+                child: Text('جارٍ قراءة الأكواد من الجهاز...',
+                    style: TextStyle(
+                        fontSize: AppFontSize.bodySmall,
+                        color: palette.textMuted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          const SkeletonList(
+              count: 3, itemHeight: 96, label: 'جارٍ قراءة الأكواد'),
+        ],
       );
     }
 
     if (!controller.hasReadDtc) {
       return ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.xxl),
         children: [
           Center(
             child: EmptyState(
+              compact: true,
               icon: Icons.pending_actions_rounded,
               title: 'لم يُجرَ فحص بعد',
               message: 'لا يمكن عرض الأعطال قبل تنفيذ فحص فعلي عبر '
                   'الاتصال بجهاز التشخيص OBD-II.',
               action: SizedBox(
-                height: 46,
+                height: AppSizes.minTouchTarget,
                 child: ElevatedButton.icon(
-                  onPressed:
-                      controller.busy || controller.vehicleDetails == null
-                          ? null
-                          : () => controller.readDtc(),
+                  onPressed: controller.busy ||
+                          controller.vehicleDetails == null ||
+                          !controller.connected
+                      ? null
+                      : () => controller.readDtc(),
                   icon: const Icon(Icons.bolt_rounded, size: 20),
                   label: const Text('فحص أكواد الأعطال الآن'),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.sm),
           const _FreezeFrameSection(),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           const _ClearFaultsSection(),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           const _ExportReportSection(),
         ],
       );
@@ -166,7 +192,8 @@ class FaultsScreen extends StatelessWidget {
           Text(
             'لا يمكن اعتبار ذلك ضماناً دائماً — كرر الفحص دورياً.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
           const SizedBox(height: 16),
           const _FreezeFrameSection(),
@@ -183,6 +210,15 @@ class FaultsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          if (!controller.connected) ...[
+            DiagNotice(
+              icon: Icons.history_toggle_off_rounded,
+              title: 'نتيجة آخر قراءة محفوظة',
+              message: 'قُرئت في ${_scanTimeText(controller.lastDtcScanTime)}. '
+                  'الجهاز غير متصل الآن، لذا قد لا تعكس الحالة الراهنة.',
+            ),
+            const SizedBox(height: AppSpace.sm + 2),
+          ],
           // ملخص استجابة الخدمة (العنوان/الوصف/العدد) كما وردت.
           if (analysis != null) _AnalysisHeader(analysis: analysis),
 
@@ -218,6 +254,19 @@ class FaultsScreen extends StatelessWidget {
                   },
                 ));
           }),
+          const SizedBox(height: 8),
+          // §11: سؤال المساعد عن الأعطال الحالية مع تقرير الفحص.
+          AskAssistantButton(
+            source: 'faults_list',
+            attachments: (c, language) => [
+              ...c.assistantActiveDtcAttachments(language),
+              c.assistantCurrentReportAttachment(language),
+            ],
+            promptAr: 'ما المشكلة الحالية في مركبتي؟ وما الأعطال التي يجب '
+                'إصلاحها أولاً؟',
+            promptEn: 'What is currently wrong with my vehicle, and which '
+                'faults should be repaired first?',
+          ),
           const SizedBox(height: 16),
           const _FreezeFrameSection(),
           const SizedBox(height: 12),
@@ -257,11 +306,11 @@ class _AnalysisHeader extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(11),
+                  color: palette.tint(palette.error),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: const Icon(Icons.report_gmailerrorred_rounded,
-                    color: AppColors.error, size: 21),
+                child: Icon(Icons.report_gmailerrorred_rounded,
+                    color: palette.error, size: 21),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -274,7 +323,7 @@ class _AnalysisHeader extends StatelessWidget {
                           : '${analysis.totalFaults} أعطال',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                        fontSize: AppFontSize.body,
                         color: palette.text,
                       ),
                     ),
@@ -283,21 +332,17 @@ class _AnalysisHeader extends StatelessWidget {
                       Text(
                         analysis.description,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                           height: 1.45,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 6),
-                    Text(
-                      'totalFaults: ${analysis.totalFaults} • status: ${analysis.status}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        color: palette.textMuted,
-                      ),
-                      textDirection: TextDirection.ltr,
+                    const SizedBox(height: AppSpace.sm - 2),
+                    DiagTag(
+                      label: 'عدد الأعطال المحلَّلة: ${analysis.totalFaults}',
+                      color: palette.textMuted,
+                      icon: Icons.format_list_numbered_rounded,
                     ),
                   ],
                 ),
@@ -332,8 +377,9 @@ class _AnalysisLoadingBar extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'جارٍ تحليل $count ${count == 1 ? 'كود' : 'أكواد'} عبر خدمة /api/analyze/dtc...',
-                style: TextStyle(fontSize: 12, color: palette.textMuted),
+                'جارٍ تحليل $count ${count == 1 ? 'كود' : 'أكواد'} عبر خدمة التحليل...',
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted),
               ),
             ),
           ],
@@ -351,36 +397,12 @@ class _AnalysisErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                color: AppColors.warning, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    message,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.warning, height: 1.45),
-                  ),
-                  const SizedBox(height: 6),
-                  OutlinedButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: const Text('إعادة تحليل الأكواد'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    // رسالة مفهومة أولاً، والنص التقني خلف «التفاصيل التقنية».
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm + 2),
+      child: ErrorBanner(
+        message: 'تعذر شرح الأكواد الآن: $message',
+        onRetry: onRetry,
       ),
     );
   }
@@ -418,102 +440,150 @@ class _FaultTile extends StatelessWidget {
         ? data!.nameEn!
         : (data?.title?.isNotEmpty == true ? data!.title! : code);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  DtcCodeBadge(code: code),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      headline,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                        color: palette.text,
-                      ),
-                      textDirection: useEnglishName ? TextDirection.ltr : null,
+    // الإفصاح التدريجي: الكود + اسم مفهوم + الخطورة + سطر شرح بسيط أولاً،
+    // والحقول التقنية (النظام، النسبة، الحالة، الثقة) خلف «تفاصيل تقنية».
+    final plain = data?.meaning?.isNotEmpty == true
+        ? data!.meaning!
+        : data?.description?.isNotEmpty == true
+            ? data!.description!
+            : null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm + 2),
+      child: Semantics(
+        button: true,
+        label: 'كود $code: $headline',
+        hint: 'فتح تفاصيل العطل',
+        child: MotionPress(
+          scale: .985,
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: InkWell(
+              onTap: () {
+                AppHaptics.selection(context);
+                onTap();
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.lg - 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        DtcCodeBadge(code: code),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: Text(
+                            headline,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: AppFontSize.body,
+                              color: palette.text,
+                            ),
+                            textDirection:
+                                useEnglishName ? TextDirection.ltr : null,
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded,
+                            color: palette.textMuted, size: 20),
+                      ],
                     ),
-                  ),
-                  Icon(Icons.chevron_left_rounded,
-                      color: palette.textMuted, size: 18),
-                ],
-              ),
-              if (entries.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Wrap(spacing: 6, runSpacing: 4, children: [
-                  for (final entry in entries)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      label: Text(
-                        '${entry.state.label}'
-                        '${entry.ecuId.isEmpty ? '' : ' • ECU ${entry.ecuId}'}'
-                        '${entry.sourceMode == 'UDS19' ? ' • UDS' : ''}',
-                        style: const TextStyle(fontSize: 10.5),
+                    if (plain != null) ...[
+                      const SizedBox(height: AppSpace.sm - 2),
+                      Text(
+                        plain,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.bodySmall,
+                          color: palette.text,
+                          height: 1.5,
+                        ),
                       ),
-                    ),
-                ]),
-              ],
-              const SizedBox(height: 8),
-              if (data == null)
-                _StatusLine(
-                  icon: analysisFailed
-                      ? Icons.error_outline_rounded
-                      : Icons.hourglass_top_rounded,
-                  color: analysisFailed ? AppColors.warning : palette.textMuted,
-                  text: analysisFailed
-                      ? 'تعذر جلب تفاصيل هذا الكود من خدمة التحليل.'
-                      : analysisLoading
-                          ? 'جارٍ جلب التفاصيل من الخدمة...'
-                          : 'لم تُرجع الخدمة تفاصيل لهذا الكود.',
-                )
-              else if (data.failed)
-                _StatusLine(
-                  icon: Icons.error_outline_rounded,
-                  color: AppColors.error,
-                  text: data.error?.isNotEmpty == true
-                      ? data.error!
-                      : 'تعذر تحليل رمز العطل',
-                )
-              else ...[
-                // كل حقل معروض كما ورد من الاستجابة (بلا حقول مضافة).
-                if (data.title?.isNotEmpty == true)
-                  _FieldLine(label: 'العنوان', value: data.title!),
-                if (data.description?.isNotEmpty == true)
-                  _FieldLine(label: 'الوصف', value: data.description!),
-                if (data.system?.isNotEmpty == true)
-                  _FieldLine(label: 'النظام', value: data.system!),
-                if (data.severity?.isNotEmpty == true)
-                  _FieldLine(label: 'الخطورة', value: data.severity!),
-                if (data.severityPercentage != null)
-                  _FieldLine(
-                    label: 'نسبة الخطورة',
-                    value: '${data.severityPercentage!.toStringAsFixed(0)}%',
-                  ),
-                if (data.status?.isNotEmpty == true)
-                  _FieldLine(label: 'الحالة', value: data.status!),
-                if (data.confidence != null)
-                  _FieldLine(
-                    label: 'الثقة',
-                    value: '${(data.confidence! * 100).toStringAsFixed(0)}%',
-                  ),
-                const SizedBox(height: 4),
-                Text(
-                  'اضغط لعرض بقية التفاصيل',
-                  style: TextStyle(fontSize: 10, color: palette.textMuted),
+                    ],
+                    const SizedBox(height: AppSpace.sm),
+                    Wrap(
+                        spacing: AppSpace.sm - 2,
+                        runSpacing: AppSpace.xs,
+                        children: [
+                          if (data != null && !data.failed)
+                            SeverityTag(
+                                severity: data.severity,
+                                percentage: data.severityPercentage),
+                          for (final entry in entries)
+                            DiagTag(
+                              label: '${entry.state.label}'
+                                  '${entry.ecuId.isEmpty ? '' : ' • ECU ${entry.ecuId}'}'
+                                  '${entry.sourceMode == 'UDS19' ? ' • UDS' : ''}',
+                              color: palette.textMuted,
+                              icon: Icons.memory_rounded,
+                            ),
+                        ]),
+                    if (data == null) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      _StatusLine(
+                        icon: analysisFailed
+                            ? Icons.error_outline_rounded
+                            : Icons.hourglass_top_rounded,
+                        color: analysisFailed
+                            ? palette.warning
+                            : palette.textMuted,
+                        text: analysisFailed
+                            ? 'تعذر جلب تفاصيل هذا الكود من خدمة التحليل.'
+                            : analysisLoading
+                                ? 'جارٍ جلب التفاصيل من الخدمة...'
+                                : 'لم تُرجع الخدمة تفاصيل لهذا الكود.',
+                      ),
+                    ] else if (data.failed) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      _StatusLine(
+                        icon: Icons.error_outline_rounded,
+                        color: palette.error,
+                        text: FriendlyError.from(data.error?.isNotEmpty == true
+                                ? data.error!
+                                : 'تعذر تحليل رمز العطل')
+                            .message,
+                      ),
+                    ] else
+                      MotionExpandable(
+                        title: 'تفاصيل تقنية',
+                        icon: Icons.data_object_rounded,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // كل حقل معروض كما ورد من الاستجابة (بلا حقول مضافة).
+                            if (data.title?.isNotEmpty == true)
+                              _FieldLine(label: 'العنوان', value: data.title!),
+                            if (data.description?.isNotEmpty == true)
+                              _FieldLine(
+                                  label: 'الوصف', value: data.description!),
+                            if (data.system?.isNotEmpty == true)
+                              _FieldLine(label: 'النظام', value: data.system!),
+                            if (data.severity?.isNotEmpty == true)
+                              _FieldLine(
+                                  label: 'الخطورة', value: data.severity!),
+                            if (data.severityPercentage != null)
+                              _FieldLine(
+                                label: 'نسبة الخطورة',
+                                value:
+                                    '${data.severityPercentage!.toStringAsFixed(0)}%',
+                              ),
+                            if (data.status?.isNotEmpty == true)
+                              _FieldLine(label: 'الحالة', value: data.status!),
+                            if (data.confidence != null)
+                              _FieldLine(
+                                label: 'الثقة',
+                                value:
+                                    '${(data.confidence! * 100).toStringAsFixed(0)}%',
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -537,12 +607,13 @@ class _StatusLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 6),
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: AppSpace.sm - 2),
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 11.5, color: color, height: 1.45),
+            style: TextStyle(
+                fontSize: AppFontSize.caption, color: color, height: 1.45),
           ),
         ),
       ],
@@ -566,11 +637,11 @@ class _FieldLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 84,
+            width: 96,
             child: Text(
               '$label:',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSize.micro,
                 color: palette.textMuted,
                 fontWeight: FontWeight.w600,
               ),
@@ -580,7 +651,7 @@ class _FieldLine extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSize.caption,
                 color: palette.text,
                 height: 1.45,
               ),
@@ -681,7 +752,7 @@ class _ExportReportSection extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: palette.onPrimary.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Icon(Icons.picture_as_pdf_rounded,
                       color: palette.onPrimary, size: 21),
@@ -695,7 +766,7 @@ class _ExportReportSection extends StatelessWidget {
                         'تقرير تشخيص PDF',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                       ),
@@ -706,7 +777,7 @@ class _ExportReportSection extends StatelessWidget {
                         'التجميد، حالة MIL وجاهزية I/M، البيانات الحية، '
                         'وشرح الأعطال مع توصيات الإصلاح.',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                           height: 1.45,
                         ),
@@ -768,7 +839,8 @@ class _FreezeFrameSection extends StatelessWidget {
         context,
         title: 'قراءة إطار التجميد',
         success: false,
-        summary: controller.error ?? 'فشلت قراءة إطار التجميد — راجع رسالة الخطأ.',
+        summary:
+            controller.error ?? 'فشلت قراءة إطار التجميد — راجع رسالة الخطأ.',
       );
     }
   }
@@ -796,7 +868,7 @@ class _FreezeFrameSection extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: AppColors.olive.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: const Icon(Icons.camera_roll_rounded,
                       color: AppColors.olive, size: 21),
@@ -810,7 +882,7 @@ class _FreezeFrameSection extends StatelessWidget {
                         'إطار التجميد (Mode 02)',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                       ),
@@ -820,7 +892,7 @@ class _FreezeFrameSection extends StatelessWidget {
                         'المحفوظة لحظة تسجيل العطل — قراءة آمنة لا تغيّر شيئاً. '
                         'يتطلب فيرموير v2 على الجهاز.',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                           height: 1.45,
                         ),
@@ -841,6 +913,19 @@ class _FreezeFrameSection extends StatelessWidget {
                     : 'اتصل بالجهاز أولاً'),
               ),
             ),
+            if (controller.freezeFrames.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              // §11: تفاصيل إطار التجميد ← المساعد مع القيم المسجّلة.
+              AskAssistantButton(
+                source: 'freeze_frame_details',
+                label: 'اسأل المساعد عن إطار التجميد',
+                attachments: (c, language) =>
+                    c.assistantFreezeFrameAttachments(language),
+                promptAr: 'ماذا تعني قيم إطار التجميد هذه لحظة تسجيل العطل؟',
+                promptEn:
+                    'What do these freeze frame values say about the moment the fault was stored?',
+              ),
+            ],
             for (final frame in controller.freezeFrames) ...[
               const SizedBox(height: 12),
               Text(
@@ -848,13 +933,15 @@ class _FreezeFrameSection extends StatelessWidget {
                 '${frame.ecuId.isEmpty ? '' : ' • ECU ${frame.ecuId}'}',
                 style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.bodySmall,
                     color: palette.text),
               ),
               const SizedBox(height: 6),
               if (frame.values.isEmpty)
                 Text('لم تُقرأ قيم من هذا الإطار.',
-                    style: TextStyle(fontSize: 11.5, color: palette.textMuted))
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted))
               else
                 for (final value in frame.values)
                   Padding(
@@ -863,12 +950,13 @@ class _FreezeFrameSection extends StatelessWidget {
                       Expanded(
                         child: Text(value.label,
                             style: TextStyle(
-                                fontSize: 11.5, color: palette.textMuted)),
+                                fontSize: AppFontSize.caption,
+                                color: palette.textMuted)),
                       ),
                       Text('${value.value} ${value.unit}',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
-                              fontSize: 12,
+                              fontSize: AppFontSize.caption,
                               fontWeight: FontWeight.w700,
                               color: palette.text)),
                     ]),
@@ -971,7 +1059,7 @@ class _ClearFaultsSection extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: AppColors.error.withValues(alpha: 0.09),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: const Icon(Icons.delete_forever_rounded,
                       color: AppColors.error, size: 21),
@@ -985,7 +1073,7 @@ class _ClearFaultsSection extends StatelessWidget {
                         'مسح أكواد الأعطال (أمر DTCCLR)',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                       ),
@@ -995,7 +1083,7 @@ class _ClearFaultsSection extends StatelessWidget {
                         'المخزنة وإطار التجميد — يُنفَّذ بعد تأكيدك فقط '
                         'ولا يمكن التراجع عنه.',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                           height: 1.45,
                         ),

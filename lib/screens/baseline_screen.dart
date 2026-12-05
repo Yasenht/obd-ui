@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/app_controller_assistant.dart';
+import '../controllers/app_scope.dart';
+import '../models/backend_analysis.dart' show AssistantLiveSnapshotMode;
+
 import '../models/baseline.dart';
 import '../models/vehicle_health.dart';
 import '../services/baseline_controller.dart';
@@ -8,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import '../widgets/health_chart.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// شاشة خط الأساس الصحي للمركبة (المواصفة §12.7 و§16.8).
 ///
@@ -31,6 +36,22 @@ class BaselineScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('خط الأساس الصحي'),
         actions: [
+          // §11: خط الأساس ← المساعد مع تقرير الانحرافات (داخل التطبيق فقط).
+          if (AppScope.maybeOf(context)?.assistantVehicleId != null &&
+              AppScope.maybeOf(context)?.assistantVehicleId ==
+                  controller.vehicleId)
+            AskAssistantButton(
+              source: 'vehicle_health_baseline',
+              compact: true,
+              attachments: (c, language) => [
+                c.assistantBaselineAttachment(language),
+                c.assistantLiveSnapshot(language,
+                    mode: AssistantLiveSnapshotMode.session),
+              ],
+              promptAr: 'اشرح هذا الانحراف عن الأداء المعتاد لمركبتي.',
+              promptEn:
+                  "Explain this deviation from my vehicle's normal performance.",
+            ),
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) => IconButton(
@@ -95,14 +116,17 @@ class BaselineScreen extends StatelessWidget {
     }
 
     final palette = Palette.of(context);
-    return ListView(
+    final canRefresh = controller.remoteConfigured &&
+        controller.remoteState != BaselineRemoteState.loading;
+    final list = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: kScreenPadding,
       children: [
         if (vehicleLabel != null && vehicleLabel!.trim().isNotEmpty) ...[
           Text(
             vehicleLabel!,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: AppFontSize.title,
               fontWeight: FontWeight.w800,
               color: palette.text,
             ),
@@ -140,6 +164,11 @@ class BaselineScreen extends StatelessWidget {
         const MotionEntrance(index: 4, child: _NotesCard()),
       ],
     );
+    // سحب للتحديث من الخادم (نفس إجراء زر التحديث أعلى الشاشة).
+    return canRefresh
+        ? RefreshIndicator(
+            onRefresh: () => controller.refreshRemote(), child: list)
+        : list;
   }
 }
 
@@ -187,7 +216,9 @@ class _BackendCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     'جارٍ جلب نتيجة خط الأساس من الخادم...',
-                    style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted),
                   ),
                 ],
               ),
@@ -204,7 +235,7 @@ class _BackendCard extends StatelessWidget {
                 child: Text(
                   'آخر نتيجة محفوظة من الخادم (قد تكون قديمة):',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: palette.textMuted,
                   ),
@@ -297,7 +328,8 @@ class _RemoteDetails extends StatelessWidget {
             remote.isInsufficientData
                 ? 'لا تُحلَّل الانحرافات قبل اكتمال البيانات لدى الخادم.'
                 : 'لم يُبلغ الخادم عن انحرافات.',
-            style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.caption, color: palette.textMuted),
           )
         else
           ...remote.deviations.map((item) => _DeviationTile(deviation: item)),
@@ -340,13 +372,13 @@ class _DeviationTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.circle, size: 9, color: color),
+              Icon(Icons.insights_rounded, size: 16, color: color),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   HealthSensorKeys.label(deviation.sensorKey),
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -363,13 +395,15 @@ class _DeviationTile extends StatelessWidget {
             ambient == null || ambient == AmbientBand.unknown
                 ? deviation.conditionLabel
                 : '${deviation.conditionLabel} • ${ambient.label}',
-            style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
           const SizedBox(height: 6),
           Text(
             'المرجع: ${_valueOrDash(deviation.referenceMean, unit)}'
             '  •  الحالي: ${_valueOrDash(deviation.currentMean, unit)}',
-            style: TextStyle(fontSize: 11.5, color: palette.text),
+            style:
+                TextStyle(fontSize: AppFontSize.caption, color: palette.text),
           ),
           const SizedBox(height: 3),
           Row(
@@ -380,7 +414,7 @@ class _DeviationTile extends StatelessWidget {
                       ? 'الانحراف: غير مُعلن'
                       : 'الانحراف: ${_signedPct(deviation.deviationPct!)}',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: color,
                   ),
@@ -391,16 +425,22 @@ class _DeviationTile extends StatelessWidget {
                 deviation.confidence == null
                     ? 'ثقة غير مُعلنة'
                     : 'ثقة ${(deviation.confidence! * 100).round()}%',
-                style: TextStyle(fontSize: 10, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.textMuted),
               ),
             ],
           ),
+          if (deviation.deviationPct != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            _DeviationBar(
+                pct: deviation.deviationPct!.toDouble(), color: color),
+          ],
           if (deviation.note != null) ...[
             const SizedBox(height: 6),
             Text(
               deviation.note!,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppFontSize.micro,
                 height: 1.5,
                 color: palette.textMuted,
               ),
@@ -440,14 +480,16 @@ class _RepairComparisonView extends StatelessWidget {
                   if (comparison.repairedAt != null)
                     formatRecordTime(comparison.repairedAt!.toLocal()),
                 ].join(' • '),
-                style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.textMuted),
               ),
             ),
           const SizedBox(height: 6),
           if (comparison.items.isEmpty)
             Text(
               'لم يُرسل الخادم بنود مقارنة.',
-              style: TextStyle(fontSize: 11, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ...comparison.items.map((item) {
             final unit = HealthSensorKeys.unit(item.sensorKey);
@@ -460,7 +502,7 @@ class _RepairComparisonView extends StatelessWidget {
                     '${HealthSensorKeys.label(item.sensorKey)} — '
                     '${item.conditionLabel}',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.caption,
                       fontWeight: FontWeight.w700,
                       color: palette.text,
                     ),
@@ -469,13 +511,15 @@ class _RepairComparisonView extends StatelessWidget {
                     'قبل: ${_valueOrDash(item.preRepairMean, unit)}  •  '
                     'بعد: ${_valueOrDash(item.postRepairMean, unit)}'
                     '${item.changePct == null ? '' : '  •  التغير: ${_signedPct(item.changePct!)}'}',
-                    style: TextStyle(fontSize: 11, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
                   ),
                   if (item.note != null)
                     Text(
                       item.note!,
-                      style:
-                          TextStyle(fontSize: 10.5, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.micro,
+                          color: palette.textMuted),
                     ),
                 ],
               ),
@@ -531,7 +575,7 @@ class _LocalCollectionCard extends StatelessWidget {
           Text(
             status.description,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               height: 1.5,
               color: palette.textMuted,
             ),
@@ -601,7 +645,8 @@ class _LocalCollectionCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          _SubTitle(text: 'المرجع المجموع لكل حساس وظرف (${aggregates.length})'),
+          _SubTitle(
+              text: 'المرجع المجموع لكل حساس وظرف (${aggregates.length})'),
           const SizedBox(height: 6),
           if (aggregates.isEmpty)
             Text(
@@ -609,7 +654,7 @@ class _LocalCollectionCard extends StatelessWidget {
               'الحية في الظروف المستقرة (خمول، سير ثابت، إحماء، تشغيل بارد، '
               'حمل مرتفع).',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppFontSize.micro,
                 height: 1.5,
                 color: palette.textMuted,
               ),
@@ -623,8 +668,8 @@ class _LocalCollectionCard extends StatelessWidget {
             ),
           if (faultAggregates.isNotEmpty)
             Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
+              data:
+                  Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: EdgeInsets.zero,
@@ -632,7 +677,7 @@ class _LocalCollectionCard extends StatelessWidget {
                   'قراءات أثناء وجود أعطال (${faultAggregates.length}) — '
                   'لا تُعتمد مرجعاً',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: AppColors.warning,
                   ),
@@ -679,7 +724,7 @@ class _StatsRow extends StatelessWidget {
                 child: Text(
                   HealthSensorKeys.label(stats.sensorKey),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -689,7 +734,8 @@ class _StatsRow extends StatelessWidget {
                 child: Text(
                   condition,
                   textAlign: TextAlign.end,
-                  style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
               ),
             ],
@@ -699,24 +745,24 @@ class _StatsRow extends StatelessWidget {
             '${stats.count} عينة • ${stats.distinctDays} يوم'
             '  •  المتوسط ${_fmt(stats.mean)}'
             '${sd == null ? '' : ' ± ${_fmt(sd)}'} $unit',
-            style: TextStyle(fontSize: 10.5, color: palette.text),
+            style: TextStyle(fontSize: AppFontSize.micro, color: palette.text),
           ),
           Text(
             stats.min == null || stats.max == null
                 ? 'النطاق: —'
                 : 'النطاق: ${_fmt(stats.min!)} – ${_fmt(stats.max!)} $unit',
-            style: TextStyle(fontSize: 10, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
           if (progress != null) ...[
             const SizedBox(height: 5),
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               child: LinearProgressIndicator(
                 value: progress!.clamp(0.0, 1.0),
                 minHeight: 4,
                 backgroundColor: palette.border,
-                valueColor:
-                    AlwaysStoppedAnimation<Color>(palette.onPrimary),
+                valueColor: AlwaysStoppedAnimation<Color>(palette.onPrimary),
               ),
             ),
           ],
@@ -763,7 +809,8 @@ class _PreliminaryCard extends StatelessWidget {
     } else if (items.isEmpty) {
       body = _Notice(
         icon: Icons.hourglass_bottom_rounded,
-        text: 'لا يوجد بعد مرجع محلي بـ ${controller.config.minReferenceSamples} '
+        text:
+            'لا يوجد بعد مرجع محلي بـ ${controller.config.minReferenceSamples} '
             'عينة على الأقل تحت ظرف "${condition.condition.label}" '
             '(${condition.ambient.label}).',
       );
@@ -775,7 +822,7 @@ class _PreliminaryCard extends StatelessWidget {
             'الظرف الحالي: ${condition.condition.label} • '
             '${condition.ambient.label}',
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: AppFontSize.caption,
               fontWeight: FontWeight.w600,
               color: palette.text,
             ),
@@ -807,7 +854,8 @@ class _PreliminaryCard extends StatelessWidget {
           Text(
             'مقارنة وصفية فقط بلا حكم خطورة؛ الحكم والانحرافات المعتمدة من '
             'تحليل الخادم.',
-            style: TextStyle(fontSize: 10, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
         ],
       ),
@@ -843,7 +891,7 @@ class _PreliminaryTile extends StatelessWidget {
                 child: Text(
                   HealthSensorKeys.label(item.sensorKey),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -852,7 +900,7 @@ class _PreliminaryTile extends StatelessWidget {
               Text(
                 '${_fmt(item.currentValue)} $unit',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFontSize.bodySmall,
                   fontWeight: FontWeight.w800,
                   color: palette.onPrimary,
                 ),
@@ -864,14 +912,15 @@ class _PreliminaryTile extends StatelessWidget {
             'المرجع (${item.source.label}): ${_fmt(item.referenceMean)}'
             '${sd == null ? '' : ' ± ${_fmt(sd)}'} $unit — '
             '${item.sampleCount} عينة، ${item.distinctDays} يوم',
-            style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
           Text(
             item.deviationPct == null
                 ? 'الفرق النسبي: غير قابل للحساب (المرجع صفر)'
                 : 'الفرق النسبي: ${_signedPct(item.deviationPct!)}',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w600,
               color: palette.text,
             ),
@@ -881,7 +930,8 @@ class _PreliminaryTile extends StatelessWidget {
             SensorSparkline(values: recent, height: 40),
             Text(
               'آخر ${recent.length} قراءة حية (كل الظروف)',
-              style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.tick, color: palette.textMuted),
             ),
           ],
         ],
@@ -982,7 +1032,8 @@ class _ActionsCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               submitNote,
-              style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ],
           const SizedBox(height: 10),
@@ -998,7 +1049,8 @@ class _ActionsCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               BaselineController.notConfiguredRemoteMessage,
-              style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ],
           const SizedBox(height: 6),
@@ -1047,7 +1099,7 @@ class _NotesCard extends StatelessWidget {
               Text(
                 'ملاحظات مهمة',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w700,
                   color: palette.text,
                 ),
@@ -1117,14 +1169,14 @@ class _Chip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: color.withValues(alpha: 0.30)),
       ),
       child: Text(
         text,
         style: TextStyle(
           color: color,
-          fontSize: 11,
+          fontSize: AppFontSize.micro,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -1159,7 +1211,7 @@ class _Notice extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSize.caption,
                 height: 1.5,
                 color: color ?? palette.text,
               ),
@@ -1193,30 +1245,140 @@ class _OptionalPercentBar extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.textMuted),
               ),
             ),
             Text(
               v == null ? 'غير مُعلن' : '${(v.clamp(0, 1) * 100).round()}%',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w700,
                 color: palette.text,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: v == null ? 0 : v.clamp(0.0, 1.0),
-            minHeight: 5,
-            backgroundColor: palette.border,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
+        const SizedBox(height: AppSpace.xs),
+        // «غير مُعلن» مسار فارغ بلا حركة (ليس 0%)؛ القيمة المعلنة تمتلئ بحركة.
+        AnimatedProgressBar(
+          value: v?.clamp(0.0, 1.0).toDouble(),
+          color: color,
+          trackColor: v == null
+              ? palette.border.withValues(alpha: 0.35)
+              : palette.border,
+          semanticsLabel: v == null ? '$label: غير مُعلن' : label,
         ),
       ],
+    );
+  }
+}
+
+/// مؤشر انحراف القراءة الحالية عن المرجع: المرجع في المنتصف، والعلامة
+/// عند الانحراف المُعلن (مقياس عرض ±50%، يُقص ما بعده مع سهم). الاتجاه
+/// رقمي (سالب يساراً، موجب يميناً) في العربية والإنجليزية.
+class _DeviationBar extends StatelessWidget {
+  const _DeviationBar({required this.pct, required this.color});
+
+  final double pct;
+  final Color color;
+
+  static const double _scale = 50;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final clipped = pct.abs() > _scale;
+    final target = (pct.clamp(-_scale, _scale) / _scale + 1) / 2;
+    Widget bar(double t) => LayoutBuilder(builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final x = (w * t).clamp(6.0, w - 6.0);
+          final center = w / 2;
+          return SizedBox(
+            height: 18,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 7,
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.border,
+                      borderRadius: AppRadius.pillAll,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: x < center ? x : center,
+                  width: (x - center).abs(),
+                  top: 7,
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.6),
+                      borderRadius: AppRadius.pillAll,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: center - 1,
+                  top: 2,
+                  child: Container(width: 2, height: 14, color: palette.text),
+                ),
+                Positioned(
+                  left: x - 6,
+                  top: 3,
+                  child: Icon(
+                    clipped
+                        ? (pct > 0
+                            ? Icons.arrow_right_rounded
+                            : Icons.arrow_left_rounded)
+                        : Icons.circle,
+                    size: clipped ? 14 : 12,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          );
+        });
+    return Semantics(
+      label:
+          'الانحراف عن المرجع ${pct > 0 ? '+' : ''}${pct.toStringAsFixed(1)}%',
+      excludeSemantics: true,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            AppMotion.reduced(context)
+                ? bar(target)
+                : TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.5, end: target),
+                    duration: AppMotion.progress,
+                    curve: AppMotion.standard,
+                    builder: (context, t, _) => bar(t),
+                  ),
+            Row(
+              children: [
+                Text('−50%',
+                    style: TextStyle(
+                        fontSize: AppFontSize.tick, color: palette.textMuted)),
+                const Spacer(),
+                Text('المرجع',
+                    style: TextStyle(
+                        fontSize: AppFontSize.tick, color: palette.textMuted)),
+                const Spacer(),
+                Text('+50%',
+                    style: TextStyle(
+                        fontSize: AppFontSize.tick, color: palette.textMuted)),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1239,7 +1401,8 @@ class _MetaLine extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ),
         ],
@@ -1258,7 +1421,7 @@ class _SubTitle extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 12.5,
+        fontSize: AppFontSize.bodySmall,
         fontWeight: FontWeight.w700,
         color: Palette.of(context).text,
       ),
@@ -1278,7 +1441,7 @@ class _Bullet extends StatelessWidget {
       child: Text(
         '• $text',
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: AppFontSize.micro,
           height: 1.45,
           color: Palette.of(context).textMuted,
         ),
@@ -1329,8 +1492,7 @@ String _valueOrDash(double? value, String unit) =>
     value == null ? '—' : '${_fmt(value)}${unit.isEmpty ? '' : ' $unit'}';
 
 String _signedPct(double value) {
-  final rounded = value.abs() >= 10
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1);
+  final rounded =
+      value.abs() >= 10 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
   return value > 0 ? '+$rounded%' : '$rounded%';
 }

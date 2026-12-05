@@ -7,6 +7,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models/protocol_detection.dart';
 import 'obd_protocol.dart';
 
 /// حالة رابط Bluetooth مع جهاز Freematics (وليست حالة الاتصال بالمركبة —
@@ -97,6 +98,10 @@ class FirmwareInfo {
   bool get supportsHeaders => commands.contains('OBDH');
   bool get supportsUds => commands.contains('UDS');
 
+  /// فيرموير 5.2.0+: كشف البروتوكول وأدواته (DET?/PROTOS?/DETLOG?/DETECT/
+  /// OBDRESET/PROTO=/PROTOCLR/PHINT=).
+  bool get supportsDetection => commands.contains('DET?');
+
   bool flag(String key) => capabilities[key] == '1';
 
   String get displayVersion {
@@ -171,6 +176,8 @@ class DeviceRuntimeStatus {
     this.obdErrors,
     this.obdTimeouts,
     this.vinKnown,
+    this.detection,
+    this.protocol,
   });
 
   final DateTime receivedAt;
@@ -186,6 +193,12 @@ class DeviceRuntimeStatus {
   final int? obdErrors;
   final int? obdTimeouts;
   final bool? vinKnown;
+
+  /// حالة الكشف (5.2.0): IDLE/RUNNING/OK/FAILED/ABORTED، null في الأقدم.
+  final String? detection;
+
+  /// بروتوكول الجلسة (رقم ATSP)، null إن لم توجد جلسة أو فيرموير أقدم.
+  final int? protocol;
 
   static DeviceRuntimeStatus? parse(String response, DateTime at) {
     final fields = FirmwareInfo.parseFields(response);
@@ -204,6 +217,11 @@ class DeviceRuntimeStatus {
       obdErrors: int.tryParse(fields['OBDERR'] ?? ''),
       obdTimeouts: int.tryParse(fields['OBDTO'] ?? ''),
       vinKnown: flag('VIN'),
+      detection: fields['DET'],
+      protocol: () {
+        final value = int.tryParse(fields['PROTO'] ?? '', radix: 16);
+        return value == null || value == 0xFF ? null : value;
+      }(),
     );
   }
 }
@@ -335,6 +353,14 @@ class BleObdService {
   DeviceRuntimeStatus? get deviceStatus => _deviceStatus;
   VehicleLinkState _vehicleLink = VehicleLinkState.unknown;
   VehicleLinkState get vehicleLink => _vehicleLink;
+  DetectionStatus? _detection;
+
+  /// آخر رد DET? (فيرموير 5.2.0+).
+  DetectionStatus? get detectionStatus => _detection;
+  ObdProtocolCatalog? _protocolCatalog;
+
+  /// البروتوكولات التي يدعمها الفيرموير (PROTOS?).
+  ObdProtocolCatalog? get protocolCatalog => _protocolCatalog;
   int? _mtu;
   int? get mtu => _mtu;
   final BleLinkStats stats = BleLinkStats();
@@ -367,6 +393,9 @@ class BleObdService {
   int _reconnectAttempt = 0;
   bool _resumeReconnectWhenAdapterOn = false;
   Timer? _statusPollTimer;
+  Timer? _detectionPollTimer;
+  int _detectionWatchers = 0;
+  static const Duration _detectionPollInterval = Duration(seconds: 2);
 
   static const Set<String> _firmwareSupportedCommands = {
     'UPTIME', 'TICK', 'BATT', 'RESET', 'OFF', 'ON', 'ON?', 'FS',
@@ -377,6 +406,9 @@ class BleObdService {
     '02', '03',
     // بروتوكول v2 (انظر BLUETOOTH_PROTOCOL_SPECIFICATION.md)
     'VER?', 'CAP?', 'STAT?', 'PROTO?',
+    // 5.2.0: كشف البروتوكول وأدوات الاتصال
+    'DET?', 'PROTOS?', 'DETLOG?', 'DETECT', 'DETECT FULL', 'OBDRESET',
+    'PROTOCLR',
   };
 
   static const Set<String> _firmwareSupportedPrefixes = {
@@ -388,6 +420,10 @@ class BleObdService {
     'OBD ',
     'OBDH ',
     'UDS ',
+    // 5.2.0
+    'DETLOG? ',
+    'PROTO=',
+    'PHINT=',
   };
 
   static bool isCommandSupported(String command) {
@@ -830,6 +866,10 @@ class BleObdService {
       _log('الفيرموير: ${_firmwareInfo!.displayVersion} '
           '(وسوم الطلبات: ${_tagsEnabled ? 'مفعّلة' : 'معطّلة'})');
       await refreshDeviceStatus();
+      if (_firmwareInfo!.supportsDetection) {
+        await loadProtocolCatalog();
+        await refreshDetectionStatus();
+      }
     }
     _emitInfo();
   }
@@ -845,6 +885,7 @@ class BleObdService {
       final status = DeviceRuntimeStatus.parse(response, DateTime.now());
       if (status != null) {
         _deviceStatus = status;
+        if (status.detection == 'RUNNING') _ensureDetectionPolling();
         if (status.standby == true) {
           _setVehicleLink(VehicleLinkState.standby);
         } else if (status.obdReady == true) {
@@ -859,6 +900,154 @@ class BleObdService {
       _log('STAT? فشل: $error');
       return null;
     }
+  }
+
+  // ============================================================
+  // كشف بروتوكول المركبة (فيرموير 5.2.0+)
+  // ============================================================
+
+  // عبر الـ getters العامة (نفس الحقول) ليمكن اختبارها ببديل وهمي.
+  bool get _detectionAvailable =>
+      firmwareInfo?.supportsDetection == true &&
+      currentStatus == ObdConnectionStatus.connected;
+
+  /// قراءة DET?: حالة الكشف وتقدمه. null عند عدم الدعم أو الفشل.
+  Future<DetectionStatus?> refreshDetectionStatus() async {
+    if (!_detectionAvailable) return null;
+    try {
+      final response = await sendCommand('DET?',
+          timeout: const Duration(seconds: 4), priority: CommandPriority.low);
+      final status = DetectionStatus.parse(response, DateTime.now());
+      if (status == null) {
+        _log('DET?: رد غير متوقع: $response');
+        return null;
+      }
+      final previous = _detection;
+      _detection = status;
+      if (previous == null ||
+          previous.state != status.state ||
+          previous.activeProtocol != status.activeProtocol) {
+        _log('كشف البروتوكول: ${status.state.name} '
+            '(${status.mode}, جولة ${status.round}) '
+            'البروتوكول: ${status.activeProtocol?.toRadixString(16) ?? '-'} '
+            'آخر نتيجة: ${status.lastResult.name}');
+      }
+      if (_deviceStatus?.standby != true) {
+        if (status.ecuConnected) {
+          // DET? ECU=1 = الجهاز تحقق من رد 0100 صالح
+          _setVehicleLink(VehicleLinkState.active);
+        } else if (!status.running) {
+          _setVehicleLink(VehicleLinkState.noResponse);
+        }
+      }
+      if (status.running) _ensureDetectionPolling();
+      _emitInfo();
+      return status;
+    } catch (error) {
+      _log('DET? فشل: $error');
+      return null;
+    }
+  }
+
+  /// قراءة قائمة البروتوكولات المدعومة (PROTOS?).
+  Future<ObdProtocolCatalog?> loadProtocolCatalog() async {
+    if (!_detectionAvailable) return null;
+    try {
+      final response = await sendCommand('PROTOS?',
+          timeout: const Duration(seconds: 4), priority: CommandPriority.normal);
+      final catalog = ObdProtocolCatalog.parse(response);
+      if (catalog != null) {
+        _protocolCatalog = catalog;
+        _emitInfo();
+      } else {
+        _log('PROTOS?: رد غير متوقع: $response');
+      }
+      return catalog;
+    } catch (error) {
+      _log('PROTOS? فشل: $error');
+      return null;
+    }
+  }
+
+  /// قراءة سجل الكشف كاملاً من الجهاز (DETLOG? على صفحات).
+  /// الوقت الفعلي لكل سطر يُقدّر من NOW في رأس الصفحة.
+  Future<List<DetectionLogEntry>> fetchDetectionLog() async {
+    if (!_detectionAvailable) {
+      throw const ObdProtocolException(
+        'سجل الكشف يتطلب فيرموير 5.2.0 أو أحدث.',
+        kind: ObdErrorKind.unsupportedCommand,
+      );
+    }
+    final entries = <DetectionLogEntry>[];
+    int? from;
+    for (var page = 0; page < 40; page++) {
+      final response = await sendCommand(
+          from == null ? 'DETLOG?' : 'DETLOG? $from',
+          timeout: const Duration(seconds: 5),
+          priority: CommandPriority.normal);
+      final received = DateTime.now();
+      final parsed = DetectionLogPage.parse(response);
+      if (parsed == null) {
+        throw ObdProtocolException('رد غير متوقع على DETLOG?: $response',
+            kind: ObdErrorKind.invalidResponse);
+      }
+      for (final entry in parsed.entries) {
+        final age = parsed.deviceNowMs - entry.deviceTimeMs;
+        entries.add(entry.withTime(
+            age >= 0 ? received.subtract(Duration(milliseconds: age)) : null));
+      }
+      if (parsed.complete || parsed.next == from) break;
+      from = parsed.next;
+    }
+    return entries;
+  }
+
+  /// إرسال أمر من أدوات الاتصال (DETECT, DETECT FULL, OBDRESET, PROTO=..,
+  /// PROTOCLR, PHINT=..). يعيد الرد؛ يرمي عند ERR:... أو عدم الدعم.
+  Future<String> sendDetectionCommand(String command) async {
+    if (!_detectionAvailable) {
+      throw const ObdProtocolException(
+        'أدوات كشف البروتوكول تتطلب فيرموير 5.2.0 أو أحدث.',
+        kind: ObdErrorKind.unsupportedCommand,
+      );
+    }
+    final response = await sendCommand(command,
+        timeout: const Duration(seconds: 5), priority: CommandPriority.high);
+    final upper = response.trim().toUpperCase();
+    if (upper.startsWith('ERR') || upper == 'ERROR') {
+      throw ObdProtocolException('رفض الجهاز الأمر $command: $response',
+          kind: ObdErrorKind.unsupportedCommand);
+    }
+    _ensureDetectionPolling();
+    unawaited(Future<void>.delayed(
+        const Duration(milliseconds: 600), refreshDetectionStatus));
+    return response.trim();
+  }
+
+  /// متابعة حالة الكشف كل ثانيتين ما دامت شاشة تعرضها (مع عدّ المراقبين).
+  void watchDetection(bool watching) {
+    _detectionWatchers += watching ? 1 : -1;
+    if (_detectionWatchers < 0) _detectionWatchers = 0;
+    if (_detectionWatchers > 0) {
+      _ensureDetectionPolling();
+      unawaited(refreshDetectionStatus());
+    }
+  }
+
+  void _ensureDetectionPolling() {
+    if (_detectionPollTimer != null || !_detectionAvailable) return;
+    _detectionPollTimer = Timer.periodic(_detectionPollInterval, (timer) {
+      final keep = _detectionAvailable &&
+          (_detectionWatchers > 0 || _detection?.running == true);
+      if (!keep) {
+        timer.cancel();
+        if (identical(_detectionPollTimer, timer)) _detectionPollTimer = null;
+        return;
+      }
+      // لا نزاحم أوامر المستخدم أو التشخيص
+      if (_active != null || _queue.isNotEmpty) return;
+      unawaited(refreshDetectionStatus());
+    });
   }
 
   void _startStatusPolling() {
@@ -906,6 +1095,10 @@ class BleObdService {
   void _teardownLink(ObdProtocolException reason) {
     _statusPollTimer?.cancel();
     _statusPollTimer = null;
+    _detectionPollTimer?.cancel();
+    _detectionPollTimer = null;
+    _detection = null;
+    _protocolCatalog = null;
     _commandCharacteristic = null;
     _responseCharacteristic = null;
     _responseSubscription?.cancel();
@@ -1214,8 +1407,9 @@ class BleObdService {
   /// استنتاج حالة التواصل مع المركبة من نتائج أوامر OBD.
   void _observeVehicleLink(String command, String response) {
     final upper = command.toUpperCase();
-    final isObd = upper.startsWith('OBD') ||
-        upper.startsWith('UDS') ||
+    final isObd = upper.startsWith('OBD ') ||
+        upper.startsWith('OBDH ') ||
+        upper.startsWith('UDS ') ||
         RegExp(r'^0[1-9A]').hasMatch(upper);
     if (!isObd) return;
     final kind = ObdResponseClassifier.classify(response);

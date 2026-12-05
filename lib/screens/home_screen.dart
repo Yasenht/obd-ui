@@ -10,6 +10,9 @@ import '../models/vehicle_management.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
+import 'device_management_screen.dart';
+import 'diagnostic_common.dart';
+import 'diagnostic_scanner_screen.dart';
 import 'fault_details_screen.dart';
 import 'home_widgets/home_sections.dart';
 import 'home_widgets/vehicle_overview.dart';
@@ -394,6 +397,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDashboard(
       BuildContext context, AppController controller, Palette palette) {
     final vehicle = controller.vehicleDetails;
+    final connection = MotionEntrance(
+        index: 1,
+        child: HomeSections.connectionCard(context,
+            showAllDevices: _showAllDevices,
+            onToggleShowAll: () =>
+                setState(() => _showAllDevices = !_showAllDevices),
+            useScrollKey: false));
     return Scaffold(
       appBar: AppBar(
         title: const Text('DriveScope'),
@@ -416,15 +426,23 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: kScreenPadding,
           children: [
             MotionEntrance(index: 0, child: _buildWelcome(context, controller)),
-            const SizedBox(height: 12),
-            MotionEntrance(
-                index: 1,
-                child: HomeSections.connectionCard(context,
-                    showAllDevices: _showAllDevices,
-                    onToggleShowAll: () =>
-                        setState(() => _showAllDevices = !_showAllDevices),
-                    useScrollKey: false)),
-            const SizedBox(height: 12),
+            if (controller.vehicleUnsupported) ...[
+              const SizedBox(height: AppSpace.md),
+              DiagNotice(
+                title: 'المركبة المختارة غير مدعومة للفحص',
+                icon: Icons.block_rounded,
+                color: AppColors.warning,
+                message: 'سنة الصنع ${controller.vehicleYear} أقدم من دعم '
+                    'OBD-II (${AppController.minObdYear}). غيّر الاختيار '
+                    'لتفعيل الفحص.',
+              ),
+            ],
+            const SizedBox(height: AppSpace.md),
+            // غير متصل: الاتصال أولوية فيظهر مبكراً. متصل: ينزل للأسفل.
+            if (!controller.connected) ...[
+              connection,
+              const SizedBox(height: AppSpace.md),
+            ],
             MotionEntrance(
                 index: 2,
                 child: Card(
@@ -433,7 +451,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _VehicleImageCard(
+                        VehicleImageCard(
                             vehicleId: vehicle?.id,
                             make: vehicle?.make,
                             model: vehicle?.model,
@@ -484,6 +502,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onPressed: () => showModalBottomSheet<void>(
                                         context: context,
                                         isScrollControlled: true,
+                                        sheetAnimationStyle:
+                                            AppMotion.sheetStyle(context),
                                         builder: (sheetContext) =>
                                             const _VehicleSelectionSheet(),
                                       ),
@@ -518,25 +538,31 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ]),
                 ))),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             const MotionEntrance(index: 3, child: VehicleOverviewCard()),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             MotionEntrance(
                 index: 4,
                 child: liveDataSection(context, showFuelTrims: false)),
-            const SizedBox(height: 12),
+            if (controller.connected) ...[
+              const SizedBox(height: AppSpace.md),
+              connection,
+            ],
+            const SizedBox(height: AppSpace.xl),
             const SectionHeader(
                 title: 'الأدوات',
-                subtitle: 'الفحص الشامل، البيانات الحية، الصيانة، الرحلات…',
+                subtitle: 'الأكثر استخداماً أولاً — والبقية في «المزيد»',
                 icon: Icons.apps_rounded),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm + 2),
             const MotionEntrance(index: 5, child: ToolsHub()),
-            const SizedBox(height: 12),
-            const SectionHeader(
+            const SizedBox(height: AppSpace.lg),
+            SectionHeader(
                 title: 'الفحص السريع',
-                subtitle: 'اختر فحصاً للبدء',
+                subtitle: controller.canDiagnose
+                    ? 'اختر فحصاً للبدء'
+                    : (controller.diagnoseBlockReason ?? 'اختر فحصاً للبدء'),
                 icon: Icons.bolt_rounded),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm + 2),
             MotionEntrance(
                 index: 6,
                 child: _buildQuickScanGrid(context, controller, compact: true)),
@@ -549,55 +575,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // ---- قسم الترحيب ----
 
   Widget _buildWelcome(BuildContext context, AppController controller) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.olive,
-        borderRadius: BorderRadius.circular(kRadius),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.engineering_rounded,
-              color: Colors.white,
-              size: 30,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'مرحباً بك في مركز تشخيص سيارتك',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'اتصل بجهاز التشخيص وافحص حالة سيارتك في دقائق',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return _DashboardHero(controller: controller);
   }
 
   // ---- قسم معلومات المركبة (الماركة/الموديل/سنة الصنع) ----
@@ -670,7 +648,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(
                       'المركبة المختارة: ${controller.vehicleLabel}',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w600,
                         color: palette.text,
                       ),
@@ -678,7 +656,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   IconButton(
                     tooltip: 'مسح الاختيار',
-                    visualDensity: VisualDensity.compact,
                     onPressed: () => controller.clearVehicle(),
                     icon: Icon(Icons.close_rounded,
                         size: 16, color: palette.textMuted),
@@ -721,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             : 'المركبة مدعومة — الفحص والأوامر متاحة '
                                 '(مسموح اعتباراً من سنة 2006).',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           height: 1.5,
                           color: controller.vehicleUnsupported
                               ? AppColors.error
@@ -779,31 +756,24 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final int crossCount = constraints.maxWidth > 560 ? 3 : 2;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossCount,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: crossCount == 2 ? 1.45 : 1.35,
+    final enabled = controller.canDiagnose && !controller.busy;
+    final reason = controller.busy
+        ? 'جارٍ تنفيذ عملية أخرى…'
+        : controller.diagnoseBlockReason;
+    return AdaptiveTileGrid(
+      minTileWidth: 150,
+      maxColumns: 3,
+      children: [
+        for (final (action, icon, title, subtitle) in items)
+          _QuickScanTile(
+            icon: icon,
+            title: title,
+            subtitle: subtitle,
+            enabled: enabled,
+            disabledReason: reason,
+            onTap: () => _runQuickAction(action),
           ),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final (action, icon, title, subtitle) = items[index];
-            return _QuickScanTile(
-              icon: icon,
-              title: title,
-              subtitle: subtitle,
-              enabled: controller.canDiagnose && !controller.busy,
-              onTap: () => _runQuickAction(action),
-            );
-          },
-        );
-      },
+      ],
     );
   }
 
@@ -828,7 +798,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLength: 5,
                     style: TextStyle(
                       fontFamily: 'monospace',
-                      fontSize: 15,
+                      fontSize: AppFontSize.title,
                       letterSpacing: 2,
                       color: palette.text,
                     ),
@@ -903,7 +873,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   height: 42,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Icon(icon, color: accent, size: 22),
                 ),
@@ -916,7 +886,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         title,
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
+                          fontSize: AppFontSize.body,
                           color: accent == palette.textMuted
                               ? palette.text
                               : accent,
@@ -926,7 +896,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         message,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                           height: 1.45,
                         ),
@@ -985,7 +955,9 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(
                   'جارٍ إرسال الرد إلى خدمة التحليل...',
-                  style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.bodySmall,
+                      color: palette.textMuted),
                 ),
               ),
             ],
@@ -1066,7 +1038,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.caption,
                       color: palette.onPrimary,
                     ),
                   ),
@@ -1074,7 +1046,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     value.toString(),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.caption,
                       color: palette.text,
                       height: 1.5,
                     ),
@@ -1107,7 +1079,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     analysis['title']?.toString() ?? 'نتيجة التحليل',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
+                      fontSize: AppFontSize.body,
                       color: palette.text,
                     ),
                   ),
@@ -1148,7 +1120,9 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 controller.apiError!,
                 style: const TextStyle(
-                    fontSize: 11, color: AppColors.warning, height: 1.4),
+                    fontSize: AppFontSize.micro,
+                    color: AppColors.warning,
+                    height: 1.4),
               ),
             ],
             if (controller.lastApiCommand.isNotEmpty) ...[
@@ -1157,7 +1131,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 'الأمر: ${controller.lastApiCommand}',
                 style: TextStyle(
                   fontFamily: 'monospace',
-                  fontSize: 10.5,
+                  fontSize: AppFontSize.micro,
                   color: palette.textMuted,
                 ),
                 textDirection: TextDirection.ltr,
@@ -1265,6 +1239,7 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                       child: Text(_registering ? 'إضافة مركبة' : 'اختيار مركبة',
                           style: Theme.of(context).textTheme.titleLarge)),
                   IconButton(
+                      tooltip: 'إغلاق',
                       onPressed: controller.vehicleDetailsSaving
                           ? null
                           : () => Navigator.pop(context),
@@ -1533,7 +1508,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                       Text(
                         vehicle.vehicleName,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: AppFontSize.bodySmall,
                           fontWeight: FontWeight.w700,
                           color: palette.text,
                         ),
@@ -1544,7 +1519,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                         vehicle.vin,
                         style: TextStyle(
                           fontFamily: 'monospace',
-                          fontSize: 11,
+                          fontSize: AppFontSize.micro,
                           color: palette.textMuted,
                         ),
                         textDirection: TextDirection.ltr,
@@ -1555,7 +1530,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                   ),
                 ),
                 Icon(
-                  Icons.chevron_left_rounded,
+                  Icons.chevron_right_rounded,
                   size: 18,
                   color: palette.textMuted,
                 ),
@@ -1585,7 +1560,8 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                 controller: _searchController,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _search(),
-                style: TextStyle(fontSize: 14, color: palette.text),
+                style:
+                    TextStyle(fontSize: AppFontSize.body, color: palette.text),
                 decoration: InputDecoration(
                   hintText: 'ابحث برقم الهيكل أو اسم المركبة',
                   prefixIcon: const Icon(Icons.search_rounded),
@@ -1609,8 +1585,8 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                 const SizedBox(height: 6),
                 Text(
                   controller.vehicleSearchError!,
-                  style:
-                      const TextStyle(fontSize: 11.5, color: AppColors.error),
+                  style: const TextStyle(
+                      fontSize: AppFontSize.caption, color: AppColors.error),
                 ),
               ],
               if (controller.vehicleSearchPerformed &&
@@ -1620,7 +1596,8 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                 const SizedBox(height: 6),
                 Text(
                   'لا توجد مركبات مطابقة. جرّب جزءاً من رقم الهيكل أو الاسم.',
-                  style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: palette.textMuted),
                 ),
               ],
               if (controller.vehicleSearchResults.isNotEmpty) ...[
@@ -1629,7 +1606,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                   'نتائج البحث '
                   '(${controller.vehicleSearchTotalCount ?? controller.vehicleSearchResults.length})',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppFontSize.micro,
                     fontWeight: FontWeight.w700,
                     color: palette.textMuted,
                   ),
@@ -1658,7 +1635,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
               ],
               style: TextStyle(
                 fontFamily: 'monospace',
-                fontSize: 14,
+                fontSize: AppFontSize.body,
                 letterSpacing: 1.5,
                 color: palette.text,
               ),
@@ -1700,7 +1677,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
             TextField(
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
-              style: TextStyle(fontSize: 14, color: palette.text),
+              style: TextStyle(fontSize: AppFontSize.body, color: palette.text),
               decoration: const InputDecoration(
                 hintText: 'مثال: سيارة العائلة / كامري 2019',
                 prefixIcon: Icon(Icons.directions_car_rounded),
@@ -1746,7 +1723,8 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                 onChanged: (value) => setState(() => _year = value)),
             const SizedBox(height: 6),
             Text('السنوات عامة؛ يرجى التحقق من سنة إنتاج هذا الموديل.',
-                style: TextStyle(color: palette.textMuted, fontSize: 11)),
+                style: TextStyle(
+                    color: palette.textMuted, fontSize: AppFontSize.micro)),
             const SizedBox(height: 12),
 
             // 3) التسجيل — يرسل التفاصيل إلى قاعدة بيانات الباك إند.
@@ -1776,7 +1754,8 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
               const SizedBox(height: 8),
               Text(
                 controller.vehicleDetailsError!,
-                style: const TextStyle(fontSize: 11.5, color: AppColors.error),
+                style: const TextStyle(
+                    fontSize: AppFontSize.caption, color: AppColors.error),
               ),
             ],
 
@@ -1804,7 +1783,7 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
                         '${saved.vin} (VIN ${saved.vinSource == 'device' ? 'مقروء من الجهاز' : saved.vinSource == 'search' ? 'من نتيجة البحث' : 'مدخل يدوياً'}) — '
                         '${DateFormat('d MMM • HH:mm', 'ar').format(saved.createdAt.toLocal())}',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppFontSize.micro,
                           height: 1.5,
                           fontWeight: FontWeight.w600,
                           color: palette.text,
@@ -1823,18 +1802,27 @@ class _VehicleDetailsCardState extends State<_VehicleDetailsCard> {
 }
 
 /// مؤشر حالة مصغّر في شريط التطبيق — يفتح كارت الاتصال عند الضغط.
-class _VehicleImageCard extends StatefulWidget {
-  const _VehicleImageCard({this.vehicleId, this.make, this.model, this.year});
+/// صورة المركبة من Wikimedia Commons (مع مصدرها وترخيصها) — تُستخدم في
+/// الرئيسية ورأس شاشة المساعد الذكي.
+class VehicleImageCard extends StatefulWidget {
+  const VehicleImageCard(
+      {super.key,
+      this.vehicleId,
+      this.make,
+      this.model,
+      this.year,
+      this.height = 180});
   final String? vehicleId;
   final String? make;
   final String? model;
   final int? year;
+  final double height;
 
   @override
-  State<_VehicleImageCard> createState() => _VehicleImageCardState();
+  State<VehicleImageCard> createState() => _VehicleImageCardState();
 }
 
-class _VehicleImageCardState extends State<_VehicleImageCard> {
+class _VehicleImageCardState extends State<VehicleImageCard> {
   final _service = VehicleImageService();
   Future<VehicleImage?>? _image;
 
@@ -1845,7 +1833,7 @@ class _VehicleImageCardState extends State<_VehicleImageCard> {
   }
 
   @override
-  void didUpdateWidget(covariant _VehicleImageCard oldWidget) {
+  void didUpdateWidget(covariant VehicleImageCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.vehicleId != widget.vehicleId ||
         oldWidget.make != widget.make ||
@@ -1880,10 +1868,10 @@ class _VehicleImageCardState extends State<_VehicleImageCard> {
         Icon(Icons.directions_car_rounded, size: 42, color: palette.onPrimary);
     return Container(
       width: double.infinity,
-      height: 180,
+      height: widget.height,
       decoration: BoxDecoration(
           color: palette.onPrimary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16)),
+          borderRadius: BorderRadius.circular(AppRadius.lg)),
       clipBehavior: Clip.antiAlias,
       child: _image == null
           ? placeholder
@@ -1893,7 +1881,7 @@ class _VehicleImageCardState extends State<_VehicleImageCard> {
               future: _image,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const MotionSkeleton(height: 180);
+                  return MotionSkeleton(height: widget.height);
                 }
                 final image = snapshot.data;
                 if (image == null) return placeholder;
@@ -1901,11 +1889,11 @@ class _VehicleImageCardState extends State<_VehicleImageCard> {
                   Image.network(image.thumbnail.toString(),
                       fit: BoxFit.contain,
                       width: double.infinity,
-                      height: 180,
+                      height: widget.height,
                       frameBuilder: (context, child, frame, synchronous) {
                         if (synchronous) return child;
                         if (frame == null) {
-                          return const MotionSkeleton(height: 180);
+                          return MotionSkeleton(height: widget.height);
                         }
                         return MotionEntrance(child: child);
                       },
@@ -1943,9 +1931,170 @@ class _HomeStatusIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
-    return GestureDetector(
-      onTap: () => HomeSections.scrollToConnection(context),
-      child: StatusPill(status: controller.status, compact: true),
+    // شريحة الحالة تفتح إدارة الجهاز (مساحة لمس ≥ 48، وتسمية مقروءة).
+    return Semantics(
+      button: true,
+      hint: 'فتح إدارة الجهاز والاتصال',
+      child: InkWell(
+        borderRadius: AppRadius.pillAll,
+        onTap: () {
+          AppHaptics.selection(context);
+          Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const DeviceManagementScreen()));
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTouchTarget),
+          child: Center(
+            child: StatusPill(status: controller.status, compact: true),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// بطاقة الحالة البارزة أعلى الرئيسية: تحية + جملة حالة صادقة من البيانات
+/// الفعلية + إجراء أساسي واحد مناسب للحالة الحالية.
+class _DashboardHero extends StatelessWidget {
+  const _DashboardHero({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final codes = controller.dtcCodes.length;
+    final (String status, IconData statusIcon) =
+        controller.vehicleDetails == null
+            ? (
+                'اختر مركبتك ثم اتصل بجهاز التشخيص للبدء.',
+                Icons.directions_car_outlined
+              )
+            : !controller.connected
+                ? (
+                    'جهاز التشخيص غير متصل — اتصل لقراءة حالة المركبة.',
+                    Icons.bluetooth_disabled_rounded
+                  )
+                : !controller.hasReadDtc
+                    ? (
+                        'متصل. اقرأ الأكواد أو ابدأ فحصاً شاملاً.',
+                        Icons.bluetooth_connected_rounded
+                      )
+                    : codes == 0
+                        ? (
+                            'لا أكواد أعطال في آخر قراءة.',
+                            Icons.check_circle_outline_rounded
+                          )
+                        : (
+                            '$codes ${codes == 1 ? 'كود عطل يحتاج' : 'أكواد أعطال تحتاج'} مراجعة.',
+                            Icons.warning_amber_rounded
+                          );
+
+    final (String label, IconData icon, VoidCallback onPressed) cta =
+        !controller.connected
+            ? (
+                'إدارة الاتصال',
+                Icons.bluetooth_searching_rounded,
+                () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const DeviceManagementScreen()))
+              )
+            : codes > 0
+                ? (
+                    'عرض الأعطال',
+                    Icons.error_outline_rounded,
+                    () => openFaultsTab(context)
+                  )
+                : (
+                    'فحص شامل',
+                    Icons.manage_search_rounded,
+                    () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const DiagnosticScannerScreen()))
+                  );
+
+    const onHero = Colors.white;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.lg + 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [AppColors.primary, AppColors.oliveDark],
+        ),
+        borderRadius: AppRadius.lgAll,
+        boxShadow: AppElevation.level2(Palette.of(context).isDark),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: onHero.withValues(alpha: 0.14),
+                  borderRadius: AppRadius.mdAll,
+                ),
+                child: const Icon(Icons.engineering_rounded,
+                    color: onHero, size: 30),
+              ),
+              const SizedBox(width: AppSpace.md + 2),
+              const Expanded(
+                child: Text(
+                  'مرحباً بك في مركز تشخيص سيارتك',
+                  style: TextStyle(
+                    color: onHero,
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppFontSize.title,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(statusIcon,
+                    color: onHero.withValues(alpha: 0.9), size: 18),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: MotionSwitcher(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      status,
+                      key: ValueKey(status),
+                      style: TextStyle(
+                        color: onHero.withValues(alpha: 0.92),
+                        fontSize: AppFontSize.bodySmall,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md + 2),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: onHero,
+                foregroundColor: AppColors.oliveDark,
+              ),
+              onPressed: () {
+                AppHaptics.selection(context);
+                cta.$3();
+              },
+              icon: Icon(cta.$2, size: 20),
+              label: Text(cta.$1),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1961,6 +2110,7 @@ class _QuickScanTile extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.enabled = true,
+    this.disabledReason,
   });
 
   final IconData icon;
@@ -1968,56 +2118,15 @@ class _QuickScanTile extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
   final bool enabled;
+  final String? disabledReason;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Material(
-      color: palette.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kRadius),
-        side: BorderSide(color: palette.border),
-      ),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(kRadius),
-        splashColor: palette.onPrimary.withValues(alpha: 0.10),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: palette.onPrimary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 19, color: palette.onPrimary),
-              ),
-              const Spacer(),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
-                  color: palette.text,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10, color: palette.textMuted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ActionTile(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        enabled: enabled,
+        disabledReason: disabledReason,
+        onTap: onTap,
+      );
 }

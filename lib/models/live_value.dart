@@ -56,7 +56,11 @@ class LiveValue {
   num get max => _max;
   double get average => _sum / _count;
   int get count => _count;
-  List<LivePoint> get history => List.unmodifiable(_history);
+  List<LivePoint>? _historyView;
+
+  /// عرض ثابت الهوية للسجل حتى تُحدَّث القراءة: الرسّامون يقارنون الهوية
+  /// في shouldRepaint فلا يُعاد الرسم في كل إعادة بناء بلا قراءة جديدة.
+  List<LivePoint> get history => _historyView ??= List.unmodifiable(_history);
 
   void update(num value, DateTime at) {
     _value = value;
@@ -67,6 +71,7 @@ class LiveValue {
     _count++;
     _history.add(LivePoint(at, value));
     if (_history.length > historyLimit) _history.removeAt(0);
+    _historyView = null;
   }
 
   /// قراءة قديمة: لم تُحدَّث خلال [staleAfter] (تُعرض بعلامة "قديمة").

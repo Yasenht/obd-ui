@@ -207,6 +207,9 @@ void main() {
 
     expect(find.text('خط الأساس لدى الخادم'), findsOneWidget);
     expect(find.text('معتمد لدى الخادم'), findsOneWidget);
+    // مؤشرات الانحراف المرئية تزيد ارتفاع بطاقة الخادم: نمرّر للقسم التالي.
+    await tester.scrollUntilVisible(
+        find.text('الجمع المحلي على هذا الجهاز'), 300);
     expect(find.text('الجمع المحلي على هذا الجهاز'), findsOneWidget);
     await tester.scrollUntilVisible(
         find.text('مقارنة محلية أولية — ليست حكم خط الأساس'), 300);

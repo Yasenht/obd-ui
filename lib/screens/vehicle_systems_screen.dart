@@ -95,7 +95,8 @@ class VehicleSystemsScreen extends StatelessWidget {
             'الأنظمة خارج نطاق OBD-II العام (ABS وSRS وغيرها) تظهر «غير '
             'مدعوم» ما لم تستجب وحدتها فعلاً — وهذا لا يعني أنها سليمة.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
         ],
       ),
@@ -164,11 +165,12 @@ class _ScanningStrip extends StatelessWidget {
             label == null
                 ? 'جارٍ الفحص الشامل...'
                 : 'النظام الجاري فحصه: $label',
-            style: TextStyle(fontSize: 12, color: palette.text),
+            style:
+                TextStyle(fontSize: AppFontSize.caption, color: palette.text),
           ),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppRadius.xs),
             child: LinearProgressIndicator(value: fraction, minHeight: 4),
           ),
         ],
@@ -193,11 +195,11 @@ class VehicleSystemsList extends StatelessWidget {
     final palette = Palette.of(context);
     switch (state) {
       case SystemScanState.noFaults:
-        return AppColors.success;
+        return palette.success;
       case SystemScanState.faultDetected:
-        return AppColors.error;
+        return palette.error;
       case SystemScanState.inspectionRequired:
-        return AppColors.warning;
+        return palette.warning;
       case SystemScanState.unsupported:
       case SystemScanState.communicationFailed:
       case SystemScanState.notScanned:
@@ -307,7 +309,7 @@ class _SystemTile extends StatelessWidget {
                     height: 34,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: Icon(
                       VehicleSystemsList.systemIcon(status.system),
@@ -323,15 +325,14 @@ class _SystemTile extends StatelessWidget {
                         Text(
                           status.system.label,
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: AppFontSize.bodySmall,
                             fontWeight: FontWeight.w700,
                             color: palette.text,
                           ),
                         ),
                         const SizedBox(height: 5),
                         DiagTag(
-                          key: ValueKey(
-                              'system-state-${status.system.name}'),
+                          key: ValueKey('system-state-${status.system.name}'),
                           label: status.state.label,
                           color: color,
                           icon: VehicleSystemsList.stateIcon(status.state),
@@ -357,7 +358,7 @@ class _SystemTile extends StatelessWidget {
                 Text(
                   status.reason,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppFontSize.micro,
                     color: palette.textMuted,
                     height: 1.45,
                   ),

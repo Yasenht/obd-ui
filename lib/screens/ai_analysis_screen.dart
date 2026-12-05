@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../controllers/app_controller.dart';
+import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
 import '../models/backend_analysis.dart';
 import '../models/diagnostic_scan.dart';
@@ -17,6 +18,7 @@ import '../widgets/common.dart';
 import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
 import 'report_preview.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// التحليل الذكي لجلسات فحص متعددة (§8، §16.4، §16.5).
 ///
@@ -626,7 +628,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           const SizedBox(height: 8),
         ],
         if (controller.healthError != null) ...[
-          ErrorBanner(message: controller.healthError!),
+          ErrorBanner(
+            message: controller.healthError!,
+            onRetry: controller.healthLoading
+                ? null
+                : () => controller.loadHealthData(),
+          ),
           const SizedBox(height: 12),
         ],
         SectionHeader(
@@ -707,7 +714,8 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           Text(
             'الخطورة من تحليل الخادم المحفوظ مع كل جلسة؛ الكود بلا تحليل '
             'محفوظ يُعدّ «غير معروفة».',
-            style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
         ],
         const SizedBox(height: 12),
@@ -720,7 +728,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
                   }),
         ),
         const SizedBox(height: 10),
-        if (sessions.isEmpty && !controller.healthLoading)
+        if (sessions.isEmpty && controller.healthLoading)
+          // أول تحميل: هياكل بطاقات الجلسات بدل مساحة فارغة.
+          const SkeletonList(
+              count: 3, itemHeight: 84, label: 'جارٍ تحميل جلسات الفحص')
+        else if (sessions.isEmpty && !controller.healthLoading)
           const Card(
             child: EmptyState(
               icon: Icons.fact_check_outlined,
@@ -864,7 +876,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
               ),
             ),
           )
-        else if (result != null)
+        else if (result != null) ...[
           _AnalysisResultView(
             result: result,
             reportEnabled: !controller.reportGenerating &&
@@ -872,6 +884,30 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
                 !result.isFailed,
             onReport: () => unawaited(_analysisReport(controller, result)),
           ),
+          // §11: نتيجة تحليل سابقة ← المساعد الذكي (متابعة بأسئلة).
+          if (!result.isPending &&
+              !result.isFailed &&
+              (result.analysisId ?? '').isNotEmpty) ...[
+            const SizedBox(height: 10),
+            AskAssistantButton(
+              source: 'ai_analysis',
+              label: 'اسأل المساعد عن هذا التحليل',
+              attachments: (c, language) {
+                final vehicleId = c.assistantVehicleId;
+                if (vehicleId == null) return const <AssistantAttachment?>[];
+                return [
+                  c
+                      .assistantContextBuilder(language)
+                      .analysisAttachment(vehicleId, result),
+                ];
+              },
+              promptAr: 'اشرح نتيجة هذا التحليل: ما العلاقة بين الأعطال وما '
+                  'الذي يجب فحصه أولاً؟',
+              promptEn: 'Explain this analysis: how are the faults related '
+                  'and what should be checked first?',
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -899,7 +935,8 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
         else ...[
           Text(
             'نسخ محفوظة على الجهاز لنتائج أعادها الخادم سابقاً.',
-            style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.caption, color: palette.textMuted),
           ),
           const SizedBox(height: 10),
           for (final item in history)
@@ -929,7 +966,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
                                       item.generatedAt!.toLocal()),
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                                fontSize: AppFontSize.bodySmall,
                                 color: palette.text,
                               ),
                             ),
@@ -960,7 +997,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: AppFontSize.caption,
                                   color: palette.textMuted,
                                   height: 1.45,
                                 ),
@@ -969,7 +1006,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_left_rounded,
+                      Icon(Icons.chevron_right_rounded,
                           color: palette.textMuted),
                     ],
                   ),
@@ -1013,11 +1050,11 @@ class _MenuChip extends StatelessWidget {
           PopupMenuItem<String>(value: entry.key, child: Text(entry.value)),
       ],
       child: Container(
-        constraints: const BoxConstraints(minHeight: 34),
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: active ? color.withValues(alpha: 0.10) : null,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: active ? color : palette.border),
         ),
         child: Row(
@@ -1031,7 +1068,7 @@ class _MenuChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                   color: palette.text,
                 ),
@@ -1075,7 +1112,7 @@ class _SelectionBar extends StatelessWidget {
               'المختار: $selectedCount جلسة (الحد الأدنى '
               '$kMultiSessionMinSessions، الأقصى $kMultiSessionMaxSessions)',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w600,
                 color: palette.text,
               ),
@@ -1130,9 +1167,16 @@ class _SessionTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Checkbox(
-                value: selected,
-                onChanged: (_) => onToggle(),
+              Semantics(
+                label:
+                    selected ? 'إلغاء اختيار الجلسة' : 'اختيار الجلسة للتحليل',
+                child: Checkbox(
+                  value: selected,
+                  onChanged: (_) {
+                    AppHaptics.selection(context);
+                    onToggle();
+                  },
+                ),
               ),
               Expanded(
                 child: Padding(
@@ -1144,15 +1188,16 @@ class _SessionTile extends StatelessWidget {
                         formatRecordTime(s.startedAt.toLocal()),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                          fontSize: AppFontSize.bodySmall,
                           color: palette.text,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         s.mode.label,
-                        style:
-                            TextStyle(fontSize: 11.5, color: palette.textMuted),
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted),
                       ),
                       const SizedBox(height: 6),
                       Wrap(
@@ -1195,7 +1240,7 @@ class _SessionTile extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: AppFontSize.caption,
                             color: palette.textMuted,
                             fontStyle: FontStyle.italic,
                           ),
@@ -1226,7 +1271,8 @@ class _CompareTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final cellStyle = TextStyle(fontSize: 11.5, color: palette.text);
+    final cellStyle =
+        TextStyle(fontSize: AppFontSize.caption, color: palette.text);
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: SingleChildScrollView(
@@ -1239,7 +1285,7 @@ class _CompareTable extends StatelessWidget {
           columnSpacing: 18,
           horizontalMargin: 12,
           headingTextStyle: TextStyle(
-            fontSize: 11.5,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w800,
             color: palette.text,
           ),
@@ -1289,7 +1335,7 @@ class _CodeLink extends StatelessWidget {
       button: true,
       label: 'تفاصيل الكود $code',
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => FaultDetailsScreen(code: code),
         )),
@@ -1371,7 +1417,7 @@ class _PreviewCard extends StatelessWidget {
             'الخط الزمني للأكواد (${timeline.length})',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              fontSize: 12.5,
+              fontSize: AppFontSize.bodySmall,
               color: palette.text,
             ),
           ),
@@ -1379,7 +1425,8 @@ class _PreviewCard extends StatelessWidget {
           if (timeline.isEmpty)
             Text(
               'لا أكواد أعطال في الجلسات المختارة.',
-              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption, color: palette.textMuted),
             )
           else
             for (final entry in timeline)
@@ -1394,7 +1441,7 @@ class _PreviewCard extends StatelessWidget {
                       child: Text(
                         _timelineText(entry),
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.text,
                           height: 1.45,
                         ),
@@ -1408,8 +1455,10 @@ class _PreviewCard extends StatelessWidget {
             'يُرسل أيضاً: بيانات المركبة (مع رقم الهيكل)، حالة الأنظمة '
             'وإطارات التجميد المسجّلة، العدّاد ومصدره، وملاحظاتك على الجلسات. '
             'لا تُرسل الردود الخام لوحدات التحكم.',
-            style:
-                TextStyle(fontSize: 11, color: palette.textMuted, height: 1.45),
+            style: TextStyle(
+                fontSize: AppFontSize.micro,
+                color: palette.textMuted,
+                height: 1.45),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -1480,7 +1529,7 @@ class _RunningCard extends StatelessWidget {
                     text ?? 'جارٍ التحليل على الخادم…',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.bodySmall,
                       color: palette.text,
                     ),
                   ),
@@ -1492,7 +1541,9 @@ class _RunningCard extends StatelessWidget {
               'قد يستغرق التحليل حتى 3 دقائق. إيقاف المتابعة لا يلغي الطلب على '
               'الخادم؛ يمكن استرجاع النتيجة لاحقاً بإعادة الإرسال.',
               style: TextStyle(
-                  fontSize: 11, color: palette.textMuted, height: 1.45),
+                  fontSize: AppFontSize.micro,
+                  color: palette.textMuted,
+                  height: 1.45),
             ),
             Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -1583,7 +1634,7 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             Text(
               title,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w700,
                 color: palette.text,
               ),
@@ -1591,10 +1642,12 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             const SizedBox(height: 6),
             if (!read)
               Text('لم تُقرأ في هذه الجلسة.',
-                  style: TextStyle(fontSize: 11.5, color: palette.textMuted))
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: palette.textMuted))
             else if (list.isEmpty)
               Text('لا أكواد.',
-                  style: TextStyle(fontSize: 11.5, color: palette.textMuted))
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: palette.textMuted))
             else
               Wrap(
                 spacing: 6,
@@ -1622,13 +1675,14 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             formatRecordTime(session.startedAt.toLocal()),
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              fontSize: 15.5,
+              fontSize: AppFontSize.title,
               color: palette.text,
             ),
           ),
           Text(
             session.mode.label,
-            style: TextStyle(fontSize: 12, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.caption, color: palette.textMuted),
           ),
           const SizedBox(height: 12),
           DiagInfoRow(label: 'الحالة', value: session.status.label),
@@ -1669,7 +1723,7 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
               'تحليل الخادم المحفوظ مع الجلسة',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
               ),
             ),
@@ -1690,7 +1744,9 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
                           'الخطورة: ${_severityOf(entry.value['severity']).label}',
                         ].join(' • '),
                         style: TextStyle(
-                            fontSize: 11.5, color: palette.text, height: 1.45),
+                            fontSize: AppFontSize.caption,
+                            color: palette.text,
+                            height: 1.45),
                       ),
                     ),
                   ],
@@ -1703,7 +1759,7 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
               'حالة الأنظمة في هذه الجلسة',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
               ),
             ),
@@ -1724,7 +1780,7 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
               'دورة حياة الأكواد (سجل التطبيق)',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
               ),
             ),
@@ -1732,7 +1788,8 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             Text(
               'أول مشاهدة هي ما سجّله التطبيق، وليست بالضرورة تاريخ العطل '
               'الحقيقي في وحدة التحكم.',
-              style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
             const SizedBox(height: 8),
             for (final code in codes)
@@ -1743,7 +1800,7 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             'ملاحظاتك على الجلسة',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              fontSize: 12.5,
+              fontSize: AppFontSize.bodySmall,
               color: palette.text,
             ),
           ),
@@ -1812,8 +1869,10 @@ class _LifecycleRow extends StatelessWidget {
           Expanded(
             child: Text(
               lines.join('\n'),
-              style:
-                  TextStyle(fontSize: 11.5, color: palette.text, height: 1.5),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  color: palette.text,
+                  height: 1.5),
             ),
           ),
         ],
@@ -1842,7 +1901,7 @@ class _AnalysisResultView extends StatelessWidget {
   Widget _muted(BuildContext context, String text) => Text(
         text,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: AppFontSize.caption,
           color: Palette.of(context).textMuted,
           height: 1.45,
         ),
@@ -1919,7 +1978,9 @@ class _AnalysisResultView extends StatelessWidget {
                 return Text(
                   r.summary!,
                   style: TextStyle(
-                      fontSize: 12.5, color: palette.text, height: 1.6),
+                      fontSize: AppFontSize.bodySmall,
+                      color: palette.text,
+                      height: 1.6),
                 );
               }),
               const SizedBox(height: 10),
@@ -1988,7 +2049,7 @@ class _AnalysisResultView extends StatelessWidget {
                               'عاد بعد الإصلاح: ${formatDiagFlag(item.returnedAfterRepair)}',
                             ].join('\n'),
                             style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: AppFontSize.caption,
                                 color: palette.text,
                                 height: 1.5),
                           ),
@@ -2203,7 +2264,7 @@ class _RootCauses extends StatelessWidget {
                 '$label (${items.length})',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   color: color,
                 ),
               ),
@@ -2264,7 +2325,7 @@ class _PriorityRow extends StatelessWidget {
             child: Text(
               item.priority?.toString() ?? '—',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w800,
                 color: critical ? AppColors.error : palette.onPrimary,
               ),
@@ -2276,7 +2337,7 @@ class _PriorityRow extends StatelessWidget {
               item.action,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
                 height: 1.45,
               ),
@@ -2363,7 +2424,7 @@ class _ItemBox extends StatelessWidget {
               title!,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
                 fontStyle: italicTitle ? FontStyle.italic : null,
                 height: 1.45,
@@ -2376,8 +2437,10 @@ class _ItemBox extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               body!,
-              style:
-                  TextStyle(fontSize: 11.5, color: palette.text, height: 1.5),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  color: palette.text,
+                  height: 1.5),
             ),
           ],
           for (final entry in bullets.entries)
@@ -2386,7 +2449,7 @@ class _ItemBox extends StatelessWidget {
               Text(
                 entry.key,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppFontSize.micro,
                   fontWeight: FontWeight.w700,
                   color: palette.textMuted,
                 ),
@@ -2426,7 +2489,9 @@ class _Bullets extends StatelessWidget {
                   child: Text(
                     item,
                     style: TextStyle(
-                        fontSize: 11.5, color: palette.text, height: 1.5),
+                        fontSize: AppFontSize.caption,
+                        color: palette.text,
+                        height: 1.5),
                   ),
                 ),
               ],

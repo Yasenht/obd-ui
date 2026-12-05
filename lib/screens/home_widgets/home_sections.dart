@@ -19,8 +19,8 @@ class HomeSections {
     if (target != null) {
       Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.duration(context, AppMotion.emphasis),
+        curve: AppMotion.emphasized,
         alignment: 0.05,
       );
     }
@@ -46,13 +46,15 @@ class HomeSections {
     Widget deviceList;
     if (controller.devices.isEmpty) {
       deviceList = scanning
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+              // بحث فعلي جارٍ: موجات بلا نسبة تقدّم مختلقة.
               child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                child: ScanPulse(
+                  icon: Icons.bluetooth_searching_rounded,
+                  color: palette.onPrimary,
+                  size: 76,
+                  semanticsLabel: 'جارٍ البحث عن أجهزة التشخيص القريبة',
                 ),
               ),
             )
@@ -109,7 +111,7 @@ class HomeSections {
                   height: 44,
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Stack(alignment: Alignment.center, children: [
                     if ((scanning ||
@@ -155,7 +157,7 @@ class HomeSections {
                         'الاتصال بجهاز التشخيص',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                       ),
@@ -175,7 +177,7 @@ class HomeSections {
                                 _ => 'غير متصل — ابحث عن جهازك لبدء الفحص',
                               },
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                           height: 1.4,
                         ),
@@ -213,21 +215,28 @@ class HomeSections {
                 if (controller.connected) ...[
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 46,
-                    height: 46,
+                    width: AppSizes.minTouchTarget,
+                    height: AppSizes.minTouchTarget,
                     child: Tooltip(
                       message: 'فصل الجهاز',
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
                           padding: EdgeInsets.zero,
+                          minimumSize:
+                              const Size.square(AppSizes.minTouchTarget),
                           side: BorderSide(
-                              color: AppColors.error.withValues(alpha: 0.5)),
+                              color: palette.error.withValues(alpha: 0.5)),
                         ),
-                        onPressed:
-                            controller.busy ? null : controller.disconnect,
-                        child: const Icon(
+                        onPressed: controller.busy
+                            ? null
+                            : () async {
+                                if (await confirmDisconnect(context)) {
+                                  controller.disconnect();
+                                }
+                              },
+                        child: Icon(
                           Icons.power_settings_new_rounded,
-                          color: AppColors.error,
+                          color: palette.error,
                           size: 20,
                         ),
                       ),
@@ -245,7 +254,8 @@ class HomeSections {
                   const SizedBox(width: 6),
                   Text(
                     'ما زال البحث جارياً — قد تظهر أجهزة أخرى',
-                    style: TextStyle(fontSize: 11, color: AppColors.warning),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: AppColors.warning),
                   ),
                 ],
               ),
@@ -258,7 +268,7 @@ class HomeSections {
                     'الأجهزة المكتشفة',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.bodySmall,
                       color: palette.text,
                     ),
                   ),
@@ -266,7 +276,7 @@ class HomeSections {
                   Text(
                     '${controller.devices.length} جهاز',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppFontSize.micro,
                       color: palette.textMuted,
                       fontWeight: FontWeight.w600,
                     ),
@@ -289,7 +299,7 @@ class HomeSections {
                     'بعض وحدات ELM327 تعمل بـ Bluetooth Classic أو Wi-Fi '
                     'ولا تظهر هنا.',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                       color: palette.textMuted,
                       height: 1.4,
                     ),
@@ -341,7 +351,7 @@ class _DeviceTile extends StatelessWidget {
                     color: likelyObd
                         ? palette.onPrimary.withValues(alpha: 0.12)
                         : palette.textMuted.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Icon(
                     likelyObd
@@ -362,7 +372,7 @@ class _DeviceTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                          fontSize: AppFontSize.bodySmall,
                           color: palette.text,
                         ),
                       ),
@@ -372,7 +382,7 @@ class _DeviceTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: AppFontSize.micro,
                           color: palette.textMuted,
                         ),
                       ),
@@ -391,7 +401,7 @@ class _DeviceTile extends StatelessWidget {
                           Text(
                             'متاح • ${device.rssi > -60 ? 'إشارة قوية' : device.rssi > -75 ? 'إشارة متوسطة' : 'إشارة ضعيفة'}',
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: AppFontSize.tick,
                               color: palette.textMuted,
                             ),
                           ),
@@ -482,7 +492,7 @@ Widget liveDataSection(
                       'القراءة الحية عبر BLE',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: AppFontSize.bodySmall,
                         color: palette.text,
                       ),
                     ),
@@ -544,7 +554,7 @@ Widget liveDataSection(
                               '${controller.liveLastUpdate!.toLocal().minute.toString().padLeft(2, '0')}:'
                               '${controller.liveLastUpdate!.toLocal().second.toString().padLeft(2, '0')} • $liveStatus',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: AppFontSize.micro,
                         color: liveStatusColor,
                       ),
                     ),
@@ -603,7 +613,7 @@ Widget liveDataSection(
                                     '${controller.fuelTrimLastUpdate!.toLocal().second.toString().padLeft(2, '0')} '
                                     '(مجموع = STFT + LTFT)',
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: AppFontSize.micro,
                           color: controller.fuelTrimReading
                               ? AppColors.warning
                               : palette.textMuted,

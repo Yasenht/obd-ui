@@ -77,6 +77,7 @@ class NotificationsScreen extends StatefulWidget {
     required this.center,
     this.vehicleId,
     this.onOpenLink,
+    this.onAskAssistant,
     this.thresholds = const AlertThresholds(),
   });
 
@@ -85,6 +86,9 @@ class NotificationsScreen extends StatefulWidget {
   /// عند تمريره تُعرض تنبيهات هذه المركبة وتنبيهات مستوى الجهاز فقط.
   final String? vehicleId;
   final void Function(NotificationLink link)? onOpenLink;
+
+  /// سؤال المساعد الذكي عن تنبيه (§11 — اختياري).
+  final void Function(VehicleNotification notification)? onAskAssistant;
 
   /// تُعرض قيمها في التفضيلات كحدود أمان عامة.
   final AlertThresholds thresholds;
@@ -274,10 +278,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (row is Widget) return row;
         if (row is _DayLabel) return _DayHeader(label: row.label);
         final notification = row as VehicleNotification;
+        final ask = widget.onAskAssistant;
         final card = _NotificationCard(
           notification: notification,
           canOpen: notification.link != null && widget.onOpenLink != null,
           onTap: () => _open(notification),
+          onAsk: ask == null || notification.vehicleId == null
+              ? null
+              : () => ask(notification),
         );
         return Dismissible(
           key: ValueKey<String>('notification-${notification.id}'),
@@ -324,7 +332,7 @@ class _DayHeader extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: AppFontSize.bodySmall,
             fontWeight: FontWeight.w700,
             color: palette.textMuted,
           ),
@@ -359,7 +367,7 @@ class _DetectionNote extends StatelessWidget {
               'تنبيهات «يتطلب تحليل الخادم» تعتمد على تحليل سجل المركبة '
               'على الخادم.',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSize.caption,
                 height: 1.55,
                 color: palette.textMuted,
               ),
@@ -396,7 +404,7 @@ class _DismissBackground extends StatelessWidget {
             style: TextStyle(
               color: AppColors.error,
               fontWeight: FontWeight.w700,
-              fontSize: 12.5,
+              fontSize: AppFontSize.bodySmall,
             ),
           ),
         ],
@@ -410,11 +418,13 @@ class _NotificationCard extends StatelessWidget {
     required this.notification,
     required this.canOpen,
     required this.onTap,
+    this.onAsk,
   });
 
   final VehicleNotification notification;
   final bool canOpen;
   final VoidCallback onTap;
+  final VoidCallback? onAsk;
 
   @override
   Widget build(BuildContext context) {
@@ -448,7 +458,7 @@ class _NotificationCard extends StatelessWidget {
                     height: 36,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: Icon(
                       notificationTypeIcon(n.type),
@@ -468,7 +478,7 @@ class _NotificationCard extends StatelessWidget {
                               child: Text(
                                 n.title,
                                 style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: AppFontSize.body,
                                   fontWeight: unread
                                       ? FontWeight.w800
                                       : FontWeight.w600,
@@ -480,7 +490,7 @@ class _NotificationCard extends StatelessWidget {
                             Text(
                               kTimeFormatter.format(n.createdAt.toLocal()),
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: AppFontSize.micro,
                                 color: palette.textMuted,
                               ),
                             ),
@@ -506,7 +516,7 @@ class _NotificationCard extends StatelessWidget {
                           Text(
                             n.body,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: AppFontSize.caption,
                               height: 1.55,
                               color: palette.textMuted,
                             ),
@@ -530,6 +540,28 @@ class _NotificationCard extends StatelessWidget {
                               color: palette.textMuted,
                               icon: _originIcon(n.origin),
                             ),
+                            if (onAsk != null)
+                              // مساحة لمس ≥ 44 وزر معلَن لقارئ الشاشة.
+                              Semantics(
+                                button: true,
+                                child: InkWell(
+                                  onTap: onAsk,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.xl),
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(minHeight: 44),
+                                    child: Center(
+                                      widthFactor: 1,
+                                      child: _Chip(
+                                        label: 'اسأل المساعد',
+                                        color: palette.onPrimary,
+                                        icon: Icons.psychology_alt_rounded,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             if (canOpen)
                               Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -537,7 +569,7 @@ class _NotificationCard extends StatelessWidget {
                                   Text(
                                     n.link!.kind.actionLabel,
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: AppFontSize.micro,
                                       fontWeight: FontWeight.w700,
                                       color: palette.onPrimary,
                                     ),
@@ -577,7 +609,7 @@ class _Chip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
@@ -590,7 +622,7 @@ class _Chip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -690,7 +722,7 @@ class _PreferencesList extends StatelessWidget {
         title: Text(
           type.label,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: AppFontSize.body,
             fontWeight: FontWeight.w700,
             color: palette.text,
           ),
@@ -702,7 +734,7 @@ class _PreferencesList extends StatelessWidget {
             type.detection.detectionLabel,
           ].join('\n'),
           style: TextStyle(
-            fontSize: 11,
+            fontSize: AppFontSize.micro,
             height: 1.5,
             color: palette.textMuted,
           ),
@@ -721,7 +753,7 @@ class _PreferencesList extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w800,
                     color: palette.textMuted,
                   ),
@@ -753,7 +785,7 @@ class _PreferencesList extends StatelessWidget {
             'النطاق الطبيعي الخاص بمركبتك. المقارنة بسلوك مركبتك نفسها '
             '(خط الأساس ودرجة الصحة) تتطلب تحليل الخادم.',
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: AppFontSize.caption,
               height: 1.55,
               color: palette.textMuted,
             ),

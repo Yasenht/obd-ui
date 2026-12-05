@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../controllers/app_scope.dart';
 import '../services/report_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 
 /// معاينة تقرير PDF داخل التطبيق (طباعة/مشاركة/حفظ عبر [PdfPreview]).
@@ -109,7 +110,11 @@ class _ReportPreviewPageState extends State<ReportPreviewPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(),
+              ScanPulse(
+                icon: Icons.picture_as_pdf_rounded,
+                color: palette.onPrimary,
+                semanticsLabel: 'جارٍ توليد التقرير',
+              ),
               const SizedBox(height: 16),
               Text(
                 'جارٍ توليد التقرير…',
@@ -122,7 +127,8 @@ class _ReportPreviewPageState extends State<ReportPreviewPage> {
               Text(
                 'يُبنى التقرير من البيانات المسجّلة فعلاً فقط.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted),
               ),
             ],
           ),
@@ -136,7 +142,8 @@ class _ReportPreviewPageState extends State<ReportPreviewPage> {
             child: EmptyState(
               icon: Icons.picture_as_pdf_outlined,
               title: 'تعذر إنشاء التقرير',
-              message: _error ?? 'تعذر توليد التقرير.',
+              message:
+                  FriendlyError.from(_error ?? 'تعذر توليد التقرير.').message,
               action: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -324,21 +331,23 @@ Future<ReportOptions?> showReportOptionsSheet(
                     type.label,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16,
+                      fontSize: AppFontSize.title,
                       color: palette.text,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'اختر ما يظهر في التقرير قبل المعاينة.',
-                    style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     'الخصوصية',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      fontSize: AppFontSize.bodySmall,
                       color: palette.onPrimary,
                     ),
                   ),
@@ -363,7 +372,7 @@ Future<ReportOptions?> showReportOptionsSheet(
                       'المحتوى',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: AppFontSize.bodySmall,
                         color: palette.onPrimary,
                       ),
                     ),
@@ -380,8 +389,9 @@ Future<ReportOptions?> showReportOptionsSheet(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                         'محتوى هذا التقرير يُبنى من بياناته المسجّلة كاملة.',
-                        style:
-                            TextStyle(fontSize: 12, color: palette.textMuted),
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted),
                       ),
                     ),
                   const SizedBox(height: 14),

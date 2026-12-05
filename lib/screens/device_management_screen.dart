@@ -9,9 +9,11 @@ import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import 'diagnostic_common.dart';
+import 'vehicle_connection_card.dart';
 
-/// شاشة إدارة الجهاز (§16.10): اتصال Bluetooth، هوية الفيرموير وقدراته،
-/// تواصل الجهاز مع المركبة، إحصاءات الرابط، وسجل الاتصال الأخير.
+/// شاشة إدارة الجهاز (§16.10): اتصال Bluetooth، الاتصال بالمركبة وكشف
+/// البروتوكول وأدواته (فيرموير 5.2.0)، هوية الفيرموير وقدراته، تواصل الجهاز
+/// مع المركبة، إحصاءات الرابط، وسجل الاتصال الأخير.
 ///
 /// حالة Bluetooth منفصلة عن حالة التواصل مع المركبة: قد يكون الجهاز متصلاً
 /// بالهاتف بينما ECU لا تستجيب (المفتاح مطفأ مثلاً).
@@ -90,6 +92,7 @@ class _DeviceManagementScreenState extends State<DeviceManagementScreen> {
             onReconnect: _reconnect,
           ),
           const _DeviceScanCard(),
+          const VehicleConnectionCard(),
           const _FirmwareCard(),
           _VehicleCommCard(
             refreshing: _refreshing,
@@ -147,6 +150,49 @@ class _BluetoothCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // حالة تتطلب إجراء من المستخدم: شرح واضح + زر استرداد.
+          if (adapter == BluetoothAdapterState.off) ...[
+            DiagNotice(
+              title: 'Bluetooth مطفأ',
+              icon: Icons.bluetooth_disabled_rounded,
+              color: AppColors.warning,
+              message: 'شغّل Bluetooth في هاتفك ثم ابحث عن جهاز التشخيص.',
+              action: TextButton.icon(
+                onPressed: c.busy ? null : c.scan,
+                icon: const Icon(Icons.bluetooth_searching_rounded, size: 18),
+                label: const Text('البحث بعد التشغيل'),
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm + 2),
+          ] else if (adapter == BluetoothAdapterState.unauthorized) ...[
+            DiagNotice(
+              title: 'إذن Bluetooth مطلوب',
+              icon: Icons.lock_outline_rounded,
+              color: AppColors.warning,
+              message: 'يحتاج التطبيق إذن الأجهزة القريبة للبحث عن جهاز '
+                  'التشخيص والاتصال به. لا يُستخدم الإذن لأي غرض آخر.',
+              action: TextButton.icon(
+                onPressed: () async {
+                  try {
+                    await ble.requestPermissions();
+                  } catch (_) {
+                    // الرفض يظهر في حالة المحوّل والرسالة أعلاه.
+                  }
+                },
+                icon: const Icon(Icons.verified_user_outlined, size: 18),
+                label: const Text('منح الإذن'),
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm + 2),
+          ] else if (adapter == BluetoothAdapterState.unavailable) ...[
+            const DiagNotice(
+              title: 'Bluetooth غير متاح',
+              icon: Icons.block_rounded,
+              message: 'هذا الجهاز لا يدعم Bluetooth منخفض الطاقة (BLE) '
+                  'اللازم للاتصال بجهاز التشخيص.',
+            ),
+            const SizedBox(height: AppSpace.sm + 2),
+          ],
           DiagInfoRow(
             label: 'محوّل Bluetooth',
             value: _adapterLabel(adapter),
@@ -182,16 +228,17 @@ class _BluetoothCard extends StatelessWidget {
           const SizedBox(height: 6),
           if (c.connected)
             SizedBox(
-              height: 44,
+              height: AppSizes.minTouchTarget,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: BorderSide(
-                      color: AppColors.error.withValues(alpha: 0.5)),
+                  foregroundColor: palette.error,
+                  side: BorderSide(color: palette.error.withValues(alpha: 0.5)),
                 ),
                 onPressed: c.busy || c.comprehensiveScanning
                     ? null
-                    : () => c.disconnect(),
+                    : () async {
+                        if (await confirmDisconnect(context)) c.disconnect();
+                      },
                 icon: const Icon(Icons.power_settings_new_rounded, size: 19),
                 label: const Text('فصل الجهاز'),
               ),
@@ -267,19 +314,22 @@ class _DeviceScanCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'افصل الجهاز الحالي للاتصال بجهاز آخر.',
-              style: TextStyle(fontSize: 11, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ],
           const SizedBox(height: 10),
           if (devices.isEmpty)
             scanning
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
+                ? Padding(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpace.sm + 2),
                     child: Center(
-                      child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                      child: ScanPulse(
+                        icon: Icons.bluetooth_searching_rounded,
+                        color: palette.onPrimary,
+                        size: 80,
+                        semanticsLabel: 'جارٍ البحث عن أجهزة التشخيص القريبة',
                       ),
                     ),
                   )
@@ -351,7 +401,7 @@ class _DeviceTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.bodySmall,
                       fontWeight: FontWeight.w700,
                       color: palette.text,
                     ),
@@ -362,7 +412,7 @@ class _DeviceTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                       fontFamily: 'monospace',
                       color: palette.textMuted,
                     ),
@@ -428,7 +478,8 @@ class _FirmwareCard extends StatelessWidget {
           c.connected
               ? 'لم يُتعرّف على الفيرموير بعد (VER?/CAP?).'
               : 'اتصل بالجهاز لقراءة إصدار الفيرموير وقدراته.',
-          style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+          style: TextStyle(
+              fontSize: AppFontSize.caption, color: palette.textMuted),
         ),
       );
     }
@@ -468,7 +519,7 @@ class _FirmwareCard extends StatelessWidget {
           Text(
             'القدرات',
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: AppFontSize.bodySmall,
               fontWeight: FontWeight.w800,
               color: palette.text,
             ),
@@ -478,7 +529,8 @@ class _FirmwareCard extends StatelessWidget {
             Text(
               'فيرموير v1 لا يجيب على VER?/CAP? — لا تمرير OBD ولا ترويسات '
               'ولا UDS.',
-              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption, color: palette.textMuted),
             )
           else ...[
             DiagInfoRow(
@@ -519,7 +571,7 @@ class _FirmwareCard extends StatelessWidget {
               Text(
                 'رد CAP? كما ورد',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppFontSize.micro,
                   fontWeight: FontWeight.w700,
                   color: palette.textMuted,
                 ),
@@ -540,7 +592,7 @@ class _FirmwareCard extends StatelessWidget {
                           key,
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppFontSize.micro,
                             fontFamily: 'monospace',
                             fontWeight: FontWeight.w700,
                             color: palette.text,
@@ -553,7 +605,7 @@ class _FirmwareCard extends StatelessWidget {
                           info.capabilities[key] ?? '',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppFontSize.micro,
                             fontFamily: 'monospace',
                             color: palette.textMuted,
                           ),
@@ -589,7 +641,8 @@ class _VehicleCommCard extends StatelessWidget {
     final linkColor = switch (c.vehicleLink) {
       VehicleLinkState.active =>
         palette.isDark ? AppColors.oliveLight : AppColors.success,
-      VehicleLinkState.noResponse || VehicleLinkState.standby =>
+      VehicleLinkState.noResponse ||
+      VehicleLinkState.standby =>
         AppColors.warning,
       VehicleLinkState.unknown => palette.textMuted,
     };
@@ -623,7 +676,8 @@ class _VehicleCommCard extends StatelessWidget {
                     : c.firmwareV2
                         ? 'لم تصل حالة الجهاز (STAT?) بعد.'
                         : 'حالة الجهاز (STAT?) متاحة فقط في فيرموير v2.',
-                style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted),
               ),
             )
           else ...[
@@ -770,7 +824,8 @@ class _LinkStatsCard extends StatelessWidget {
           DiagInfoRow(
             label: 'آخر خطأ',
             value: stats.lastError ?? 'لا أخطاء',
-            valueColor: stats.lastError == null ? palette.textMuted : AppColors.error,
+            valueColor:
+                stats.lastError == null ? palette.textMuted : AppColors.error,
             note: stats.lastErrorAt == null
                 ? null
                 : formatRecordTime(stats.lastErrorAt!.toLocal()),
@@ -838,7 +893,8 @@ class _CommLogCard extends StatelessWidget {
         child: recent.isEmpty
             ? Text(
                 'لا رسائل بعد. ابحث عن جهاز واتصل به.',
-                style: TextStyle(color: palette.textMuted, fontSize: 11.5),
+                style: TextStyle(
+                    color: palette.textMuted, fontSize: AppFontSize.caption),
               )
             : SingleChildScrollView(
                 child: SelectableText(
@@ -846,7 +902,7 @@ class _CommLogCard extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   style: TextStyle(
                     color: palette.text,
-                    fontSize: 10,
+                    fontSize: AppFontSize.micro,
                     fontFamily: 'monospace',
                     height: 1.4,
                   ),

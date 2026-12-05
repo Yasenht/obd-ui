@@ -20,9 +20,14 @@ class MaintenanceCenterScreen extends StatefulWidget {
     required this.controller,
     required this.history,
     this.vehicleLabel,
+    this.onAskAssistant,
   });
 
   final MaintenanceCenterController controller;
+
+  /// فتح المساعد الذكي لهذه المركبة: `null` لسؤال عام عن الصيانة، أو معرّف
+  /// بند لسؤال "لماذا هذه الصيانة مهمة لمركبتي؟" (§11). اختياري.
+  final void Function(String? itemId)? onAskAssistant;
 
   /// سجل الصيانة الموحّد للمركبة (من مستودع سجل الصحة).
   final List<MaintenanceRecord> history;
@@ -66,7 +71,7 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.caption,
                       fontWeight: FontWeight.w500,
                       color: Palette.of(context).textMuted,
                     ),
@@ -74,6 +79,12 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
               ],
             ),
             actions: [
+              if (hasVehicle && widget.onAskAssistant != null)
+                IconButton(
+                  tooltip: 'اسأل المساعد الذكي',
+                  onPressed: () => widget.onAskAssistant!(null),
+                  icon: const Icon(Icons.psychology_alt_rounded),
+                ),
               if (hasVehicle)
                 IconButton(
                   tooltip: 'إضافة بند صيانة',
@@ -130,15 +141,18 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
     }
 
     if (_c.loading && _c.items.isEmpty && _c.odometerHistory.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('جارٍ تحميل خطة الصيانة...'),
-          ],
-        ),
+      return ListView(
+        padding: kScreenPadding,
+        children: const [
+          Text('جارٍ تحميل خطة الصيانة...'),
+          SizedBox(height: AppSpace.md),
+          SkeletonList(
+            count: 3,
+            itemHeight: 96,
+            label: 'جارٍ تحميل خطة الصيانة',
+            leading: MotionSkeleton(height: 120),
+          ),
+        ],
       );
     }
 
@@ -152,129 +166,155 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
         .where((status) => status.state == MaintenanceDueState.upcoming)
         .toList();
     final disabled = _c.disabledItems;
+    final overdueCount = statuses
+        .where((status) => status.state == MaintenanceDueState.overdue)
+        .length;
+    final dueNowCount = attention.length - overdueCount;
 
-    return ListView(
-      padding: kScreenPadding,
-      children: [
-        if (_c.loading)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: LinearProgressIndicator(minHeight: 2),
-          ),
-        if (_c.error != null) ...[
-          ErrorBanner(message: _c.error!, onDismiss: _c.clearError),
-          const SizedBox(height: 10),
-        ],
-        if (_c.odometerWarning != null) ...[
-          _WarningBanner(
-            message: _c.odometerWarning!,
-            onDismiss: _c.clearOdometerWarning,
-          ),
-          const SizedBox(height: 10),
-        ],
-        MotionEntrance(
-          child: _OdometerCard(
-            controller: _c,
-            onManualUpdate: _openOdometerDialog,
-          ),
-        ),
-        const SizedBox(height: 18),
-        if (_c.items.isEmpty)
+    return RefreshIndicator(
+      onRefresh: () => _c.load(_c.vehicleId!),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: kScreenPadding,
+        children: [
+          if (_c.loading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (_c.error != null) ...[
+            ErrorBanner(message: _c.error!, onDismiss: _c.clearError),
+            const SizedBox(height: 10),
+          ],
+          if (_c.odometerWarning != null) ...[
+            _WarningBanner(
+              message: _c.odometerWarning!,
+              onDismiss: _c.clearOdometerWarning,
+            ),
+            const SizedBox(height: 10),
+          ],
           MotionEntrance(
-            index: 1,
-            child: _CardShell(
-              child: EmptyState(
-                icon: Icons.build_circle_outlined,
-                title: 'لا توجد خطة صيانة بعد',
-                message: 'أضف بنود الصيانة الدورية لمركبتك مع فتراتها، أو ابدأ '
-                    'بمجموعة افتراضية عامة ثم عدّلها حسب جدول الشركة '
-                    'المصنّعة.',
-                action: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _c.loading ? null : _confirmDefaults,
-                      icon: const Icon(Icons.playlist_add_rounded, size: 19),
-                      label: const Text('إضافة البنود الافتراضية العامة'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _c.loading ? null : () => _openItemDialog(),
-                      icon: const Icon(Icons.add_rounded, size: 19),
-                      label: const Text('إضافة بند'),
-                    ),
-                  ],
+            child: _OdometerCard(
+              controller: _c,
+              onManualUpdate: _openOdometerDialog,
+            ),
+          ),
+          if (_c.items.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            // ملخص سريع: كم بنداً متأخراً/مستحقاً/قريباً/سليماً (أيقونة + عدد).
+            MotionEntrance(
+              index: 1,
+              child: _SummaryStrip(
+                overdue: overdueCount,
+                dueNow: dueNowCount,
+                upcoming: upcoming.length,
+                ok: statuses.length - attention.length - upcoming.length,
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          if (_c.items.isEmpty)
+            MotionEntrance(
+              index: 1,
+              child: _CardShell(
+                child: EmptyState(
+                  compact: true,
+                  icon: Icons.build_circle_outlined,
+                  title: 'لا توجد خطة صيانة بعد',
+                  message:
+                      'أضف بنود الصيانة الدورية لمركبتك مع فتراتها، أو ابدأ '
+                      'بمجموعة افتراضية عامة ثم عدّلها حسب جدول الشركة '
+                      'المصنّعة.',
+                  action: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _c.loading ? null : _confirmDefaults,
+                        icon: const Icon(Icons.playlist_add_rounded, size: 19),
+                        label: const Text('إضافة البنود الافتراضية العامة'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _c.loading ? null : () => _openItemDialog(),
+                        icon: const Icon(Icons.add_rounded, size: 19),
+                        label: const Text('إضافة بند'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          )
-        else ...[
-          if (attention.isNotEmpty) ...[
+            )
+          else ...[
+            if (attention.isNotEmpty) ...[
+              SectionHeader(
+                title: 'مستحق أو متأخر',
+                subtitle: '${_itemsPhrase(attention.length)} يحتاج صيانة الآن',
+                icon: Icons.error_outline_rounded,
+              ),
+              const SizedBox(height: 8),
+              for (final status in attention)
+                _DueRow(
+                  status: status,
+                  onServiced: () => _openServicedDialog(status.item),
+                ),
+              const SizedBox(height: 14),
+            ],
+            if (upcoming.isNotEmpty) ...[
+              const SectionHeader(
+                title: 'يقترب موعده',
+                subtitle: 'خلال 14 يوماً أو ضمن هامش المسافة الأخير',
+                icon: Icons.schedule_rounded,
+              ),
+              const SizedBox(height: 8),
+              for (final status in upcoming)
+                _DueRow(
+                  status: status,
+                  onServiced: () => _openServicedDialog(status.item),
+                ),
+              const SizedBox(height: 14),
+            ],
             SectionHeader(
-              title: 'مستحق أو متأخر',
-              subtitle: '${_itemsPhrase(attention.length)} يحتاج صيانة الآن',
-              icon: Icons.error_outline_rounded,
+              title: 'جدول الصيانة الكامل',
+              subtitle: 'الفترات قابلة للتعديل — اعتمد جدول الشركة المصنّعة',
+              icon: Icons.event_note_rounded,
+              action: IconButton(
+                tooltip: 'إضافة بند',
+                onPressed: _c.loading ? null : () => _openItemDialog(),
+                icon: const Icon(Icons.add_circle_outline_rounded),
+              ),
             ),
             const SizedBox(height: 8),
-            for (final status in attention)
-              _DueRow(
-                status: status,
-                onServiced: () => _openServicedDialog(status.item),
+            for (var i = 0; i < statuses.length; i++)
+              MotionEntrance(
+                index: i + 1,
+                child: _PlanItemCard(
+                  item: statuses[i].item,
+                  status: statuses[i],
+                  onServiced: () => _openServicedDialog(statuses[i].item),
+                  onEdit: () => _openItemDialog(statuses[i].item),
+                  onToggle: () => _c.setItemEnabled(statuses[i].item.id, false),
+                  onRemove: () => _confirmRemove(statuses[i].item),
+                  onAsk: widget.onAskAssistant == null
+                      ? null
+                      : () => widget.onAskAssistant!(statuses[i].item.id),
+                ),
               ),
-            const SizedBox(height: 14),
+            for (final item in disabled)
+              _PlanItemCard(
+                item: item,
+                status: null,
+                onServiced: null,
+                onEdit: () => _openItemDialog(item),
+                onToggle: () => _c.setItemEnabled(item.id, true),
+                onRemove: () => _confirmRemove(item),
+              ),
+            const _DisclaimerNote(),
           ],
-          if (upcoming.isNotEmpty) ...[
-            const SectionHeader(
-              title: 'يقترب موعده',
-              subtitle: 'خلال 14 يوماً أو ضمن هامش المسافة الأخير',
-              icon: Icons.schedule_rounded,
-            ),
-            const SizedBox(height: 8),
-            for (final status in upcoming)
-              _DueRow(
-                status: status,
-                onServiced: () => _openServicedDialog(status.item),
-              ),
-            const SizedBox(height: 14),
-          ],
-          SectionHeader(
-            title: 'جدول الصيانة الكامل',
-            subtitle: 'الفترات قابلة للتعديل — اعتمد جدول الشركة المصنّعة',
-            icon: Icons.event_note_rounded,
-            action: IconButton(
-              tooltip: 'إضافة بند',
-              onPressed: _c.loading ? null : () => _openItemDialog(),
-              icon: const Icon(Icons.add_circle_outline_rounded),
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < statuses.length; i++)
-            MotionEntrance(
-              index: i + 1,
-              child: _PlanItemCard(
-                item: statuses[i].item,
-                status: statuses[i],
-                onServiced: () => _openServicedDialog(statuses[i].item),
-                onEdit: () => _openItemDialog(statuses[i].item),
-                onToggle: () => _c.setItemEnabled(statuses[i].item.id, false),
-                onRemove: () => _confirmRemove(statuses[i].item),
-              ),
-            ),
-          for (final item in disabled)
-            _PlanItemCard(
-              item: item,
-              status: null,
-              onServiced: null,
-              onEdit: () => _openItemDialog(item),
-              onToggle: () => _c.setItemEnabled(item.id, true),
-              onRemove: () => _confirmRemove(item),
-            ),
-          const _DisclaimerNote(),
+          const SizedBox(height: 20),
+          _buildHistory(context),
         ],
-        const SizedBox(height: 20),
-        _buildHistory(context),
-      ],
+      ),
     );
   }
 
@@ -434,7 +474,9 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
                         category.suggestedIntervalKm,
                         category.suggestedIntervalMonths,
                       )}',
-                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          color: palette.textMuted),
                     ),
                   ),
               ],
@@ -668,6 +710,72 @@ String _numberText(num? value) {
 // مكوّنات العرض
 // ============================================================
 
+/// شريط ملخص حالة الخطة: عدد البنود في كل حالة، بأيقونة ونص لكل حالة.
+class _SummaryStrip extends StatelessWidget {
+  const _SummaryStrip({
+    required this.overdue,
+    required this.dueNow,
+    required this.upcoming,
+    required this.ok,
+  });
+
+  final int overdue;
+  final int dueNow;
+  final int upcoming;
+  final int ok;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    Widget cell(String label, int count, StatusTone tone) {
+      final color = count == 0 ? palette.textMuted : tone.color(palette);
+      return Semantics(
+        label: '$label: $count',
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              vertical: AppSpace.sm + 2, horizontal: AppSpace.sm),
+          decoration: BoxDecoration(
+            color: palette.tint(color, 0.07),
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(color: color.withValues(alpha: 0.25)),
+          ),
+          child: Column(
+            children: [
+              Icon(tone.icon, size: 18, color: color),
+              const SizedBox(height: AppSpace.xs),
+              AnimatedNumber(
+                value: count,
+                format: (v) => '${v.round()}',
+                style: TextStyle(
+                    fontSize: AppFontSize.headline,
+                    fontWeight: FontWeight.w900,
+                    color: count == 0 ? palette.textMuted : palette.text),
+              ),
+              Text(label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return AdaptiveTileGrid(
+      minTileWidth: 74,
+      maxColumns: 4,
+      spacing: AppSpace.sm,
+      children: [
+        cell('متأخر', overdue, StatusTone.critical),
+        cell('مستحق الآن', dueNow, StatusTone.warning),
+        cell('قريب', upcoming, StatusTone.maintenance),
+        cell('ضمن الموعد', ok, StatusTone.healthy),
+      ],
+    );
+  }
+}
+
 class _CardShell extends StatelessWidget {
   const _CardShell({required this.child});
 
@@ -712,7 +820,7 @@ class _WarningBanner extends StatelessWidget {
               message,
               style: const TextStyle(
                 color: AppColors.warning,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 fontWeight: FontWeight.w600,
                 height: 1.4,
               ),
@@ -745,7 +853,7 @@ class _Pill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: color.withValues(alpha: 0.30)),
       ),
       child: Row(
@@ -762,7 +870,7 @@ class _Pill extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: color,
-                fontSize: 11,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -797,7 +905,10 @@ class _InfoLine extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 11.5, height: 1.45, color: effective),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  height: 1.45,
+                  color: effective),
             ),
           ),
         ],
@@ -840,7 +951,7 @@ class _OdometerCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: palette.onPrimary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: Icon(Icons.speed_rounded, color: palette.onPrimary),
               ),
@@ -851,7 +962,9 @@ class _OdometerCard extends StatelessWidget {
                   children: [
                     Text(
                       'عداد المسافة',
-                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          color: palette.textMuted),
                     ),
                     Text(
                       reading == null
@@ -860,7 +973,7 @@ class _OdometerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: AppFontSize.display,
                         fontWeight: FontWeight.w800,
                         color: palette.text,
                       ),
@@ -881,7 +994,9 @@ class _OdometerCard extends StatelessWidget {
               'لا توجد قراءة عداد مسجّلة بعد. تُسجَّل من وحدة التحكم (ECU) '
               'إن دعمتها المركبة، أو أدخلها يدوياً.',
               style: TextStyle(
-                  fontSize: 11.5, height: 1.45, color: palette.textMuted),
+                  fontSize: AppFontSize.caption,
+                  height: 1.45,
+                  color: palette.textMuted),
             )
           else ...[
             Wrap(
@@ -961,7 +1076,7 @@ class _DueRow extends StatelessWidget {
                 Text(
                   status.item.title,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -969,7 +1084,8 @@ class _DueRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   details.join(' • '),
-                  style: TextStyle(fontSize: 11.5, color: color, height: 1.4),
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: color, height: 1.4),
                 ),
               ],
             ),
@@ -989,9 +1105,13 @@ class _PlanItemCard extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     required this.onRemove,
+    this.onAsk,
   });
 
   final MaintenancePlanItem item;
+
+  /// سؤال المساعد الذكي عن هذا البند (اختياري).
+  final VoidCallback? onAsk;
 
   /// null للبنود المعطّلة.
   final MaintenanceDueStatus? status;
@@ -1048,7 +1168,7 @@ class _PlanItemCard extends StatelessWidget {
                   height: 36,
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Icon(_categoryIcon(item.category),
                       color: color, size: 19),
@@ -1061,15 +1181,16 @@ class _PlanItemCard extends StatelessWidget {
                       Text(
                         item.title,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: AppFontSize.body,
                           fontWeight: FontWeight.w700,
                           color: palette.text,
                         ),
                       ),
                       Text(
                         _intervalPhrase(item.intervalKm, item.intervalMonths),
-                        style:
-                            TextStyle(fontSize: 11.5, color: palette.textMuted),
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted),
                       ),
                     ],
                   ),
@@ -1091,9 +1212,16 @@ class _PlanItemCard extends StatelessWidget {
                         onToggle();
                       case 'remove':
                         onRemove();
+                      case 'ask':
+                        onAsk?.call();
                     }
                   },
                   itemBuilder: (context) => [
+                    if (onAsk != null)
+                      const PopupMenuItem(
+                        value: 'ask',
+                        child: Text('اسأل المساعد عن أهميته'),
+                      ),
                     if (!disabled && onServiced != null)
                       const PopupMenuItem(
                         value: 'serviced',
@@ -1120,18 +1248,13 @@ class _PlanItemCard extends StatelessWidget {
                 children: [
                   if (!disabled && current.progress != null) ...[
                     const SizedBox(height: 10),
-                    Semantics(
-                      label: 'نسبة استهلاك الفترة',
-                      value: '${(current.progress! * 100).round()}%',
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: current.progress,
-                          minHeight: 6,
-                          color: color,
-                          backgroundColor: color.withValues(alpha: 0.14),
-                        ),
-                      ),
+                    // يمتلئ حتى النسبة الفعلية؛ المتأخر يبقى ممتلئاً بلون
+                    // الخطر ويُذكر تجاوزه نصاً في السطر أدناه.
+                    AnimatedProgressBar(
+                      value: current.progress!.clamp(0, 1).toDouble(),
+                      color: color,
+                      trackColor: color.withValues(alpha: 0.14),
+                      semanticsLabel: 'نسبة استهلاك الفترة',
                     ),
                   ],
                   const SizedBox(height: 4),
@@ -1261,7 +1384,7 @@ class _HistoryTile extends StatelessWidget {
                 Text(
                   record.title.trim().isEmpty ? 'سجل صيانة' : record.title,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -1269,7 +1392,8 @@ class _HistoryTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   meta.join(' • '),
-                  style: TextStyle(fontSize: 11, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
                 if (details.isNotEmpty) ...[
                   const SizedBox(height: 4),
@@ -1278,7 +1402,7 @@ class _HistoryTile extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppFontSize.micro,
                       height: 1.45,
                       color: palette.textMuted,
                     ),
@@ -1320,7 +1444,8 @@ class _DateField extends StatelessWidget {
         Expanded(
           child: Text(
             '$label: ${value == null ? 'غير محدد' : _formatCalendarDay(value!)}',
-            style: TextStyle(fontSize: 13, color: palette.text),
+            style:
+                TextStyle(fontSize: AppFontSize.bodySmall, color: palette.text),
           ),
         ),
         TextButton(onPressed: onPick, child: const Text('اختيار')),
@@ -1530,8 +1655,8 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
             _category.suggestedIntervalKm,
             _category.suggestedIntervalMonths,
           );
-    final hint =
-        TextStyle(fontSize: 11, height: 1.45, color: palette.textMuted);
+    final hint = TextStyle(
+        fontSize: AppFontSize.micro, height: 1.45, color: palette.textMuted);
 
     return AlertDialog(
       title: Text(_existing == null ? 'إضافة بند صيانة' : 'تعديل بند الصيانة'),
@@ -1601,7 +1726,7 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
             Text(
               'آخر صيانة (اختياري — بدونها تظهر الحالة «بيانات غير كافية»)',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w700,
                 color: palette.text,
               ),
@@ -1649,7 +1774,7 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
                 _error!,
                 style: const TextStyle(
                   color: AppColors.error,
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1766,8 +1891,8 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final prefill = _prefill;
-    final hint =
-        TextStyle(fontSize: 11, height: 1.45, color: palette.textMuted);
+    final hint = TextStyle(
+        fontSize: AppFontSize.micro, height: 1.45, color: palette.textMuted);
     return AlertDialog(
       title: Text('تسجيل صيانة: ${widget.item.title}'),
       content: SingleChildScrollView(
@@ -1818,7 +1943,7 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
                 _error!,
                 style: const TextStyle(
                   color: AppColors.error,
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1896,7 +2021,9 @@ class _OdometerDialogState extends State<_OdometerDialog> {
               'أدخل القيمة كما تظهر على لوحة العدادات. تُحفظ كإدخال يدوي '
               'بتاريخ اليوم.',
               style: TextStyle(
-                  fontSize: 11, height: 1.45, color: palette.textMuted),
+                  fontSize: AppFontSize.micro,
+                  height: 1.45,
+                  color: palette.textMuted),
             ),
             if (current != null) ...[
               const SizedBox(height: 6),
@@ -1905,7 +2032,9 @@ class _OdometerDialogState extends State<_OdometerDialog> {
                 '(${current.source.label}) • '
                 '${_formatInstantDay(current.recordedAt)}',
                 style: TextStyle(
-                    fontSize: 11, height: 1.45, color: palette.textMuted),
+                    fontSize: AppFontSize.micro,
+                    height: 1.45,
+                    color: palette.textMuted),
               ),
             ],
           ],

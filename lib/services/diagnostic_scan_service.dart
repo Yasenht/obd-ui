@@ -15,6 +15,7 @@ import 'dart:async';
 import '../ble_obd_service.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/odometer.dart';
+import '../models/protocol_detection.dart' show sessionBusFromProtoFields;
 import '../models/vehicle_health.dart';
 import '../obd_frames.dart';
 import '../obd_pid_catalog.dart';
@@ -187,10 +188,11 @@ class DiagnosticScanService {
       final dpn = (fields['DPN'] ?? '').toUpperCase();
       final dp = fields['DP'] ?? '';
       protocol = dp.isNotEmpty && dp != '?' ? dp : (dpn.isEmpty ? null : 'DPN $dpn');
-      final digits = RegExp(r'[0-9A-F]').allMatches(dpn).map((m) => m.group(0)!);
-      final last = digits.isEmpty ? '' : digits.last;
-      isCan = const {'6', '7', '8', '9'}.contains(last);
-      isCan11 = last == '6' || last == '8';
+      // طول معرّف CAN من BUS/BITS أو نص DP، لا من رقم DPN (8/9 يختلفان بين
+      // ELM327 وترقيم Freematics؛ كان '8' يُعدّ 11-bit خطأً).
+      final bus = sessionBusFromProtoFields(fields);
+      isCan = bus.isCan;
+      isCan11 = bus.isCan && bus.canBits == 11;
     }
     steps.add(_step('protocol', 'بروتوكول الاتصال', protoReply,
         detail: protocol ?? ''));
@@ -759,10 +761,9 @@ class DiagnosticScanService {
     final proto = await _send('PROTO?', timeout: const Duration(seconds: 6));
     var isCan = false;
     if (proto.ok) {
-      final dpn = (FirmwareInfo.parseFields(proto.response!)['DPN'] ?? '')
-          .toUpperCase();
-      final digits = RegExp(r'[0-9A-F]').allMatches(dpn).map((m) => m.group(0)!);
-      isCan = digits.isNotEmpty && const {'6', '7', '8', '9'}.contains(digits.last);
+      isCan = sessionBusFromProtoFields(
+              FirmwareInfo.parseFields(proto.response!))
+          .isCan;
     }
     final perEcu = <String, Set<int>>{};
     for (var base = 0x00; base <= 0xC0; base += 0x20) {

@@ -22,7 +22,22 @@ class COBD
 public:
 	void begin(CLink* link) { this->link = link; }
 	// initialize OBD-II connection
-	bool init(OBD_PROTOCOLS protocol = PROTO_AUTO, bool quick = false);
+	// opts (5.2.0, optional): probe timeout/attempts, 0100 validation and
+	// adapter configuration commands; nullptr keeps the original behaviour.
+	// The outcome of every call is available in lastInit.
+	bool init(OBD_PROTOCOLS protocol = PROTO_AUTO, bool quick = false, const OBD_INIT_OPTIONS* opts = 0);
+	// protocol negotiated by the co-processor (ATDPN; -1 if unknown) and its
+	// description (ATDP) when desc is given (5.2.0)
+	int getProtocol(char* desc = 0, int descSize = 0, bool* autoSearch = 0);
+	// run one protocol detection round over an ordered candidate list built
+	// with obdBuildCandidates() (utility/obd_detect.h). Every attempt uses
+	// init() with the protocol's own timing; a K-Line compatibility pass is
+	// added when a K-Line ECU showed signs of life. Returns the protocol that
+	// answered with a valid 0100 response (PROTO_AUTO if the automatic
+	// search succeeded but ATDPN is unknown) or -1; *bestError receives the
+	// most informative failure reason (5.2.0).
+	int detectProtocol(const OBD_DETECT_CANDIDATE* list, uint8_t count, uint8_t selected,
+		OBD_DETECT_CALLBACK callback, void* ctx, uint8_t* bestError);
 	// reset OBD-II connection
 	void reset();
 	// un-initialize OBD-II connection
@@ -71,7 +86,14 @@ public:
 	byte pidmap[4 * 8] = {0};
 	// link object pointer
 	CLink* link = 0;
+	// outcome of the last init() call (5.2.0)
+	OBD_INIT_REPORT lastInit = {};
+	// allow detectProtocol() to append the K-Line compatibility pass (5.2.0)
+	bool detectKlineCompat = true;
 protected:
+	// send a probe request and validate a positive mode 01 response (5.2.0)
+	bool probePID(byte pid, uint16_t timeout, uint8_t minBytes, char* buffer, int bufsize);
+	void finishInit(uint8_t result, uint32_t startTime, const char* reply);
 	virtual void idleTasks() { delay(5); }
 	char* getResponse(byte& pid, char* buffer, byte bufsize);
 	uint8_t getPercentageValue(char* data);

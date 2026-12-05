@@ -9,6 +9,7 @@ import 'controllers/app_scope.dart';
 import 'screens/main_shell.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_motion.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,8 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
       debugShowCheckedModeBanner: false,
       title: 'DriveScope — فاحص OBD',
       themeMode: controller.themeMode,
+      themeAnimationDuration:
+          controller.reduceMotion ? Duration.zero : AppMotion.card,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       locale: const Locale('ar'),
@@ -57,9 +60,16 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       // دعم العربية الكامل: اتجاه RTL عبر كامل شجرة التطبيق.
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
+      // سياسة الحركة الموحدة: تُعطَّل الحركات غير الأساسية عند تفعيلها في
+      // النظام، أو بخيار المستخدم في الإعدادات، أو أثناء حركة المركبة
+      // (سرعة حديثة مقروءة فعلاً) حتى لا تشتت السائق.
+      builder: (context, child) => AppPolicies(
+        reduceMotion: controller.reduceMotion || controller.vehicleInMotion,
+        hapticsEnabled: controller.hapticsEnabled,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: _showSplash ? const SplashScreen() : _BootShell(),
     );
@@ -95,8 +105,10 @@ class SplashScreen extends StatelessWidget {
       backgroundColor: AppColors.oliveDark,
       body: Center(
         child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.85, end: 1),
-          duration: const Duration(milliseconds: 700),
+          tween: Tween<double>(
+              begin: AppMotion.reduced(context) ? 1 : 0.85, end: 1),
+          duration:
+              AppMotion.duration(context, const Duration(milliseconds: 700)),
           curve: Curves.easeOutBack,
           builder: (context, value, child) {
             return Transform.scale(scale: value, child: child);
@@ -149,6 +161,54 @@ class SplashScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// يطبّق سياسات الواجهة العامة على كل الشجرة مرة واحدة:
+/// - تقليل الحركة (يُدمج مع إعداد النظام عبر [MediaQueryData.disableAnimations]
+///   فتحترمه كل ويدجتات Flutter ومكوّنات [AppMotion] تلقائياً)؛
+/// - سقف تكبير الخط [AppTypeScale.maxTextScale] (يحترم إعداد الوصولية
+///   حتى 160٪ دون كسر التخطيطات الكثيفة)؛
+/// - تفضيل الاهتزاز اللمسي عبر [MotionSettings].
+class AppPolicies extends StatelessWidget {
+  const AppPolicies({
+    super.key,
+    required this.reduceMotion,
+    required this.hapticsEnabled,
+    required this.child,
+  });
+
+  final bool reduceMotion;
+  final bool hapticsEnabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final disable = media.disableAnimations || reduceMotion;
+    // الشاشات العريضة جداً (لوحي أفقي/سطح مكتب): عمود تطبيق موسَّط بعرض
+    // مقروء بدل تمديد البطاقات والأسطر على كامل العرض.
+    final tooWide = media.size.width > AppBreakpoints.appMaxWidth;
+    final Widget content = MediaQuery(
+      data: media.copyWith(
+        disableAnimations: disable,
+        textScaler: media.textScaler.clamp(
+          minScaleFactor: 1,
+          maxScaleFactor: AppTypeScale.maxTextScale,
+        ),
+        size: tooWide
+            ? Size(AppBreakpoints.appMaxWidth, media.size.height)
+            : media.size,
+      ),
+      child: MotionSettings(hapticsEnabled: hapticsEnabled, child: child),
+    );
+    if (!tooWide) return content;
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Center(
+        child: SizedBox(width: AppBreakpoints.appMaxWidth, child: content),
       ),
     );
   }

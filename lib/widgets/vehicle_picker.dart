@@ -69,25 +69,29 @@ class VehiclePickerField extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w700,
             color: palette.textMuted,
           ),
         ),
         const SizedBox(height: 6),
         Material(
-          color: enabled ? palette.surface : palette.surface.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(14),
+          color: enabled
+              ? palette.surface
+              : palette.surface.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             onTap: enabled ? () => _openPicker(context) : null,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
                   color: enabled
-                      ? (hasValue ? palette.onPrimary.withValues(alpha: 0.45) : palette.border)
+                      ? (hasValue
+                          ? palette.onPrimary.withValues(alpha: 0.45)
+                          : palette.border)
                       : palette.border.withValues(alpha: 0.6),
                 ),
               ),
@@ -105,12 +109,13 @@ class VehiclePickerField extends StatelessWidget {
                     child: Text(
                       hasValue ? value! : hintText,
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: hasValue ? FontWeight.w700 : FontWeight.w400,
+                        fontSize: AppFontSize.body,
+                        fontWeight:
+                            hasValue ? FontWeight.w700 : FontWeight.w400,
                         color: hasValue
                             ? palette.text
-                            : palette.textMuted.withValues(
-                                alpha: enabled ? 1 : 0.7),
+                            : palette.textMuted
+                                .withValues(alpha: enabled ? 1 : 0.7),
                       ),
                       textDirection: TextDirection.ltr,
                       maxLines: 1,
@@ -187,22 +192,24 @@ class VehicleYearPickerField extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w700,
             color: palette.textMuted,
           ),
         ),
         const SizedBox(height: 6),
         Material(
-          color: enabled ? palette.surface : palette.surface.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(14),
+          color: enabled
+              ? palette.surface
+              : palette.surface.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             onTap: enabled ? () => _openPicker(context) : null,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
                   color: enabled
                       ? (hasValue
@@ -225,12 +232,13 @@ class VehicleYearPickerField extends StatelessWidget {
                     child: Text(
                       hasValue ? '$value' : hintText,
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: hasValue ? FontWeight.w700 : FontWeight.w400,
+                        fontSize: AppFontSize.body,
+                        fontWeight:
+                            hasValue ? FontWeight.w700 : FontWeight.w400,
                         color: hasValue
                             ? palette.text
-                            : palette.textMuted.withValues(
-                                alpha: enabled ? 1 : 0.7),
+                            : palette.textMuted
+                                .withValues(alpha: enabled ? 1 : 0.7),
                       ),
                       textDirection: TextDirection.ltr,
                       maxLines: 1,
@@ -273,7 +281,7 @@ Future<String?> showVehiclePickerSheet(
     useSafeArea: true,
     backgroundColor: Palette.of(context).card,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
     ),
     builder: (sheetContext) => _VehiclePickerSheet(
       title: title,
@@ -370,17 +378,16 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                   height: 34,
                   decoration: BoxDecoration(
                     color: palette.onPrimary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  child: Icon(widget.icon,
-                      size: 18, color: palette.onPrimary),
+                  child: Icon(widget.icon, size: 18, color: palette.onPrimary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     widget.title,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: AppFontSize.title,
                       fontWeight: FontWeight.w800,
                       color: palette.text,
                     ),
@@ -389,7 +396,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                 Text(
                   '${_filtered.length} ${_filtered.length == 1 ? 'خيار' : 'خياراً'}',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w600,
                     color: palette.textMuted,
                   ),
@@ -401,7 +408,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
             // حقل البحث — ترشيح لحظي مع زر إزالة.
             TextField(
               controller: _search,
-              autofocus: true,
+              // بلا فتح تلقائي للوحة المفاتيح حتى لا تغطي القائمة.
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'ابحث…',
@@ -409,7 +416,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
-                        visualDensity: VisualDensity.compact,
+                        tooltip: 'مسح البحث',
                         onPressed: () {
                           _search.clear();
                           setState(() {});
@@ -421,7 +428,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
               ),
             ),
@@ -444,9 +451,9 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                             color: isSelected
                                 ? palette.onPrimary.withValues(alpha: 0.10)
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                               onTap: () => Navigator.of(context).pop(item),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
@@ -457,7 +464,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                                       child: Text(
                                         item,
                                         style: TextStyle(
-                                          fontSize: 13.5,
+                                          fontSize: AppFontSize.body,
                                           fontWeight: isSelected
                                               ? FontWeight.w800
                                               : FontWeight.w500,
@@ -507,7 +514,8 @@ class _EmptyResults extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             query.isEmpty ? 'لا توجد خيارات' : 'لا نتائج مطابقة لـ "$query"',
-            style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.bodySmall, color: palette.textMuted),
             textAlign: TextAlign.center,
           ),
         ],

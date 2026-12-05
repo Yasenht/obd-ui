@@ -4,6 +4,7 @@ import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
 import '../obd_protocol.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 
 /// شاشة الإعدادات: المظهر، أدوات الاتصال الفنية (المنفذ اليدوي
@@ -45,19 +46,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: 'اختر وضع العرض — يُحفظ التحديد تلقائياً',
               icon: Icons.palette_rounded,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm + 2),
             _buildThemeSelector(context, controller, palette),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.xl),
+            SectionHeader(
+              title: 'الحركة وسهولة الاستخدام',
+              subtitle: 'تحكم في الحركات والاهتزاز — يُحفظ تلقائياً',
+              icon: Icons.accessibility_new_rounded,
+            ),
+            const SizedBox(height: AppSpace.sm + 2),
+            _buildMotionCard(context, controller, palette),
+            const SizedBox(height: AppSpace.xl),
             SectionHeader(
               title: 'أدوات فنية',
               subtitle: 'المنفذ اليدوي وسجل BLE — للمتقنين والتشخيص المتقدم',
               icon: Icons.terminal_rounded,
             ),
-            const SizedBox(height: 10),
-            _buildManualTerminal(context, controller, palette),
-            const SizedBox(height: 12),
-            _buildDebugLogCard(context, controller, palette),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.xs),
+            MotionExpandable(
+              title: 'عرض الأدوات المتقدمة',
+              subtitle: 'غير مطلوبة للاستخدام اليومي',
+              icon: Icons.build_circle_outlined,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildManualTerminal(context, controller, palette),
+                  const SizedBox(height: AppSpace.md),
+                  _buildDebugLogCard(context, controller, palette),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
             SectionHeader(
               title: 'حول',
               subtitle: 'DriveScope — فحص المركبات عبر OBD-II',
@@ -101,8 +120,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ThemeMode.system => 'حسب النظام',
                 },
                 subtitle: switch (mode) {
-                  ThemeMode.light => 'خلفية فاتحة وألوان زيتونية أكثف',
-                  ThemeMode.dark => 'خلفية داكنة مريحة للعين ليل فاتح',
+                  ThemeMode.light => 'خلفية فاتحة وتباين واضح في النهار',
+                  ThemeMode.dark => 'خلفية داكنة مريحة للعين ليلاً',
                   ThemeMode.system => 'يتبع إعداد النظام على جهازك',
                 },
                 icon: switch (mode) {
@@ -116,6 +135,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           )
           .toList(),
+    );
+  }
+
+  // ============================================================
+  // الحركة والاهتزاز
+  // ============================================================
+
+  Widget _buildMotionCard(
+    BuildContext context,
+    AppController controller,
+    Palette palette,
+  ) {
+    // إعداد النظام الأصلي (قبل دمجه مع خيار التطبيق في main.dart).
+    final systemReduced = WidgetsBinding
+        .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    final notes = <String>[
+      if (systemReduced) 'مفعّل حالياً من إعدادات النظام في جهازك.',
+      if (controller.vehicleInMotion)
+        'المركبة تتحرك الآن: الحركات مقللة تلقائياً حتى لا تشتت السائق.',
+    ];
+    return Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.motion_photos_off_rounded),
+            title: const Text('تقليل الحركة'),
+            subtitle: Text(
+              'يوقف الحركات غير الضرورية ويُبقي مؤشرات الانشغال. '
+              'تُقلَّل الحركة تلقائياً أثناء القيادة.'
+              '${notes.isEmpty ? '' : '\n${notes.join('\n')}'}',
+            ),
+            value: controller.reduceMotion || systemReduced,
+            onChanged: systemReduced
+                ? null
+                : (value) {
+                    AppHaptics.selection(context);
+                    controller.setReduceMotion(value);
+                  },
+          ),
+          Divider(height: 1, color: palette.border),
+          SwitchListTile(
+            secondary: const Icon(Icons.vibration_rounded),
+            title: const Text('الاهتزاز اللمسي'),
+            subtitle: const Text(
+                'اهتزاز خفيف عند تبديل التبويبات ونجاح الإجراءات أو فشلها.'),
+            value: controller.hapticsEnabled,
+            onChanged: (value) => controller.setHapticsEnabled(value),
+          ),
+        ],
+      ),
     );
   }
 
@@ -144,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'المنفذ اليدوي (ELM327)',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      fontSize: AppFontSize.bodySmall,
                       color: palette.text,
                     ),
                   ),
@@ -154,7 +223,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 else
                   Text(
                     'يتطلب اتصالاً',
-                    style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
                   ),
               ],
             ),
@@ -167,6 +237,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     textCapitalization: TextCapitalization.characters,
                     style: const TextStyle(fontFamily: 'monospace'),
                     decoration: const InputDecoration(
+                      labelText: 'الأمر',
                       hintText: 'مثال: 010C أو BATT',
                       isDense: true,
                     ),
@@ -175,12 +246,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                  onPressed:
-                      controller.busy ? null : () => _sendManual(controller),
+                  onPressed: controller.busy || !controller.connected
+                      ? null
+                      : () => _sendManual(controller),
                   child: const Text('إرسال'),
                 ),
               ],
             ),
+            if (!controller.connected) ...[
+              const SizedBox(height: AppSpace.sm - 2),
+              Text(
+                'اتصل بجهاز التشخيص من «إدارة الجهاز» لإرسال الأوامر.',
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted),
+              ),
+            ],
           ],
         ),
       ),
@@ -242,16 +322,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'سجل BLE الفني (BLE Debug Log)',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      fontSize: AppFontSize.bodySmall,
                       color: palette.text,
                     ),
                   ),
                 ),
                 IconButton(
                   tooltip: 'مسح السجل',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => controller.clearDebugLogs(),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  onPressed: logs.isEmpty
+                      ? null
+                      : () async {
+                          final ok = await confirmAction(
+                            context,
+                            title: 'مسح سجل BLE؟',
+                            message: 'ستُحذف رسائل السجل الفني المعروضة. '
+                                'لا يؤثر ذلك على الاتصال أو بيانات المركبة.',
+                            confirmLabel: 'مسح السجل',
+                            destructive: true,
+                            icon: Icons.delete_outline_rounded,
+                          );
+                          if (ok) controller.clearDebugLogs();
+                        },
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
                 ),
               ],
             ),
@@ -269,7 +361,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       'لم تصل رسائل بعد. ابحث عن جهاز وقم بالاتصال.',
                       style: TextStyle(
                         color: palette.textMuted,
-                        fontSize: 11.5,
+                        fontSize: AppFontSize.caption,
                       ),
                     )
                   : SingleChildScrollView(
@@ -277,7 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         logs.join('\n\n'),
                         style: TextStyle(
                           color: palette.onPrimary,
-                          fontSize: 10,
+                          fontSize: AppFontSize.micro,
                           fontFamily: 'monospace',
                           height: 1.35,
                         ),
@@ -313,55 +405,79 @@ class _ThemeOptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final accent = selected ? palette.onPrimary : palette.textMuted;
-    return Material(
-      color: palette.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kRadius),
-        side: BorderSide(
-          color: selected ? palette.onPrimary : palette.border,
-          width: selected ? 1.4 : 1,
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(kRadius),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(icon, color: accent, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      button: true,
+      child: MotionPress(
+        scale: .985,
+        child: AnimatedContainer(
+          duration: AppMotion.duration(context, AppMotion.short),
+          curve: AppMotion.standard,
+          decoration: BoxDecoration(
+            color:
+                selected ? palette.tint(palette.onPrimary, 0.06) : palette.card,
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(
+              color: selected ? palette.onPrimary : palette.border,
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () {
+                AppHaptics.selection(context);
+                onTap();
+              },
+              borderRadius: AppRadius.lgAll,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        color: palette.text,
+                    Icon(icon, color: accent, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: AppFontSize.body,
+                              color: palette.text,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: AppFontSize.micro,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: palette.textMuted,
+                    AnimatedSwitcher(
+                      duration: AppMotion.duration(context, AppMotion.short),
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: Icon(
+                        selected
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_rounded,
+                        key: ValueKey(selected),
+                        color: selected ? palette.onPrimary : palette.textMuted,
+                        size: 22,
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? palette.onPrimary : palette.textMuted,
-                size: 20,
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../controllers/app_controller.dart';
+import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
 import '../models/vehicle_health.dart';
 import '../services/report_service.dart';
@@ -13,6 +14,7 @@ import '../widgets/common.dart';
 import 'ai_analysis_screen.dart';
 import 'diagnostic_common.dart';
 import 'report_preview.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// مركز التقارير (§15، §16.9): كل أنواع التقارير مع وصفها وتوفرها.
 ///
@@ -330,7 +332,7 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
                   'اختر الإصلاح',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 16,
+                    fontSize: AppFontSize.title,
                     color: palette.text,
                   ),
                 ),
@@ -338,7 +340,8 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
                 Text(
                   'المقارنة الموثوقة تتطلب فحصاً مكتملاً بعد الإصلاح '
                   '(تحقق مسجّل).',
-                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: palette.textMuted),
                 ),
                 const SizedBox(height: 10),
                 for (final record in repairs)
@@ -356,7 +359,7 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
                               record.title,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                                fontSize: AppFontSize.bodySmall,
                                 color: palette.text,
                               ),
                             ),
@@ -365,7 +368,8 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
                               '${formatRecordTime(record.performedAt.toLocal())}'
                               ' • ${record.type.label}',
                               style: TextStyle(
-                                  fontSize: 11.5, color: palette.textMuted),
+                                  fontSize: AppFontSize.caption,
+                                  color: palette.textMuted),
                             ),
                             const SizedBox(height: 6),
                             DiagTag(
@@ -414,7 +418,8 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
             const SizedBox(height: 6),
             Text(
               'جارٍ توليد تقرير…',
-              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption, color: palette.textMuted),
             ),
             const SizedBox(height: 8),
           ],
@@ -427,22 +432,67 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
             ),
             const SizedBox(height: 10),
           ],
-          for (var i = 0; i < ReportType.values.length; i++)
-            MotionEntrance(
-              index: i,
-              child: _ReportTile(
-                type: ReportType.values[i],
-                availability: _availability(controller, ReportType.values[i]),
-                busy: busy,
-                onOpen: () =>
-                    unawaited(_open(controller, ReportType.values[i])),
-              ),
+          // §11: تقارير PDF ← المساعد الذكي مع تقرير التشخيص الحالي.
+          if (controller.assistantCurrentReportAttachment('ar') != null) ...[
+            AskAssistantButton(
+              source: 'pdf_reports',
+              label: 'اسأل المساعد عن تقرير التشخيص',
+              attachments: (c, language) =>
+                  [c.assistantCurrentReportAttachment(language)],
+              promptAr: 'اشرح لي تقرير التشخيص هذا: ماذا أخبر الميكانيكي؟',
+              promptEn: 'Explain this diagnostic report: what should I tell '
+                  'my mechanic?',
             ),
+            const SizedBox(height: 10),
+          ],
+          // التقارير مجمّعة في فئات واضحة بدل قائمة واحدة طويلة.
+          for (final (title, subtitle, icon, types) in _categories) ...[
+            const SizedBox(height: AppSpace.sm),
+            SectionHeader(title: title, subtitle: subtitle, icon: icon),
+            const SizedBox(height: AppSpace.sm + 2),
+            for (var i = 0; i < types.length; i++)
+              MotionEntrance(
+                index: i,
+                child: _ReportTile(
+                  type: types[i],
+                  availability: _availability(controller, types[i]),
+                  busy: busy,
+                  onOpen: () => unawaited(_open(controller, types[i])),
+                ),
+              ),
+          ],
         ],
       ),
     );
   }
 }
+
+/// فئات التقارير (عناوين الفئات لا تكرر أسماء التقارير).
+const List<(String, String, IconData, List<ReportType>)> _categories = [
+  (
+    'تقارير الفحص والأعطال',
+    'من آخر قراءة فعلية عبر جهاز التشخيص',
+    Icons.fact_check_outlined,
+    [
+      ReportType.quick,
+      ReportType.comprehensive,
+      ReportType.dtc,
+      ReportType.prePostRepair,
+    ],
+  ),
+  (
+    'تقارير التحليل الذكي',
+    'من نتائج تحليل الخادم للجلسات',
+    Icons.psychology_alt_outlined,
+    [ReportType.aiAnalysis, ReportType.multiSession],
+  ),
+  (
+    'الصحة والصيانة',
+    'السجل الصحي والصيانة وخط الأساس',
+    Icons.health_and_safety_outlined,
+    [ReportType.vehicleHealth, ReportType.maintenance, ReportType.baseline],
+  ),
+];
 
 class _ReportTile extends StatelessWidget {
   const _ReportTile({
@@ -464,91 +514,107 @@ class _ReportTile extends StatelessWidget {
     final navigates =
         type == ReportType.aiAnalysis || type == ReportType.multiSession;
     final accent = enabled ? palette.onPrimary : palette.textMuted;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final canOpen = enabled && (navigates || !busy);
+    // البطاقة كلها قابلة للضغط (إضافة لزر الإجراء الصريح أسفلها).
+    return MotionPress(
+      scale: .985,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        child: InkWell(
+          onTap: canOpen
+              ? () {
+                  AppHaptics.selection(context);
+                  onOpen();
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(_icon(type), color: accent, size: 21),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: Icon(_icon(type), color: accent, size: 21),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            type.label,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: AppFontSize.body,
+                              color: enabled ? palette.text : palette.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _description(type),
+                            style: TextStyle(
+                              fontSize: AppFontSize.caption,
+                              color: palette.textMuted,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+                if (availability.reason != null ||
+                    availability.note != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        type.label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
-                          color: enabled ? palette.text : palette.textMuted,
-                        ),
+                      Icon(
+                        enabled
+                            ? Icons.info_outline_rounded
+                            : Icons.block_rounded,
+                        size: 15,
+                        color: enabled ? palette.textMuted : palette.warning,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _description(type),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: palette.textMuted,
-                          height: 1.45,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          availability.reason ?? availability.note!,
+                          style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: enabled ? palette.textMuted : palette.text,
+                            height: 1.45,
+                          ),
                         ),
                       ),
                     ],
                   ),
+                ],
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    key: ValueKey<String>('report-action-${type.name}'),
+                    onPressed: enabled && (navigates || !busy) ? onOpen : null,
+                    icon: Icon(
+                      navigates
+                          ? Icons.chevron_right_rounded
+                          : Icons.picture_as_pdf_rounded,
+                      size: 18,
+                    ),
+                    label: Text(reportActionLabel(type)),
+                  ),
                 ),
               ],
             ),
-            if (availability.reason != null || availability.note != null) ...[
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    enabled ? Icons.info_outline_rounded : Icons.block_rounded,
-                    size: 15,
-                    color: enabled ? palette.textMuted : AppColors.warning,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      availability.reason ?? availability.note!,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: enabled ? palette.textMuted : palette.text,
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                key: ValueKey<String>('report-action-${type.name}'),
-                onPressed: enabled && (navigates || !busy) ? onOpen : null,
-                icon: Icon(
-                  navigates
-                      ? Icons.chevron_left_rounded
-                      : Icons.picture_as_pdf_rounded,
-                  size: 18,
-                ),
-                label: Text(reportActionLabel(type)),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

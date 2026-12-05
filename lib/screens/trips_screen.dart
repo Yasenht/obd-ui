@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../controllers/app_controller_assistant.dart';
+import '../controllers/app_scope.dart';
 import '../models/odometer.dart';
 import '../models/trip.dart';
 import '../services/operating_condition.dart';
@@ -9,6 +11,7 @@ import '../services/trip_log_controller.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// شاشة سجل الرحلات (المواصفة §14).
 ///
@@ -109,7 +112,7 @@ class TripsScreen extends StatelessWidget {
             Text(
               vehicleLabel!,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFontSize.bodySmall,
                 fontWeight: FontWeight.w700,
                 color: Palette.of(context).textMuted,
               ),
@@ -280,14 +283,15 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                   'جارٍ تسجيل رحلة',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: AppFontSize.title,
                     color: palette.text,
                   ),
                 ),
               ),
               Text(
                 'بدأت ${kTimeFormatter.format(trip.startedAt.toLocal())}',
-                style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted),
               ),
             ],
           ),
@@ -351,10 +355,13 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                       final summary = await controller.stopTrip();
                       if (!context.mounted) return;
                       if (summary != null) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('حُفظت الرحلة: '
-                              '${summary.completeness.label}'),
-                        ));
+                        showFeedback(context,
+                            'حُفظت الرحلة: ${summary.completeness.label}');
+                      } else {
+                        // فشل الإيقاف لا يترك الزر معطّلاً للأبد.
+                        setState(() => _stopping = false);
+                        showFeedback(context, 'تعذر إيقاف الرحلة. حاول مجدداً.',
+                            tone: StatusTone.warning);
                       }
                     },
               icon: const Icon(Icons.stop_circle_outlined),
@@ -406,7 +413,7 @@ class _IdleRecorderCard extends StatelessWidget {
             'تُسجَّل القراءات فقط أثناء اتصال الهاتف بالجهاز وتفعيل القراءة '
             'الحية.',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               color: palette.textMuted,
               height: 1.45,
             ),
@@ -444,7 +451,7 @@ class _AutoRecordCard extends StatelessWidget {
                   'تسجيل تلقائي للرحلات',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     color: palette.text,
                   ),
                 ),
@@ -453,7 +460,7 @@ class _AutoRecordCard extends StatelessWidget {
                   'تبدأ الرحلة عند أول قراءة دوران محرك وتنتهي بعد توقف '
                   'المحرك ${controller.engineOffFor.inSeconds} ث متواصلة.',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppFontSize.micro,
                     color: palette.textMuted,
                     height: 1.45,
                   ),
@@ -521,7 +528,7 @@ class _TotalsCard extends StatelessWidget {
                 ? 'لا توجد رحلات مكتملة أو جزئية تُحتسب في المجموع.'
                 : totals.label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               color: palette.textMuted,
               height: 1.45,
             ),
@@ -530,7 +537,7 @@ class _TotalsCard extends StatelessWidget {
             Text(
               'لا تُحتسب ${totals.insufficientCount} رحلة ببيانات غير كافية.',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppFontSize.micro,
                 color: palette.textMuted,
                 height: 1.45,
               ),
@@ -586,7 +593,7 @@ class _TripTile extends StatelessWidget {
                         formatRecordTime(trip.startedAt.toLocal()),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                         maxLines: 1,
@@ -597,7 +604,7 @@ class _TripTile extends StatelessWidget {
                         '${formatTripDuration(trip.durationSeconds)} • '
                         '$distance',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                         ),
                       ),
@@ -608,7 +615,7 @@ class _TripTile extends StatelessWidget {
                         Text(
                           trip.completenessReasons.first,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppFontSize.micro,
                             color: palette.textMuted,
                             height: 1.4,
                           ),
@@ -652,7 +659,7 @@ class CompletenessChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: color.withValues(alpha: 0.30)),
       ),
       child: Row(
@@ -672,7 +679,7 @@ class CompletenessChip extends StatelessWidget {
             completeness.label,
             style: TextStyle(
               color: color,
-              fontSize: 11.5,
+              fontSize: AppFontSize.caption,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -717,7 +724,7 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
               formatRecordTime(trip.startedAt.toLocal()),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 16,
+                fontSize: AppFontSize.title,
                 color: palette.text,
               ),
             ),
@@ -726,11 +733,25 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
               alignment: AlignmentDirectional.centerStart,
               child: CompletenessChip(completeness: trip.completeness),
             ),
+            // §11: تفاصيل الرحلة ← المساعد الذكي (رحلات المركبة النشطة فقط).
+            if (AppScope.maybeOf(context)?.assistantVehicleId ==
+                trip.vehicleId) ...[
+              const SizedBox(height: 8),
+              AskAssistantButton(
+                source: 'trip_details',
+                attachments: (c, language) =>
+                    [c.assistantTripAttachment(trip.id, language)],
+                promptAr: 'حلّل هذه الرحلة: هل ظهرت مؤشرات غير طبيعية في '
+                    'استهلاك الوقود أو الحرارة أو الأعطال؟',
+                promptEn: 'Analyse this trip: were there abnormal signs in '
+                    'fuel use, temperature or faults?',
+              ),
+            ],
             const SizedBox(height: 6),
             Text(
               trip.completeness.explanation,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: AppFontSize.caption,
                 color: palette.textMuted,
                 height: 1.5,
               ),
@@ -741,7 +762,7 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                 child: Text(
                   '• $reason',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.caption,
                     color: completenessColor(trip.completeness, context),
                     height: 1.45,
                   ),
@@ -932,7 +953,7 @@ class _DetailSection extends StatelessWidget {
               title,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 13,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
               ),
             ),
@@ -966,7 +987,9 @@ class _DetailRowView extends StatelessWidget {
               Expanded(
                 child: Text(
                   row.label,
-                  style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.bodySmall,
+                      color: palette.textMuted),
                 ),
               ),
               const SizedBox(width: 8),
@@ -976,12 +999,12 @@ class _DetailRowView extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
                     color: AppColors.warning.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: const Text(
                     'تقدير',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: AppFontSize.micro,
                       fontWeight: FontWeight.w700,
                       color: AppColors.warning,
                     ),
@@ -994,7 +1017,7 @@ class _DetailRowView extends StatelessWidget {
                   row.value ?? _unavailable,
                   textAlign: TextAlign.end,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w700,
                     color: available ? palette.text : palette.textMuted,
                   ),
@@ -1008,7 +1031,7 @@ class _DetailRowView extends StatelessWidget {
               child: Text(
                 caption,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppFontSize.micro,
                   color: palette.textMuted,
                   height: 1.4,
                 ),
@@ -1062,7 +1085,7 @@ class _DtcSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final caption = TextStyle(
-      fontSize: 10.5,
+      fontSize: AppFontSize.micro,
       color: palette.textMuted,
       height: 1.4,
     );
@@ -1082,7 +1105,7 @@ class _DtcSection extends StatelessWidget {
               'الأعطال والقراءات غير الطبيعية',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 13,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
               ),
             ),
@@ -1111,7 +1134,7 @@ class _DtcSection extends StatelessWidget {
                   child: Text(
                     '• $item',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: AppFontSize.caption,
                       color: palette.text,
                       height: 1.4,
                     ),
@@ -1168,7 +1191,7 @@ class _LimitationsCard extends StatelessWidget {
               Text(
                 'حدود تسجيل الرحلات',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w700,
                   color: palette.text,
                 ),
@@ -1182,7 +1205,7 @@ class _LimitationsCard extends StatelessWidget {
               child: Text(
                 '• $item',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppFontSize.micro,
                   height: 1.45,
                   color: palette.textMuted,
                 ),
@@ -1220,7 +1243,7 @@ class _NoticeBanner extends StatelessWidget {
               message,
               style: TextStyle(
                 color: Palette.of(context).text,
-                fontSize: 12.5,
+                fontSize: AppFontSize.bodySmall,
                 height: 1.4,
               ),
             ),
@@ -1258,7 +1281,8 @@ class _HintLine extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 11.5, color: effective, height: 1.45),
+            style: TextStyle(
+                fontSize: AppFontSize.caption, color: effective, height: 1.45),
           ),
         ),
       ],

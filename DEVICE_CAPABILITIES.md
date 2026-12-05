@@ -1,4 +1,4 @@
-# Device Capabilities — Freematics ONE+ Model B with firmware_v5/telelogger 5.1.0
+# Device Capabilities — Freematics ONE+ Model B with firmware_v5/telelogger 5.1.0 / 5.2.0
 
 **Evidence levels used below:**
 - **[code]**: verified in the firmware or library source.
@@ -25,18 +25,17 @@
 
 ## 2. Supported vehicle protocols (co-processor)
 
-From the `OBD_PROTOCOLS` enum in `utility/OBD.h` [code]:
+From the `OBD_PROTOCOLS` enum in `utility/OBD.h` [code]. The full per-protocol status (implemented versus hardware-verified, before and after 5.2.0) is in **`PROTOCOL_COMPATIBILITY_MATRIX.md`**. In short:
 
 | Protocol | Status |
 |---|---|
-| ISO 15765-4 CAN 11-bit 500k / 250k | Supported (auto-detected). |
-| ISO 15765-4 CAN 29-bit 500k / 250k | Supported. |
-| ISO 9141-2 | Supported. |
-| ISO 14230-4 KWP2000 (5-baud and fast init) | Supported. |
-| SAE J1939 | Supported (heavy duty). It is not used by this app. |
-| Raw ISO 11898 CAN | Listed in the enum. |
-| SAE J1850 PWM / VPW | Not supported: absent from the enum. |
-| `PROTO_VAG_KW1281` (0x10) | Enum value only. It is not implemented in this firmware. |
+| ISO 15765-4 CAN 11-bit and 29-bit, 500k and 250k | Implemented in the co-processor. 5.2.0 adds explicit detection attempts, caching and manual selection. [untested] on hardware. |
+| ISO 9141-2 | Implemented in the co-processor. Detection was unreliable before 5.2.0 (1 s probe). 5.2.0 uses K-Line timing. [untested] |
+| ISO 14230-4 KWP2000 (5-baud and fast init) | Same as ISO 9141-2. [untested] |
+| SAE J1939 | Library support (heavy duty). Not used by telelogger or this app. |
+| Raw ISO 11898 CAN | Listed in the enum. Not a diagnostic protocol. |
+| SAE J1850 PWM / VPW | **Not supported:** no J1850 transceiver on the ONE+ and absent from the enum. Reported by `PROTOS?` as `NOTSUP`. |
+| `PROTO_VAG_KW1281` (0x10) | 5.1.0: enum value only. 5.2.0: **experimental manual option** (`PROTO=10`, init plus a `010D` probe), never automatic. What the co-processor does with `ATSP 10` is undocumented [untested]. No VW fault codes or measuring blocks. |
 
 ## 3. Capability matrix
 
@@ -79,6 +78,8 @@ The status columns are:
 | On-device trip logging and retrieval | | | ✔ (not done) | | | | | Logs go to SD in Freematics binary format. BLE file transfer is not implemented. |
 | Continuous background monitoring on phone | | | | ✔ (background BLE) | | | | Needs OS background modes and a plugin. Not implemented. |
 | ECU coding / programming / odometer change | | | | | | | ✔ (by policy) | Explicitly prohibited. |
+| Vehicle protocol detection, manual selection, detection log (5.2.0) | ✔ | ✔ | ✔ | | | | | `DET?`/`PROTO=`/`DETLOG?`; see `BLUETOOTH_PROTOCOL_SPECIFICATION.md` §8.7 [untested] |
+| VW manufacturer diagnostics (KW1281 blocks, VW KWP2000 at 0x01) | | ✔ | | ✔ | ✔ | ✔ (K-Line transceiver) or co-processor support | | Not implemented; see `PROTOCOL_COMPATIBILITY_MATRIX.md` §3 |
 
 ## 4. Throughput and timing (estimates, [untested])
 

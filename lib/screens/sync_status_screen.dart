@@ -6,6 +6,7 @@ import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
 import '../data/pending_submission_queue.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import 'diagnostic_common.dart';
 
@@ -191,15 +192,23 @@ class _SyncStatusScreenState extends State<SyncStatusScreen> {
                     failed: false,
                   ),
               ],
-              if (!outbox.isLoaded)
+              if (!outbox.isLoaded) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     'جارٍ قراءة قائمة الإرسال المحفوظة…',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted),
                   ),
                 ),
+                const SizedBox(height: AppSpace.md),
+                const SkeletonList(
+                    count: 2,
+                    itemHeight: 88,
+                    label: 'جارٍ قراءة قائمة الإرسال'),
+              ],
             ],
           );
         },
@@ -272,7 +281,7 @@ class _SummaryCard extends StatelessWidget {
                   value,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 18,
+                    fontSize: AppFontSize.titleLarge,
                     color: color,
                   ),
                 ),
@@ -282,7 +291,8 @@ class _SummaryCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
               ],
             ),
@@ -378,7 +388,7 @@ class _SubmissionCard extends StatelessWidget {
                     PendingSubmissionKind.label(item.kind),
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
+                      fontSize: AppFontSize.body,
                       color: palette.text,
                     ),
                   ),
@@ -419,9 +429,11 @@ class _SubmissionCard extends StatelessWidget {
                 labelWidth: 100,
               ),
             if (item.lastError != null)
+              // الرسالة المفهومة أولاً؛ النص التقني (رموز HTTP) في الملاحظة.
               DiagInfoRow(
                 label: 'آخر خطأ',
-                value: item.lastError!,
+                value: FriendlyError.from(item.lastError!).message,
+                note: FriendlyError.from(item.lastError!).details,
                 valueColor: failed && !unavailable ? AppColors.error : null,
                 labelWidth: 100,
               ),

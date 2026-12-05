@@ -35,6 +35,7 @@ import '../models/diagnostic_scan.dart';
 import '../models/live_sample.dart';
 import '../models/live_value.dart';
 import '../models/odometer.dart';
+import '../models/protocol_detection.dart';
 import '../models/trip.dart';
 import '../obd_pid_catalog.dart';
 import '../models/baseline.dart';
@@ -45,6 +46,7 @@ import '../services/local_alert_rules.dart';
 import '../services/maintenance_center_controller.dart';
 import '../services/notification_center.dart';
 import '../services/trip_log_controller.dart';
+import '../services/vehicle_assistant_controller.dart';
 
 /// الحالة المشتركة للتطبيق: الاتصال، الفحص، البيانات الحية،
 /// السجل، وإعدادات المظهر.
@@ -58,7 +60,9 @@ class AppController extends ChangeNotifier {
     HealthRecordRepository? healthRepository,
     RemoteHealthRecordRepository? remoteHealthRepository,
     BleObdService? bleService,
-  })  : vehicleDetailsRepository =
+    HealthBackendApi? healthBackendApi,
+  })  : _healthBackendOverride = healthBackendApi,
+        vehicleDetailsRepository =
             vehicleDetailsRepository ?? VehicleDetailsRepository(),
         healthRepository = healthRepository ?? LocalHealthRecordRepository(),
         remoteHealthRepository =
@@ -106,7 +110,14 @@ class AppController extends ChangeNotifier {
   late BaselineController baseline = _createBaselineController();
 
   // ---- تكامل الخادم: عميل الواجهات الجديدة + صندوق الإرسال المؤجل ----
-  late final HealthBackendApi healthBackend = HealthBackendApi();
+  /// عميل خادم محقون (للاختبارات)؛ null = العميل الافتراضي.
+  final HealthBackendApi? _healthBackendOverride;
+  late final HealthBackendApi healthBackend =
+      _healthBackendOverride ?? HealthBackendApi();
+
+  /// المساعد الذكي للمركبة: محادثات مستقلة لكل مركبة مسجّلة (عبر الخادم).
+  late final VehicleAssistantController assistant =
+      VehicleAssistantController(api: healthBackend);
   final PendingSubmissionQueue outbox = PendingSubmissionQueue();
   Timer? _outboxTimer;
   Timer? _maintenancePlanDebounce;
@@ -121,6 +132,42 @@ class AppController extends ChangeNotifier {
   static const String _themekey = 'app_theme_mode_v1';
   ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
+
+  // ---- تفضيلات الحركة والاهتزاز (واجهة فقط) — محفوظة محلياً ----
+  static const String _reduceMotionKey = 'ui_reduce_motion_v1';
+  static const String _hapticsKey = 'ui_haptics_v1';
+  bool _reduceMotion = false;
+  bool _hapticsEnabled = true;
+
+  /// اختيار المستخدم «تقليل الحركة» داخل التطبيق (إضافة لإعداد النظام).
+  bool get reduceMotion => _reduceMotion;
+
+  /// اهتزاز لمسي خفيف عند التفاعلات المهمة.
+  bool get hapticsEnabled => _hapticsEnabled;
+
+  /// سرعة الحركة التي تُعدّ عندها المركبة متحركة (km/h).
+  static const num motionSpeedThreshold = 5;
+
+  /// المركبة تتحرك فعلاً: آخر سرعة مقروءة حديثة (غير قديمة) ≥ 5 km/h.
+  /// لا يُستنتج من بيانات قديمة أو مفقودة — عندها تُعدّ غير معروفة (false).
+  bool get vehicleInMotion =>
+      (liveSpeed ?? 0) >= motionSpeedThreshold;
+
+  Future<void> setReduceMotion(bool value) async {
+    if (value == _reduceMotion) return;
+    _reduceMotion = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_reduceMotionKey, value);
+  }
+
+  Future<void> setHapticsEnabled(bool value) async {
+    if (value == _hapticsEnabled) return;
+    _hapticsEnabled = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hapticsKey, value);
+  }
 
   // ---- معلومات المركبة (الماركة/الموديل/سنة الصنع) — محفوظة محلياً ----
   static const String _vehicleMakeKey = 'vehicle_make_v1';
@@ -392,6 +439,8 @@ class AppController extends ChangeNotifier {
     } else if (saved == 'dark') {
       _themeMode = ThemeMode.dark;
     }
+    _reduceMotion = prefs.getBool(_reduceMotionKey) ?? false;
+    _hapticsEnabled = prefs.getBool(_hapticsKey) ?? true;
 
     // استعادة اختيار المركبة المحفوظ (الاختيار الناقص يُستعاد جزئياً).
     final make = prefs.getString(_vehicleMakeKey);
@@ -618,11 +667,23 @@ class AppController extends ChangeNotifier {
   bool _historyLoading = true;
   bool get historyLoading => _historyLoading;
 
+  String? _historyError;
+
+  /// فشل تحميل السجل المحلي (null = لا خطأ). بدونه كان مؤشر التحميل يبقى
+  /// ظاهراً للأبد عند فشل القراءة.
+  String? get historyError => _historyError;
+
   Future<void> loadHistory() async {
-    final records = await historyRepository.load();
-    _history = records;
-    _historyLoading = false;
-    notifyListeners();
+    try {
+      final records = await historyRepository.load();
+      _history = records;
+      _historyError = null;
+    } catch (error) {
+      _historyError = 'تعذر تحميل السجل المحفوظ على الجهاز: $error';
+    } finally {
+      _historyLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> clearHistory() async {
@@ -746,6 +807,7 @@ class AppController extends ChangeNotifier {
     _maintenancePlanDebounce?.cancel();
     _multiAnalysisPollCancelled = true;
     outbox.dispose();
+    assistant.dispose();
     healthBackend.close();
     maintenanceCenter.removeListener(_onMaintenanceChanged);
     unawaited(baseline.flush());
@@ -1711,6 +1773,10 @@ class AppController extends ChangeNotifier {
   bool _healthRemoteSaving = false;
   bool get healthRemoteSaving => _healthRemoteSaving;
   final Set<String> _confirmedRemoteScans = {};
+
+  /// هل تأكد في هذه الجلسة أن جلسة الفحص محفوظة على الخادم؟
+  bool isScanConfirmedOnServer(String vehicleId, String scanId) =>
+      _confirmedRemoteScans.contains('$vehicleId/$scanId');
   String? _healthRemoteError;
   String? get healthRemoteError => _healthRemoteError;
 
@@ -3090,6 +3156,208 @@ class AppController extends ChangeNotifier {
     return status;
   }
 
+  // ============================================================
+  // كشف بروتوكول المركبة وأدوات الاتصال (فيرموير 5.2.0+)
+  // ============================================================
+
+  static const String _appVersion = '0.1.0+1';
+  static const String _vehicleProtocolKey = 'vehicle_protocol_map_v1';
+
+  /// الفيرموير يدعم DET?/PROTOS?/DETLOG? وأدوات الاتصال.
+  bool get supportsDetection =>
+      connected && (firmwareInfo?.supportsDetection ?? false);
+  DetectionStatus? get detectionStatus => bleService.detectionStatus;
+  ObdProtocolCatalog? get protocolCatalog => bleService.protocolCatalog;
+
+  bool _detectionActionBusy = false;
+  bool get detectionActionBusy => _detectionActionBusy;
+  String? _lastHintedVehicle;
+  int? _savedVehicleProtocol;
+
+  /// البروتوكول المحفوظ لهذه المركبة في التطبيق (آخر بروتوكول نجح معها).
+  int? get savedVehicleProtocol => _savedVehicleProtocol;
+
+  /// حالة الاتصال الكاملة: لا يُعدّ اتصال Bluetooth اتصالاً بالمركبة.
+  VehicleConnectionPhase get connectionPhase => deriveConnectionPhase(
+        bluetoothConnected: connected,
+        reconnecting: _status == ObdConnectionStatus.reconnecting,
+        firmwareKnown: firmwareInfo != null,
+        standby: deviceStatus?.standby == true ||
+            vehicleLink == VehicleLinkState.standby,
+        detection: firmwareInfo?.supportsDetection == true
+            ? detectionStatus
+            : null,
+        ecuActive: vehicleLink == VehicleLinkState.active,
+        ecuSilent: vehicleLink == VehicleLinkState.noResponse,
+      );
+
+  /// متابعة تقدم الكشف (كل ثانيتين) أثناء عرض شاشة تستخدمه.
+  void watchDetection(bool watching) => bleService.watchDetection(watching);
+
+  Future<DetectionStatus?> refreshDetectionStatus() async {
+    final status = await bleService.refreshDetectionStatus();
+    notifyListeners();
+    return status;
+  }
+
+  Future<String?> _detectionAction(String command, String done) async {
+    if (_detectionActionBusy) return null;
+    _detectionActionBusy = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final response = await bleService.sendDetectionCommand(command);
+      log('DET: $command -> $response');
+      return response == 'OK:CONNECTED'
+          ? 'المركبة متصلة بالفعل — لا حاجة لإعادة المحاولة.'
+          : response == 'OK:RUNNING'
+              ? 'الكشف جارٍ بالفعل.'
+              : response == 'OK:VOLATILE'
+                  ? '$done (تعذر حفظه في ذاكرة الجهاز؛ يُطبّق حتى إعادة التشغيل).'
+                  : done;
+    } catch (error) {
+      _error = 'تعذر تنفيذ $command: $error';
+      return null;
+    } finally {
+      _detectionActionBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// إعادة محاولة الاتصال بالمركبة الآن (DETECT).
+  Future<String?> retryVehicleConnection() =>
+      _detectionAction('DETECT', 'بدأت محاولة اتصال جديدة بالمركبة.');
+
+  /// إعادة كشف البروتوكول بكل البروتوكولات المدعومة (DETECT FULL).
+  Future<String?> restartProtocolDetection() => _detectionAction(
+      'DETECT FULL', 'بدأت جولة كشف كاملة لكل البروتوكولات المدعومة.');
+
+  /// إغلاق جلسة التشخيص الحالية وبدء اتصال جديد (OBDRESET).
+  Future<String?> resetDiagnosticSession() => _detectionAction(
+      'OBDRESET', 'أُعيد ضبط جلسة التشخيص وسيُعاد الاتصال.');
+
+  /// مسح البروتوكول المختار والمحفوظ في الجهاز (PROTOCLR) وفي التطبيق.
+  Future<String?> clearProtocolCache() async {
+    final result = await _detectionAction(
+        'PROTOCLR', 'مُسح البروتوكول المحفوظ؛ عاد الجهاز إلى الكشف التلقائي.');
+    if (result != null) {
+      await _storeVehicleProtocol(null);
+      _lastHintedVehicle = null;
+    }
+    return result;
+  }
+
+  /// اختيار بروتوكول يدوياً (null = كشف تلقائي). يقبل فقط ما يعلنه PROTOS?.
+  Future<String?> selectVehicleProtocol(int? protocolId) {
+    final catalog = protocolCatalog;
+    if (protocolId != null &&
+        (catalog == null ||
+            catalog.byId(protocolId) == null ||
+            !catalog.byId(protocolId)!.manual)) {
+      _error = 'هذا البروتوكول غير مدعوم في الجهاز.';
+      notifyListeners();
+      return Future<String?>.value(null);
+    }
+    final arg = protocolId == null
+        ? 'AUTO'
+        : protocolId.toRadixString(16).toUpperCase();
+    final label = protocolId == null
+        ? 'الكشف التلقائي'
+        : catalog!.byId(protocolId)!.label;
+    return _detectionAction('PROTO=$arg', 'تم اختيار: $label');
+  }
+
+  /// تقرير سجل الكشف (نص) للتصدير/المشاركة — بلا VIN أو بيانات شخصية.
+  Future<String> buildDetectionLogReport() async {
+    final entries = await bleService.fetchDetectionLog();
+    final status = await bleService.refreshDetectionStatus() ?? detectionStatus;
+    final info = firmwareInfo;
+    return buildDetectionReport(
+      generatedAt: DateTime.now(),
+      appVersion: _appVersion,
+      firmware: info == null
+          ? null
+          : '${info.name ?? 'firmware'} ${info.version ?? '?'} '
+              '(BLE protocol v${info.protocolVersion}, build ${info.build ?? '?'})',
+      deviceType: info?.capabilities['DEV'],
+      deviceId: connectedDeviceId,
+      bluetoothState: _status.name,
+      mtu: bleMtu,
+      phase: connectionPhase,
+      status: status,
+      catalog: protocolCatalog,
+      entries: entries,
+    );
+  }
+
+  String? get _protocolVehicleKey {
+    final id = _vehicleDetails?.id.trim();
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  Future<Map<String, dynamic>> _readVehicleProtocols() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_vehicleProtocolKey);
+      final decoded = raw == null ? null : jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : {};
+    } catch (error) {
+      log('DET: تعذر قراءة بروتوكولات المركبات: $error');
+      return {};
+    }
+  }
+
+  Future<void> _storeVehicleProtocol(int? protocolId) async {
+    final key = _protocolVehicleKey;
+    if (key == null) return;
+    final map = await _readVehicleProtocols();
+    if (protocolId == null) {
+      map.remove(key);
+    } else {
+      map[key] = protocolId;
+    }
+    _savedVehicleProtocol = protocolId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_vehicleProtocolKey, jsonEncode(map));
+    } catch (error) {
+      log('DET: تعذر حفظ بروتوكول المركبة: $error');
+    }
+  }
+
+  /// يربط البروتوكول الناجح بالمركبة النشطة، ويقترحه على الجهاز (PHINT=)
+  /// عند الاتصال إن لم يكن الجهاز يعرفه بعد.
+  Future<void> _syncVehicleProtocol(DetectionStatus status) async {
+    final key = _protocolVehicleKey;
+    if (key == null) return;
+    final map = await _readVehicleProtocols();
+    final saved = map[key] is int ? map[key] as int : null;
+    _savedVehicleProtocol = saved;
+    final active = status.activeProtocol;
+    if (status.ecuConnected && active != null && active != 0) {
+      if (saved != active) await _storeVehicleProtocol(active);
+      return;
+    }
+    if (saved == null ||
+        _lastHintedVehicle == key ||
+        status.running ||
+        status.selectedProtocol != null ||
+        status.cachedProtocol == saved ||
+        status.hintProtocol == saved) {
+      return;
+    }
+    final option = protocolCatalog?.byId(saved);
+    if (option == null || !option.autoCandidate || option.experimental) return;
+    _lastHintedVehicle = key;
+    try {
+      final reply = await bleService
+          .sendDetectionCommand('PHINT=${saved.toRadixString(16).toUpperCase()}');
+      log('DET: اقتراح بروتوكول المركبة المحفوظ 0x${option.hexId} -> $reply');
+    } catch (error) {
+      log('DET: تعذر إرسال PHINT: $error');
+    }
+  }
+
   BluetoothAdapterState get bluetoothAdapterState => bleService.adapterState;
   String? get lastDeviceId => bleService.lastDeviceId;
   DateTime? get connectedAt => bleService.connectedAt;
@@ -3141,8 +3409,17 @@ class AppController extends ChangeNotifier {
         )));
       }
     }
+    final detection = bleService.detectionStatus;
+    if (!connected) {
+      _lastHintedVehicle = null;
+    } else if (detection != null && !identical(detection, _lastSyncedDetection)) {
+      _lastSyncedDetection = detection;
+      unawaited(_syncVehicleProtocol(detection));
+    }
     notifyListeners();
   }
+
+  DetectionStatus? _lastSyncedDetection;
 
   // ============================================================
   // المركبة النشطة: حفظ آخر اختيار وربط الجهاز بالمركبة
@@ -3159,6 +3436,10 @@ class AppController extends ChangeNotifier {
     _lastHealthQueued.clear();
     _liveRecordings = <Map<String, dynamic>>[];
     _liveSessionStartedAt = null;
+    // المساعد يتبع المركبة النشطة: لا محادثة ولا سياق ينتقل بين مركبتين.
+    assistant.setVehicle(
+        details == null ? null : 'vehicle:${details.id.trim()}',
+        label: details?.name);
     if (details == null) {
       maintenanceCenter.clear();
       unawaited(tripLog.load(null));

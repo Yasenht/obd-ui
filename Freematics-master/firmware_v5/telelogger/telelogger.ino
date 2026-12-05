@@ -16,6 +16,8 @@
 ******************************************************************************/
 
 #include <FreematicsPlus.h>
+// protocol table and detection helpers of COBD::detectProtocol() (5.2.0)
+#include <utility/obd_detect.h>
 #include <httpd.h>
 #include "config.h"
 #include "telestore.h"
@@ -38,9 +40,16 @@
     2 = adds VER?/CAP?/STAT?, #tag: request matching, read-only OBD/OBDH/UDS
     passthrough, PROTO?, MTU-aware chunked responses. All v1 commands keep
     their v1 behaviour (see BLUETOOTH_PROTOCOL_SPECIFICATION.md).
+    5.2.0 keeps protocol version 2 and only adds commands and fields:
+    DET?, PROTOS?, DETLOG?, DETECT, OBDRESET, PROTO=, PROTOCLR, PHINT= (vehicle
+    protocol detection, see PROTOCOL_DETECTION_ANALYSIS.md), advertised in
+    CAP? CMDS; STAT? gains DET/PROTO, PROTO? gains SEL/CACHED/BUS/BITS.
+    5.2.1 changes no command: a failed K-Line init reply split over several
+    lines ("BUS\rINIT:\r...ERROR", seen on a Golf Mk4) is now recognised as
+    BUS_INIT, so the K-Line compatibility pass (ATKW0, ATST FF) runs.
 *******************************************************************************/
 #define FIRMWARE_NAME "telelogger"
-#define FIRMWARE_VERSION "5.1.0"
+#define FIRMWARE_VERSION "5.2.1"
 #define BLE_PROTOCOL_VERSION 2
 
 // states
@@ -154,7 +163,9 @@ protected:
   {
     // do some quick tasks while waiting for OBD response
 #if ENABLE_MEMS
-    processMEMS(0);
+    // 5.2.0: protocol detection calls this every ~20 ms for several seconds;
+    // stop accumulating before the 8-bit sample counter would wrap
+    if (accCount < 250) processMEMS(0);
 #endif
     // an OBD request is in flight: never start another one from here
     processBLE(0, false);
@@ -182,6 +193,389 @@ OLED_SH1106 oled;
 #endif
 
 State state;
+
+/*******************************************************************************
+  Vehicle protocol detection (5.2.0)
+  Scheduling, persistence, progress reporting and the detection log around
+  COBD::detectProtocol() (FreematicsPlus). Replaces the single obd.init()
+  calls of 5.1.0 in initialize()/process(); see FIRMWARE_MODIFICATIONS.md and
+  PROTOCOL_DETECTION_ANALYSIS.md §9-§10.
+  - BOOT round: last working protocol (or manual selection), else the
+    co-processor's automatic search.
+  - Following rounds while no ECU answers: SHORT (same single attempt) every
+    DET_RETRY_INTERVAL, FULL (automatic search + every supported protocol with
+    its own init timing) at the first retry and then with an increasing
+    back-off, so the ECU is not flooded with initialisation requests.
+  - A rise of the battery voltage to charging level (engine started) triggers
+    a round immediately.
+  - Read errors on a working session: RECOVER (same protocol), then the 5.1.0
+    automatic re-initialisation, then "ECU OFF" (standby) as before.
+  Diagnostic communication stays read-only: only adapter AT commands and the
+  OBD-II request 0100 (010D for KW1281) are sent during detection.
+*******************************************************************************/
+// host-test-extract: engine begin (firmware_tests/run_tests.sh compiles this part on the host)
+#if ENABLE_OBD
+#define DET_LOG_SIZE 24                 /* detection log ring buffer entries */
+#define DET_RETRY_INTERVAL 5000         /* ms between automatic rounds while no ECU answers */
+#define DET_FULL_BACKOFF_MIN 30000      /* ms; doubled after each failed full round: 60, 120, 240, 300 s */
+#define DET_FULL_BACKOFF_MAX 300000     /* ms, longest wait between full rounds */
+#define DET_CHARGING_VOLTAGE 13.2f      /* V, alternator charging: engine running */
+#define DET_VOLTAGE_RISE 0.8f           /* V, rise since the last round treated as engine start */
+#define DET_MAX_CANDIDATES 12
+
+// detection states (DET? "DET=")
+enum { DET_IDLE = 0, DET_RUNNING, DET_OK, DET_FAILED, DET_ABORTED };
+// what started a round (DET? "MODE=")
+enum { DET_MODE_NONE = 0, DET_MODE_BOOT, DET_MODE_SHORT, DET_MODE_FULL, DET_MODE_MANUAL,
+       DET_MODE_RECOVER, DET_MODE_USER, DET_MODE_USER_FULL, DET_MODE_IGNITION };
+static const char* const DET_STATE_NAMES[] = {"IDLE", "RUNNING", "OK", "FAILED", "ABORTED"};
+static const char* const DET_MODE_NAMES[] = {"-", "BOOT", "SHORT", "FULL", "MANUAL", "RECOVER",
+                                             "USER", "USER_FULL", "IGNITION"};
+
+typedef struct {
+  uint32_t seq;          // sequence number (monotonic since boot)
+  uint32_t t;            // millis() when the attempt / round started
+  uint32_t durationMs;   // attempt / round duration
+  uint16_t round;        // detection round number
+  uint16_t responseMs;   // first ECU answer after the probe request (0 = none)
+  char kind;             // 'A' = one initialisation attempt, 'E' = end of round
+  uint8_t proto;         // protocol tried / detected (0xFF = none)
+  uint8_t pass;          // OBD_PASS_* (attempt) or DET_MODE_* (end of round)
+  uint8_t result;        // OBD_INIT_RESULT
+  uint8_t count;         // probe requests sent (attempt) / attempts made (round)
+  uint8_t extra;         // adapter commands accepted (bits 0-3) / rejected (bits 4-7)
+  uint8_t query;         // PID of the validation request (mode 01)
+  uint8_t voltage;       // battery voltage x10 at the end of a round
+  char reply[32];        // co-processor reply excerpt (no ',', ';', '=')
+} DET_LOG_ENTRY;
+
+typedef struct {
+  uint8_t state;         // DET_*
+  uint8_t mode;          // DET_MODE_* of the current / last round
+  uint16_t round;        // rounds since boot
+  uint8_t index;         // attempt index in the current round (0-based)
+  uint8_t count;         // attempts planned for the current round
+  uint8_t attempts;      // attempts finished in the current round
+  uint8_t proto;         // protocol being tried
+  uint8_t pass;          // OBD_PASS_* of the attempt being made
+  uint8_t attemptResult; // result of the last finished attempt
+  uint8_t lastResult;    // reason the last round failed (OBD_INIT_OK after success)
+  int16_t active;        // protocol of the working session, -1 = none
+  bool activeAuto;       // found by the co-processor's automatic search
+  uint8_t bits;          // CAN identifier length of the session (11/29), 0 = unknown/K-Line
+  uint8_t selected;      // manual selection (PROTO=, persisted), PROTO_AUTO = automatic
+  uint8_t cached;        // last protocol that worked (persisted)
+  uint8_t hint;          // protocol suggested by the app for this vehicle (PHINT=, RAM only)
+  uint16_t failedRounds; // consecutive failed rounds
+  uint32_t roundStart;
+  uint32_t attemptStart;
+  uint32_t lastRoundEnd;
+  uint32_t lastDuration;
+  uint32_t lastFullEnd;  // 0 = no full round yet
+  uint32_t fullBackoff;
+  float lastVoltage;     // battery voltage measured at the end of the last round
+  char desc[40];         // ATDP description of the session protocol
+} DET_STATUS;
+
+static DET_LOG_ENTRY detLog[DET_LOG_SIZE];
+static uint32_t detLogSeq = 0;
+static DET_STATUS det = {DET_IDLE, DET_MODE_NONE, 0, 0, 0, 0, 0, 0, OBD_INIT_OK, OBD_INIT_OK,
+                         -1, false, 0, PROTO_AUTO, PROTO_AUTO, PROTO_AUTO, 0, 0, 0, 0, 0, 0,
+                         DET_FULL_BACKOFF_MIN, 0, {0}};
+// requests from BLE commands, carried out by process() outside any OBD transaction
+static volatile uint8_t detRequestMode = DET_MODE_NONE; // round to start next
+static volatile bool detAbortRequested = false;          // stop the running round
+static volatile bool obdResetRequested = false;          // close the session, detect again
+
+// protocol id as sent with ATSP (hex), "-" for none
+static int detProtoText(int proto, char* out, int outSize)
+{
+  if (proto < 0 || proto == 0xFF) return snprintf(out, outSize, "-");
+  return snprintf(out, outSize, "%X", proto);
+}
+
+static float detReadVoltage()
+{
+  if (sys.devType > 12) return (float)(analogRead(A0) * 45) / 4095;
+  return obd.getVoltage();
+}
+
+static bool detSaveU8(const char* key, uint8_t value)
+{
+  return nvs_set_u8(nvs, key, value) == ESP_OK && nvs_commit(nvs) == ESP_OK;
+}
+
+static bool detEraseKey(const char* key)
+{
+  esp_err_t err = nvs_erase_key(nvs, key);
+  if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) return false;
+  return nvs_commit(nvs) == ESP_OK;
+}
+
+// protocol a value may be used for: manual selection or automatic cache
+static bool detProtocolAllowed(uint8_t proto, bool manual)
+{
+  const OBD_PROTOCOL_INFO* info = obdProtocolInfo(proto);
+  if (!info) return false;
+  if (manual) return (info->flags & OBD_PF_MANUAL) != 0;
+  return (info->flags & OBD_PF_AUTO_CANDIDATE) && !(info->flags & OBD_PF_EXPERIMENTAL);
+}
+
+void detLoadConfig()
+{
+  uint8_t v;
+  if (nvs_get_u8(nvs, "OBD_PSEL", &v) == ESP_OK && detProtocolAllowed(v, true)) det.selected = v;
+  if (nvs_get_u8(nvs, "OBD_PLAST", &v) == ESP_OK && detProtocolAllowed(v, false)) det.cached = v;
+  Serial.print("[DET] selection:");
+  Serial.print(det.selected, HEX);
+  Serial.print(" last:");
+  Serial.println(det.cached, HEX);
+}
+
+static DET_LOG_ENTRY* detLogNext(char kind)
+{
+  DET_LOG_ENTRY* e = &detLog[detLogSeq % DET_LOG_SIZE];
+  memset(e, 0, sizeof(*e));
+  e->seq = detLogSeq++;
+  e->round = det.round;
+  e->kind = kind;
+  e->proto = 0xFF;
+  return e;
+}
+
+static bool detCallback(void* ctx, uint8_t event, uint8_t index,
+  const OBD_DETECT_CANDIDATE* c, const OBD_INIT_REPORT* r)
+{
+  const OBD_PROTOCOL_INFO* info = obdProtocolInfo(c->proto);
+  if (event == OBD_DETECT_EV_START) {
+    det.index = index;
+    det.proto = c->proto;
+    det.pass = c->pass;
+    det.attemptStart = millis();
+    Serial.printf("[DET] round %u step %u/%u: %s (%s)\n", det.round, index + 1, det.count,
+      info ? info->code : "?", obdPassName(c->pass));
+  } else if (event == OBD_DETECT_EV_END && r) {
+    det.attempts++;
+    det.attemptResult = r->result;
+    DET_LOG_ENTRY* e = detLogNext('A');
+    e->t = det.attemptStart;
+    e->durationMs = r->durationMs;
+    e->responseMs = r->responseMs;
+    e->proto = c->proto;
+    e->pass = c->pass;
+    e->result = r->result;
+    e->count = r->probes;
+    e->extra = (r->extraAccepted & 0xF) | ((r->extraRejected & 0xF) << 4);
+    e->query = (info && (info->flags & OBD_PF_EXPERIMENTAL)) ? PID_SPEED : 0;
+    strncpy(e->reply, r->reply, sizeof(e->reply) - 1);
+    Serial.printf("[DET] -> %s, %u ms, %u probe(s), reply: %s\n", obdInitResultName(r->result),
+      (unsigned int)r->durationMs, r->probes, r->reply[0] ? r->reply : "-");
+  }
+  // stop when the app changed the selection, reset the session or turned the device off
+  return !detAbortRequested && !state.check(STATE_STANDBY);
+}
+
+// Protocol id (ATSP numbering) from the ATDP text, e.g. "ISO 15765-4 (CAN
+// 11/250)". Used after an automatic search instead of the ATDPN number, whose
+// values 8/9 differ between ELM327 (8 = 11/250) and the Freematics enum
+// (8 = 29/250). -1 when the text is not recognised.
+static int detProtocolFromDescription(const char* d)
+{
+  int bits = obdCanBitsFromDescription(d);
+  if (bits) {
+    uint32_t baud = strstr(d, "/250") ? 250000 : strstr(d, "/500") ? 500000 : 0;
+    for (unsigned i = 0; i < OBD_PROTOCOL_COUNT; i++) {
+      const OBD_PROTOCOL_INFO* info = &OBD_PROTOCOL_TABLE[i];
+      if (info->bus == OBD_BUS_CAN && info->bits == bits && info->baud == baud) return info->id;
+    }
+    return -1;
+  }
+  if (strstr(d, "9141")) return PROTO_ISO_9141_2;
+  if (strstr(d, "14230")) {
+    if (strstr(d, "FAST")) return PROTO_KWP2000_FAST;
+    if (strstr(d, "5BAUD") || strstr(d, "5 BAUD")) return PROTO_KWP2000_5KBPS;
+  }
+  return -1;
+}
+
+static void detConnected(int proto, uint8_t pass)
+{
+  bool autoSearch = false;
+  det.desc[0] = 0;
+  int dpn = obd.getProtocol(det.desc, sizeof(det.desc), &autoSearch);
+  if (pass == OBD_PASS_AUTO || pass == OBD_PASS_RECOVER || proto <= 0) {
+    // found by the co-processor's search: the protocol was not chosen by us
+    int fromText = detProtocolFromDescription(det.desc);
+    if (fromText > 0) proto = fromText;
+    else if (proto <= 0 && dpn > 0) proto = dpn;
+  }
+  det.active = proto;
+  det.activeAuto = pass == OBD_PASS_AUTO || autoSearch;
+  det.bits = obdCanBitsFromDescription(det.desc);
+  if (!det.bits) {
+    const OBD_PROTOCOL_INFO* info = obdProtocolInfo(proto);
+    if (info) det.bits = info->bits;
+  }
+  det.state = DET_OK;
+  det.lastResult = OBD_INIT_OK;
+  det.failedRounds = 0;
+  det.fullBackoff = DET_FULL_BACKOFF_MIN;
+  // remember the protocol for the next connection (never an experimental one)
+  if (proto != PROTO_AUTO && proto != det.cached && detProtocolAllowed(proto, false)) {
+    det.cached = proto;
+    if (!detSaveU8("OBD_PLAST", proto)) Serial.println("[DET] NVS save failed");
+  }
+}
+
+// Runs one detection round; returns the detected protocol (>= 0) or -1.
+int detRun(uint8_t mode)
+{
+  OBD_DETECT_CANDIDATE list[DET_MAX_CANDIDATES];
+  int n;
+  if (mode == DET_MODE_RECOVER) {
+    // the protocol that was working (or only the manual selection), then the
+    // automatic search like 5.1.0 - but with "ATSP 0" first: an explicit
+    // ATSP from an earlier round may still be stored in the co-processor
+    // (ELM327 keeps it across ATZ), which the 5.1.0 obd.init() never resets
+    n = 0;
+    if (det.selected != PROTO_AUTO) {
+      list[n].proto = det.selected;
+      list[n++].pass = OBD_PASS_RECOVER;
+    } else {
+      if (det.active > 0) {
+        list[n].proto = (uint8_t)det.active;
+        list[n++].pass = OBD_PASS_RECOVER;
+      }
+      list[n].proto = PROTO_AUTO;
+      list[n++].pass = OBD_PASS_AUTO;
+    }
+  } else {
+    bool full = mode == DET_MODE_FULL || mode == DET_MODE_USER_FULL ||
+      (mode == DET_MODE_IGNITION && det.cached == PROTO_AUTO && det.hint == PROTO_AUTO);
+    uint8_t preferred = det.hint != PROTO_AUTO ? det.hint : det.cached;
+    n = obdBuildCandidates(det.selected, preferred, full, list, DET_MAX_CANDIDATES);
+  }
+  if (n <= 0) return -1;
+  // the K-Line compatibility pass (ATKW0, longer timeout) costs ~15-25 s:
+  // only in full rounds and in rounds the user started
+  obd.detectKlineCompat = mode == DET_MODE_FULL || mode == DET_MODE_USER_FULL || mode == DET_MODE_USER;
+  detAbortRequested = false;
+  det.state = DET_RUNNING;
+  det.mode = mode;
+  det.round++;
+  det.count = n;
+  det.index = 0;
+  det.attempts = 0;
+  det.proto = list[0].proto;
+  det.pass = list[0].pass;
+  det.roundStart = millis();
+  Serial.printf("[DET] round %u (%s), %d candidate(s), selection %X\n", det.round,
+    DET_MODE_NAMES[mode], n, det.selected);
+
+  uint8_t err = OBD_INIT_OK;
+  int proto = obd.detectProtocol(list, n, det.selected, detCallback, 0, &err);
+  bool aborted = proto < 0 && (detAbortRequested || state.check(STATE_STANDBY));
+
+  uint32_t now = millis();
+  det.lastDuration = now - det.roundStart;
+  det.lastRoundEnd = now;
+  if (mode == DET_MODE_FULL || mode == DET_MODE_USER_FULL ||
+      (mode == DET_MODE_IGNITION && n > 1)) {
+    det.lastFullEnd = now ? now : 1;
+  }
+  if (proto >= 0) {
+    detConnected(proto, det.pass);
+  } else {
+    det.active = -1;
+    det.desc[0] = 0;
+    det.bits = 0;
+    det.lastResult = err;
+    det.state = aborted ? DET_ABORTED : DET_FAILED;
+    if (!aborted) {
+      det.failedRounds++;
+      if (mode == DET_MODE_FULL && det.fullBackoff < DET_FULL_BACKOFF_MAX) {
+        det.fullBackoff = det.fullBackoff * 2 > DET_FULL_BACKOFF_MAX ? DET_FULL_BACKOFF_MAX : det.fullBackoff * 2;
+      }
+    }
+  }
+  det.lastVoltage = detReadVoltage();
+
+  DET_LOG_ENTRY* e = detLogNext('E');
+  e->t = det.roundStart;
+  e->durationMs = det.lastDuration;
+  e->proto = proto >= 0 ? (uint8_t)det.active : 0xFF;
+  e->pass = mode;
+  e->result = proto >= 0 ? OBD_INIT_OK : err;
+  e->count = det.attempts;
+  e->voltage = det.lastVoltage > 25.5f ? 255 : (uint8_t)(det.lastVoltage * 10 + 0.5f);
+  if (proto >= 0) obdExcerpt(det.desc, e->reply, sizeof(e->reply));
+  else if (aborted) strcpy(e->reply, "ABORTED");
+  Serial.printf("[DET] round %u %s: %s in %u ms (%u attempt(s))\n", det.round,
+    DET_STATE_NAMES[det.state], proto >= 0 ? det.desc : obdInitResultName(err),
+    (unsigned int)det.lastDuration, det.attempts);
+  return proto >= 0 ? det.active : -1;
+}
+
+// Next round to run while no ECU session exists (DET_MODE_NONE = not yet).
+static uint8_t detDue()
+{
+  uint8_t requested = detRequestMode;
+  if (requested != DET_MODE_NONE) {
+    detRequestMode = DET_MODE_NONE;
+    return requested;
+  }
+  uint32_t now = millis();
+  // engine started (alternator charging) since the last failed round: try at once
+  if (det.lastVoltage > 0 && batteryVoltage >= DET_CHARGING_VOLTAGE &&
+      batteryVoltage - det.lastVoltage >= DET_VOLTAGE_RISE) {
+    return DET_MODE_IGNITION;
+  }
+  if (now - det.lastRoundEnd < DET_RETRY_INTERVAL) return DET_MODE_NONE;
+  if (det.selected != PROTO_AUTO) return DET_MODE_MANUAL;
+  if (!det.lastFullEnd || now - det.lastFullEnd >= det.fullBackoff) return DET_MODE_FULL;
+  return DET_MODE_SHORT;
+}
+
+// OBDRESET / PROTO= / DETECT FULL while connected: close the protocol and
+// start a new round from scratch
+static void detResetSession()
+{
+  Serial.println("[DET] session reset");
+  obd.uninit();   // ATPC: close the current protocol in the co-processor
+  state.clear(STATE_OBD_READY);
+  obd.errors = 0;
+  det.active = -1;
+  det.desc[0] = 0;
+  det.bits = 0;
+  det.state = DET_IDLE;
+  if (detRequestMode == DET_MODE_NONE) detRequestMode = DET_MODE_USER;
+}
+
+// MAX_OBD_ERRORS consecutive read errors on a working session. 5.1.0 called
+// obd.init() (automatic search, 1 s probe). 5.2.0 re-initialises the protocol
+// that was working with its own timing, then runs the automatic search (see
+// detRun). false = the ECU no longer answers (ignition off): "ECU OFF".
+static bool detRecoverSession()
+{
+  Serial.println("[DET] recovering session");
+  return detRun(DET_MODE_RECOVER) >= 0;
+}
+
+#if ENABLE_BLE
+// Called by the OBD link about every 50 ms while it waits for the
+// co-processor (up to several seconds per K-Line attempt): keeps BLE commands
+// answered. processBLE(0, false) defers anything that needs the OBD link.
+static void detLinkIdle()
+{
+  static bool busy = false;
+  if (busy) return;
+  busy = true;
+  processBLE(0, false);
+  busy = false;
+}
+#endif
+#endif
+// host-test-extract: engine end
 
 void printTimeoutStats()
 {
@@ -533,7 +927,9 @@ void initialize()
   // initialize OBD communication
   if (!state.check(STATE_OBD_READY)) {
     timeoutsOBD = 0;
-    if (obd.init()) {
+    // 5.2.0: detection round (last working protocol / manual selection,
+    // else automatic search) instead of a single obd.init()
+    if (detRun(DET_MODE_BOOT) >= 0) {
       Serial.println("OBD:OK");
       state.set(STATE_OBD_READY);
 #if ENABLE_OLED
@@ -696,19 +1092,30 @@ void process()
 #endif
 
 #if ENABLE_OBD
+  // OBDRESET / PROTO= / DETECT FULL from the app (5.2.0)
+  if (obdResetRequested) {
+    obdResetRequested = false;
+    detResetSession();
+  }
   // process OBD data if connected
   if (state.check(STATE_OBD_READY)) {
     processOBD(buffer);
     if (obd.errors >= MAX_OBD_ERRORS) {
-      if (!obd.init()) {
+      // 5.2.0: same protocol first, then the automatic search (was obd.init())
+      if (!detRecoverSession()) {
         Serial.println("[OBD] ECU OFF");
         state.clear(STATE_OBD_READY | STATE_WORKING);
         return;
       }
     }
-  } else if (obd.init(PROTO_AUTO, true)) {
-    state.set(STATE_OBD_READY);
-    Serial.println("[OBD] ECU ON");
+  } else {
+    // 5.2.0: scheduled detection rounds instead of obd.init(PROTO_AUTO, true)
+    // on every cycle (see detDue())
+    uint8_t mode = detDue();
+    if (mode != DET_MODE_NONE && detRun(mode) >= 0) {
+      state.set(STATE_OBD_READY);
+      Serial.println("[OBD] ECU ON");
+    }
   }
 #endif
 
@@ -1379,7 +1786,22 @@ static int bleProtocolQuery(char* out, int outSize)
   if (!dpn[0] && !dp[0]) return snprintf(out, outSize, "ERR:TIMEOUT");
   for (char* p = dpn; *p; p++) if (*p == '\n' || *p == ';') *p = ' ';
   for (char* p = dp; *p; p++) if (*p == '\n' || *p == ';') *p = ' ';
+#if ENABLE_OBD
+  // 5.2.0 additive fields: manual selection, last working protocol, bus type
+  // and CAN identifier length taken from the ATDP text (not from the ATDPN
+  // number, whose 8/9 meaning differs between ELM327 and the Freematics enum)
+  int bits = obdCanBitsFromDescription(dp);
+  if (!bits) bits = det.bits;
+  bool can = strstr(dp, "15765") || strstr(dp, "CAN");
+  bool kline = strstr(dp, "9141") || strstr(dp, "14230") || strstr(dp, "KWP");
+  char sel[6], cached[4];
+  if (det.selected == PROTO_AUTO) strcpy(sel, "AUTO"); else detProtoText(det.selected, sel, sizeof(sel));
+  detProtoText(det.cached == PROTO_AUTO ? -1 : det.cached, cached, sizeof(cached));
+  return snprintf(out, outSize, "DPN=%s;DP=%s;SEL=%s;CACHED=%s;BUS=%s;BITS=%d", dpn[0] ? dpn : "?",
+    dp[0] ? dp : "?", sel, cached, can ? "CAN" : kline ? "K" : "?", bits);
+#else
   return snprintf(out, outSize, "DPN=%s;DP=%s", dpn[0] ? dpn : "?", dp[0] ? dp : "?");
+#endif
 }
 
 // Experimental, read-only UDS (ISO 14229) request to ONE physical ECU address
@@ -1403,17 +1825,33 @@ static int bleUdsRequest(const char* args, char* out, int outSize)
   if (!state.check(STATE_OBD_READY) || !obd.link) return snprintf(out, outSize, "ERR:NO_OBD");
 
   char rx[256];
-  char tmp[48];
-  char proto[24] = {0};
-  int len = obd.link->sendCommand("ATDPN\r", tmp, sizeof(tmp), 1000);
+  char tmp[64];
+  char proto[48] = {0};
+  // 5.2.0: the session must be 11-bit CAN. 5.1.0 accepted ATDPN '6' or '8',
+  // but 8 is CAN 29-bit 250k in the Freematics protocol enum (8 = 11/250 only
+  // in ELM327 numbering), so the ATDP text ("... (CAN 11/500)") decides; the
+  // number is used only when the text carries no identifier length.
+  int len = obd.link->sendCommand("ATDP\r", tmp, sizeof(tmp), 1000);
   if (len > 0) {
     tmp[len < (int)sizeof(tmp) ? len : (int)sizeof(tmp) - 1] = 0;
     bleSanitize(tmp, proto, sizeof(proto));
   }
-  // ATDPN answers e.g. "6" or "A6": 6 = CAN 11-bit 500k, 8 = CAN 11-bit 250k
-  char last = 0;
-  for (char* p = proto; *p; p++) if (isxdigit((unsigned char)*p)) last = toupper((unsigned char)*p);
-  if (last != '6' && last != '8') return snprintf(out, outSize, "ERR:PROTOCOL");
+  int bits = obdCanBitsFromDescription(proto);
+#if ENABLE_OBD
+  if (!bits) bits = det.bits;
+#endif
+  if (!bits) {
+    len = obd.link->sendCommand("ATDPN\r", tmp, sizeof(tmp), 1000);
+    if (len > 0) {
+      tmp[len < (int)sizeof(tmp) ? len : (int)sizeof(tmp) - 1] = 0;
+      bleSanitize(tmp, proto, sizeof(proto));
+    }
+    // "6"/"A6" is CAN 11-bit 500k in both numberings
+    char last = 0;
+    for (char* p = proto; *p; p++) if (isxdigit((unsigned char)*p)) last = toupper((unsigned char)*p);
+    if (last == '6') bits = 11;
+  }
+  if (bits != 11) return snprintf(out, outSize, "ERR:PROTOCOL");
 
   char req[24];
   snprintf(req, sizeof(req), "ATSH %s\r", hdr);
@@ -1435,6 +1873,199 @@ static void bleSendBusy(char* raw, const char* tag)
   int n = tag[0] ? snprintf(buf, sizeof(buf), "#%s:ERR:BUSY\r", tag) : snprintf(buf, sizeof(buf), "ERR:BUSY\r");
   ble_send_response(buf, n, raw);
 }
+
+// host-test-extract: commands begin
+#if ENABLE_OBD
+/*
+ * Vehicle protocol detection commands (5.2.0). None of them touches the OBD
+ * link: they report state or queue a request that process() carries out, so
+ * they are answered at once, also while a detection round is running.
+ */
+// DET? - detection state and progress
+static int detStatus(char* out, int outSize)
+{
+  char active[4], sel[6], cached[4], hint[4], tried[4];
+  detProtoText(det.active, active, sizeof(active));
+  if (det.selected == PROTO_AUTO) strcpy(sel, "AUTO"); else detProtoText(det.selected, sel, sizeof(sel));
+  detProtoText(det.cached == PROTO_AUTO ? -1 : det.cached, cached, sizeof(cached));
+  detProtoText(det.hint == PROTO_AUTO ? -1 : det.hint, hint, sizeof(hint));
+  bool running = det.state == DET_RUNNING;
+  detProtoText(running ? det.proto : -1, tried, sizeof(tried));
+  uint32_t now = millis();
+  long next = -1;   // ms until the next automatic round, -1 = none planned
+  if (!running && !state.check(STATE_OBD_READY) && !state.check(STATE_STANDBY)) {
+    long wait = DET_RETRY_INTERVAL - (long)(now - det.lastRoundEnd);
+    next = detRequestMode != DET_MODE_NONE || wait < 0 ? 0 : wait;
+  }
+  // PIDs 01-20 the ECU reported in its 0100 answer (the library presets
+  // unanswered ranges to "all supported", so only this range is reported)
+  char pid00[10] = "-";
+  if (state.check(STATE_OBD_READY)) {
+    snprintf(pid00, sizeof(pid00), "%02X%02X%02X%02X", obd.pidmap[0], obd.pidmap[1], obd.pidmap[2], obd.pidmap[3]);
+  }
+  char desc[40];
+  obdExcerpt(det.desc, desc, sizeof(desc));
+  return snprintf(out, outSize,
+    "DET=%s;MODE=%s;ROUND=%u;STEP=%u;STEPS=%u;TRY=%s;PASS=%s;T=%lu;ARES=%s;"
+    "ECU=%d;ACTIVE=%s;AUTO=%d;BITS=%u;SEL=%s;CACHED=%s;HINT=%s;LAST=%s;LASTMS=%lu;"
+    "FAILS=%u;NEXT=%ld;PID00=%s;V=%.1f;DESC=%s",
+    DET_STATE_NAMES[det.state], DET_MODE_NAMES[det.mode], det.round,
+    running ? det.index + 1 : 0, det.count, tried, running ? obdPassName(det.pass) : "-",
+    running ? (unsigned long)(now - det.roundStart) : 0UL,
+    det.attempts ? obdInitResultName(det.attemptResult) : "-",
+    state.check(STATE_OBD_READY) ? 1 : 0, active, det.activeAuto ? 1 : 0, det.bits,
+    sel, cached, hint, obdInitResultName(det.lastResult), (unsigned long)det.lastDuration,
+    det.failedRounds, next, pid00, batteryVoltage,
+    desc[0] ? desc : "-");
+}
+
+// PROTOS? - protocols this firmware can use, with their bus and init method.
+// J1850 PWM/VPW are listed as not supported: the ONE+ has no J1850 transceiver.
+static int detProtocols(char* out, int outSize)
+{
+  int n = snprintf(out, outSize, "PROTOS=");
+  for (unsigned i = 0; i < OBD_PROTOCOL_COUNT && n < outSize; i++) {
+    const OBD_PROTOCOL_INFO* info = &OBD_PROTOCOL_TABLE[i];
+    char flags[4];
+    int f = 0;
+    if (info->flags & OBD_PF_AUTO_CANDIDATE) flags[f++] = 'A';
+    if (info->flags & OBD_PF_MANUAL) flags[f++] = 'M';
+    if (info->flags & OBD_PF_EXPERIMENTAL) flags[f++] = 'X';
+    flags[f] = 0;
+    n += snprintf(out + n, outSize - n, "%s%X:%s:%s:%lu:%s:%s", i ? "," : "", info->id, info->code,
+      info->bus == OBD_BUS_CAN ? "CAN" : info->bus == OBD_BUS_KLINE ? "K" : "-",
+      (unsigned long)info->baud, info->init, flags);
+  }
+  if (n < outSize) n += snprintf(out + n, outSize - n, ";NOTSUP=J1850_PWM,J1850_VPW");
+  return n;
+}
+
+static int detLogFormat(const DET_LOG_ENTRY* e, char* out, int outSize)
+{
+  char proto[4];
+  detProtoText(e->proto, proto, sizeof(proto));
+  if (e->kind == 'E') {
+    return snprintf(out, outSize, "#%lu,T=%lu,R=%u,K=E,P=%s,M=%s,RES=%s,N=%u,D=%lu,V=%u.%u,RX=%s",
+      (unsigned long)e->seq, (unsigned long)e->t, e->round, proto,
+      e->pass < sizeof(DET_MODE_NAMES) / sizeof(DET_MODE_NAMES[0]) ? DET_MODE_NAMES[e->pass] : "?",
+      obdInitResultName(e->result), e->count, (unsigned long)e->durationMs,
+      e->voltage / 10, e->voltage % 10, e->reply[0] ? e->reply : "-");
+  }
+  return snprintf(out, outSize, "#%lu,T=%lu,R=%u,K=A,P=%s,PS=%s,Q=01%02X,RES=%s,PR=%u,RT=%u,D=%lu,X=%X/%X,RX=%s",
+    (unsigned long)e->seq, (unsigned long)e->t, e->round, proto, obdPassName(e->pass), e->query,
+    obdInitResultName(e->result), e->count, e->responseMs, (unsigned long)e->durationMs,
+    e->extra & 0xF, e->extra >> 4, e->reply[0] ? e->reply : "-");
+}
+
+// DETLOG? [from] - detection log entries with sequence number >= from, as
+// many as fit in one reply; header "DETLOG=<first>-<end>;NEXT=<n>;NOW=<ms>",
+// NEXT = sequence number to ask for next (= end when complete).
+static int detLogDump(const char* arg, char* out, int outSize)
+{
+  uint32_t first = detLogSeq > DET_LOG_SIZE ? detLogSeq - DET_LOG_SIZE : 0;
+  uint32_t from = first;
+  if (*arg) {
+    char* end = 0;
+    unsigned long v = strtoul(arg, &end, 10);
+    if (!end || *end) return snprintf(out, outSize, "ERR:FORMAT");
+    if (v > from) from = v > detLogSeq ? detLogSeq : v;
+  }
+  // the header is ~60 bytes; find how many entries fit after it
+  char line[160];
+  int used = 64;
+  uint32_t next = from;
+  for (; next < detLogSeq; next++) {
+    int len = detLogFormat(&detLog[next % DET_LOG_SIZE], line, sizeof(line));
+    if (len >= (int)sizeof(line)) len = sizeof(line) - 1;
+    if (used + 1 + len >= outSize - 2) break;
+    used += 1 + len;
+  }
+  int n = snprintf(out, outSize, "DETLOG=%lu-%lu;NEXT=%lu;NOW=%lu", (unsigned long)first,
+    (unsigned long)detLogSeq, (unsigned long)next, millis());
+  for (uint32_t seq = from; seq < next && n < outSize - 1; seq++) {
+    out[n++] = '\n';
+    int len = detLogFormat(&detLog[seq % DET_LOG_SIZE], out + n, outSize - n);
+    n += len < outSize - n ? len : outSize - n - 1;
+  }
+  return n;
+}
+
+static bool detParseProtocol(const char* arg, uint8_t* proto)
+{
+  if (!strcmp(arg, "AUTO")) {
+    *proto = PROTO_AUTO;
+    return true;
+  }
+  int len = strlen(arg);
+  if (len < 1 || len > 2) return false;
+  for (int i = 0; i < len; i++) if (!isxdigit((unsigned char)arg[i])) return false;
+  *proto = (uint8_t)strtoul(arg, 0, 16);
+  return true;
+}
+
+// DETECT (retry now) / DETECT FULL (restart detection with every protocol)
+static int detRequest(bool full, char* out, int outSize)
+{
+  if (state.check(STATE_STANDBY)) return snprintf(out, outSize, "ERR:STANDBY");
+  if (state.check(STATE_OBD_READY)) {
+    if (!full) return snprintf(out, outSize, "OK:CONNECTED");
+    detRequestMode = DET_MODE_USER_FULL;
+    obdResetRequested = true;
+    return snprintf(out, outSize, "OK");
+  }
+  if (det.state == DET_RUNNING) {
+    if (!full || det.mode == DET_MODE_USER_FULL) return snprintf(out, outSize, "OK:RUNNING");
+    detAbortRequested = true;
+  }
+  detRequestMode = full ? DET_MODE_USER_FULL : DET_MODE_USER;
+  return snprintf(out, outSize, "OK");
+}
+
+// PROTO=<hex id>|AUTO - manual protocol selection (persisted)
+static int detSelect(const char* arg, char* out, int outSize)
+{
+  uint8_t proto;
+  if (!detParseProtocol(arg, &proto)) return snprintf(out, outSize, "ERR:FORMAT");
+  if (!detProtocolAllowed(proto, true)) return snprintf(out, outSize, "ERR:UNSUPPORTED");
+  bool changed = proto != det.selected;
+  det.selected = proto;
+  bool saved = detSaveU8("OBD_PSEL", proto);
+  if (changed && !state.check(STATE_STANDBY)) {
+    if (state.check(STATE_OBD_READY)) {
+      // a working session is kept when switching to automatic or to the
+      // protocol already in use
+      if (proto != PROTO_AUTO && (int)proto != det.active) obdResetRequested = true;
+    } else {
+      if (det.state == DET_RUNNING) detAbortRequested = true;
+      detRequestMode = DET_MODE_USER;
+    }
+  }
+  return snprintf(out, outSize, saved ? "OK" : "OK:VOLATILE");
+}
+
+// PROTOCLR - forget the manual selection, the last working protocol and the hint
+static int detClear(char* out, int outSize)
+{
+  det.selected = PROTO_AUTO;
+  det.cached = PROTO_AUTO;
+  det.hint = PROTO_AUTO;
+  bool ok = detEraseKey("OBD_PSEL");
+  ok = detEraseKey("OBD_PLAST") && ok;
+  return snprintf(out, outSize, ok ? "OK" : "ERR:NVS");
+}
+
+// PHINT=<hex id>|AUTO - protocol the app last saw on this vehicle; tried
+// first by the following rounds (not persisted, never overrides PROTO=)
+static int detHint(const char* arg, char* out, int outSize)
+{
+  uint8_t proto;
+  if (!detParseProtocol(arg, &proto)) return snprintf(out, outSize, "ERR:FORMAT");
+  if (proto != PROTO_AUTO && !detProtocolAllowed(proto, false)) return snprintf(out, outSize, "ERR:UNSUPPORTED");
+  det.hint = proto;
+  return snprintf(out, outSize, "OK");
+}
+#endif
+// host-test-extract: commands end
 
 static void bleHandleCommand(char* raw, bool obdSafe)
 {
@@ -1572,19 +2203,29 @@ static void bleHandleCommand(char* raw, bool obdSafe)
   } else if (!strcmp(cmd, "CAP?")) {
     n += snprintf(buf + n, bufsize - n,
         "BLEP=%d;OBD=%d;GNSS=%d;MEMS=%d;STORAGE=%d;WIFI=%d;DEV=%u;MTU=%d;TAGS=1;"
-        "CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS;OBDMODES=01,02,03,05,06,07,09,0A;"
+        "CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS%s;OBDMODES=01,02,03,05,06,07,09,0A;"
         "UDS=1901,1902,22;MAXRESP=%d",
         BLE_PROTOCOL_VERSION, ENABLE_OBD ? 1 : 0, GNSS != GNSS_NONE ? 1 : 0,
         ENABLE_MEMS ? 1 : 0, STORAGE != STORAGE_NONE ? 1 : 0, ENABLE_WIFI ? 1 : 0,
-        (unsigned int)sys.devType, ble_get_mtu(), BLE_RESP_MAX);
+        (unsigned int)sys.devType, ble_get_mtu(),
+        ENABLE_OBD ? ",DET?,PROTOS?,DETLOG?,DETECT,OBDRESET,PROTO=,PROTOCLR,PHINT=" : "",
+        BLE_RESP_MAX);
   } else if (!strcmp(cmd, "STAT?")) {
     n += snprintf(buf + n, bufsize - n,
-        "OBD=%d;STBY=%d;WORK=%d;GPS=%d;MEMS=%d;STOR=%d;V=%.2f;UP=%lu;OBDERR=%u;OBDTO=%u;VIN=%d",
+        "OBD=%d;STBY=%d;WORK=%d;GPS=%d;MEMS=%d;STOR=%d;V=%.2f;UP=%lu;OBDERR=%u;OBDTO=%u;VIN=%d"
+#if ENABLE_OBD
+        ";DET=%s;PROTO=%X"
+#endif
+        ,
         state.check(STATE_OBD_READY) ? 1 : 0, state.check(STATE_STANDBY) ? 1 : 0,
         state.check(STATE_WORKING) ? 1 : 0, state.check(STATE_GPS_READY) ? 1 : 0,
         state.check(STATE_MEMS_READY) ? 1 : 0, state.check(STATE_STORAGE_READY) ? 1 : 0,
         batteryVoltage, millis(), (unsigned int)obd.errors, (unsigned int)timeoutsOBD,
-        vin[0] ? 1 : 0);
+        vin[0] ? 1 : 0
+#if ENABLE_OBD
+        , DET_STATE_NAMES[det.state], det.active >= 0 ? (unsigned int)det.active : 0xFFu
+#endif
+        );
   } else if (!strcmp(cmd, "PROTO?")) {
     n += bleProtocolQuery(buf + n, bufsize - n);
   } else if (!strncmp(cmd, "OBDH ", 5)) {
@@ -1593,6 +2234,31 @@ static void bleHandleCommand(char* raw, bool obdSafe)
     n += bleObdPassthrough(cmd + 4, false, buf + n, bufsize - n);
   } else if (!strncmp(cmd, "UDS ", 4)) {
     n += bleUdsRequest(cmd + 4, buf + n, bufsize - n);
+#if ENABLE_OBD
+  // ---------- vehicle protocol detection (5.2.0) ----------
+  } else if (!strcmp(cmd, "DET?")) {
+    n += detStatus(buf + n, bufsize - n);
+  } else if (!strcmp(cmd, "PROTOS?")) {
+    n += detProtocols(buf + n, bufsize - n);
+  } else if (!strncmp(cmd, "DETLOG?", 7) && (cmd[7] == 0 || cmd[7] == ' ')) {
+    n += detLogDump(cmd[7] ? cmd + 8 : "", buf + n, bufsize - n);
+  } else if (!strcmp(cmd, "DETECT") || !strcmp(cmd, "DETECT FULL")) {
+    n += detRequest(cmd[6] != 0, buf + n, bufsize - n);
+  } else if (!strcmp(cmd, "OBDRESET")) {
+    if (state.check(STATE_STANDBY)) {
+      n += snprintf(buf + n, bufsize - n, "ERR:STANDBY");
+    } else {
+      if (det.state == DET_RUNNING) detAbortRequested = true;
+      obdResetRequested = true;
+      n += snprintf(buf + n, bufsize - n, "OK");
+    }
+  } else if (!strncmp(cmd, "PROTO=", 6)) {
+    n += detSelect(cmd + 6, buf + n, bufsize - n);
+  } else if (!strcmp(cmd, "PROTOCLR")) {
+    n += detClear(buf + n, bufsize - n);
+  } else if (!strncmp(cmd, "PHINT=", 6)) {
+    n += detHint(cmd + 6, buf + n, bufsize - n);
+#endif
   // -------------------------------------------------------
   } else if (!memcmp(cmd, "01", 2)) {
     // v1 behaviour: firmware-normalised decimal value. v2 change: a cached
@@ -1721,6 +2387,7 @@ void setup()
   if (err == ESP_OK) {
     loadConfig();
   }
+  bool nvsReady = err == ESP_OK;
 
 #if ENABLE_OLED
   oled.begin();
@@ -1764,7 +2431,12 @@ void setup()
     Serial.print("TYPE:");
     Serial.println(sys.devType);
     obd.begin(sys.link);
+#if ENABLE_BLE
+    // answer BLE commands while the link waits for slow (K-Line) replies
+    if (sys.link) sys.link->setIdleCallback(detLinkIdle);
+#endif
   }
+  if (nvsReady) detLoadConfig();
 #else
   sys.begin(false, true);
 #endif

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../ble_obd_service.dart';
 import '../controllers/app_controller.dart';
+import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/backend_analysis.dart' show AssistantLiveSnapshotMode;
 import '../models/live_value.dart';
 import '../models/vehicle_health.dart';
 import '../models/vehicle_management.dart';
@@ -14,6 +16,7 @@ import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import '../widgets/health_chart.dart';
 import '../widgets/live_gauge.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// لوحة البيانات الحية الكاملة (المواصفة §9 و§16.3).
 ///
@@ -116,6 +119,16 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       appBar: AppBar(
         title: const Text('البيانات الحية'),
         actions: [
+          // §11: لوحة البيانات الحية ← المساعد مع لقطة القراءات الحالية
+          // (من القيم المقروءة أصلاً — لا أوامر OBD إضافية).
+          AskAssistantButton(
+            source: 'live_data_dashboard',
+            compact: true,
+            attachments: (c, language) => [c.assistantLiveSnapshot(language)],
+            promptAr: 'حلّل قراءاتي الحالية وقارنها بالمعتاد لمركبتي.',
+            promptEn:
+                "Analyse my current readings and compare them with my vehicle's normal.",
+          ),
           Tooltip(
             message: controller.liveEnabled
                 ? 'إيقاف القراءة الحية'
@@ -491,7 +504,7 @@ class _Badge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: color.withValues(alpha: 0.30)),
       ),
       child: Row(
@@ -504,7 +517,7 @@ class _Badge extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -676,7 +689,7 @@ class _CommunicationChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(color: color.withValues(alpha: 0.30)),
         ),
         child: Row(
@@ -690,7 +703,7 @@ class _CommunicationChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppFontSize.micro,
                   fontWeight: FontWeight.w700,
                   color: color,
                 ),
@@ -826,7 +839,10 @@ class _NoteCard extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 12, height: 1.5, color: palette.text),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  height: 1.5,
+                  color: palette.text),
             ),
           ),
         ],
@@ -907,7 +923,8 @@ class _StatusStrip extends StatelessWidget {
                     : 'آخر تحديث ${_clock(last)} (${_ago(last, now)}) • $status',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.textMuted),
               ),
             ),
           ],
@@ -949,7 +966,7 @@ class _MiniStat extends StatelessWidget {
               value,
               textDirection: TextDirection.ltr,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: AppFontSize.title,
                 fontWeight: FontWeight.w800,
                 color: palette.text,
               ),
@@ -959,7 +976,8 @@ class _MiniStat extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.tick, color: palette.textMuted),
             ),
           ],
         ),
@@ -1014,7 +1032,7 @@ class _FavoritesSection extends StatelessWidget {
             child: Text(
               'لا توجد مقاييس مفضلة بعد. المفضلة تُستطلع بأولوية أعلى.',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 color: Palette.of(context).textMuted,
               ),
             ),
@@ -1074,7 +1092,8 @@ class _GaugeTile extends StatelessWidget {
     final invalid = _isInvalid(value);
     final physical = _physicalRange(_definitionOf(value));
     final range = physical ?? _autoRange(value);
-    final statStyle = TextStyle(fontSize: 9.5, color: palette.textMuted);
+    final statStyle =
+        TextStyle(fontSize: AppFontSize.tick, color: palette.textMuted);
 
     return MotionPress(
       child: Material(
@@ -1100,7 +1119,7 @@ class _GaugeTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           fontWeight: FontWeight.w700,
                           color: palette.text,
                         ),
@@ -1126,6 +1145,7 @@ class _GaugeTile extends StatelessWidget {
                     stale: stale,
                     invalid: invalid,
                     height: 92,
+                    semanticsLabel: value.label,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1218,7 +1238,7 @@ class _MissingGaugeTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -1247,7 +1267,7 @@ class _MissingGaugeTile extends StatelessWidget {
             reason,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: palette.textMuted,
             ),
@@ -1272,19 +1292,28 @@ class _StarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
+    // مساحة لمس ≥ 44 مع أيقونة صغيرة، وارتداد خفيف عند التبديل.
     return IconButton(
       tooltip: favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة',
-      visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: BoxConstraints.tightFor(
-        width: compact ? 30 : 38,
-        height: compact ? 30 : 38,
-      ),
-      iconSize: compact ? 18 : 22,
-      onPressed: onPressed,
-      icon: Icon(
-        favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-        color: favorite ? AppColors.warning : palette.textMuted,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      style: IconButton.styleFrom(minimumSize: const Size.square(44)),
+      iconSize: compact ? 20 : 24,
+      onPressed: () {
+        AppHaptics.selection(context);
+        onPressed();
+      },
+      icon: AnimatedSwitcher(
+        duration: AppMotion.duration(context, AppMotion.card),
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: CurvedAnimation(parent: animation, curve: AppMotion.spring),
+          child: child,
+        ),
+        child: Icon(
+          favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+          key: ValueKey(favorite),
+          color: favorite ? palette.warning : palette.textMuted,
+        ),
       ),
     );
   }
@@ -1402,7 +1431,8 @@ class _SensorTile extends StatelessWidget {
     final palette = Palette.of(context);
     final stale = _isStale(value, now);
     final invalid = _isInvalid(value);
-    final statStyle = TextStyle(fontSize: 10, color: palette.textMuted);
+    final statStyle =
+        TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted);
     final note = _voltageNote(value.key);
     final points = value.history.map((p) => p.value.toDouble()).toList();
 
@@ -1432,7 +1462,7 @@ class _SensorTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppFontSize.bodySmall,
                         fontWeight: FontWeight.w700,
                         color: palette.text,
                       ),
@@ -1563,7 +1593,8 @@ class _LiveValueSheet extends StatelessWidget {
             : points.last.at.difference(points.first.at);
         final note = _voltageNote(value.key);
         final favorite = controller.favoriteLiveKeys.contains(value.key);
-        final labelStyle = TextStyle(fontSize: 11.5, color: palette.textMuted);
+        final labelStyle =
+            TextStyle(fontSize: AppFontSize.caption, color: palette.textMuted);
 
         return ListView(
           controller: scrollController,
@@ -1575,11 +1606,28 @@ class _LiveValueSheet extends StatelessWidget {
                   child: Text(
                     value.label,
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: AppFontSize.title,
                       fontWeight: FontWeight.w800,
                       color: palette.text,
                     ),
                   ),
+                ),
+                // §11: تفاصيل الحساس ← المساعد مع قراءته الحالية وتاريخه.
+                AskAssistantButton(
+                  source: 'sensor_details',
+                  compact: true,
+                  attachments: (c, language) => [
+                    c.assistantLiveSnapshot(language,
+                        keys: {value.key},
+                        mode: AssistantLiveSnapshotMode.session),
+                    ...c
+                        .assistantSensorHistoryAttachments(language)
+                        .where((item) => item.id == value.key),
+                  ],
+                  promptAr: 'حلّل هذا الحساس وقارن قراءاته الحالية بقراءاته '
+                      'السابقة.',
+                  promptEn: 'Analyse this sensor and compare its current '
+                      'readings with historical readings.',
                 ),
                 _StarButton(
                   favorite: favorite,
@@ -1615,6 +1663,7 @@ class _LiveValueSheet extends StatelessWidget {
               points: points,
               format: (v) => value.format(v),
               color: stale ? palette.textMuted : null,
+              unit: value.unit,
             ),
             const SizedBox(height: 4),
             Text(
@@ -1713,7 +1762,7 @@ class _StatsGrid extends StatelessWidget {
                       value,
                       textDirection: TextDirection.ltr,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w800,
                         color: palette.text,
                       ),
@@ -1723,7 +1772,8 @@ class _StatsGrid extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
                   ),
                 ],
               ),
@@ -1757,7 +1807,8 @@ class _DetailRow extends StatelessWidget {
             width: 110,
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption, color: palette.textMuted),
             ),
           ),
           Expanded(
@@ -1768,7 +1819,7 @@ class _DetailRow extends StatelessWidget {
                 value,
                 textDirection: ltr ? TextDirection.ltr : null,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppFontSize.bodySmall,
                   fontWeight: FontWeight.w700,
                   color: palette.text,
                 ),
@@ -1790,8 +1841,10 @@ class _HistoricalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final textStyle = TextStyle(fontSize: 12, height: 1.5, color: palette.text);
-    final mutedStyle = TextStyle(fontSize: 11, color: palette.textMuted);
+    final textStyle = TextStyle(
+        fontSize: AppFontSize.caption, height: 1.5, color: palette.text);
+    final mutedStyle =
+        TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted);
 
     final List<Widget> body;
     if (!stats.sufficient) {
@@ -1858,7 +1911,7 @@ class _HistoricalCard extends StatelessWidget {
                 child: Text(
                   'المقارنة التاريخية',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w800,
                     color: palette.text,
                   ),
@@ -1902,7 +1955,8 @@ class _ComparisonBox extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
         ],
       ),
@@ -1956,7 +2010,9 @@ class _SupportedPidsSection extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   child: Text(
                     'كل PIDs المدعومة المعروفة قُرئت مرة واحدة على الأقل.',
-                    style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted),
                   ),
                 )
               : ExpansionTile(
@@ -1965,7 +2021,7 @@ class _SupportedPidsSection extends StatelessWidget {
                   title: Text(
                     '${notRead.length} PID لم يُقرأ بعد',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppFontSize.bodySmall,
                       fontWeight: FontWeight.w700,
                       color: palette.text,
                     ),
@@ -1973,8 +2029,9 @@ class _SupportedPidsSection extends StatelessWidget {
                   subtitle: outsideCatalog > 0
                       ? Text(
                           '$outsideCatalog PID مدعوم خارج الكتالوج لا يُعرض',
-                          style:
-                              TextStyle(fontSize: 11, color: palette.textMuted),
+                          style: TextStyle(
+                              fontSize: AppFontSize.micro,
+                              color: palette.textMuted),
                         )
                       : null,
                   childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
@@ -1989,7 +2046,7 @@ class _SupportedPidsSection extends StatelessWidget {
                               textDirection: TextDirection.ltr,
                               style: TextStyle(
                                 fontFamily: 'monospace',
-                                fontSize: 11.5,
+                                fontSize: AppFontSize.caption,
                                 fontWeight: FontWeight.w700,
                                 color: palette.onPrimary,
                               ),
@@ -2002,7 +2059,7 @@ class _SupportedPidsSection extends StatelessWidget {
                                   Text(
                                     definition.label,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: AppFontSize.caption,
                                       color: palette.text,
                                     ),
                                   ),
@@ -2011,7 +2068,7 @@ class _SupportedPidsSection extends StatelessWidget {
                                     '${_tierLabel(definition.tier)} • '
                                     '${definition.category.label}',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: AppFontSize.micro,
                                       color: palette.textMuted,
                                     ),
                                   ),
@@ -2081,7 +2138,7 @@ class _RecordingsSection extends StatelessWidget {
                     '${started == null ? '--:--' : _elapsed(now.difference(started))}'
                     ' • ${controller.liveRecordedSampleCount} عينة',
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.bodySmall,
                       fontWeight: FontWeight.w700,
                       color: palette.text,
                     ),
@@ -2123,7 +2180,7 @@ class _RecordingsSection extends StatelessWidget {
                 'إرسال التسجيلات إلى الخادم يتم عبر طابور المزامنة عندما تتوفر '
                 'نقطة الاستقبال؛ هذه الشاشة لا ترسل شيئاً مباشرة.',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: AppFontSize.micro,
                   height: 1.5,
                   color: palette.textMuted,
                 ),
@@ -2181,7 +2238,7 @@ class _RecordingCard extends StatelessWidget {
           title: Text(
             title,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: AppFontSize.bodySmall,
               fontWeight: FontWeight.w700,
               color: palette.text,
             ),
@@ -2189,13 +2246,15 @@ class _RecordingCard extends StatelessWidget {
           subtitle: Text(
             '${duration == null ? '' : 'المدة ${_elapsed(duration)} • '}'
             '$samples عينة • ${summary.length} قيمة',
-            style: TextStyle(fontSize: 11, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
           children: [
             if (summary.isEmpty)
               Text(
                 'لا يوجد ملخص لهذا التسجيل.',
-                style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted),
               ),
             for (final entry in summary.entries)
               Padding(
@@ -2206,7 +2265,8 @@ class _RecordingCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         '${entry.value['label'] ?? entry.key}',
-                        style: TextStyle(fontSize: 12, color: palette.text),
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption, color: palette.text),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -2215,7 +2275,7 @@ class _RecordingCard extends StatelessWidget {
                         _statsLine(entry.value),
                         textAlign: TextAlign.end,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: AppFontSize.micro,
                           color: palette.textMuted,
                         ),
                       ),

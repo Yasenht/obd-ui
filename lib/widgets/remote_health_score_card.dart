@@ -8,6 +8,7 @@ import '../models/backend_analysis.dart';
 import '../models/vehicle_health.dart';
 import '../screens/diagnostic_common.dart';
 import '../theme/app_colors.dart';
+import 'app_motion.dart';
 import 'common.dart';
 import 'health_chart.dart';
 
@@ -41,7 +42,7 @@ class RemoteHealthScoreCard extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: palette.onPrimary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Icon(Icons.cloud_outlined,
                       color: palette.onPrimary, size: 21),
@@ -55,14 +56,15 @@ class RemoteHealthScoreCard extends StatelessWidget {
                         'درجة الخادم',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 14,
+                          fontSize: AppFontSize.body,
                           color: palette.text,
                         ),
                       ),
                       Text(
                         'محسوبة على الخادم — منفصلة عن التقدير المحلي',
-                        style:
-                            TextStyle(fontSize: 11.5, color: palette.textMuted),
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted),
                       ),
                     ],
                   ),
@@ -94,7 +96,7 @@ class RemoteHealthScoreCard extends StatelessWidget {
                   child: Text(
                     disclaimer,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppFontSize.micro,
                       fontWeight: FontWeight.w600,
                       color: palette.textMuted,
                     ),
@@ -114,7 +116,8 @@ class RemoteHealthScoreCard extends StatelessWidget {
       return [
         Text(
           'اختر مركبة مسجّلة لعرض درجة الخادم.',
-          style: TextStyle(fontSize: 12, color: palette.textMuted),
+          style: TextStyle(
+              fontSize: AppFontSize.caption, color: palette.textMuted),
         ),
       ];
     }
@@ -150,7 +153,8 @@ class RemoteHealthScoreCard extends StatelessWidget {
       if (error == null && !controller.remoteHealthScoreLoading) {
         widgets.add(Text(
           'لم يُرسل الخادم درجة لهذه المركبة بعد.',
-          style: TextStyle(fontSize: 12, color: palette.textMuted),
+          style: TextStyle(
+              fontSize: AppFontSize.caption, color: palette.textMuted),
         ));
       }
       return widgets;
@@ -201,10 +205,14 @@ class _ScoreBody extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                score.overallScore!.round().toString(),
+              // يعدّ من القيمة السابقة إلى درجة الخادم الفعلية ويستقر عليها.
+              AnimatedNumber(
+                value: score.overallScore!.round(),
+                format: (v) => v.round().toString(),
+                duration: const Duration(milliseconds: 900),
+                semanticsLabel: 'درجة الخادم من 100',
                 style: TextStyle(
-                  fontSize: 34,
+                  fontSize: AppFontSize.hero,
                   fontWeight: FontWeight.w800,
                   color: color,
                   height: 1,
@@ -215,7 +223,8 @@ class _ScoreBody extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   '/ 100',
-                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption, color: palette.textMuted),
                 ),
               ),
               const SizedBox(width: 10),
@@ -286,7 +295,8 @@ class _ScoreBody extends StatelessWidget {
         else
           Text(
             'يلزم نقطتان على الأقل في سجل الخادم لرسم الاتجاه.',
-            style: TextStyle(fontSize: 11, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
       ],
     );
@@ -299,7 +309,7 @@ Widget _subTitle(BuildContext context, String text) => Padding(
         text,
         style: TextStyle(
           fontWeight: FontWeight.w800,
-          fontSize: 12,
+          fontSize: AppFontSize.caption,
           color: Palette.of(context).text,
         ),
       ),
@@ -320,7 +330,10 @@ Widget _bullet(BuildContext context, String text) {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 11.5, color: palette.text, height: 1.5),
+            style: TextStyle(
+                fontSize: AppFontSize.caption,
+                color: palette.text,
+                height: 1.5),
           ),
         ),
       ],
@@ -352,7 +365,8 @@ class _SystemRow extends StatelessWidget {
           Expanded(
             child: Text(
               system.label,
-              style: TextStyle(fontSize: 12, color: palette.text),
+              style:
+                  TextStyle(fontSize: AppFontSize.caption, color: palette.text),
             ),
           ),
           const SizedBox(width: 8),
@@ -361,7 +375,8 @@ class _SystemRow extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               'ثقة ${_pct(system.confidence)}',
-              style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ],
         ],
@@ -414,8 +429,10 @@ class _FactorRow extends StatelessWidget {
                     factor.description != factor.factor)
                   factor.description!,
               ].join(' — '),
-              style:
-                  TextStyle(fontSize: 11.5, color: palette.text, height: 1.45),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  color: palette.text,
+                  height: 1.45),
             ),
           ),
           const SizedBox(width: 6),
@@ -423,7 +440,7 @@ class _FactorRow extends StatelessWidget {
             impactText,
             textDirection: TextDirection.ltr,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: AppFontSize.caption,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -464,7 +481,7 @@ class _LocalEstimate extends StatelessWidget {
                 Text(
                   'تقدير محلي',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: palette.textMuted,
                   ),
@@ -474,7 +491,8 @@ class _LocalEstimate extends StatelessWidget {
                       ? 'لا يوجد تقييم محلي بعد'
                       : 'ثقة ${_pct(a.overallConfidence)} • تغطية '
                           '${_pct(a.dataCoverage)} — يحسبه التطبيق',
-                  style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
               ],
             ),
@@ -483,7 +501,7 @@ class _LocalEstimate extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: AppFontSize.body,
               fontWeight: FontWeight.w800,
               color: palette.text,
             ),

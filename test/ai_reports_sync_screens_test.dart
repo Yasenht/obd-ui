@@ -390,7 +390,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // القائمة الأحدث أولاً: الثانية هي scan-2 (تحمل P0420 وU0100).
-      final details = find.byTooltip('تفاصيل الجلسة').at(1);
+      // البطاقات أطول قليلاً بحجم الخط الأدنى الجديد: نمرّر حتى تُبنى الثانية.
+      final allDetails = find.byTooltip('تفاصيل الجلسة');
+      for (var i = 0; i < 10 && allDetails.evaluate().length < 2; i++) {
+        await tester.drag(_verticalList(), const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
+      final details = allDetails.at(1);
       await tester.ensureVisible(details);
       await tester.pumpAndSettle();
       await tester.tap(details);
@@ -668,6 +674,8 @@ void main() {
       expect(find.text('لا توجد بيانات بانتظار الإرسال'), findsNothing);
       expect(tester.takeException(), isNull);
 
+      await tester.ensureVisible(find.text('حذف'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('حذف'));
       await tester.pumpAndSettle();
       expect(find.text('حذف العنصر نهائياً؟'), findsOneWidget);
@@ -675,6 +683,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.outbox.failedCount, 1);
 
+      await tester.ensureVisible(find.text('حذف'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('حذف'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('حذف نهائي'));
