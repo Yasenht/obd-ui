@@ -8,6 +8,7 @@
 #include <Arduino.h>
 #include "FreematicsBase.h"
 #include "FreematicsOBD.h"
+#include "utility/obd_detect.h"
 
 int dumpLine(char* buffer, int len)
 {
@@ -77,6 +78,9 @@ bool COBD::readPID(byte pid, int& result)
 	char buffer[64];
 	char* data = 0;
 	sprintf(buffer, "%02X%02X\r", dataMode, pid);
+	// 5.2.0: drop a late reply to an earlier (timed-out) request so it cannot
+	// be taken as the answer to this one (it shifted all later replies by one)
+	link->flushInput();
 	link->send(buffer);
 	idleTasks();
 	int ret = link->receive(buffer, sizeof(buffer), OBD_TIMEOUT_SHORT);
@@ -351,61 +355,157 @@ bool COBD::isValidPID(byte pid)
 	return (pidmap[i] & b) != 0;
 }
 
-bool COBD::init(OBD_PROTOCOLS protocol, bool quick)
+void COBD::finishInit(uint8_t result, uint32_t startTime, const char* reply)
+{
+	lastInit.result = result;
+	lastInit.durationMs = millis() - startTime;
+	if (reply) obdExcerpt(reply, lastInit.reply, sizeof(lastInit.reply));
+}
+
+bool COBD::probePID(byte pid, uint16_t timeout, uint8_t minBytes, char* buffer, int bufsize)
+{
+	char cmd[8];
+	sprintf(cmd, "%02X%02X\r", dataMode, pid);
+	link->flushInput();
+	uint32_t t = millis();
+	link->send(cmd);
+	idleTasks();
+	int len = link->receive(buffer, bufsize, timeout);
+	lastInit.responseMs = (uint16_t)min((uint32_t)65535, (uint32_t)(millis() - t));
+	lastInit.probes++;
+	if (len <= 0) {
+		buffer[0] = 0;
+		// the co-processor reported bus activity ("BUS INIT: ...") but no
+		// final answer arrived in time
+		lastInit.result = (link->progressSeen & LINK_PROGRESS_BUS_INIT) ? OBD_INIT_BUS_INIT : OBD_INIT_TIMEOUT;
+		return false;
+	}
+	if (obdReplyHasPid(buffer, pid, minBytes)) {
+		lastInit.result = OBD_INIT_OK;
+		return true;
+	}
+	uint8_t code = obdClassifyReply(buffer);
+	if (code == OBD_INIT_BUS_ERROR && (link->progressSeen & LINK_PROGRESS_BUS_INIT)) {
+		// "BUS INIT: ...ERROR" after the link layer discarded the progress text
+		code = OBD_INIT_BUS_INIT;
+	}
+	lastInit.result = code == OBD_INIT_OK ? OBD_INIT_INVALID : code;
+	return false;
+}
+
+bool COBD::init(OBD_PROTOCOLS protocol, bool quick, const OBD_INIT_OPTIONS* opts)
 {
 	const char *initcmd[] = {"ATE0\r", "ATH0\r"};
-	char buffer[64];
+	char buffer[128];
 	bool success = false;
+	uint32_t startTime = millis();
 
+	memset(&lastInit, 0, sizeof(lastInit));
+	lastInit.protocol = (uint8_t)protocol;
 	if (!link) {
+		finishInit(OBD_INIT_NO_LINK, startTime, 0);
 		return false;
 	}
 
 	m_state = OBD_DISCONNECTED;
+	// 5.2.0: discard stale bytes (a late reply from a previous attempt would
+	// otherwise be read as the answer to ATZ and shift every later reply)
+	link->flushInput();
 	for (byte n = 0; n < 3; n++) {
 		if (link->sendCommand("ATZ\r", buffer, sizeof(buffer), OBD_TIMEOUT_SHORT)) {
 			success = true;
 			break;
 		}
 	}
-	if (!success) return false;
+	if (!success) {
+		finishInit(OBD_INIT_NO_ADAPTER, startTime, 0);
+		return false;
+	}
 	for (byte i = 0; i < sizeof(initcmd) / sizeof(initcmd[0]); i++) {
+		link->flushInput();
 		link->sendCommand(initcmd[i], buffer, sizeof(buffer), OBD_TIMEOUT_SHORT);
 	}
 	if (protocol != PROTO_AUTO) {
+		link->flushInput();
 		sprintf(buffer, "ATSP %X\r", protocol);
 		if (!link->sendCommand(buffer, buffer, sizeof(buffer), OBD_TIMEOUT_SHORT) || !strstr(buffer, "OK")) {
+			finishInit(OBD_INIT_PROTO_REJECTED, startTime, buffer);
 			return false;
+		}
+	}
+	// 5.2.0: adapter configuration requested by the caller. Only "AT"
+	// commands are accepted here, so nothing is ever sent to an ECU.
+	if (opts && opts->extraCmds) {
+		for (byte i = 0; i < opts->extraCount && i < 8; i++) {
+			const char* cmd = opts->extraCmds[i];
+			if (!cmd || strncmp(cmd, "AT", 2)) continue;
+			char tx[24];
+			snprintf(tx, sizeof(tx), "%s\r", cmd);
+			link->flushInput();
+			if (link->sendCommand(tx, buffer, sizeof(buffer), OBD_TIMEOUT_SHORT) > 0 && strstr(buffer, "OK")) {
+				lastInit.extraAccepted |= (1 << i);
+			} else {
+				lastInit.extraRejected |= (1 << i);
+			}
 		}
 	}
 	if (protocol == PROTO_J1939) {
 		m_state = OBD_CONNECTED;
 		errors = 0;
+		finishInit(OBD_INIT_OK, startTime, 0);
 		return true;
 	}
 
 	success = false;
-	if (quick) {
-		int value;
-		if (!readPID(PID_SPEED, value)) return false;
+	if (opts) {
+		// 5.2.0: protocol-specific probe timeout, attempts and recovery delay.
+		// "0100" is mandatory for every OBD-II ECU, so it validates real ECU
+		// communication without depending on an optional PID.
+		uint16_t timeout = opts->probeTimeout ? opts->probeTimeout : OBD_TIMEOUT_SHORT;
+		byte attempts = opts->probeAttempts ? opts->probeAttempts : (quick ? 1 : 2);
+		byte pid = opts->probe0100 ? 0x00 : PID_SPEED;
+		byte minBytes = opts->probe0100 ? 4 : 1;
+		for (byte n = 0; n < attempts; n++) {
+			if (n > 0 && opts->retryDelay) {
+				// let the bus become idle (K-Line W5 / P3) before the next init
+				for (uint32_t t = millis(); millis() - t < opts->retryDelay; ) {
+					idleTasks();
+					delay(20);
+				}
+			}
+			if (probePID(pid, timeout, minBytes, buffer, sizeof(buffer))) {
+				success = true;
+				break;
+			}
+			// the co-processor does not support this protocol: retrying cannot help
+			if (lastInit.result == OBD_INIT_REJECTED_CMD) break;
+			// a definitive answer for this protocol (e.g. "NO DATA" on CAN)
+			if (opts->retryMask && !(opts->retryMask & (1 << lastInit.result))) break;
+		}
 	} else {
-		for (byte n = 0; n < 2; n++) {
-			int value;
-			if (readPID(PID_SPEED, value)) {
+		// original behaviour: "010D" with OBD_TIMEOUT_SHORT, 1 or 2 probes
+		byte attempts = quick ? 1 : 2;
+		for (byte n = 0; n < attempts; n++) {
+			if (probePID(PID_SPEED, OBD_TIMEOUT_SHORT, 1, buffer, sizeof(buffer))) {
 				success = true;
 				break;
 			}
 		}
-		if (!success) {
-			return false;
-		}
 	}
+	if (!success) {
+		errors++;
+		finishInit(lastInit.result, startTime, buffer);
+		return false;
+	}
+	errors = 0;
+	obdExcerpt(buffer, lastInit.reply, sizeof(lastInit.reply));
 
 	// load pid map
 	memset(pidmap, 0xff, sizeof(pidmap));
 	for (byte i = 0; i < 8; i++) {
 		byte pid = i * 0x20;
 		sprintf(buffer, "%02X%02X\r", dataMode, pid);
+		link->flushInput();
 		link->send(buffer);
 		if (!link->receive(buffer, sizeof(buffer), OBD_TIMEOUT_LONG) || checkErrorMessage(buffer)) {
 			break;
@@ -426,7 +526,100 @@ bool COBD::init(OBD_PROTOCOLS protocol, bool quick)
 		m_state = OBD_CONNECTED;
 		errors = 0;
 	}
+	lastInit.result = OBD_INIT_OK;
+	lastInit.durationMs = millis() - startTime;
 	return success;
+}
+
+int COBD::detectProtocol(const OBD_DETECT_CANDIDATE* list, uint8_t count, uint8_t selected,
+	OBD_DETECT_CALLBACK callback, void* ctx, uint8_t* bestError)
+{
+	uint8_t best = OBD_INIT_OK;
+	bool klineEvidence = false;
+	bool compatDone = false;
+	OBD_DETECT_CANDIDATE compat[4];
+	uint8_t compatCount = 0;
+	uint8_t index = 0;
+	if (bestError) *bestError = OBD_INIT_OK;
+	if (!link) {
+		if (bestError) *bestError = OBD_INIT_NO_LINK;
+		return -1;
+	}
+	for (uint8_t phase = 0; phase < 2; phase++) {
+		const OBD_DETECT_CANDIDATE* items = phase == 0 ? list : compat;
+		uint8_t itemCount = phase == 0 ? count : compatCount;
+		for (uint8_t i = 0; i < itemCount; i++, index++) {
+			const OBD_DETECT_CANDIDATE* cand = &items[i];
+			const OBD_PROTOCOL_INFO* info = obdProtocolInfo(cand->proto);
+			if (!info) continue;
+			if (callback && !callback(ctx, OBD_DETECT_EV_START, index, cand, 0)) {
+				if (bestError) *bestError = best;
+				return -1;
+			}
+			OBD_INIT_OPTIONS opts;
+			obdOptionsFor(info, cand->pass, &opts);
+			bool ok = init((OBD_PROTOCOLS)cand->proto, false, &opts);
+			if (callback) callback(ctx, OBD_DETECT_EV_END, index, cand, &lastInit);
+			if (ok) {
+				int proto = cand->proto;
+				if (proto == PROTO_AUTO) {
+					// identify what the automatic search found
+					int found = getProtocol();
+					proto = found > 0 ? found : PROTO_AUTO;
+				}
+				if (bestError) *bestError = OBD_INIT_OK;
+				return proto;
+			}
+			if (obdResultWeight(lastInit.result) > obdResultWeight(best)) best = lastInit.result;
+			if ((info->flags & OBD_PF_KLINE) && obdKlineEvidence(lastInit.result)) klineEvidence = true;
+			if (lastInit.result == OBD_INIT_NO_ADAPTER || lastInit.result == OBD_INIT_NO_LINK) {
+				// the co-processor itself is not answering: nothing else can work
+				if (bestError) *bestError = lastInit.result;
+				return -1;
+			}
+			// let the bus settle before the next initialisation (K-Line W5/P3)
+			if (callback && !callback(ctx, OBD_DETECT_EV_WAIT, index, cand, 0)) {
+				if (bestError) *bestError = best;
+				return -1;
+			}
+			for (uint32_t t = millis(); millis() - t < info->recoveryMs; ) {
+				idleTasks();
+				delay(20);
+			}
+		}
+		if (phase == 0) {
+			if (!klineEvidence || compatDone || !detectKlineCompat) break;
+			compatDone = true;
+			OBD_DETECT_CANDIDATE tmp[4];
+			int n = obdKlineCompatCandidates(selected, tmp, 4);
+			compatCount = 0;
+			for (int k = 0; k < n; k++) compat[compatCount++] = tmp[k];
+			if (!compatCount) break;
+		}
+	}
+	if (bestError) *bestError = best == OBD_INIT_OK ? OBD_INIT_TIMEOUT : best;
+	return -1;
+}
+
+int COBD::getProtocol(char* desc, int descSize, bool* autoSearch)
+{
+	char buf[64];
+	int proto = -1;
+	if (autoSearch) *autoSearch = false;
+	if (desc && descSize > 0) desc[0] = 0;
+	if (!link) return -1;
+	link->flushInput();
+	if (link->sendCommand("ATDPN\r", buf, sizeof(buf), OBD_TIMEOUT_SHORT) > 0) {
+		proto = obdParseDpn(buf, autoSearch);
+	}
+	if (desc && descSize > 0) {
+		link->flushInput();
+		if (link->sendCommand("ATDP\r", buf, sizeof(buf), OBD_TIMEOUT_SHORT) > 0 &&
+				obdClassifyReply(buf) == OBD_INIT_OK) {
+			obdExcerpt(buf, desc, descSize);
+		}
+	}
+	return proto;
 }
 
 void COBD::reset()

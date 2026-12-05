@@ -16,6 +16,11 @@ class AppScope extends InheritedNotifier<AppController> {
     assert(scope != null, 'AppScope غير موجود في الشجرة فوق هذا السياق.');
     return scope!.notifier!;
   }
+
+  /// مثل [of] لكن null بدل الخطأ إن لم يوجد AppScope (شاشات تُستخدم أيضاً
+  /// خارج شجرة التطبيق، مثل بعض الاختبارات).
+  static AppController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 }
 
 extension AppContextX on BuildContext {

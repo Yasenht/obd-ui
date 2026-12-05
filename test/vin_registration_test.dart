@@ -19,7 +19,8 @@ class _VinDevice extends BleObdService {
   Future<void> requestPermissions() async {}
   @override
   Future<String> sendCommand(String command,
-      {Duration timeout = const Duration(seconds: 30)}) {
+      {Duration timeout = const Duration(seconds: 30),
+      CommandPriority priority = CommandPriority.normal}) {
     commands.add(command);
     return response!.future;
   }

@@ -1,3 +1,8 @@
+#ifndef FREEMATICS_OBD_DEFS_H
+#define FREEMATICS_OBD_DEFS_H
+
+#include <stdint.h>
+
 // Mode 1 PIDs
 #define PID_ENGINE_LOAD 0x04
 #define PID_COOLANT_TEMP 0x05
@@ -65,8 +70,8 @@ typedef enum {
     PROTO_ISO11898_11B_500K = 0xC,
     PROTO_ISO11898_29B_500K = 0xD,
     PROTO_ISO11898_11B_250K = 0xE,
-    PROTO_ISO11898_29B_250K = 0xF  
-    PROTO_VAG_KW1281 = 0x10 
+    PROTO_ISO11898_29B_250K = 0xF,
+    PROTO_VAG_KW1281 = 0x10
 } OBD_PROTOCOLS;
 
 // states
@@ -76,3 +81,74 @@ typedef enum {
     OBD_CONNECTED = 2,
     OBD_FAILED = 3
 } OBD_STATES;
+
+/*
+ * Protocol detection support (added in telelogger 5.2.0, see
+ * FIRMWARE_MODIFICATIONS.md). Everything below is additive: existing code
+ * that only uses COBD::init(protocol, quick) is unaffected.
+ */
+
+// Result of the last COBD::init() call (COBD::lastInit.result).
+typedef enum {
+    OBD_INIT_OK = 0,
+    OBD_INIT_NO_LINK = 1,        // no co-processor link object
+    OBD_INIT_NO_ADAPTER = 2,     // co-processor did not answer ATZ
+    OBD_INIT_PROTO_REJECTED = 3, // "ATSP n" not accepted: protocol unsupported by the co-processor
+    OBD_INIT_TIMEOUT = 4,        // no complete reply within the probe timeout
+    OBD_INIT_NO_DATA = 5,        // "NO DATA": bus initialised but no ECU answered the probe
+    OBD_INIT_UNABLE = 6,         // "UNABLE TO CONNECT": co-processor found no ECU
+    OBD_INIT_BUS_INIT = 7,       // "BUS INIT: ...ERROR": K-Line 5-baud/fast init failed
+    OBD_INIT_BUS_ERROR = 8,      // "CAN ERROR", "BUS ERROR", "FB ERROR", "BUS BUSY", other "ERROR"
+    OBD_INIT_DATA_ERROR = 9,     // "DATA ERROR", "<DATA ERROR", "<RX ERROR": checksum/format error
+    OBD_INIT_INVALID = 10,       // a reply arrived but it is not a valid positive response
+    OBD_INIT_STOPPED = 11,       // "STOPPED": activity interrupted
+    OBD_INIT_REJECTED_CMD = 12   // "?": command not understood by the co-processor
+} OBD_INIT_RESULT;
+
+// Optional per-call parameters for COBD::init(). Passing no options keeps the
+// original behaviour (010D probe, 1000 ms, 1 or 2 probes).
+typedef struct {
+    uint16_t probeTimeout;          // ms to wait for the probe reply (0 = OBD_TIMEOUT_SHORT)
+    uint8_t probeAttempts;          // probes before giving up (0 = quick ? 1 : 2)
+    uint16_t retryDelay;            // idle time (ms) before a repeated probe (bus recovery)
+    uint8_t probe0100;              // 1 = validate with "0100" (mandatory PID), 0 = legacy "010D"
+    const char* const* extraCmds;   // adapter AT commands sent after ATSP (never ECU requests)
+    uint8_t extraCount;
+    uint16_t retryMask;             // bit n set: result n justifies another probe (0 = always retry)
+} OBD_INIT_OPTIONS;
+
+
+// Outcome of the last COBD::init() call, for logging and reporting.
+typedef struct {
+    uint8_t protocol;       // protocol requested (OBD_PROTOCOLS)
+    uint8_t result;         // OBD_INIT_RESULT
+    uint8_t probes;         // probe requests sent
+    uint8_t extraAccepted;  // bit n: extraCmds[n] answered "OK"
+    uint8_t extraRejected;  // bit n: extraCmds[n] not answered "OK" (e.g. "?")
+    uint16_t responseMs;    // time from the last probe request to its reply/timeout
+    uint32_t durationMs;    // duration of the whole init() call
+    char reply[40];         // printable excerpt of the last relevant reply
+} OBD_INIT_REPORT;
+
+// Detection round building blocks (COBD::detectProtocol, utility/obd_detect.h)
+#define OBD_PASS_STANDARD 0      // explicit protocol of the automatic sequence
+#define OBD_PASS_CACHED 1        // last protocol that worked on this device
+#define OBD_PASS_KLINE_COMPAT 2  // K-Line retry with keyword check off / longer ECU timeout
+#define OBD_PASS_MANUAL 3        // protocol selected by the user
+#define OBD_PASS_RECOVER 4       // re-opening the protocol of a lost session
+#define OBD_PASS_AUTO 5          // co-processor automatic search (ATSP 0)
+
+typedef struct {
+    uint8_t proto;  // OBD_PROTOCOLS
+    uint8_t pass;   // OBD_PASS_*
+} OBD_DETECT_CANDIDATE;
+
+#define OBD_DETECT_EV_START 1    // attempt about to start (report = 0)
+#define OBD_DETECT_EV_END 2      // attempt finished (report = COBD::lastInit)
+#define OBD_DETECT_EV_WAIT 3     // recovery wait between attempts (report = 0)
+
+// Called around every detection attempt; return false to abort the round.
+typedef bool (*OBD_DETECT_CALLBACK)(void* ctx, uint8_t event, uint8_t index,
+    const OBD_DETECT_CANDIDATE* candidate, const OBD_INIT_REPORT* report);
+
+#endif // FREEMATICS_OBD_DEFS_H

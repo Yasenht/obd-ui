@@ -24,6 +24,7 @@
 
 #include "FreematicsPlus.h"
 #include "FreematicsGPS.h"
+#include "utility/obd_detect.h"
 
 #ifdef ARDUINO_ESP32C3_DEV
 #include "driver/temp_sensor.h"
@@ -264,24 +265,46 @@ void CLink_UART::end()
 
 int CLink_UART::receive(char* buffer, int bufsize, unsigned int timeout)
 {
-	unsigned char n = 0;
+	// int (was unsigned char): with buffers > 255 bytes the counter wrapped
+	// around and the reply overwrote itself from the start of the buffer.
+	int n = 0;
 	unsigned long startTime = millis();
 	unsigned long elapsed;
+	unsigned long lastIdle = startTime;
+	progressSeen = 0;
+	if (bufsize > 0) buffer[0] = 0;
 	for (;;) {
 		elapsed = millis() - startTime;
 		if (elapsed > timeout) break;
 		if (n >= bufsize - 1) break;
 		int len = uart_read_bytes(LINK_UART_NUM, (uint8_t*)buffer + n, bufsize - n - 1, 1);
 		if (len < 0) break;
-		if (len == 0) continue;
+		if (len == 0) {
+			// 5.2.0: optional idle work (e.g. answering BLE status queries)
+			// while a slow reply (K-Line init) is awaited
+			if (idleCallback && millis() - lastIdle >= 50) {
+				lastIdle = millis();
+				idleCallback();
+			}
+			continue;
+		}
 		buffer[n + len] = 0;
-		if (strstr(buffer + n, "\r>")) {
-			n = n + len - 1;
+		// search from one byte back so a "\r" + ">" prompt split across two
+		// reads is still detected (previously it ran into the full timeout)
+		char *prompt = strstr(buffer + (n > 0 ? n - 1 : 0), "\r>");
+		if (prompt) {
+			n = (int)(prompt - buffer) + 1;
 			buffer[n] = 0;
 			break;
 		}
 		n += len;
 		if (strstr(buffer, "...")) {
+			// 5.2.0: remember which progress text was discarded so callers
+			// can report e.g. a failed K-Line "BUS INIT: ...ERROR" precisely
+			// (5.2.1: also when the text is split over several lines)
+			if (obdContainsWords(buffer, "BUS INIT")) progressSeen |= LINK_PROGRESS_BUS_INIT;
+			else if (strstr(buffer, "SEARCH")) progressSeen |= LINK_PROGRESS_SEARCHING;
+			else progressSeen |= LINK_PROGRESS_OTHER;
 			buffer[0] = 0;
 			n = 0;
 			timeout += OBD_TIMEOUT_LONG;
@@ -308,6 +331,11 @@ int CLink_UART::sendCommand(const char* cmd, char* buf, int bufsize, unsigned in
 {
 	send(cmd);
 	return receive(buf, bufsize, timeout);
+}
+
+void CLink_UART::flushInput()
+{
+	uart_flush_input(LINK_UART_NUM);
 }
 
 int CLink_UART::read()

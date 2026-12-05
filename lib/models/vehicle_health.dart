@@ -237,7 +237,14 @@ extension DataQualityX on DataQuality {
 }
 
 /// نوع جلسة الفحص.
-enum ScanMode { firstConnection, dtcScan, freezeFrame, liveSnapshot, manual }
+enum ScanMode {
+  firstConnection,
+  dtcScan,
+  freezeFrame,
+  liveSnapshot,
+  manual,
+  comprehensive,
+}
 
 extension ScanModeX on ScanMode {
   String get label {
@@ -252,6 +259,8 @@ extension ScanModeX on ScanMode {
         return 'لقطة بيانات حية';
       case ScanMode.manual:
         return 'فحص يدوي';
+      case ScanMode.comprehensive:
+        return 'فحص شامل (كل الأوضاع المتاحة)';
     }
   }
 }
@@ -326,6 +335,28 @@ class HealthSensorKeys {
   static const String controlVoltage = 'control_voltage_v';
   static const String oilTemperature = 'oil_temp_c';
 
+  // مفاتيح إضافية لكتالوج PID الموسّع (انظر obd_pid_catalog.dart).
+  static const String fuelRate = 'fuel_rate_lph';
+  static const String map = 'map_kpa';
+  static const String ambientAir = 'ambient_air_c';
+  static const String runtime = 'runtime_s';
+  static const String timingAdvance = 'timing_advance_deg';
+  static const String barometric = 'baro_kpa';
+  static const String fuelPressure = 'fuel_pressure_kpa';
+  static const String fuelRailPressure = 'fuel_rail_pressure_kpa';
+  static const String accelPedal = 'accel_pedal_pct';
+  static const String absoluteLoad = 'absolute_load_pct';
+  static const String catalystTempB1S1 = 'catalyst_b1s1_c';
+  static const String lambda = 'lambda';
+  static const String commandedEgr = 'commanded_egr_pct';
+  static const String torquePercent = 'engine_torque_pct';
+  static const String hybridBattery = 'hybrid_battery_pct';
+  static const String odometer = 'odometer_km';
+  static const String distanceSinceClear = 'distance_since_clear_km';
+  static const String o2B1S1 = 'o2_b1s1_v';
+  static const String stft2 = 'stft_b2_pct';
+  static const String ltft2 = 'ltft_b2_pct';
+
   /// مفاتيح الحساسات المستقرة التي يصلح عليها كشف الشذوذ الإحصائي.
   static const List<String> anomalyEligible = <String>[
     coolant,
@@ -364,6 +395,46 @@ class HealthSensorKeys {
         return 'جهد وحدة التحكم';
       case oilTemperature:
         return 'حرارة زيت المحرك';
+      case fuelRate:
+        return 'معدل استهلاك الوقود';
+      case map:
+        return 'ضغط مشعب السحب (MAP)';
+      case ambientAir:
+        return 'حرارة الهواء الخارجي';
+      case runtime:
+        return 'زمن تشغيل المحرك';
+      case timingAdvance:
+        return 'تقديم الإشعال';
+      case barometric:
+        return 'الضغط الجوي';
+      case fuelPressure:
+        return 'ضغط الوقود';
+      case fuelRailPressure:
+        return 'ضغط مجرى الوقود';
+      case accelPedal:
+        return 'موضع دواسة الوقود';
+      case absoluteLoad:
+        return 'الحمل المطلق';
+      case catalystTempB1S1:
+        return 'حرارة المحفّز (B1S1)';
+      case lambda:
+        return 'نسبة الهواء/الوقود المكافئة (λ)';
+      case commandedEgr:
+        return 'أمر EGR';
+      case torquePercent:
+        return 'عزم المحرك الفعلي';
+      case hybridBattery:
+        return 'شحن بطارية الهجين';
+      case odometer:
+        return 'عداد المسافة (ECU)';
+      case distanceSinceClear:
+        return 'المسافة منذ مسح الأكواد';
+      case o2B1S1:
+        return 'جهد حساس الأكسجين (B1S1)';
+      case stft2:
+        return 'تعديل وقود قصير المدى (Bank 2)';
+      case ltft2:
+        return 'تعديل وقود طويل المدى (Bank 2)';
       default:
         return key;
     }
@@ -378,18 +449,42 @@ class HealthSensorKeys {
       case coolant:
       case intakeAir:
       case oilTemperature:
+      case ambientAir:
+      case catalystTempB1S1:
         return '°C';
       case battery:
       case controlVoltage:
+      case o2B1S1:
         return 'V';
       case stft:
       case ltft:
+      case stft2:
+      case ltft2:
       case throttle:
       case fuelLevel:
       case engineLoad:
+      case accelPedal:
+      case absoluteLoad:
+      case commandedEgr:
+      case torquePercent:
+      case hybridBattery:
         return '%';
       case maf:
         return 'g/s';
+      case fuelRate:
+        return 'L/h';
+      case map:
+      case barometric:
+      case fuelPressure:
+      case fuelRailPressure:
+        return 'kPa';
+      case runtime:
+        return 's';
+      case timingAdvance:
+        return '°';
+      case odometer:
+      case distanceSinceClear:
+        return 'km';
       default:
         return '';
     }
@@ -645,6 +740,13 @@ class DiagnosticScanSession {
     this.dtcAnalysis,
     this.dataCoverage = 0,
     this.notes = '',
+    this.pendingCodes = const <String>[],
+    this.permanentCodes = const <String>[],
+    this.firmwareVersion,
+    this.odometerKm,
+    this.odometerSource,
+    this.userNotes = '',
+    this.details,
   });
 
   final String id;
@@ -672,6 +774,24 @@ class DiagnosticScanSession {
   final double dataCoverage;
   final String notes;
 
+  /// أكواد Mode 07 (معلّقة) و0A (دائمة) — [dtcCodes] تبقى أكواد Mode 03.
+  final List<String> pendingCodes;
+  final List<String> permanentCodes;
+
+  /// الفيرموير المستخدم أثناء الفحص (مثل "telelogger 5.1.0 / BLE v2").
+  final String? firmwareVersion;
+
+  /// العدّاد وقت الفحص ومصدره (ecu/manual/estimated) — null إن لم يُعرف.
+  final double? odometerKm;
+  final String? odometerSource;
+
+  /// ملاحظات المستخدم على الجلسة.
+  final String userNotes;
+
+  /// تفاصيل الفحص الشامل (ComprehensiveScanResult.toJson): وحدات التحكم،
+  /// الأكواد لكل ECU، إطارات التجميد، حالة الأنظمة، Mode 06، الخطوات.
+  final Map<String, dynamic>? details;
+
   bool get succeeded => status != ScanStatus.failed;
 
   DiagnosticScanSession copyWith({
@@ -696,6 +816,13 @@ class DiagnosticScanSession {
     Map<String, dynamic>? dtcAnalysis,
     double? dataCoverage,
     String? notes,
+    List<String>? pendingCodes,
+    List<String>? permanentCodes,
+    String? firmwareVersion,
+    double? odometerKm,
+    String? odometerSource,
+    String? userNotes,
+    Map<String, dynamic>? details,
   }) {
     return DiagnosticScanSession(
       id: id ?? this.id,
@@ -719,6 +846,13 @@ class DiagnosticScanSession {
       dtcAnalysis: dtcAnalysis ?? this.dtcAnalysis,
       dataCoverage: dataCoverage ?? this.dataCoverage,
       notes: notes ?? this.notes,
+      pendingCodes: pendingCodes ?? this.pendingCodes,
+      permanentCodes: permanentCodes ?? this.permanentCodes,
+      firmwareVersion: firmwareVersion ?? this.firmwareVersion,
+      odometerKm: odometerKm ?? this.odometerKm,
+      odometerSource: odometerSource ?? this.odometerSource,
+      userNotes: userNotes ?? this.userNotes,
+      details: details ?? this.details,
     );
   }
 
@@ -744,6 +878,13 @@ class DiagnosticScanSession {
         'dtcAnalysis': dtcAnalysis,
         'dataCoverage': dataCoverage,
         'notes': notes,
+        'pendingCodes': pendingCodes,
+        'permanentCodes': permanentCodes,
+        if (firmwareVersion != null) 'firmwareVersion': firmwareVersion,
+        if (odometerKm != null) 'odometerKm': odometerKm,
+        if (odometerSource != null) 'odometerSource': odometerSource,
+        if (userNotes.isNotEmpty) 'userNotes': userNotes,
+        if (details != null) 'details': details,
       };
 
   factory DiagnosticScanSession.fromJson(Map<String, dynamic> json) {
@@ -790,6 +931,15 @@ class DiagnosticScanSession {
       dataCoverage:
           (_asDouble(json['dataCoverage']) ?? 0).clamp(0, 1).toDouble(),
       notes: _string(json['notes']),
+      pendingCodes: _stringList(json['pendingCodes']),
+      permanentCodes: _stringList(json['permanentCodes']),
+      firmwareVersion: _stringOrNull(json['firmwareVersion']),
+      odometerKm: _asDouble(json['odometerKm']),
+      odometerSource: _stringOrNull(json['odometerSource']),
+      userNotes: _string(json['userNotes']),
+      details: json['details'] is Map
+          ? Map<String, dynamic>.from(json['details'] as Map)
+          : null,
     );
   }
 }
@@ -811,6 +961,12 @@ class DtcRecord {
     this.raw = '',
     this.freezeFrame = false,
     this.description = '',
+    this.firstSeenOdometerKm,
+    this.lastSeenOdometerKm,
+    this.reappearanceCount = 0,
+    this.manuallyClearedAt,
+    this.returnedAfterClear = false,
+    this.statesSeen = const <String>[],
   });
 
   final String code;
@@ -833,7 +989,24 @@ class DtcRecord {
   final bool freezeFrame;
   final String description;
 
+  /// العدّاد عند أول/آخر مشاهدة سجّلها التطبيق (إن كان معروفاً).
+  final double? firstSeenOdometerKm;
+  final double? lastSeenOdometerKm;
+
+  /// كم مرة عاد الكود بعد أن اختفى من فحص سابق (متكرر).
+  final int reappearanceCount;
+
+  /// آخر مسح يدوي للأكواد نفّذه المستخدم عبر التطبيق.
+  final DateTime? manuallyClearedAt;
+
+  /// ظهر الكود مجدداً بعد آخر مسح يدوي.
+  final bool returnedAfterClear;
+
+  /// الحالات التي أبلغ بها ECU لهذا الكود عبر الزمن (stored/pending/...).
+  final List<String> statesSeen;
+
   bool get isHistorical => !activeInLatestScan && lastNotReportedAt != null;
+  bool get isRecurring => reappearanceCount > 0;
 
   DtcRecord copyWith({
     String? code,
@@ -850,6 +1023,12 @@ class DtcRecord {
     String? raw,
     bool? freezeFrame,
     String? description,
+    double? firstSeenOdometerKm,
+    double? lastSeenOdometerKm,
+    int? reappearanceCount,
+    DateTime? manuallyClearedAt,
+    bool? returnedAfterClear,
+    List<String>? statesSeen,
   }) {
     return DtcRecord(
       code: code ?? this.code,
@@ -866,6 +1045,12 @@ class DtcRecord {
       raw: raw ?? this.raw,
       freezeFrame: freezeFrame ?? this.freezeFrame,
       description: description ?? this.description,
+      firstSeenOdometerKm: firstSeenOdometerKm ?? this.firstSeenOdometerKm,
+      lastSeenOdometerKm: lastSeenOdometerKm ?? this.lastSeenOdometerKm,
+      reappearanceCount: reappearanceCount ?? this.reappearanceCount,
+      manuallyClearedAt: manuallyClearedAt ?? this.manuallyClearedAt,
+      returnedAfterClear: returnedAfterClear ?? this.returnedAfterClear,
+      statesSeen: statesSeen ?? this.statesSeen,
     );
   }
 
@@ -884,6 +1069,14 @@ class DtcRecord {
         'raw': raw,
         'freezeFrame': freezeFrame,
         'description': description,
+        if (firstSeenOdometerKm != null)
+          'firstSeenOdometerKm': firstSeenOdometerKm,
+        if (lastSeenOdometerKm != null) 'lastSeenOdometerKm': lastSeenOdometerKm,
+        'reappearanceCount': reappearanceCount,
+        if (manuallyClearedAt != null)
+          'manuallyClearedAt': manuallyClearedAt!.toIso8601String(),
+        'returnedAfterClear': returnedAfterClear,
+        'statesSeen': statesSeen,
       };
 
   factory DtcRecord.fromJson(Map<String, dynamic> json) {
@@ -903,6 +1096,12 @@ class DtcRecord {
       raw: _string(json['raw']),
       freezeFrame: json['freezeFrame'] == true,
       description: _string(json['description']),
+      firstSeenOdometerKm: _asDouble(json['firstSeenOdometerKm']),
+      lastSeenOdometerKm: _asDouble(json['lastSeenOdometerKm']),
+      reappearanceCount: _asInt(json['reappearanceCount']) ?? 0,
+      manuallyClearedAt: _asDate(json['manuallyClearedAt']),
+      returnedAfterClear: json['returnedAfterClear'] == true,
+      statesSeen: _stringList(json['statesSeen']),
     );
   }
 }

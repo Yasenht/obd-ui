@@ -44,6 +44,16 @@ abstract interface class HealthRecordRepository {
     String raw = '',
     List<String> freezeFrameCodes = const <String>[],
     DtcState state = DtcState.stored,
+    Map<String, DtcState> states = const <String, DtcState>{},
+    Map<String, String> ecuByCode = const <String, String>{},
+    double? odometerKm,
+  });
+
+  /// تسجيل مسح يدوي للأكواد عبر التطبيق (لتتبع "عاد بعد المسح").
+  /// لا يحذف أي سجل تاريخي.
+  Future<void> recordManualClear({
+    required String vehicleId,
+    required DateTime clearedAt,
   });
 
   Future<List<SensorReading>> getReadings(

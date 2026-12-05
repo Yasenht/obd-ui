@@ -30,7 +30,8 @@ class SensorSparkline extends StatelessWidget {
         child: Center(
           child: Text(
             'قراءتان على الأقل لرسم الاتجاه',
-            style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+            style: TextStyle(
+                fontSize: AppFontSize.micro, color: palette.textMuted),
           ),
         ),
       );
@@ -91,8 +92,7 @@ class _SparklinePainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = gridColor
       ..strokeWidth = 0.8;
-    final average =
-        values.reduce((a, b) => a + b) / values.length;
+    final average = values.reduce((a, b) => a + b) / values.length;
     canvas.drawLine(
       Offset(0, y(average)),
       Offset(size.width, y(average)),

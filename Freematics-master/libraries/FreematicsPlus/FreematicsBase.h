@@ -70,7 +70,23 @@ public:
 	// write data to SPI
 	virtual bool send(const char* str) { return false; }
 	virtual int read() { return -1; }
+	// discard bytes that were received but never read, e.g. a reply that
+	// arrived after its receive() had already timed out (added in 5.2.0)
+	virtual void flushInput() { while (read() != -1); }
+	// optional function called about every 50 ms while receive() waits for
+	// a reply (used to keep BLE responsive during long protocol detection;
+	// the callback must not use the link itself). Added in 5.2.0.
+	void setIdleCallback(void (*callback)(void)) { idleCallback = callback; }
+	// progress text seen (and discarded) by the last receive(): LINK_PROGRESS_*
+	// bits, e.g. "SEARCHING..." or "BUS INIT: ..." (added in 5.2.0)
+	uint8_t progressSeen = 0;
+protected:
+	void (*idleCallback)(void) = 0;
 };
+
+#define LINK_PROGRESS_SEARCHING 0x1
+#define LINK_PROGRESS_BUS_INIT 0x2
+#define LINK_PROGRESS_OTHER 0x4
 
 class CFreematics
 {

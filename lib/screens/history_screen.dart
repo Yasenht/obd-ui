@@ -9,6 +9,7 @@ import '../controllers/app_scope.dart';
 import '../models.dart';
 import '../obd_protocol.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 
 /// الشاشة الثالثة: سجل عمليات التشخيص السابقة (محفوظة محلياً).
@@ -71,29 +72,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
             IconButton(
               tooltip: 'مسح السجل',
               onPressed: () async {
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('مسح كامل السجل؟'),
-                    content: const Text(
-                        'سيُحذف نهائياً سجل عمليات التشخيص من التطبيق. '
-                        'هذا الإجراء لا يمكن التراجع عنه.'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('إلغاء'),
-                      ),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.error),
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('مسح نهائياً'),
-                      ),
-                    ],
-                  ),
+                final confirmed = await confirmAction(
+                  context,
+                  title: 'مسح كامل السجل؟',
+                  message: 'سيُحذف نهائياً سجل عمليات التشخيص من التطبيق. '
+                      'هذا الإجراء لا يمكن التراجع عنه.',
+                  confirmLabel: 'مسح نهائياً',
+                  destructive: true,
+                  icon: Icons.delete_forever_rounded,
                 );
-                if (confirmed == true) {
+                if (confirmed) {
                   await controller.clearHistory();
+                  if (context.mounted) {
+                    showFeedback(context, 'تم مسح سجل التشخيص من هذا الجهاز.');
+                  }
                 }
               },
               icon: const Icon(Icons.delete_outline_rounded),
@@ -108,12 +100,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
               controller: _searchController,
-              onChanged: _onSearchChanged,
+              onChanged: (value) {
+                _onSearchChanged(value);
+                setState(() {});
+              },
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                hintText: 'ابحث في السجل: كود، نتيجة، عنوان، تاريخ...',
-                prefixIcon: Icon(Icons.search_rounded),
-                suffixIcon: Icon(Icons.manage_search_rounded),
+              decoration: InputDecoration(
+                labelText: 'بحث في السجل',
+                hintText: 'كود، نتيجة، عنوان، تاريخ...',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'مسح البحث',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearchChanged('');
+                          setState(() {});
+                        },
+                      ),
                 isDense: true,
               ),
             ),
@@ -130,15 +136,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
     Palette palette,
   ) {
     if (controller.historyLoading) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('جارٍ تحميل السجل...'),
-          ],
-        ),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg, 0, AppSpace.lg, AppSpace.xxl),
+        children: const [
+          Text('جارٍ تحميل السجل...'),
+          SizedBox(height: AppSpace.md),
+          SkeletonList(count: 5, itemHeight: 72, label: 'جارٍ تحميل السجل'),
+        ],
+      );
+    }
+
+    if (controller.historyError != null && controller.history.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpace.xxl),
+        children: [
+          EmptyState.kind(
+            StateKind.error,
+            title: 'تعذر تحميل السجل',
+            message: FriendlyError.from(controller.historyError!).message,
+            onRetry: controller.loadHistory,
+          ),
+        ],
       );
     }
 
@@ -268,7 +287,7 @@ class _RecordTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: AppFontSize.bodySmall,
                         color: palette.text,
                       ),
                     ),
@@ -279,7 +298,7 @@ class _RecordTile extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: palette.onPrimary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -290,7 +309,7 @@ class _RecordTile extends StatelessWidget {
                         Text(
                           'محلي',
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: AppFontSize.tick,
                             color: palette.onPrimary,
                             fontWeight: FontWeight.w600,
                           ),
@@ -306,7 +325,7 @@ class _RecordTile extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: AppFontSize.caption,
                   color: palette.textMuted,
                   height: 1.45,
                 ),
@@ -341,7 +360,7 @@ class _RecordTile extends StatelessWidget {
                                   ? 'لا أعطال مسجلة'
                                   : '${faultCodes.length} ${faultCodes.length == 1 ? 'عطل' : 'أعطال'}',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: AppFontSize.micro,
                         color: palette.textMuted,
                         fontWeight: FontWeight.w600,
                       ),
@@ -357,11 +376,12 @@ class _RecordTile extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     formatRecordTime(record.createdAt.toLocal()),
-                    style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
                   ),
                   const Spacer(),
                   Icon(
-                    Icons.chevron_left_rounded,
+                    Icons.chevron_right_rounded,
                     size: 18,
                     color: theme.colorScheme.outline,
                   ),
@@ -379,107 +399,119 @@ class _RecordTile extends StatelessWidget {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      sheetAnimationStyle: AppMotion.sheetStyle(context),
       builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        // قابلة للتمرير: الرد الخام الطويل لا يفيض خارج الورقة.
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      record.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: palette.text,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          record.title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: AppFontSize.title,
+                            color: palette.text,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  Icon(
-                    record.success
-                        ? Icons.check_circle_rounded
-                        : Icons.error_rounded,
-                    color: record.success ? palette.onPrimary : AppColors.error,
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                formatRecordTime(record.createdAt.toLocal()),
-                style: TextStyle(fontSize: 11, color: palette.textMuted),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'النتيجة',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                  color: palette.onPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              SelectableText(
-                record.result,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    color: palette.text,
-                    height: 1.5,
-                    fontFamily: 'monospace'),
-                textDirection: TextDirection.ltr,
-              ),
-              if (record.rawResponse.isNotEmpty &&
-                  record.rawResponse != record.result) ...[
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Text(
-                      'الرد الخام',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        color: palette.onPrimary,
+                      Icon(
+                        record.success
+                            ? Icons.check_circle_rounded
+                            : Icons.error_rounded,
+                        color: record.success
+                            ? palette.onPrimary
+                            : AppColors.error,
+                        size: 20,
                       ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(Icons.copy_rounded,
-                          size: 18, color: palette.textMuted),
-                      tooltip: 'نسخ الرد الخام',
-                      onPressed: () {
-                        Clipboard.setData(
-                            ClipboardData(text: record.rawResponse));
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('تم النسخ')),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: palette.surface,
-                    borderRadius: BorderRadius.circular(kRadiusSmall),
-                    border: Border.all(color: palette.border),
+                    ],
                   ),
-                  child: SelectableText(
-                    record.rawResponse,
+                  const SizedBox(height: 4),
+                  Text(
+                    formatRecordTime(record.createdAt.toLocal()),
                     style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'النتيجة',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: AppFontSize.caption,
+                      color: palette.onPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    record.result,
+                    style: TextStyle(
+                        fontSize: AppFontSize.bodySmall,
                         color: palette.text,
                         height: 1.5,
                         fontFamily: 'monospace'),
                     textDirection: TextDirection.ltr,
                   ),
-                ),
-              ],
-            ],
+                  if (record.rawResponse.isNotEmpty &&
+                      record.rawResponse != record.result) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Text(
+                          'الرد الخام',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: AppFontSize.caption,
+                            color: palette.onPrimary,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: Icon(Icons.copy_rounded,
+                              size: 18, color: palette.textMuted),
+                          tooltip: 'نسخ الرد الخام',
+                          onPressed: () {
+                            Clipboard.setData(
+                                ClipboardData(text: record.rawResponse));
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('تم النسخ')),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: palette.surface,
+                        borderRadius: BorderRadius.circular(kRadiusSmall),
+                        border: Border.all(color: palette.border),
+                      ),
+                      child: SelectableText(
+                        record.rawResponse,
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.text,
+                            height: 1.5,
+                            fontFamily: 'monospace'),
+                        textDirection: TextDirection.ltr,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
       },

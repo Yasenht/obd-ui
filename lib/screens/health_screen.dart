@@ -3,12 +3,16 @@ import 'package:printing/printing.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../controllers/app_controller.dart';
+import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
 import '../models/vehicle_health.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import 'diagnostic_common.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/health_chart.dart';
+import '../widgets/remote_health_score_card.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// تبويب صحة المركبة: لوحة تقييم مبنية على بيانات محفوظة فعلاً،
 /// مع توضيح التغطية والثقة والقيود.
@@ -63,7 +67,12 @@ class HealthScreen extends StatelessWidget {
           if (controller.healthError != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-              child: ErrorBanner(message: controller.healthError!),
+              child: ErrorBanner(
+                message: controller.healthError!,
+                onRetry: controller.healthLoading
+                    ? null
+                    : () => controller.loadHealthData(),
+              ),
             ),
           if (controller.healthScanning)
             const LinearProgressIndicator(minHeight: 2),
@@ -79,19 +88,43 @@ class HealthScreen extends StatelessWidget {
     Palette palette,
   ) {
     if (controller.healthLoading && !controller.healthLoaded) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('جارٍ تحميل سجل الصحة...'),
-          ],
-        ),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.xxl),
+        children: [
+          Text('جارٍ تحميل سجل الصحة...',
+              style: TextStyle(
+                  fontSize: AppFontSize.bodySmall, color: palette.textMuted)),
+          const SizedBox(height: AppSpace.md),
+          const SkeletonList(
+            count: 3,
+            itemHeight: 88,
+            label: 'جارٍ تحميل سجل الصحة',
+            leading: MotionSkeleton(height: 150),
+          ),
+        ],
       );
     }
 
     final assessment = controller.healthAssessment;
+    if (!controller.healthLoaded &&
+        assessment == null &&
+        controller.healthError != null) {
+      // فشل التحميل حالة مختلفة عن «لا بيانات بعد»: شرح + إعادة محاولة.
+      return ListView(
+        padding: const EdgeInsets.all(AppSpace.xxl),
+        children: [
+          EmptyState.kind(
+            StateKind.error,
+            title: 'تعذر تحميل سجل الصحة',
+            message: FriendlyError.from(controller.healthError!).message,
+            onRetry: controller.healthLoading
+                ? null
+                : () => controller.loadHealthData(),
+          ),
+        ],
+      );
+    }
     if (!controller.healthLoaded || assessment == null) {
       return ListView(
         padding: const EdgeInsets.all(24),
@@ -125,6 +158,22 @@ class HealthScreen extends StatelessWidget {
               child: _OverviewCard(
                   assessment: assessment, controller: controller)),
           const SizedBox(height: 12),
+          // درجة الخادم منفصلة عن التقدير المحلي أعلاه (§11).
+          const RemoteHealthScoreCard(),
+          const SizedBox(height: 8),
+          // §11 (مواصفة المساعد): درجة الصحة ← المساعد الذكي.
+          if (controller.assistantVehicleId != null)
+            AskAssistantButton(
+              source: 'vehicle_health_score',
+              attachments: (c, language) => [
+                c.assistantHealthScoreAttachment(language),
+                c.assistantBaselineAttachment(language),
+              ],
+              promptAr: 'لماذا درجة صحة مركبتي بهذا المستوى، وكيف أحسّنها؟',
+              promptEn: "Why is my vehicle's health score at this level, and "
+                  'how can I improve it?',
+            ),
+          const SizedBox(height: 12),
           MotionEntrance(
               index: 1,
               child:
@@ -132,112 +181,143 @@ class HealthScreen extends StatelessWidget {
           const SizedBox(height: 12),
           MotionEntrance(index: 2, child: _ActionRow(controller: controller)),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: controller.reportGenerating || !controller.hasReadDtc
-                ? null
-                : () async {
-                    var bytes = await controller.generateReportPdf();
-                    if (!context.mounted) return;
-                    if (bytes == null && controller.reportAnalysisIncomplete) {
-                      final proceed = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                                title:
-                                    const Text('بعض شروحات الأعطال غير متاحة'),
-                                content: const Text(
-                                    'يمكنك إعادة المحاولة أو إنشاء التقرير بالبيانات المتاحة مع توضيح الشروحات المفقودة.'),
-                                actions: [
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, false),
-                                      child:
-                                          const Text('إعادة المحاولة لاحقاً')),
-                                  FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, true),
-                                      child: const Text('المتابعة بالمتاح'))
-                                ],
-                              ));
-                      if (!context.mounted) return;
-                      if (proceed != true) return;
-                      bytes = await controller.generateReportPdf(
-                          allowIncomplete: true);
-                      if (!context.mounted) return;
-                    }
-                    if (bytes == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(controller.reportError ??
-                              'تعذر إنشاء التقرير.')));
-                      return;
-                    }
-                    final reportBytes = bytes;
-                    await Printing.layoutPdf(
-                        onLayout: (_) async => reportBytes);
-                  },
-            icon: controller.reportGenerating
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.picture_as_pdf_outlined),
-            label: Text(controller.reportGenerating
-                ? 'جارٍ تجهيز التقرير وتحليل الأكواد...'
-                : 'معاينة وطباعة تقرير الصحة PDF'),
+          // الإجراءات مجمّعة في بطاقة واحدة بدل أزرار متتالية بنفس الوزن.
+          DiagCard(
+            title: 'التقرير والحفظ',
+            subtitle: 'معاينة تقرير PDF أو حفظ آخر جلسة فحص',
+            icon: Icons.save_alt_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: controller.reportGenerating ||
+                          !controller.hasReadDtc
+                      ? null
+                      : () async {
+                          var bytes = await controller.generateReportPdf();
+                          if (!context.mounted) return;
+                          if (bytes == null &&
+                              controller.reportAnalysisIncomplete) {
+                            final proceed = await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                      title: const Text(
+                                          'بعض شروحات الأعطال غير متاحة'),
+                                      content: const Text(
+                                          'يمكنك إعادة المحاولة أو إنشاء التقرير بالبيانات المتاحة مع توضيح الشروحات المفقودة.'),
+                                      actions: [
+                                        TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(context, false),
+                                            child: const Text(
+                                                'إعادة المحاولة لاحقاً')),
+                                        FilledButton(
+                                            onPressed: () =>
+                                                Navigator.pop(context, true),
+                                            child:
+                                                const Text('المتابعة بالمتاح'))
+                                      ],
+                                    ));
+                            if (!context.mounted) return;
+                            if (proceed != true) return;
+                            bytes = await controller.generateReportPdf(
+                                allowIncomplete: true);
+                            if (!context.mounted) return;
+                          }
+                          if (bytes == null) {
+                            showFeedback(
+                                context,
+                                FriendlyError.from(controller.reportError ??
+                                        'تعذر إنشاء التقرير.')
+                                    .message,
+                                tone: StatusTone.critical);
+                            return;
+                          }
+                          final reportBytes = bytes;
+                          await Printing.layoutPdf(
+                              onLayout: (_) async => reportBytes);
+                        },
+                  icon: controller.reportGenerating
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.picture_as_pdf_outlined),
+                  label: Text(controller.reportGenerating
+                      ? 'جارٍ تجهيز التقرير وتحليل الأكواد...'
+                      : 'معاينة وطباعة تقرير الصحة PDF'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: controller.healthSaving ||
+                          controller.healthScanning
+                      ? null
+                      : () async {
+                          final saved =
+                              await controller.saveLatestHealthScanOnDevice();
+                          if (!context.mounted) return;
+                          showFeedback(
+                            context,
+                            saved
+                                ? 'تم حفظ جلسة الفحص والتحقق منها على هذا الجهاز فقط.'
+                                : FriendlyError.from(controller.healthError ??
+                                        'تعذر حفظ جلسة الفحص.')
+                                    .message,
+                            tone: saved
+                                ? StatusTone.healthy
+                                : StatusTone.critical,
+                          );
+                        },
+                  icon: controller.healthSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_outlined),
+                  label: Text(controller.healthSaving
+                      ? 'جارٍ الحفظ على الجهاز...'
+                      : 'حفظ جلسة الفحص على الجهاز'),
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  onPressed: controller.healthRemoteSaving ||
+                          controller.healthScanning
+                      ? null
+                      : () async {
+                          final saved =
+                              await controller.saveLatestHealthScanToServer();
+                          if (!context.mounted) return;
+                          showFeedback(
+                            context,
+                            saved
+                                ? 'أكد الخادم وجود جلسة الفحص لهذه المركبة.'
+                                : FriendlyError.from(
+                                        controller.healthRemoteError ??
+                                            'تعذر حفظ الفحص على الخادم.')
+                                    .message,
+                            tone: saved
+                                ? StatusTone.healthy
+                                : StatusTone.critical,
+                          );
+                        },
+                  icon: controller.healthRemoteSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.cloud_upload_outlined),
+                  label: Text(controller.healthRemoteSaving
+                      ? 'جارٍ الحفظ على الخادم...'
+                      : 'حفظ جلسة الفحص على الخادم'),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                    'تنبيه: خدمة سجل الفحص البعيدة عامة حالياً ولا توفر خصوصية الحساب.',
+                    style: TextStyle(
+                        color: palette.textMuted, fontSize: AppFontSize.micro)),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: controller.healthSaving || controller.healthScanning
-                ? null
-                : () async {
-                    final saved =
-                        await controller.saveLatestHealthScanOnDevice();
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(saved
-                          ? 'تم حفظ جلسة الفحص والتحقق منها على هذا الجهاز فقط.'
-                          : controller.healthError ?? 'تعذر حفظ جلسة الفحص.'),
-                    ));
-                  },
-            icon: controller.healthSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.save_outlined),
-            label: Text(controller.healthSaving
-                ? 'جارٍ الحفظ على الجهاز...'
-                : 'حفظ جلسة الفحص على الجهاز'),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton.icon(
-            onPressed:
-                controller.healthRemoteSaving || controller.healthScanning
-                    ? null
-                    : () async {
-                        final saved =
-                            await controller.saveLatestHealthScanToServer();
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(saved
-                              ? 'أكد الخادم وجود جلسة الفحص لهذه المركبة.'
-                              : controller.healthRemoteError ??
-                                  'تعذر حفظ الفحص على الخادم.'),
-                        ));
-                      },
-            icon: controller.healthRemoteSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.cloud_upload_outlined),
-            label: Text(controller.healthRemoteSaving
-                ? 'جارٍ الحفظ على الخادم...'
-                : 'حفظ جلسة الفحص على الخادم'),
-          ),
-          const SizedBox(height: 6),
-          Text(
-              'تنبيه: خدمة سجل الفحص البعيدة عامة حالياً ولا توفر خصوصية الحساب.',
-              style: TextStyle(color: palette.textMuted, fontSize: 11)),
           if (assessment.findings.isNotEmpty) ...[
             const SizedBox(height: 20),
             SectionHeader(
@@ -302,7 +382,9 @@ class HealthScreen extends StatelessWidget {
             'يمكن حذفه نهائياً من قائمة الخيارات أعلى الشاشة.',
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 10.5, color: palette.textMuted, height: 1.5),
+                fontSize: AppFontSize.micro,
+                color: palette.textMuted,
+                height: 1.5),
           ),
         ],
       ),
@@ -330,7 +412,8 @@ class HealthScreen extends StatelessWidget {
                 ...assessment.limitations.map((item) => '• $item'),
               '• التعلّم الآلي غير مستخدم؛ لا توجد نماذج تنبؤية مُتحقَّقة.',
             ].where((line) => line.isNotEmpty).join('\n'),
-            style: const TextStyle(height: 1.6, fontSize: 12.5),
+            style:
+                const TextStyle(height: 1.6, fontSize: AppFontSize.bodySmall),
           ),
         ),
         actions: [
@@ -388,7 +471,8 @@ class _OverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final statusColor = _statusColor(assessment.overallStatus);
+    final statusColor =
+        palette.readable(_statusColor(assessment.overallStatus));
     final profile = controller.healthProfile;
     final dateFormat = DateFormat('d MMM yyyy • HH:mm', 'ar');
 
@@ -418,7 +502,7 @@ class _OverviewCard extends StatelessWidget {
                           controller.vehicleLabel ??
                           'مركبة غير مسجّلة',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: AppFontSize.title,
                         fontWeight: FontWeight.w800,
                         color: palette.text,
                       ),
@@ -431,7 +515,7 @@ class _OverviewCard extends StatelessWidget {
                           horizontal: 10, vertical: 3),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
                         border: Border.all(
                             color: statusColor.withValues(alpha: 0.30)),
                       ),
@@ -439,7 +523,7 @@ class _OverviewCard extends StatelessWidget {
                         assessment.overallStatus.label,
                         style: TextStyle(
                           color: statusColor,
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -450,7 +534,7 @@ class _OverviewCard extends StatelessWidget {
                           ? 'لا توجد بيانات كافية لإصدار درجة — لم تُخترع درجة بديلة.'
                           : 'درجة مرجّحة من الأنظمة ذات البيانات المتاحة فقط.',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: AppFontSize.micro,
                         color: palette.textMuted,
                         height: 1.45,
                       ),
@@ -482,19 +566,20 @@ class _OverviewCard extends StatelessWidget {
                   assessment.scanCount == 0
                       ? 'لم تُسجَّل جلسة فحص بعد'
                       : 'آخر تحديث: ${dateFormat.format(assessment.generatedAt.toLocal())}',
-                  style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: palette.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
                 ),
                 child: Text(
                   'قراءة فقط',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: AppFontSize.micro,
                     fontWeight: FontWeight.w700,
                     color: palette.onPrimary,
                   ),
@@ -516,47 +601,13 @@ class _ScoreRing extends StatelessWidget {
   final String? label;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final value = score == null ? 0.0 : (score! / 100).clamp(0, 1).toDouble();
-    return SizedBox(
-      width: 92,
-      height: 92,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: 92,
-            height: 92,
-            child: CircularProgressIndicator(
-              value: value,
-              strokeWidth: 8,
-              backgroundColor: palette.border,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-              strokeCap: StrokeCap.round,
-            ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label ?? score!.round().toString(),
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: palette.text,
-                ),
-              ),
-              Text(
-                score == null ? 'بلا بيانات' : 'من 100',
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ScoreRing(
+        score: score,
+        color: color,
+        size: 96,
+        caption: score == null ? (label ?? 'بلا بيانات') : 'من 100',
+        semanticsLabel: 'تقييم الصحة',
+      );
 }
 
 class _PercentBar extends StatelessWidget {
@@ -581,28 +632,26 @@ class _PercentBar extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.textMuted),
               ),
             ),
             Text(
               '$percent%',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w700,
                 color: palette.text,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: value.clamp(0, 1),
-            minHeight: 5,
-            backgroundColor: palette.border,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
+        const SizedBox(height: AppSpace.xs),
+        AnimatedProgressBar(
+          value: value.clamp(0, 1).toDouble(),
+          color: color,
+          height: 6,
+          semanticsLabel: label,
         ),
       ],
     );
@@ -682,14 +731,15 @@ class _MiniStat extends StatelessWidget {
             Text(
               value,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: AppFontSize.title,
                 fontWeight: FontWeight.w800,
                 color: palette.text,
               ),
             ),
             Text(
               label,
-              style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.tick, color: palette.textMuted),
               textAlign: TextAlign.center,
             ),
           ],
@@ -792,7 +842,7 @@ class _SystemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = _statusColor(system.status);
+    final color = palette.readable(_statusColor(system.status));
     return InkWell(
       borderRadius: BorderRadius.circular(kRadiusSmall),
       onTap: () => _showSystemDetails(context),
@@ -814,7 +864,7 @@ class _SystemCard extends StatelessWidget {
                   child: Text(
                     system.system.label,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.caption,
                       fontWeight: FontWeight.w700,
                       color: palette.text,
                     ),
@@ -831,7 +881,7 @@ class _SystemCard extends StatelessWidget {
                 Text(
                   system.score == null ? '—' : system.score!.round().toString(),
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: AppFontSize.display,
                     fontWeight: FontWeight.w900,
                     color: system.score == null ? palette.textMuted : color,
                   ),
@@ -841,14 +891,15 @@ class _SystemCard extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Text(
                       '/100',
-                      style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.tick, color: palette.textMuted),
                     ),
                   ),
                 const Spacer(),
                 Text(
                   system.status.label,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: AppFontSize.tick,
                     fontWeight: FontWeight.w600,
                     color: color,
                   ),
@@ -856,20 +907,18 @@ class _SystemCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: system.score == null ? 0 : system.score! / 100,
-                minHeight: 3,
-                backgroundColor: palette.border,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
+            AnimatedProgressBar(
+              value: system.score == null ? null : system.score! / 100,
+              color: color,
+              height: 4,
+              semanticsLabel: 'درجة ${system.system.label}',
             ),
             const SizedBox(height: 5),
             Text(
               'تغطية ${(system.coverage * 100).round()}% • ثقة '
               '${(system.confidence * 100).round()}%',
-              style: TextStyle(fontSize: 9, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.tick, color: palette.textMuted),
             ),
           ],
         ),
@@ -894,7 +943,7 @@ class _SystemCard extends StatelessWidget {
             Text(
               system.system.label,
               style: TextStyle(
-                fontSize: 17,
+                fontSize: AppFontSize.titleLarge,
                 fontWeight: FontWeight.w800,
                 color: palette.text,
               ),
@@ -904,7 +953,8 @@ class _SystemCard extends StatelessWidget {
               '${system.status.label} • الدرجة: '
               '${system.score?.round() ?? 'غير متاحة'} • '
               'العينات: ${system.sampleCount}',
-              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.caption, color: palette.textMuted),
             ),
             const SizedBox(height: 14),
             _PercentBar(
@@ -916,14 +966,14 @@ class _SystemCard extends StatelessWidget {
             _PercentBar(
               label: 'الثقة',
               value: system.confidence,
-              color: _statusColor(system.status),
+              color: palette.readable(_statusColor(system.status)),
             ),
             const SizedBox(height: 16),
             Text(
               'المنهجية',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                fontSize: 13,
+                fontSize: AppFontSize.bodySmall,
                 color: palette.text,
               ),
             ),
@@ -931,7 +981,7 @@ class _SystemCard extends StatelessWidget {
             Text(
               system.methodology,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 height: 1.55,
                 color: palette.textMuted,
               ),
@@ -942,7 +992,7 @@ class _SystemCard extends StatelessWidget {
                 'الملاحظات',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontSize: AppFontSize.bodySmall,
                   color: palette.text,
                 ),
               ),
@@ -960,7 +1010,7 @@ class _SystemCard extends StatelessWidget {
                 'القيود',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontSize: AppFontSize.bodySmall,
                   color: palette.text,
                 ),
               ),
@@ -971,7 +1021,7 @@ class _SystemCard extends StatelessWidget {
                   child: Text(
                     '• $item',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.caption,
                       height: 1.5,
                       color: palette.textMuted,
                     ),
@@ -995,7 +1045,7 @@ class _FindingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = _severityColor(finding.severity);
+    final color = palette.readable(_severityColor(finding.severity));
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -1015,7 +1065,8 @@ class _FindingCard extends StatelessWidget {
                 child: Text(
                   finding.title,
                   style: TextStyle(
-                    fontSize: compact ? 12 : 13,
+                    fontSize:
+                        compact ? AppFontSize.caption : AppFontSize.bodySmall,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -1025,12 +1076,12 @@ class _FindingCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
                 ),
                 child: Text(
                   finding.severity.label,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: AppFontSize.tick,
                     fontWeight: FontWeight.w700,
                     color: color,
                   ),
@@ -1042,7 +1093,7 @@ class _FindingCard extends StatelessWidget {
           Text(
             finding.explanation,
             style: TextStyle(
-              fontSize: compact ? 11 : 11.5,
+              fontSize: compact ? AppFontSize.micro : AppFontSize.caption,
               height: 1.55,
               color: palette.textMuted,
             ),
@@ -1052,13 +1103,14 @@ class _FindingCard extends StatelessWidget {
             children: [
               Text(
                 finding.kind.label,
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.tick, color: palette.textMuted),
               ),
               const Spacer(),
               Text(
                 'ثقة ${(finding.confidence * 100).round()}%',
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: AppFontSize.tick,
                   fontWeight: FontWeight.w600,
                   color: palette.textMuted,
                 ),
@@ -1073,7 +1125,7 @@ class _FindingCard extends StatelessWidget {
                 child: Text(
                   '• $item',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: AppFontSize.micro,
                     height: 1.45,
                     color: palette.textMuted,
                   ),
@@ -1088,7 +1140,7 @@ class _FindingCard extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: palette.surface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1096,7 +1148,7 @@ class _FindingCard extends StatelessWidget {
                   Text(
                     'اقتراحات للتأكيد (ليست تشخيصاً نهائياً)',
                     style: TextStyle(
-                      fontSize: 9.5,
+                      fontSize: AppFontSize.tick,
                       fontWeight: FontWeight.w700,
                       color: palette.onPrimary,
                     ),
@@ -1106,7 +1158,7 @@ class _FindingCard extends StatelessWidget {
                     (item) => Text(
                       '• $item',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: AppFontSize.micro,
                         height: 1.45,
                         color: palette.textMuted,
                       ),
@@ -1138,7 +1190,7 @@ class _TrendCard extends StatelessWidget {
     final values = readings.length > 80
         ? readings.sublist(readings.length - 80)
         : readings;
-    final color = _trendColor(trend.key);
+    final color = palette.readable(_trendColor(trend.key));
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -1156,7 +1208,7 @@ class _TrendCard extends StatelessWidget {
                 child: Text(
                   trend.label,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
@@ -1165,7 +1217,7 @@ class _TrendCard extends StatelessWidget {
               Text(
                 '${_fmtNumber(trend.latest)} ${trend.unit}',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFontSize.bodySmall,
                   fontWeight: FontWeight.w800,
                   color: color,
                 ),
@@ -1179,22 +1231,26 @@ class _TrendCard extends StatelessWidget {
             children: [
               Text(
                 'أدنى ${_fmtNumber(trend.min)}',
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.tick, color: palette.textMuted),
               ),
               const SizedBox(width: 10),
               Text(
                 'متوسط ${_fmtNumber(trend.mean)}',
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.tick, color: palette.textMuted),
               ),
               const SizedBox(width: 10),
               Text(
                 'أعلى ${_fmtNumber(trend.max)}',
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.tick, color: palette.textMuted),
               ),
               const Spacer(),
               Text(
                 '${trend.sampleCount} قراءة',
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.tick, color: palette.textMuted),
               ),
             ],
           ),
@@ -1228,7 +1284,7 @@ class _DtcTimeline extends StatelessWidget {
           'لا توجد أكواد مسجّلة في سجل هذا التطبيق بعد. غياب الكود لا يثبت '
           'سلامة الأنظمة غير المقروءة عبر OBD-II العام.',
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: AppFontSize.caption,
             height: 1.55,
             color: palette.textMuted,
           ),
@@ -1253,7 +1309,7 @@ class _DtcTimeline extends StatelessWidget {
             Text(
               'ظاهرة في آخر فحص (${active.length})',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w700,
                 color: palette.text,
               ),
@@ -1270,7 +1326,7 @@ class _DtcTimeline extends StatelessWidget {
             Text(
               'تاريخية — لم تُبلَّغ في آخر فحص (${history.length})',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w700,
                 color: palette.text,
               ),
@@ -1287,7 +1343,7 @@ class _DtcTimeline extends StatelessWidget {
             'هذه مشاهدات سجّلها التطبيق عند الفحص، وليست تاريخاً كاملاً من '
             'ذاكرة ECU. «تاريخي» يعني عدم ظهوره في آخر فحص ناجح فقط.',
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: AppFontSize.tick,
               height: 1.45,
               color: palette.textMuted,
             ),
@@ -1326,7 +1382,7 @@ class _DtcRow extends StatelessWidget {
                 Text(
                   active ? record.status.label : 'تاريخي',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: AppFontSize.micro,
                     fontWeight: FontWeight.w600,
                     color: color,
                   ),
@@ -1335,7 +1391,8 @@ class _DtcRow extends StatelessWidget {
                   'أول مشاهدة ${dateFormat.format(record.firstSeenAt.toLocal())}'
                   ' • آخر ${dateFormat.format(record.lastSeenAt.toLocal())}'
                   ' • ${record.occurrenceCount} مرة',
-                  style: TextStyle(fontSize: 9, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.tick, color: palette.textMuted),
                 ),
               ],
             ),
@@ -1390,7 +1447,7 @@ class _MaintenanceSection extends StatelessWidget {
               'لا يوجد سجل صيانة. أضف الإصلاحات لاحقاً لمقارنة ما قبل وبعد '
               'ومحاولة التحقق من النتيجة ببيانات فعلية.',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: AppFontSize.micro,
                 height: 1.5,
                 color: palette.textMuted,
               ),
@@ -1478,7 +1535,7 @@ class _MaintenanceSection extends StatelessWidget {
                   'ستُحفظ درجة التقييم والأكواد النشطة الحالية كلقطة «قبل» '
                   'للمقارنة عند التحقق لاحقاً.',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: AppFontSize.micro,
                     height: 1.45,
                     color: Palette.of(context).textMuted,
                   ),
@@ -1560,17 +1617,28 @@ class _MaintenanceCard extends StatelessWidget {
                 child: Text(
                   record.title,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.bodySmall,
                     fontWeight: FontWeight.w700,
                     color: palette.text,
                   ),
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'خيارات',
+                tooltip: 'خيارات سجل الصيانة',
                 onSelected: (value) async {
                   if (value == 'delete') {
-                    await controller.deleteMaintenanceRecord(record.id);
+                    final ok = await confirmAction(
+                      context,
+                      title: 'حذف سجل الصيانة؟',
+                      message: 'سيُحذف «${record.title}» من سجل هذه المركبة '
+                          'على هذا الجهاز. لا يمكن التراجع.',
+                      confirmLabel: 'حذف السجل',
+                      destructive: true,
+                      icon: Icons.delete_outline_rounded,
+                    );
+                    if (ok) {
+                      await controller.deleteMaintenanceRecord(record.id);
+                    }
                   }
                 },
                 itemBuilder: (context) => const [
@@ -1585,14 +1653,15 @@ class _MaintenanceCard extends StatelessWidget {
           Text(
             '${record.type.label} • ${dateFormat.format(record.performedAt.toLocal())}'
             '${record.odometerKm != null ? ' • ${record.odometerKm!.round()} كم' : ''}',
-            style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+            style:
+                TextStyle(fontSize: AppFontSize.tick, color: palette.textMuted),
           ),
           if (record.description.trim().isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(
               record.description,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppFontSize.micro,
                 height: 1.45,
                 color: palette.textMuted,
               ),
@@ -1615,7 +1684,8 @@ class _MaintenanceCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'غير مُتحقَّق بعد — نفّذ فحصاً لاحقاً ثم اضغط تحقق.',
-                    style: TextStyle(fontSize: 10, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -1631,7 +1701,7 @@ class _MaintenanceCard extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: outcomeColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
                 border: Border.all(color: outcomeColor.withValues(alpha: 0.25)),
               ),
               child: Column(
@@ -1640,7 +1710,7 @@ class _MaintenanceCard extends StatelessWidget {
                   Text(
                     'نتيجة التحقق: ${verification.outcome.label}',
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: AppFontSize.micro,
                       fontWeight: FontWeight.w700,
                       color: outcomeColor,
                     ),
@@ -1650,28 +1720,32 @@ class _MaintenanceCard extends StatelessWidget {
                     'قبل: ${verification.scoreBefore?.round() ?? '—'} • '
                     'بعد: ${verification.scoreAfter?.round() ?? '—'} • '
                     'ثقة ${((verification.confidenceAfter ?? 0) * 100).round()}%',
-                    style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                    style: TextStyle(
+                        fontSize: AppFontSize.tick, color: palette.textMuted),
                   ),
                   if (verification.resolvedCodes.isNotEmpty)
                     Text(
                       'أكواد اختفت: ${verification.resolvedCodes.join('، ')}',
-                      style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.tick, color: palette.textMuted),
                     ),
                   if (verification.persistingCodes.isNotEmpty)
                     Text(
                       'أكواد مستمرة: ${verification.persistingCodes.join('، ')}',
-                      style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.tick, color: palette.textMuted),
                     ),
                   if (verification.newCodes.isNotEmpty)
                     Text(
                       'أكواد جديدة: ${verification.newCodes.join('، ')}',
-                      style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                      style: TextStyle(
+                          fontSize: AppFontSize.tick, color: palette.textMuted),
                     ),
                   const SizedBox(height: 3),
                   Text(
                     verification.notes,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: AppFontSize.tick,
                       height: 1.4,
                       color: palette.textMuted,
                     ),
@@ -1723,7 +1797,7 @@ class _ScanSessions extends StatelessWidget {
           'لم تُحفظ جلسة فحص بعد. عند الاتصال يُنفَّذ فحص أول للقراءة فقط، '
           'وتُحفظ كل جلسة مع وقتها وردودها الخام.',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: AppFontSize.micro,
             height: 1.5,
             color: palette.textMuted,
           ),
@@ -1749,7 +1823,7 @@ class _ScanSessions extends StatelessWidget {
               title: Text(
                 scan.mode.label,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w700,
                   color: palette.text,
                 ),
@@ -1757,7 +1831,8 @@ class _ScanSessions extends StatelessWidget {
               subtitle: Text(
                 '${dateFormat.format(scan.startedAt.toLocal())} • '
                 '${scan.status.label} • ${scan.dtcCodes.length} كود',
-                style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+                style: TextStyle(
+                    fontSize: AppFontSize.tick, color: palette.textMuted),
               ),
               trailing: Icon(
                 scan.readOnly ? Icons.visibility_rounded : Icons.edit_rounded,
@@ -1786,7 +1861,7 @@ class _ScanSessions extends StatelessWidget {
                           '${record.decodedSummary.isEmpty ? '' : ' (${record.decodedSummary})'}',
                           textDirection: TextDirection.ltr,
                           style: TextStyle(
-                            fontSize: 9.5,
+                            fontSize: AppFontSize.tick,
                             fontFamily: 'monospace',
                             color: palette.textMuted,
                           ),
@@ -1799,7 +1874,7 @@ class _ScanSessions extends StatelessWidget {
                         (item) => Text(
                           '• ${item.feature}: ${item.reason}',
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: AppFontSize.tick,
                             height: 1.4,
                             color: palette.textMuted,
                           ),
@@ -1811,7 +1886,8 @@ class _ScanSessions extends StatelessWidget {
                   'تغطية الجلسة: ${(scan.dataCoverage * 100).round()}% • '
                   '${scan.readOnly ? 'قراءة فقط' : 'تعديل'} • '
                   '${scan.adapterName.isEmpty ? 'جهاز غير محدد' : scan.adapterName}',
-                  style: TextStyle(fontSize: 9, color: palette.textMuted),
+                  style: TextStyle(
+                      fontSize: AppFontSize.tick, color: palette.textMuted),
                 ),
               ],
             ),
@@ -1819,7 +1895,8 @@ class _ScanSessions extends StatelessWidget {
         if (scans.length > 5)
           Text(
             'تُعرض آخر 5 جلسات من أصل ${scans.length}.',
-            style: TextStyle(fontSize: 9.5, color: palette.textMuted),
+            style:
+                TextStyle(fontSize: AppFontSize.tick, color: palette.textMuted),
           ),
       ],
     );
@@ -1852,7 +1929,7 @@ class _LimitationsCard extends StatelessWidget {
               Text(
                 'حدود التقييم',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w700,
                   color: palette.text,
                 ),
@@ -1866,7 +1943,7 @@ class _LimitationsCard extends StatelessWidget {
               child: Text(
                 '• $item',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: AppFontSize.micro,
                   height: 1.45,
                   color: palette.textMuted,
                 ),
@@ -1878,7 +1955,7 @@ class _LimitationsCard extends StatelessWidget {
             'تعلّم آلي مستخدم: ${assessment.machineLearningUsed ? 'نعم' : 'لا'} — '
             'لا تُقدَّر تواريخ فشل المكوّنات.',
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: AppFontSize.tick,
               fontWeight: FontWeight.w600,
               color: palette.textMuted,
             ),
@@ -1898,13 +1975,13 @@ Color _statusColor(HealthStatus status) {
     case HealthStatus.good:
       return AppColors.success;
     case HealthStatus.attention:
-      return AppColors.warning;
+      return AppColors.info;
     case HealthStatus.warning:
       return AppColors.warning;
     case HealthStatus.critical:
       return AppColors.error;
     case HealthStatus.insufficientData:
-      return AppColors.darkTextMuted;
+      return AppColors.secondary;
   }
 }
 
@@ -1912,11 +1989,10 @@ Color _severityColor(FindingSeverity severity) {
   switch (severity) {
     case FindingSeverity.info:
     case FindingSeverity.low:
-      return AppColors.oliveLight;
+      return AppColors.info;
     case FindingSeverity.medium:
       return AppColors.warning;
     case FindingSeverity.high:
-      return AppColors.warning;
     case FindingSeverity.critical:
       return AppColors.error;
   }
@@ -1924,15 +2000,16 @@ Color _severityColor(FindingSeverity severity) {
 
 Color _trendColor(String key) {
   switch (key) {
+    // ألوان تمييز فئوية محايدة (ليست حالة صحية).
     case HealthSensorKeys.coolant:
-      return AppColors.warning;
+      return AppColors.accent;
     case HealthSensorKeys.battery:
-      return AppColors.success;
+      return AppColors.info;
     case HealthSensorKeys.stft:
     case HealthSensorKeys.ltft:
-      return AppColors.warning;
+      return AppColors.maintenance;
     default:
-      return AppColors.oliveLight;
+      return AppColors.primary;
   }
 }
 

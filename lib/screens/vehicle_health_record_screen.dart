@@ -5,6 +5,8 @@ import '../data/remote_health_repository.dart';
 import '../models.dart';
 import '../models/vehicle_health.dart';
 import 'vehicle_diagnostic_history_screen.dart';
+import '../widgets/app_motion.dart';
+import '../theme/app_colors.dart';
 
 /// Reads server data for the vehicle that was selected when the page opened.
 class VehicleHealthRecordScreen extends StatefulWidget {
@@ -71,21 +73,35 @@ class _VehicleHealthRecordScreenState extends State<VehicleHealthRecordScreen> {
         padding: const EdgeInsets.all(16),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          Semantics(
+              header: true,
+              child:
+                  Text(title, style: Theme.of(context).textTheme.titleMedium)),
           const SizedBox(height: 8),
           FutureBuilder<_SectionResult<T>>(
             future: future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
+                return const MotionSkeleton(height: 56);
               }
               final result = snapshot.data!;
               if (result.error != null) {
-                return Text('تعذر تحميل هذا القسم: ${result.error}',
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error));
+                // النص الكامل محفوظ (يُختبر ويُفيد الاستكشاف) مع أيقونة الحالة.
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Text('تعذر تحميل هذا القسم: ${result.error}',
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ),
+                  ],
+                );
               }
-              return content(result.value as T);
+              return MotionSwitcher(child: content(result.value as T));
             },
           ),
         ]),

@@ -121,6 +121,8 @@ public:
   int read();
   // change serial baudrate
   bool changeBaudRate(unsigned int baudrate);
+  // discard unread received bytes (stale replies after a timeout)
+  void flushInput();
 };
 
 class CLink_SPI : public CLink {

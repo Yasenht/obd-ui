@@ -4,7 +4,9 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../models/diagnostic_scan.dart';
 import '../models/dtc_analysis.dart';
+import '../models/vehicle_health.dart';
 import '../obd_protocol.dart';
 import 'arabic_shaper.dart';
 
@@ -56,6 +58,17 @@ class DiagnosticReportData {
     this.recordedDtcCount,
     this.recordedReadiness,
     this.supplementalData = const <String, dynamic>{},
+    this.reportId,
+    this.deviceName,
+    this.firmwareLabel,
+    this.odometerKm,
+    this.odometerSource,
+    this.systems = const <SystemScanStatus>[],
+    this.scannedDtcs = const <ScannedDtc>[],
+    this.freezeFrames = const <FreezeFrameRecord>[],
+    this.healthScoreLine,
+    this.scanCompletenessLabel,
+    this.extraSections = const <ReportSection>[],
   });
 
   final String? vehicleLabel;
@@ -79,6 +92,186 @@ class DiagnosticReportData {
 
   /// Original recorded health/session data; no live values are looked up here.
   final Map<String, dynamic> supplementalData;
+
+  /// رقم تعريف التقرير (يُولَّد إن لم يُمرَّر).
+  final String? reportId;
+  final String? deviceName;
+  final String? firmwareLabel;
+  final double? odometerKm;
+
+  /// 'ecu' | 'manual' | 'estimated' — يُطبع مع القيمة دائماً.
+  final String? odometerSource;
+
+  /// حالة كل نظام من الفحص الشامل (الأنظمة غير المفحوصة تُذكر صراحة).
+  final List<SystemScanStatus> systems;
+
+  /// الأكواد بحالتها (مخزّن/معلّق/دائم) ووحدة التحكم المبلّغة.
+  final List<ScannedDtc> scannedDtcs;
+
+  /// إطارات التجميد الحقيقية (Mode 02) بقيمها.
+  final List<FreezeFrameRecord> freezeFrames;
+
+  /// سطر تقييم الصحة (مع مصدره وثقته) إن توفر.
+  final String? healthScoreLine;
+  final String? scanCompletenessLabel;
+
+  /// أقسام إضافية يجهزها المستدعي (تحليل ذكي، صيانة، خط أساس، مقارنة).
+  final List<ReportSection> extraSections;
+}
+
+/// أنواع التقارير (§15.1).
+enum ReportType {
+  quick,
+  comprehensive,
+  dtc,
+  aiAnalysis,
+  multiSession,
+  vehicleHealth,
+  maintenance,
+  baseline,
+  prePostRepair,
+}
+
+extension ReportTypeX on ReportType {
+  String get label {
+    switch (this) {
+      case ReportType.quick:
+        return 'تقرير تشخيص سريع';
+      case ReportType.comprehensive:
+        return 'تقرير تشخيص شامل';
+      case ReportType.dtc:
+        return 'تقرير أكواد الأعطال';
+      case ReportType.aiAnalysis:
+        return 'تقرير التحليل الذكي';
+      case ReportType.multiSession:
+        return 'تقرير مقارنة جلسات متعددة';
+      case ReportType.vehicleHealth:
+        return 'تقرير صحة المركبة';
+      case ReportType.maintenance:
+        return 'تقرير الصيانة';
+      case ReportType.baseline:
+        return 'تقرير خط الأساس الصحي';
+      case ReportType.prePostRepair:
+        return 'تقرير مقارنة قبل/بعد الإصلاح';
+    }
+  }
+
+  /// هل يعتمد التقرير على فحص أعطال سابق؟
+  bool get needsScan =>
+      this == ReportType.quick ||
+      this == ReportType.comprehensive ||
+      this == ReportType.dtc;
+}
+
+/// ما يُضمَّن في التقرير (§15.9 "Selection of Information to Include").
+class ReportOptions {
+  const ReportOptions({
+    required this.type,
+    this.maskVin = false,
+    this.hideVehicleName = false,
+    this.includeSummary = true,
+    this.includeSystems = true,
+    this.includeFreezeFrames = true,
+    this.includeLiveData = true,
+    this.includeExplanations = true,
+    this.includeHistory = false,
+    this.includeRecommendations = true,
+  });
+
+  factory ReportOptions.forType(ReportType type) {
+    switch (type) {
+      case ReportType.quick:
+        return const ReportOptions(
+          type: ReportType.quick,
+          includeSystems: false,
+          includeFreezeFrames: false,
+          includeExplanations: false,
+        );
+      case ReportType.comprehensive:
+        return const ReportOptions(
+            type: ReportType.comprehensive, includeHistory: true);
+      case ReportType.dtc:
+        return const ReportOptions(
+            type: ReportType.dtc, includeSystems: false, includeLiveData: false);
+      case ReportType.vehicleHealth:
+        return const ReportOptions(
+          type: ReportType.vehicleHealth,
+          includeFreezeFrames: false,
+          includeExplanations: false,
+          includeHistory: true,
+        );
+      case ReportType.aiAnalysis:
+      case ReportType.multiSession:
+      case ReportType.maintenance:
+      case ReportType.baseline:
+      case ReportType.prePostRepair:
+        return ReportOptions(
+          type: type,
+          includeSystems: false,
+          includeFreezeFrames: false,
+          includeLiveData: false,
+          includeExplanations: false,
+        );
+    }
+  }
+
+  final ReportType type;
+  final bool maskVin;
+  final bool hideVehicleName;
+  final bool includeSummary;
+  final bool includeSystems;
+  final bool includeFreezeFrames;
+  final bool includeLiveData;
+  final bool includeExplanations;
+  final bool includeHistory;
+  final bool includeRecommendations;
+
+  ReportOptions copyWith({
+    bool? maskVin,
+    bool? hideVehicleName,
+    bool? includeSummary,
+    bool? includeSystems,
+    bool? includeFreezeFrames,
+    bool? includeLiveData,
+    bool? includeExplanations,
+    bool? includeHistory,
+    bool? includeRecommendations,
+  }) =>
+      ReportOptions(
+        type: type,
+        maskVin: maskVin ?? this.maskVin,
+        hideVehicleName: hideVehicleName ?? this.hideVehicleName,
+        includeSummary: includeSummary ?? this.includeSummary,
+        includeSystems: includeSystems ?? this.includeSystems,
+        includeFreezeFrames: includeFreezeFrames ?? this.includeFreezeFrames,
+        includeLiveData: includeLiveData ?? this.includeLiveData,
+        includeExplanations: includeExplanations ?? this.includeExplanations,
+        includeHistory: includeHistory ?? this.includeHistory,
+        includeRecommendations:
+            includeRecommendations ?? this.includeRecommendations,
+      );
+}
+
+/// قسم عام يجهزه المستدعي: فقرات و/أو جدول.
+class ReportSection {
+  const ReportSection({
+    required this.title,
+    this.paragraphs = const <String>[],
+    this.headers = const <String>[],
+    this.rows = const <List<String>>[],
+  });
+
+  final String title;
+  final List<String> paragraphs;
+  final List<String> headers;
+  final List<List<String>> rows;
+}
+
+/// إخفاء VIN: الأحرف الثلاثة الأولى (WMI) وآخر 4 فقط.
+String maskVinForReport(String vin) {
+  final value = vin.trim();
+  if (value.length < 8) return '•••';
+  return '${value.substring(0, 3)}${'•' * (value.length - 7)}${value.substring(value.length - 4)}';
 }
 
 const double _pageContentWidth = 595.28 - 36 - 36; // 523.28pt
@@ -88,7 +281,13 @@ class DiagnosticReportService {
   TtfParser? _regularMetrics;
   TtfParser? _boldMetrics;
 
-  Future<Uint8List> build(DiagnosticReportData data) async {
+  Future<Uint8List> build(
+    DiagnosticReportData data, {
+    ReportOptions options = const ReportOptions(
+      type: ReportType.comprehensive,
+      includeHistory: true,
+    ),
+  }) async {
     final regularBytes =
         await rootBundle.load('assets/fonts/Amiri-Regular.ttf');
     final boldBytes = await rootBundle.load('assets/fonts/Amiri-Bold.ttf');
@@ -96,13 +295,20 @@ class DiagnosticReportService {
     final bold = pw.Font.ttf(boldBytes);
     _regularMetrics = TtfParser(regularBytes);
     _boldMetrics = TtfParser(boldBytes);
+    _options = options;
+    _reportId = data.reportId ??
+        'DS-${DateTime.now().toUtc().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+    _createdAt = DateTime.now();
 
     final doc = pw.Document(
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
-      title: 'تقرير تشخيص المركبة — DriveScope',
+      title: '${options.type.label} — DriveScope',
       author: 'DriveScope',
     );
 
+    final scanBased = options.type.needsScan ||
+        options.type == ReportType.vehicleHealth ||
+        data.dtcCodes.isNotEmpty;
     doc.addPage(
       pw.MultiPage(
         maxPages: 1000,
@@ -114,18 +320,39 @@ class DiagnosticReportService {
           pw.SizedBox(height: 14),
           _KeepTogether(_vehicleSection(data)),
           pw.SizedBox(height: 14),
-          _KeepTogether(_statusSection(data)),
-          pw.SizedBox(height: 14),
-          ..._dtcSection(data),
-          pw.SizedBox(height: 14),
-          _KeepTogether(_freezeFrameSection(data)),
-          pw.SizedBox(height: 14),
-          _KeepTogether(_liveSection(data)),
-          pw.SizedBox(height: 14),
-          ..._faultsSections(data),
-          ..._supplementalSections(data.supplementalData),
-          pw.SizedBox(height: 14),
-          ..._recommendationsSection(data),
+          if (options.includeSummary && scanBased) ...[
+            _KeepTogether(_summarySection(data)),
+            pw.SizedBox(height: 14),
+          ],
+          if (scanBased) ...[
+            _KeepTogether(_statusSection(data)),
+            pw.SizedBox(height: 14),
+            ..._dtcSection(data),
+            pw.SizedBox(height: 14),
+          ],
+          if (options.includeSystems && data.systems.isNotEmpty) ...[
+            ..._systemsSection(data),
+            pw.SizedBox(height: 14),
+          ],
+          if (options.includeFreezeFrames && scanBased) ...[
+            ..._freezeFrameSections(data),
+            pw.SizedBox(height: 14),
+          ],
+          if (options.includeLiveData && scanBased) ...[
+            _KeepTogether(_liveSection(data)),
+            pw.SizedBox(height: 14),
+          ],
+          if (options.includeExplanations) ..._faultsSections(data),
+          for (final section in data.extraSections) ...[
+            ..._extraSection(section),
+            pw.SizedBox(height: 14),
+          ],
+          if (options.includeHistory)
+            ..._supplementalSections(data.supplementalData),
+          if (options.includeRecommendations && scanBased) ...[
+            pw.SizedBox(height: 14),
+            ..._recommendationsSection(data),
+          ],
           pw.SizedBox(height: 14),
           _KeepTogether(_disclaimer()),
         ],
@@ -134,6 +361,10 @@ class DiagnosticReportService {
 
     return doc.save();
   }
+
+  ReportOptions _options = const ReportOptions(type: ReportType.comprehensive);
+  String _reportId = '';
+  DateTime _createdAt = DateTime.now();
 
   String _t(String text) => shapeArabic(text);
 
@@ -276,15 +507,25 @@ class DiagnosticReportService {
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(
-            _t(_formatDateTime(data.scannedAt)),
-            style: pw.TextStyle(fontSize: 10.5, color: PdfColors.white),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                _t(_formatDateTime(data.scannedAt)),
+                style: pw.TextStyle(fontSize: 10.5, color: PdfColors.white),
+              ),
+              pw.SizedBox(height: 3),
+              pw.Text(
+                _reportId,
+                style: pw.TextStyle(fontSize: 8.5, color: PdfColors.white),
+              ),
+            ],
           ),
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text(
-                _t('DriveScope — تقرير تشخيص المركبة'),
+                _t('DriveScope — ${_options.type.label}'),
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                   fontSize: 18,
@@ -333,12 +574,31 @@ class DiagnosticReportService {
           headerFontSize: 11,
           cellFontSize: 11,
           rows: <List<String>>[
-            <String>['المركبة', data.vehicleLabel ?? 'غير محددة'],
+            <String>[
+              'المركبة',
+              _options.hideVehicleName
+                  ? 'مخفي بطلب المستخدم'
+                  : data.vehicleLabel ?? 'غير محددة'
+            ],
             <String>[
               'رقم الهيكل (VIN)',
-              vin ?? 'غير متوفر — لم يُقرأ من الجهاز'
+              vin == null
+                  ? 'غير متوفر — لم يُقرأ من الجهاز'
+                  : _options.maskVin
+                      ? '${maskVinForReport(vin)} (مخفي جزئياً)'
+                      : vin
+            ],
+            <String>[
+              'عداد المسافة',
+              data.odometerKm == null
+                  ? 'غير متوفر'
+                  : '${data.odometerKm!.toStringAsFixed(0)} km — المصدر: ${_odometerSourceLabel(data.odometerSource)}'
             ],
             <String>['تاريخ ووقت الفحص', _formatDateTime(data.scannedAt)],
+            <String>['تاريخ إنشاء التقرير', _formatDateTime(_createdAt)],
+            <String>['رقم التقرير', _reportId],
+            <String>['جهاز التشخيص', data.deviceName ?? 'غير متوفر'],
+            <String>['إصدار الفيرموير', data.firmwareLabel ?? 'غير متوفر'],
           ],
         ),
       ],
@@ -401,6 +661,30 @@ class DiagnosticReportService {
       rows.add(<String>[code, title, severityText]);
     }
 
+    if (data.scannedDtcs.isNotEmpty) {
+      return [
+        _sectionTitle('أكواد الأعطال المكتشفة'),
+        pw.SizedBox(height: 6),
+        _rtlTable(
+          headers: <String>['الكود', 'الوصف', 'الحالة', 'وحدة التحكم', 'الشدة'],
+          widths: const <double>[60, 185, 90, 70, 90],
+          headerFontSize: 10,
+          cellFontSize: 9.5,
+          rows: <List<String>>[
+            for (final item in data.scannedDtcs)
+              <String>[
+                item.code,
+                rows.firstWhere((row) => row[0] == item.code,
+                    orElse: () => <String>[item.code, '—', '—'])[1],
+                item.state.label,
+                item.ecuId.isEmpty ? 'غير محدد' : item.ecuId,
+                rows.firstWhere((row) => row[0] == item.code,
+                    orElse: () => <String>[item.code, '—', '—'])[2],
+              ],
+          ],
+        ),
+      ];
+    }
     return [
       _sectionTitle('أكواد الأعطال المكتشفة'),
       if (rows.isEmpty)
@@ -456,6 +740,164 @@ class DiagnosticReportService {
           ),
       ],
     );
+  }
+
+  String _odometerSourceLabel(String? source) {
+    switch (source) {
+      case 'ecu':
+        return 'وحدة التحكم (ECU)';
+      case 'manual':
+        return 'إدخال يدوي';
+      case 'estimated':
+        return 'تقدير التطبيق';
+      default:
+        return 'غير معروف';
+    }
+  }
+
+  pw.Widget _summarySection(DiagnosticReportData data) {
+    final states = data.scannedDtcs;
+    int countState(DtcState state) => states
+        .where((item) => item.state == state)
+        .map((item) => item.code)
+        .toSet()
+        .length;
+    var critical = 0;
+    for (final code in data.dtcCodes) {
+      final fault = data.analysis?.faultForCode(code);
+      final severity = (fault?.severity ?? '').toLowerCase();
+      if (severity.contains('critical') ||
+          severity.contains('حرج') ||
+          (fault?.severityPercentage ?? 0) >= 85) {
+        critical++;
+      }
+    }
+    final scanned = data.systems
+        .where((item) =>
+            item.state == SystemScanState.noFaults ||
+            item.state == SystemScanState.faultDetected ||
+            item.state == SystemScanState.inspectionRequired)
+        .length;
+    final unavailable = data.systems
+        .where((item) =>
+            item.state == SystemScanState.unsupported ||
+            item.state == SystemScanState.notScanned ||
+            item.state == SystemScanState.communicationFailed)
+        .map((item) => item.system.label)
+        .toList();
+    return _sectionCard(
+      title: 'ملخص حالة المركبة',
+      children: [
+        _rtlTable(
+          headers: <String>['البند', 'القيمة'],
+          widths: const <double>[200, 295],
+          headerFontSize: 11,
+          cellFontSize: 10.5,
+          rows: <List<String>>[
+            <String>[
+              'تقييم الصحة',
+              data.healthScoreLine ?? 'غير متوفر — بيانات غير كافية'
+            ],
+            if (data.scanCompletenessLabel != null)
+              <String>['اكتمال الفحص', data.scanCompletenessLabel!],
+            <String>[
+              'الأنظمة المفحوصة',
+              data.systems.isEmpty
+                  ? 'غير متوفر (لم يُنفَّذ فحص شامل)'
+                  : '$scanned من ${data.systems.length}'
+            ],
+            <String>['عدد الأعطال المكتشفة', '${data.dtcCodes.length}'],
+            <String>[
+              'الأعطال الحرجة',
+              data.analysis == null ? 'غير متوفر (لا تحليل)' : '$critical'
+            ],
+            <String>['الأعطال المعلّقة (Mode 07)', '${countState(DtcState.pending)}'],
+            <String>['الأعطال الدائمة (Mode 0A)', '${countState(DtcState.permanent)}'],
+            <String>[
+              'التغطية التشخيصية',
+              data.systems.isEmpty
+                  ? 'غير متوفر'
+                  : '${(scanned * 100 / data.systems.length).round()}%'
+            ],
+            <String>[
+              'أنظمة غير مفحوصة/غير مدعومة',
+              unavailable.isEmpty ? '—' : unavailable.join('، ')
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  List<pw.Widget> _systemsSection(DiagnosticReportData data) {
+    return [
+      _sectionTitle('حالة أنظمة المركبة'),
+      pw.SizedBox(height: 8),
+      _rtlTable(
+        headers: <String>['النظام', 'الحالة', 'الأكواد', 'التوضيح'],
+        widths: const <double>[120, 90, 80, 205],
+        headerFontSize: 10.5,
+        cellFontSize: 9.5,
+        rows: <List<String>>[
+          for (final system in data.systems)
+            <String>[
+              system.system.label,
+              system.state.label,
+              system.codes.isEmpty ? '—' : system.codes.join('، '),
+              system.reason.isEmpty ? '—' : system.reason,
+            ],
+        ],
+      ),
+      pw.SizedBox(height: 6),
+      ..._longText('ملاحظة: "غير مدعوم" و"لم يُفحص" و"فشل الاتصال" لا تعني '
+          'أن النظام سليم — تعني أن حالته غير معروفة من هذا الفحص.'),
+    ];
+  }
+
+  List<pw.Widget> _freezeFrameSections(DiagnosticReportData data) {
+    if (data.freezeFrames.isEmpty) {
+      return [_KeepTogether(_freezeFrameSection(data))];
+    }
+    return [
+      for (final frame in data.freezeFrames) ...[
+        _sectionTitle('إطار التجميد — ${frame.triggerDtc ?? 'كود غير محدد'}'
+            '${frame.ecuId.isEmpty ? '' : ' (ECU ${frame.ecuId})'}'),
+        pw.SizedBox(height: 6),
+        if (frame.values.isEmpty)
+          ..._longText('لم تُقرأ قيم من هذا الإطار.')
+        else
+          _rtlTable(
+            headers: <String>['القراءة لحظة العطل', 'القيمة'],
+            widths: const <double>[300, 195],
+            headerFontSize: 10.5,
+            cellFontSize: 10,
+            rows: <List<String>>[
+              for (final value in frame.values)
+                <String>[value.label, '${value.value} ${value.unit}'],
+            ],
+          ),
+        pw.SizedBox(height: 10),
+      ],
+    ];
+  }
+
+  List<pw.Widget> _extraSection(ReportSection section) {
+    return [
+      _sectionTitle(section.title),
+      pw.SizedBox(height: 6),
+      for (final paragraph in section.paragraphs) ..._longText(paragraph),
+      if (section.rows.isNotEmpty && section.headers.isNotEmpty)
+        _rtlTable(
+          headers: section.headers,
+          widths: <double>[
+            for (var i = 0; i < section.headers.length; i++)
+              495 / section.headers.length,
+          ],
+          headerFontSize: 10,
+          cellFontSize: 9.5,
+          rows: section.rows,
+        ),
+    ];
   }
 
   /// بطاقة قسم موحدة (عنوان + محتوى).
@@ -658,7 +1100,10 @@ class DiagnosticReportService {
       child: _paragraph(
         'تنبيه: هذا التقرير معلوماتي مُولَّد آلياً من قراءات جهاز OBD-II '
         'وتحليل ذكي؛ لا يغني عن التشخيص الفني المعتمد، وقد تختلف '
-        'المعاني بحسب الشركة الصانعة وطراز السيارة.',
+        'المعاني بحسب الشركة الصانعة وطراز السيارة. يعكس التقرير '
+        'المعلومات المتاحة لحظة الفحص فقط؛ البنود الموسومة "غير متوفر" '
+        'أو "غير مدعوم" لم تُقرأ ولا تعني السلامة، وتقييم الصحة مؤشر '
+        'معلوماتي وليس شهادة بأن المركبة آمنة أو خالية من الأعطال.',
         fontSize: 9.5,
         color: PdfColors.grey800,
         maxWidth: _pageContentWidth - 20,

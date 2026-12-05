@@ -6,10 +6,11 @@ import '../ble_obd_service.dart';
 import '../theme/app_colors.dart';
 import 'app_motion.dart';
 
-/// نصف قطر الزوايا الموحد.
-const double kRadius = 16.0;
-const double kRadiusSmall = 12.0;
-const EdgeInsets kScreenPadding = EdgeInsets.fromLTRB(16, 8, 16, 24);
+/// نصف قطر الزوايا الموحد (أسماء قديمة محفوظة، القيم من [AppRadius]).
+const double kRadius = AppRadius.lg;
+const double kRadiusSmall = AppRadius.md;
+const EdgeInsets kScreenPadding = EdgeInsets.fromLTRB(
+    AppSpace.screen, AppSpace.sm, AppSpace.screen, AppSpace.xxl);
 
 // ============================================================
 // ترويسة قسم موحدة
@@ -22,6 +23,7 @@ class SectionHeader extends StatelessWidget {
     this.subtitle,
     required this.icon,
     this.action,
+    this.iconColor,
   });
 
   final String title;
@@ -29,47 +31,56 @@ class SectionHeader extends StatelessWidget {
   final IconData icon;
   final Widget? action;
 
+  /// لون الأيقونة (الافتراضي: اللون الأساسي). يُحوَّل لنسخته المقروءة.
+  final Color? iconColor;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    return Row(
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: palette.onPrimary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(11),
+    final accent = palette.readable(iconColor ?? palette.onPrimary);
+    return Semantics(
+      header: true,
+      child: Row(
+        children: [
+          Container(
+            width: AppSizes.iconBadge,
+            height: AppSizes.iconBadge,
+            decoration: BoxDecoration(
+              color: palette.tint(accent),
+              borderRadius: AppRadius.mdAll,
+            ),
+            child: Icon(icon, color: accent, size: AppSizes.iconMd),
           ),
-          child: Icon(icon, color: palette.onPrimary, size: 20),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15.5,
-                  color: palette.text,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (subtitle != null && subtitle!.isNotEmpty)
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  subtitle!,
-                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppFontSize.title,
+                    color: palette.text,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-            ],
+                if (subtitle != null && subtitle!.isNotEmpty)
+                  Text(
+                    subtitle!,
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
           ),
-        ),
-        if (action != null) ...[action!, const SizedBox(width: 4)],
-      ],
+          if (action != null) ...[action!, const SizedBox(width: AppSpace.xs)],
+        ],
+      ),
     );
   }
 }
@@ -88,66 +99,167 @@ class StatusPill extends StatelessWidget {
     final palette = Palette.of(context);
     switch (status) {
       case ObdConnectionStatus.connected:
-        // أخضر زيتوني واضح في الوضع الفاتح، وأفتح منه في الداكن للتباين.
-        return palette.isDark ? AppColors.oliveLight : AppColors.success;
+        return palette.success;
       case ObdConnectionStatus.connecting:
       case ObdConnectionStatus.scanning:
-        return AppColors.warning;
+      case ObdConnectionStatus.reconnecting:
+        return palette.warning;
       case ObdConnectionStatus.error:
-        return AppColors.error;
+        return palette.error;
       case ObdConnectionStatus.disconnected:
         return palette.textMuted;
     }
   }
 
+  static String labelOf(ObdConnectionStatus status) => switch (status) {
+        ObdConnectionStatus.connected => 'متصل',
+        ObdConnectionStatus.connecting => 'جارٍ الاتصال',
+        ObdConnectionStatus.scanning => 'جارٍ البحث',
+        ObdConnectionStatus.reconnecting => 'إعادة الاتصال',
+        ObdConnectionStatus.error => 'خطأ بالاتصال',
+        ObdConnectionStatus.disconnected => 'غير متصل',
+      };
+
+  static IconData iconOf(ObdConnectionStatus status) => switch (status) {
+        ObdConnectionStatus.connected => Icons.bluetooth_connected_rounded,
+        ObdConnectionStatus.connecting ||
+        ObdConnectionStatus.scanning ||
+        ObdConnectionStatus.reconnecting =>
+          Icons.bluetooth_searching_rounded,
+        ObdConnectionStatus.error => Icons.bluetooth_disabled_rounded,
+        ObdConnectionStatus.disconnected => Icons.bluetooth_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final palette = Palette.of(context);
     final color = colorOf(status, context);
-    final label = switch (status) {
-      ObdConnectionStatus.connected => 'متصل',
-      ObdConnectionStatus.connecting => 'جارٍ الاتصال',
-      ObdConnectionStatus.scanning => 'جارٍ البحث',
-      ObdConnectionStatus.error => 'خطأ بالاتصال',
-      ObdConnectionStatus.disconnected => 'غير متصل',
-    };
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 12,
-        vertical: compact ? 4 : 6,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: color.withValues(alpha: 0.30)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            switch (status) {
-              ObdConnectionStatus.connected =>
-                Icons.bluetooth_connected_rounded,
-              ObdConnectionStatus.connecting ||
-              ObdConnectionStatus.scanning =>
-                Icons.bluetooth_searching_rounded,
-              ObdConnectionStatus.error => Icons.bluetooth_disabled_rounded,
-              ObdConnectionStatus.disconnected => Icons.bluetooth_rounded,
-            },
-            color: color,
-            size: compact ? 12 : 14,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: compact ? 10.5 : 12,
-              fontWeight: FontWeight.w700,
+    final label = labelOf(status);
+    final busy = status == ObdConnectionStatus.connecting ||
+        status == ObdConnectionStatus.scanning ||
+        status == ObdConnectionStatus.reconnecting;
+    return Semantics(
+      label: 'حالة الاتصال: $label',
+      liveRegion: true,
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: AppMotion.duration(context, AppMotion.short),
+        curve: AppMotion.standard,
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? AppSpace.sm + 2 : AppSpace.md,
+          vertical: compact ? AppSpace.xs : AppSpace.sm - 2,
+        ),
+        decoration: BoxDecoration(
+          color: palette.tint(color),
+          borderRadius: AppRadius.pillAll,
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (busy || status == ObdConnectionStatus.connected)
+              // نبض فقط أثناء عملية جارية فعلاً؛ نقطة ساكنة عند الاتصال.
+              PulseDot(color: color, active: busy, size: compact ? 6 : 7)
+            else
+              Icon(iconOf(status),
+                  color: color,
+                  size: compact ? AppSizes.iconXs - 2 : AppSizes.iconXs),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: AnimatedSwitcher(
+                duration: AppMotion.duration(context, AppMotion.short),
+                child: Text(
+                  label,
+                  key: ValueKey(status),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: compact ? AppFontSize.micro : AppFontSize.caption,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+}
+
+// ============================================================
+// تحويل الأخطاء التقنية إلى رسائل مفهومة
+// ============================================================
+
+/// رسالة خطأ مفهومة للمستخدم + النص التقني الأصلي (لأدوات الاستكشاف).
+class FriendlyError {
+  const FriendlyError(this.message, [this.details]);
+
+  /// ما يقرؤه المستخدم أولاً.
+  final String message;
+
+  /// النص التقني الأصلي (يُعرض فقط عند طلب «التفاصيل التقنية»)، أو null
+  /// إن كانت الرسالة الأصلية مفهومة أصلاً.
+  final String? details;
+
+  static final RegExp _technical = RegExp(
+    r'Exception|Error:|Errno|HTTP|https?://|/api/|status(Code)?[:=]|'
+    r'\{|\}|stack|null check|type .* is not a subtype|GATT|Platform',
+    caseSensitive: false,
+  );
+
+  /// يُرجع النص كما هو إن كان جملة عربية مفهومة، وإلا يحوّله لرسالة
+  /// بلغة بسيطة ويحتفظ بالأصل في [details].
+  static FriendlyError from(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return const FriendlyError('حدث خطأ غير متوقع.');
+    if (!_technical.hasMatch(text)) return FriendlyError(text);
+
+    final lower = text.toLowerCase();
+    final String hint;
+    if (lower.contains('socket') ||
+        lower.contains('failed host lookup') ||
+        lower.contains('connection refused') ||
+        lower.contains('network') ||
+        lower.contains('clientexception') ||
+        lower.contains('no route')) {
+      hint = 'تعذر الوصول إلى الخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+    } else if (lower.contains('timeout') || text.contains('المهلة')) {
+      hint = 'انتهت مهلة الاستجابة. أعد المحاولة بعد قليل.';
+    } else if (RegExp(r'\b(404|405|501)\b').hasMatch(text) ||
+        lower.contains('not found') ||
+        lower.contains('not implemented')) {
+      hint = 'هذه الخدمة غير متاحة على الخادم بعد.';
+    } else if (RegExp(r'\b(401|403)\b').hasMatch(text) ||
+        lower.contains('unauthor') ||
+        lower.contains('forbidden')) {
+      hint = 'لا تملك صلاحية لهذا الإجراء، أو انتهت الجلسة.';
+    } else if (RegExp(r'\b5\d\d\b').hasMatch(text)) {
+      hint = 'حدث خطأ في الخادم. أعد المحاولة لاحقاً.';
+    } else if (RegExp(r'\b4\d\d\b').hasMatch(text)) {
+      hint = 'رفض الخادم الطلب. راجع البيانات ثم أعد المحاولة.';
+    } else if (lower.contains('gatt') ||
+        lower.contains('bluetooth') ||
+        lower.contains('ble') ||
+        lower.contains('platform')) {
+      hint = 'تعذر التواصل مع جهاز التشخيص عبر Bluetooth.';
+    } else if (lower.contains('format') || lower.contains('json')) {
+      hint = 'وصلت بيانات غير متوقعة. أعد المحاولة.';
+    } else {
+      hint = 'حدث خطأ غير متوقع.';
+    }
+
+    // بادئة عربية مفهومة قبل النقطتين («تعذر تحميل السجل: …») تبقى.
+    final colon = text.indexOf(':');
+    if (colon > 0) {
+      final prefix = text.substring(0, colon).trim();
+      final arabic = RegExp(r'[؀-ۿ]').hasMatch(prefix);
+      if (arabic && !_technical.hasMatch(prefix) && prefix.length < 90) {
+        return FriendlyError('$prefix. $hint', text);
+      }
+    }
+    return FriendlyError(hint, text);
   }
 }
 
@@ -155,53 +267,160 @@ class StatusPill extends StatelessWidget {
 // لافتة خطأ قابلة للإغلاق
 // ============================================================
 
-class ErrorBanner extends StatelessWidget {
-  const ErrorBanner({super.key, required this.message, this.onDismiss});
+/// لافتة خطأ موحّدة: جملة مفهومة أولاً، والنص التقني (إن وُجد) خلف
+/// «التفاصيل التقنية»، مع زر إعادة محاولة اختياري.
+class ErrorBanner extends StatefulWidget {
+  const ErrorBanner({
+    super.key,
+    required this.message,
+    this.onDismiss,
+    this.onRetry,
+    this.details,
+  });
 
   final String message;
   final VoidCallback? onDismiss;
+  final VoidCallback? onRetry;
+
+  /// تفاصيل تقنية إضافية. إن لم تُعطَ تُستخلص تلقائياً من [message]
+  /// عندما يكون نصاً تقنياً.
+  final String? details;
+
+  @override
+  State<ErrorBanner> createState() => _ErrorBannerState();
+}
+
+class _ErrorBannerState extends State<ErrorBanner> {
+  bool _showDetails = false;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.warning_amber_rounded,
-              color: AppColors.error, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: AppColors.error,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                height: 1.4,
+    final palette = Palette.of(context);
+    final color = palette.error;
+    final friendly = FriendlyError.from(widget.message);
+    final details = widget.details ?? friendly.details;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpace.md, AppSpace.sm + 2, AppSpace.xs, AppSpace.sm + 2),
+        decoration: BoxDecoration(
+          color: palette.tint(color, 0.08),
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(color: color.withValues(alpha: 0.30)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(Icons.error_outline_rounded,
+                      color: color, size: AppSizes.iconMd),
+                ),
+                const SizedBox(width: AppSpace.sm + 2),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      friendly.message,
+                      style: TextStyle(
+                        color: palette.text,
+                        fontSize: AppFontSize.bodySmall,
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.onDismiss != null)
+                  IconButton(
+                    tooltip: 'إغلاق',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.close_rounded,
+                        size: AppSizes.iconSm + 2, color: palette.textMuted),
+                    onPressed: widget.onDismiss,
+                  ),
+              ],
+            ),
+            if (widget.onRetry != null || details != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                    start: AppSpace.xl + AppSpace.sm),
+                child: Wrap(
+                  spacing: AppSpace.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (widget.onRetry != null)
+                      TextButton.icon(
+                        onPressed: widget.onRetry,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    if (details != null)
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _showDetails = !_showDetails),
+                        style: TextButton.styleFrom(
+                            foregroundColor: palette.textMuted),
+                        child: Text(_showDetails
+                            ? 'إخفاء التفاصيل التقنية'
+                            : 'التفاصيل التقنية'),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          if (onDismiss != null)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded,
-                  size: 16, color: AppColors.error),
-              onPressed: onDismiss,
-            ),
-        ],
+            if (details != null)
+              AnimatedSize(
+                duration: AppMotion.duration(context, AppMotion.card),
+                curve: AppMotion.standard,
+                alignment: AlignmentDirectional.topStart,
+                child: _showDetails
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                            start: AppSpace.xl + AppSpace.sm,
+                            end: AppSpace.sm,
+                            bottom: AppSpace.xs),
+                        child: SelectableText(
+                          details,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted,
+                            height: 1.4,
+                          ),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
 // ============================================================
-// حالة فراغ أنيقة
+// حالة فراغ / خطأ / عدم توفر موحدة
 // ============================================================
+
+/// نوع الحالة الموحدة: يحدد الأيقونة ولون النبرة الافتراضيين.
+enum StateKind {
+  empty,
+  error,
+  offline,
+  bluetoothOff,
+  vehicleDisconnected,
+  backendUnavailable,
+  unsupported,
+  insufficientData,
+  permissionRequired,
+  success,
+}
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -211,7 +430,64 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.action,
     this.compact = false,
+    this.tone,
+    this.onRetry,
+    this.retryLabel = 'إعادة المحاولة',
   });
+
+  /// حالة جاهزة بأيقونة ونبرة ثابتة لكل نوع.
+  ///
+  /// تُستخدم لتوحيد شكل حالات: الخطأ، عدم الاتصال، Bluetooth مغلق،
+  /// الخادم غير متاح، غير مدعوم، بيانات غير كافية، إذن مطلوب، نجاح.
+  factory EmptyState.kind(
+    StateKind kind, {
+    Key? key,
+    required String title,
+    required String message,
+    Widget? action,
+    VoidCallback? onRetry,
+    String retryLabel = 'إعادة المحاولة',
+    bool compact = false,
+  }) {
+    final (IconData icon, StatusTone tone) = switch (kind) {
+      StateKind.empty => (Icons.inbox_outlined, StatusTone.info),
+      StateKind.error => (Icons.error_outline_rounded, StatusTone.critical),
+      StateKind.offline => (Icons.cloud_off_rounded, StatusTone.warning),
+      StateKind.bluetoothOff => (
+          Icons.bluetooth_disabled_rounded,
+          StatusTone.warning
+        ),
+      StateKind.vehicleDisconnected => (
+          Icons.link_off_rounded,
+          StatusTone.neutral
+        ),
+      StateKind.backendUnavailable => (
+          Icons.cloud_queue_rounded,
+          StatusTone.neutral
+        ),
+      StateKind.unsupported => (Icons.block_rounded, StatusTone.neutral),
+      StateKind.insufficientData => (
+          Icons.hourglass_empty_rounded,
+          StatusTone.info
+        ),
+      StateKind.permissionRequired => (
+          Icons.lock_outline_rounded,
+          StatusTone.warning
+        ),
+      StateKind.success => (Icons.check_circle_rounded, StatusTone.healthy),
+    };
+    return EmptyState(
+      key: key,
+      icon: icon,
+      title: title,
+      message: message,
+      action: action,
+      compact: compact,
+      tone: tone,
+      onRetry: onRetry,
+      retryLabel: retryLabel,
+    );
+  }
 
   final IconData icon;
   final String title;
@@ -219,46 +495,81 @@ class EmptyState extends StatelessWidget {
   final Widget? action;
   final bool compact;
 
+  /// نبرة دلالية اختيارية للأيقونة (الافتراضي: اللون الأساسي).
+  final StatusTone? tone;
+
+  /// يضيف زر «إعادة المحاولة» عند تمريره.
+  final VoidCallback? onRetry;
+  final String retryLabel;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(
-          vertical: compact ? 12 : 28, horizontal: compact ? 4 : 20),
-      child: Column(
-        children: [
-          Container(
-            width: compact ? 48 : 64,
-            height: compact ? 48 : 64,
-            decoration: BoxDecoration(
-              color: palette.onPrimary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
+    final accent = tone?.color(palette) ?? palette.onPrimary;
+    final reduced = AppMotion.reduced(context);
+    final badge = Container(
+      width: compact ? 48 : 68,
+      height: compact ? 48 : 68,
+      decoration: BoxDecoration(
+        color: palette.tint(accent, 0.09),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: compact ? 24 : 32, color: accent),
+    );
+    return Semantics(
+      container: true,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+            vertical: compact ? AppSpace.md : AppSpace.xxxl - 4,
+            horizontal: compact ? AppSpace.xs : AppSpace.xl),
+        child: Column(
+          children: [
+            ExcludeSemantics(
+              child: reduced
+                  ? badge
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.85, end: 1),
+                      duration: AppMotion.emphasis,
+                      curve: AppMotion.spring,
+                      builder: (context, v, child) =>
+                          Transform.scale(scale: v, child: child),
+                      child: badge,
+                    ),
             ),
-            child:
-                Icon(icon, size: compact ? 24 : 30, color: palette.onPrimary),
-          ),
-          SizedBox(height: compact ? 10 : 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: compact ? 13.5 : 15,
-              color: palette.text,
+            SizedBox(height: compact ? AppSpace.sm + 2 : AppSpace.lg),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: compact ? AppFontSize.body : AppFontSize.title,
+                color: palette.text,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: compact ? 11.5 : 12.5,
-              color: palette.textMuted,
-              height: 1.5,
+            const SizedBox(height: AppSpace.xs + 2),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: compact ? AppFontSize.caption : AppFontSize.bodySmall,
+                color: palette.textMuted,
+                height: 1.55,
+              ),
             ),
-          ),
-          if (action != null) ...[const SizedBox(height: 14), action!],
-        ],
+            if (onRetry != null) ...[
+              SizedBox(height: compact ? AppSpace.md : AppSpace.lg),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(retryLabel),
+              ),
+            ],
+            if (action != null) ...[
+              SizedBox(height: compact ? AppSpace.md : AppSpace.lg),
+              action!,
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -287,16 +598,17 @@ class MetricTile extends StatelessWidget {
     final palette = Palette.of(context);
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        padding: const EdgeInsets.symmetric(
+            vertical: AppSpace.md, horizontal: AppSpace.sm - 2),
         decoration: BoxDecoration(
           color: palette.surface,
-          borderRadius: BorderRadius.circular(kRadiusSmall),
+          borderRadius: AppRadius.mdAll,
           border: Border.all(color: palette.border),
         ),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 6),
+            Icon(icon, color: palette.readable(color), size: 22),
+            const SizedBox(height: AppSpace.sm - 2),
             Semantics(
                 label: '$label: $value',
                 child: ExcludeSemantics(
@@ -304,15 +616,17 @@ class MetricTile extends StatelessWidget {
                     duration: AppMotion.duration(context, AppMotion.quick),
                     layoutBuilder: (current, previous) =>
                         current ?? const SizedBox.shrink(),
-                    child: Text(value,
-                        key: ValueKey(value),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: palette.text),
-                        textDirection: TextDirection.rtl),
+                    child: FittedBox(
+                      key: ValueKey(value),
+                      fit: BoxFit.scaleDown,
+                      child: Text(value,
+                          maxLines: 1,
+                          style: TextStyle(
+                              fontSize: AppFontSize.title,
+                              fontWeight: FontWeight.w800,
+                              color: palette.text),
+                          textDirection: TextDirection.rtl),
+                    ),
                   ),
                 )),
             const SizedBox(height: 2),
@@ -321,9 +635,168 @@ class MetricTile extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, color: palette.textMuted),
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+/// شبكة بلاطات متجاوبة بارتفاع يتبع المحتوى.
+// ============================================================
+
+/// شبكة تحسب عدد الأعمدة من العرض المتاح فعلاً ([minTileWidth])، وتجعل
+/// بلاطات الصف الواحد بارتفاع متساوٍ يتبع أطول محتوى — بدل نسبة عرض/ارتفاع
+/// ثابتة تقصّ النص مع تكبير الخط.
+class AdaptiveTileGrid extends StatelessWidget {
+  const AdaptiveTileGrid({
+    super.key,
+    required this.children,
+    this.minTileWidth = 150,
+    this.maxColumns = 4,
+    this.spacing = AppSpace.sm + 2,
+  });
+
+  final List<Widget> children;
+  final double minTileWidth;
+  final int maxColumns;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final columns = AppBreakpoints.gridColumns(constraints.maxWidth,
+          minTileWidth: minTileWidth, max: maxColumns);
+      final rows = <Widget>[];
+      for (var start = 0; start < children.length; start += columns) {
+        final end = (start + columns).clamp(0, children.length);
+        final cells = <Widget>[];
+        for (var i = start; i < start + columns; i++) {
+          if (i > start) cells.add(SizedBox(width: spacing));
+          cells.add(
+              Expanded(child: i < end ? children[i] : const SizedBox.shrink()));
+        }
+        if (rows.isNotEmpty) rows.add(SizedBox(height: spacing));
+        rows.add(IntrinsicHeight(
+          child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: cells),
+        ));
+      }
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    });
+  }
+}
+
+/// بلاطة أداة/إجراء موحّدة: أيقونة + عنوان + وصف اختياري، مع ردّ فعل ضغط
+/// وحالة تعطيل بسبب مقروء (لا تختفي البلاطة المعطّلة بصمت).
+class ActionTile extends StatelessWidget {
+  const ActionTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.enabled = true,
+    this.disabledReason,
+    this.accent,
+    this.badge,
+    this.centered = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  /// سبب التعطيل المعروض بدل الوصف (مثل «يتطلب اتصالاً»).
+  final String? disabledReason;
+  final Color? accent;
+
+  /// شارة عددية اختيارية (تنبيهات غير مقروءة مثلاً).
+  final int? badge;
+
+  /// أيقونة وعنوان في المنتصف (شبكة أدوات) بدل المحاذاة لبداية السطر.
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final tone = palette.readable(accent ?? palette.onPrimary);
+    final iconTone = enabled ? tone : palette.disabled;
+    final caption = enabled ? subtitle : (disabledReason ?? subtitle);
+    final align =
+        centered ? CrossAxisAlignment.center : CrossAxisAlignment.start;
+    final iconBox = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: palette.tint(iconTone),
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Icon(icon, size: 22, color: iconTone),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: [title, if (caption != null) caption].join('، '),
+      excludeSemantics: true,
+      child: MotionPress(
+        child: Material(
+          color: palette.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.lgAll,
+            side: BorderSide(color: palette.border),
+          ),
+          child: InkWell(
+            onTap: enabled
+                ? () {
+                    AppHaptics.selection(context);
+                    onTap();
+                  }
+                : null,
+            borderRadius: AppRadius.lgAll,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Column(
+                crossAxisAlignment: align,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  badge == null || badge == 0
+                      ? iconBox
+                      : Badge(label: Text('$badge'), child: iconBox),
+                  const SizedBox(height: AppSpace.sm + 2),
+                  Text(
+                    title,
+                    textAlign: centered ? TextAlign.center : TextAlign.start,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.bodySmall,
+                      color: enabled ? palette.text : palette.textMuted,
+                      height: 1.3,
+                    ),
+                  ),
+                  if (caption != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      caption,
+                      textAlign: centered ? TextAlign.center : TextAlign.start,
+                      style: TextStyle(
+                        fontSize: AppFontSize.micro,
+                        color: palette.textMuted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -346,6 +819,7 @@ class DtcCodeBadge extends StatelessWidget {
 
   void _copy(BuildContext context) {
     Clipboard.setData(ClipboardData(text: code));
+    AppHaptics.selection(context);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('تم نسخ الكود $code')),
@@ -354,43 +828,153 @@ class DtcCodeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => _copy(context),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 8 : 10,
-          vertical: compact ? 2 : 4,
-        ),
-        decoration: BoxDecoration(
-          color: Palette.of(context).onPrimary.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              code,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.w800,
-                fontSize: compact ? 12 : 14,
-                color: Palette.of(context).onPrimary,
-                letterSpacing: 0.5,
+    final palette = Palette.of(context);
+    return Semantics(
+      button: true,
+      label: 'كود العطل $code، اضغط للنسخ',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => _copy(context),
+        borderRadius: AppRadius.smAll,
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? AppSpace.sm : AppSpace.sm + 2,
+            vertical: compact ? 3 : AppSpace.xs + 1,
+          ),
+          decoration: BoxDecoration(
+            color: palette.tint(palette.onPrimary),
+            borderRadius: AppRadius.smAll,
+            border:
+                Border.all(color: palette.onPrimary.withValues(alpha: 0.18)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                code,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
+                  fontSize: compact ? AppFontSize.caption : AppFontSize.body,
+                  color: palette.onPrimary,
+                  letterSpacing: 0.5,
+                ),
+                textDirection: TextDirection.ltr,
               ),
-              textDirection: TextDirection.ltr,
-            ),
-            SizedBox(width: compact ? 2 : 4),
-            Icon(
-              Icons.copy_rounded,
-              size: compact ? 10 : 12,
-              color: Palette.of(context).onPrimary.withValues(alpha: 0.7),
-            ),
-          ],
+              SizedBox(width: compact ? 3 : AppSpace.xs),
+              Icon(
+                Icons.copy_rounded,
+                size: compact ? 11 : 13,
+                color: palette.onPrimary.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+// ============================================================
+// تأكيد الإجراءات وملاحظات النتيجة
+// ============================================================
+
+/// حوار تأكيد موحّد قبل أي إجراء حساس أو لا يمكن التراجع عنه.
+///
+/// يُرجع true فقط عند الضغط الصريح على زر التأكيد. زر الإلغاء أولاً
+/// ومحدد افتراضياً، وزر الإجراء الخطِر بلون الخطأ.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'إلغاء',
+  bool destructive = false,
+  IconData? icon,
+}) async {
+  final palette = Palette.of(context);
+  final result = await showDialog<bool>(
+    context: context,
+    animationStyle: AppMotion.sheetStyle(context),
+    builder: (context) => AlertDialog(
+      icon: icon == null
+          ? null
+          : Icon(icon,
+              color: destructive ? palette.error : palette.onPrimary, size: 28),
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(cancelLabel),
+        ),
+        FilledButton(
+          style: destructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: palette.error,
+                  foregroundColor:
+                      palette.isDark ? AppColors.oliveDark : Colors.white)
+              : null,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
+/// تأكيد فصل جهاز التشخيص (يوقف البيانات الحية والتسجيل الجاري).
+Future<bool> confirmDisconnect(BuildContext context) => confirmAction(
+      context,
+      title: 'فصل جهاز التشخيص؟',
+      message: 'سيتوقف استقبال البيانات الحية وأي تسجيل جارٍ. '
+          'يمكنك إعادة الاتصال في أي وقت.',
+      confirmLabel: 'فصل الجهاز',
+      destructive: true,
+      icon: Icons.power_settings_new_rounded,
+    );
+
+/// رسالة نتيجة موحّدة أسفل الشاشة بأيقونة النبرة (لا تعتمد على اللون).
+void showFeedback(
+  BuildContext context,
+  String message, {
+  StatusTone tone = StatusTone.healthy,
+  SnackBarAction? action,
+}) {
+  switch (tone) {
+    case StatusTone.healthy:
+      AppHaptics.success(context);
+    case StatusTone.critical:
+    case StatusTone.warning:
+      AppHaptics.warning(context);
+    case StatusTone.info:
+    case StatusTone.maintenance:
+    case StatusTone.neutral:
+      break;
+  }
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  final iconColor = switch (tone) {
+    StatusTone.healthy => AppColors.successOnDark,
+    StatusTone.critical => AppColors.errorOnDark,
+    StatusTone.warning => AppColors.warningOnDark,
+    StatusTone.maintenance => AppColors.maintenanceOnDark,
+    StatusTone.info || StatusTone.neutral => AppColors.infoOnDark,
+  };
+  messenger.showSnackBar(
+    SnackBar(
+      action: action,
+      content: Row(
+        children: [
+          Icon(tone.icon, color: iconColor, size: AppSizes.iconMd),
+          const SizedBox(width: AppSpace.sm + 2),
+          Expanded(child: Text(message)),
+        ],
+      ),
+    ),
+  );
 }
 
 // ============================================================
@@ -406,115 +990,145 @@ Future<void> showResultSheet(
   String? note,
 }) {
   final palette = Palette.of(context);
+  if (success) {
+    AppHaptics.success(context);
+  } else {
+    AppHaptics.warning(context);
+  }
+  final friendly =
+      success || summary == null ? null : FriendlyError.from(summary);
+  final shownSummary = friendly?.message ?? summary;
+  // التفاصيل التقنية لملخص فاشل تُعرض مع الرد الخام لا بدلاً منه.
+  final shownRaw = [
+    if (friendly?.details != null && friendly!.details != raw)
+      friendly.details!,
+    if (raw != null && raw.isNotEmpty) raw,
+  ].join('\n\n');
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    sheetAnimationStyle: AppMotion.sheetStyle(context),
     builder: (context) {
-      return Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 6,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  success ? Icons.check_circle_rounded : Icons.error_rounded,
-                  color: success ? palette.onPrimary : AppColors.error,
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                      color: palette.text,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (summary != null && summary.isNotEmpty)
-              Text(
-                summary,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: palette.text,
-                  fontWeight: FontWeight.w600,
-                  height: 1.5,
-                ),
-              ),
-            if (raw != null && raw.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: palette.surface,
-                  borderRadius: BorderRadius.circular(kRadiusSmall),
-                  border: Border.all(color: palette.border),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: SelectableText(
-                        raw,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12.5,
-                          color: palette.text,
-                          height: 1.5,
-                        ),
-                        textDirection: TextDirection.ltr,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.copy_rounded, size: 18),
-                      tooltip: 'نسخ الرد الخام',
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: raw));
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('تم النسخ')),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (note != null && note.isNotEmpty) ...[
-              const SizedBox(height: 12),
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            left: AppSpace.xl,
+            right: AppSpace.xl,
+            top: AppSpace.xs + 2,
+            bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpace.xxl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded,
-                      size: 15, color: palette.textMuted),
-                  const SizedBox(width: 6),
+                  if (success)
+                    SuccessCheck(size: 36, color: palette.success)
+                  else
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: palette.tint(palette.error, 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.priority_high_rounded,
+                          color: palette.error, size: AppSizes.iconMd),
+                    ),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
-                    child: Text(
-                      note,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: palette.textMuted,
-                        height: 1.5,
+                    child: Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: AppFontSize.title,
+                          color: palette.text,
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpace.lg - 2),
+              if (shownSummary != null && shownSummary.isNotEmpty)
+                Text(
+                  shownSummary,
+                  style: TextStyle(
+                    fontSize: AppFontSize.body,
+                    color: palette.text,
+                    fontWeight: FontWeight.w600,
+                    height: 1.5,
+                  ),
+                ),
+              if (shownRaw.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: AppRadius.mdAll,
+                    border: Border.all(color: palette.border),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: SelectableText(
+                          shownRaw,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: AppFontSize.bodySmall,
+                            color: palette.text,
+                            height: 1.5,
+                          ),
+                          textDirection: TextDirection.ltr,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        tooltip: 'نسخ الرد الخام',
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: shownRaw));
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('تم النسخ')),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (note != null && note.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: AppSizes.iconSm, color: palette.textMuted),
+                    const SizedBox(width: AppSpace.sm - 2),
+                    Expanded(
+                      child: Text(
+                        note,
+                        style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          color: palette.textMuted,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       );
     },

@@ -4,12 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controllers/app_controller.dart';
+import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
 import '../models/dtc_analysis.dart';
 import '../services/dtc_analysis_service.dart';
 import '../theme/app_colors.dart';
+import '../models/diagnostic_scan.dart';
+import '../models/vehicle_health.dart';
+import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import 'diagnostic_common.dart';
 import 'faults_screen.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// شاشة تفاصيل عطل واحد.
 ///
@@ -54,15 +60,12 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
     final service = context.controller.dtcAnalysisService;
     setState(() => _state = _DetailsState.loading);
     try {
-      final result =
-          await service.analyzeCodes([widget.code.toUpperCase()]);
+      final result = await service.analyzeCodes([widget.code.toUpperCase()]);
       if (!mounted) return;
       final fault = result.faultForCode(widget.code);
       setState(() {
         _fault = fault;
-        _state = fault == null
-            ? _DetailsState.notFound
-            : _DetailsState.loaded;
+        _state = fault == null ? _DetailsState.notFound : _DetailsState.loaded;
       });
     } on DtcAnalysisException catch (error) {
       if (!mounted) return;
@@ -85,7 +88,6 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
     final app = context.controller;
     final detected = _detectedInScan;
     final fault = detected ? app.dtcAnalysis?.faultForCode(widget.code) : null;
@@ -99,7 +101,7 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
             tooltip: detected ? 'إعادة تحليل الأكواد' : 'إعادة تحليل الكود',
             onPressed: detected
                 ? (app.dtcAnalysisLoading ? null : () => _retryAnalysis(app))
-                : _load,
+                : (_state == _DetailsState.loading ? null : _load),
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -116,6 +118,22 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
               detectedInScan: detected,
               fault: fault,
             ),
+            const SizedBox(height: 10),
+            // §11: المساعد الذكي لهذه المركبة مع سياق العطل (وإطار التجميد
+            // الذي سبّبه إن وُجد) — يُعرض للمستخدم قبل الإرسال.
+            AskAssistantButton(
+              source: 'dtc_details',
+              attachments: (c, language) => [
+                c.assistantDtcAttachment(widget.code, language),
+                ...c.assistantFreezeFrameAttachments(language).where((item) =>
+                    item.id
+                        .toUpperCase()
+                        .endsWith(':${widget.code.toUpperCase()}')),
+              ],
+              promptAr: 'اشرح هذا العطل باستخدام السجل التشخيصي لمركبتي.',
+              promptEn:
+                  "Explain this fault using my vehicle's diagnostic history.",
+            ),
             const SizedBox(height: 16),
 
             if (detected)
@@ -125,35 +143,37 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
 
             const SizedBox(height: 16),
 
+            // التفاصيل التقنية (حالة الكود، وحدة التحكم، إطار التجميد)
+            // متاحة عند الطلب فقط — الإفصاح التدريجي.
+            if (detected) ...[
+              _TechnicalCard(
+                code: widget.code.toUpperCase(),
+                entries: app.dtcEntries(widget.code.toUpperCase()),
+                frames: app.freezeFrames
+                    .where((frame) =>
+                        frame.triggerDtc?.toUpperCase() ==
+                        widget.code.toUpperCase())
+                    .toList(),
+                fault: fault,
+              ),
+              const SizedBox(height: AppSpace.md),
+            ] else if (_fault != null && !_fault!.failed) ...[
+              _TechnicalCard(
+                code: widget.code.toUpperCase(),
+                entries: const <ScannedDtc>[],
+                frames: const <FreezeFrameRecord>[],
+                fault: _fault,
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
             // إخلاء مسؤولية ثابت — إجباري لعدم التشخيص القاطع من الكود
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(kRadiusSmall),
-                border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline_rounded,
-                      size: 16, color: AppColors.warning),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'الأسباب المحتملة تحتاج فحصاً فعلياً لتأكيدها، وقد '
-                      'تختلف تسميات ومعاني بعض الأكواد بحسب الشركة '
-                      'الصانعة وطراز السيارة. لا تعتمد على الكود وحده '
-                      'كقرار إصلاح نهائي.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: palette.text,
-                        height: 1.55,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            const DiagNotice(
+              icon: Icons.info_outline_rounded,
+              color: AppColors.warning,
+              message: 'الأسباب المحتملة تحتاج فحصاً فعلياً لتأكيدها، وقد '
+                  'تختلف تسميات ومعاني بعض الأكواد بحسب الشركة '
+                  'الصانعة وطراز السيارة. لا تعتمد على الكود وحده '
+                  'كقرار إصلاح نهائي.',
             ),
             const SizedBox(height: 24),
           ],
@@ -194,9 +214,10 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
     if (fault.failed) {
       return [
         _MissingAnalysisCard(
-          message: fault.error?.isNotEmpty == true
-              ? fault.error!
-              : 'تعذر تحليل رمز العطل',
+          message: FriendlyError.from(fault.error?.isNotEmpty == true
+                  ? fault.error!
+                  : 'تعذر تحليل رمز العطل')
+              .message,
           title: 'تعذر تحليل هذا الكود',
         ),
       ];
@@ -265,37 +286,42 @@ class _HeaderCard extends StatelessWidget {
             : 'مُكتشف في آخر فحص فعلي')
         : 'كود مُدخل يدوياً';
 
+    // لون الكود يتبع خطورة الخدمة فعلاً (لا أحمر افتراضي لكل كود).
+    final tone = severityToneOf(data?.severity, data?.severityPercentage);
+    final toneColor =
+        tone == StatusTone.neutral ? palette.onPrimary : tone.color(palette);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md + 2, vertical: AppSpace.sm),
                   decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
+                    color: palette.tint(toneColor),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border:
+                        Border.all(color: toneColor.withValues(alpha: 0.35)),
                   ),
                   child: Text(
                     code,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       fontWeight: FontWeight.w800,
-                      fontSize: 20,
+                      fontSize: AppFontSize.headline,
                       letterSpacing: 2,
-                      color: AppColors.error,
+                      color: toneColor,
                     ),
                     textDirection: TextDirection.ltr,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 IconButton(
                   tooltip: 'نسخ كود العطل',
-                  visualDensity: VisualDensity.compact,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -316,7 +342,7 @@ class _HeaderCard extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: palette.text,
-                          fontSize: 14,
+                          fontSize: AppFontSize.body,
                         ),
                         textDirection:
                             useEnglishName ? TextDirection.ltr : null,
@@ -325,7 +351,7 @@ class _HeaderCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: AppFontSize.caption,
                           color: palette.textMuted,
                         ),
                       ),
@@ -334,42 +360,34 @@ class _HeaderCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Wrap(
-              spacing: 8,
-              runSpacing: 6,
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm - 2,
               children: [
                 // شريحة النظام المعياري (من حرف الكود) تظهر دائماً.
-                Chip(
-                  avatar: Icon(
-                    system.icon,
-                    size: 15,
-                    color: palette.onPrimary,
-                  ),
-                  label: Text('النظام: ${system.displayName}'),
-                  labelStyle: TextStyle(fontSize: 11.5, color: palette.text),
+                DiagTag(
+                  icon: system.icon,
+                  label: 'النظام: ${system.displayName}',
+                  color: palette.onPrimary,
                 ),
                 // حقول الخطورة/الحالة/الثقة من بيانات الخدمة إن وُجدت
                 // (كود مكتشف أو مُدخل يدوياً على حد سواء).
-                if (data?.severity?.isNotEmpty == true)
-                  Chip(
-                    label: Text('الخطورة: ${data!.severity}'),
-                    labelStyle:
-                        TextStyle(fontSize: 11.5, color: palette.text),
-                  ),
+                if (data?.severity?.isNotEmpty == true ||
+                    data?.severityPercentage != null)
+                  SeverityTag(
+                      severity: data!.severity,
+                      percentage: data.severityPercentage),
                 if (data?.status?.isNotEmpty == true)
-                  Chip(
-                    label: Text('الحالة: ${data!.status}'),
-                    labelStyle:
-                        TextStyle(fontSize: 11.5, color: palette.text),
+                  DiagTag(
+                    label: 'الحالة: ${data!.status}',
+                    color: palette.textMuted,
                   ),
                 if (data?.confidence != null)
-                  Chip(
-                    label: Text(
-                      'الثقة: ${(data!.confidence! * 100).toStringAsFixed(0)}%',
-                    ),
-                    labelStyle:
-                        TextStyle(fontSize: 11.5, color: palette.text),
+                  DiagTag(
+                    label:
+                        'الثقة: ${(data!.confidence! * 100).toStringAsFixed(0)}%',
+                    color: palette.textMuted,
                   ),
               ],
             ),
@@ -392,7 +410,125 @@ class _DtcFaultCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scalarFields = <String, String?>{
+    final palette = Palette.of(context);
+    final tone = severityToneOf(fault.severity, fault.severityPercentage);
+    final meaning = fault.meaning?.trim().isNotEmpty == true
+        ? fault.meaning!.trim()
+        : fault.description?.trim().isNotEmpty == true
+            ? fault.description!.trim()
+            : null;
+
+    final listSections = <(String, String, IconData, List<String>)>[
+      (
+        'الأسباب المحتملة',
+        'possibleCauses',
+        Icons.help_outline_rounded,
+        fault.possibleCauses,
+      ),
+      (
+        'الأعراض المحتملة',
+        'possibleSymptoms',
+        Icons.sick_rounded,
+        fault.possibleSymptoms,
+      ),
+      (
+        'خطوات التشخيص المقترحة',
+        'diagnosticSteps',
+        Icons.checklist_rounded,
+        fault.diagnosticSteps,
+      ),
+      (
+        'الحلول المقترحة',
+        'solutions',
+        Icons.build_circle_outlined,
+        fault.solutions,
+      ),
+    ];
+    final present = listSections.where((s) => s.$4.isNotEmpty).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ١) الشرح المبسّط أولاً: ماذا يعني العطل، وما خطورته.
+        if (meaning != null ||
+            fault.severityExplanation?.isNotEmpty == true ||
+            fault.severityPercentage != null)
+          DiagCard(
+            title: 'ماذا يعني هذا العطل؟',
+            icon: Icons.lightbulb_outline_rounded,
+            iconColor: tone == StatusTone.neutral ? null : tone.color(palette),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (meaning != null)
+                  Text(
+                    meaning,
+                    style: TextStyle(
+                      fontSize: AppFontSize.body,
+                      color: palette.text,
+                      height: 1.6,
+                    ),
+                  ),
+                if (fault.severityPercentage != null) ...[
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    children: [
+                      Icon(tone.icon, size: 18, color: tone.color(palette)),
+                      const SizedBox(width: AppSpace.sm - 2),
+                      Expanded(
+                        child: Text(
+                          'الخطورة حسب خدمة التحليل',
+                          style: TextStyle(
+                              fontSize: AppFontSize.caption,
+                              color: palette.textMuted,
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        '${fault.severityPercentage!.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                            fontSize: AppFontSize.bodySmall,
+                            fontWeight: FontWeight.w800,
+                            color: tone.color(palette)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.sm - 2),
+                  AnimatedProgressBar(
+                    value: fault.severityPercentage! / 100,
+                    color: tone.color(palette),
+                    semanticsLabel: 'نسبة الخطورة',
+                  ),
+                ],
+                if (fault.severityExplanation?.isNotEmpty == true) ...[
+                  const SizedBox(height: AppSpace.md),
+                  DiagNotice(
+                    icon: tone.icon,
+                    color:
+                        tone == StatusTone.neutral ? null : tone.color(palette),
+                    title: 'شرح الخطورة',
+                    message: fault.severityExplanation!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        // ٢) الأقسام التفصيلية قابلة للطي؛ الأسباب مفتوحة افتراضياً.
+        for (var i = 0; i < present.length; i++)
+          _ApiListCard(
+            title: present[i].$1,
+            apiKey: present[i].$2,
+            icon: present[i].$3,
+            items: present[i].$4,
+            initiallyExpanded: i == 0,
+          ),
+      ],
+    );
+  }
+
+  /// كل الحقول النصية كما وردت من الخدمة (للعرض في التفاصيل التقنية).
+  static List<MapEntry<String, String>> rawFields(DtcFault fault) {
+    final fields = <String, String?>{
       'category': fault.category,
       'type': fault.type,
       'nameEn': fault.nameEn,
@@ -410,48 +546,107 @@ class _DtcFaultCards extends StatelessWidget {
           ? null
           : '${(fault.confidence! * 100).toStringAsFixed(0)}%',
     };
-
-    final listSections = <(String, IconData, List<String>)>[
-      (
-        'possibleCauses',
-        Icons.help_outline_rounded,
-        fault.possibleCauses,
-      ),
-      (
-        'possibleSymptoms',
-        Icons.sick_rounded,
-        fault.possibleSymptoms,
-      ),
-      (
-        'diagnosticSteps',
-        Icons.checklist_rounded,
-        fault.diagnosticSteps,
-      ),
-      (
-        'solutions',
-        Icons.build_circle_outlined,
-        fault.solutions,
-      ),
+    return [
+      for (final entry in fields.entries)
+        if (entry.value != null && entry.value!.trim().isNotEmpty)
+          MapEntry(entry.key, entry.value!),
     ];
+  }
+}
 
-    final presentScalars = scalarFields.entries
-        .where((e) => e.value != null && e.value!.trim().isNotEmpty)
-        .toList(growable: false);
+// ============================================================
+// التفاصيل التقنية (عند الطلب)
+// ============================================================
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (presentScalars.isNotEmpty) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final entry in presentScalars)
+class _TechnicalCard extends StatelessWidget {
+  const _TechnicalCard({
+    required this.code,
+    required this.entries,
+    required this.frames,
+    required this.fault,
+  });
+
+  final String code;
+  final List<ScannedDtc> entries;
+  final List<FreezeFrameRecord> frames;
+  final DtcFault? fault;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final raw = fault == null || fault!.failed
+        ? const <MapEntry<String, String>>[]
+        : _DtcFaultCards.rawFields(fault!);
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md, vertical: AppSpace.xs),
+        child: MotionExpandable(
+          title: 'التفاصيل التقنية',
+          subtitle:
+              'حالة الكود، وحدة التحكم، إطار التجميد، بيانات الخدمة الخام',
+          icon: Icons.memory_rounded,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SubHeading('حالة الكود كما أبلغت بها وحدات التحكم'),
+                if (entries.isEmpty)
+                  Text(
+                    'لا توجد قراءة لهذا الكود في آخر فحص على هذا الجهاز.',
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted),
+                  )
+                else
+                  for (final entry in entries)
+                    DiagInfoRow(
+                      label: entry.state.label,
+                      value: [
+                        if (entry.ecuId.isNotEmpty) 'ECU ${entry.ecuId}',
+                        if (entry.sourceMode.isNotEmpty) entry.sourceMode,
+                      ].join(' • '),
+                      ltr: true,
+                    ),
+                const SizedBox(height: AppSpace.md),
+                _SubHeading('إطار التجميد (Freeze Frame)'),
+                if (frames.isEmpty)
+                  Text(
+                    'لم يُقرأ إطار تجميد مرتبط بهذا الكود. يمكنك قراءته من '
+                    'تبويب الأعطال عند الاتصال بالجهاز.',
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        color: palette.textMuted,
+                        height: 1.5),
+                  )
+                else
+                  for (final frame in frames) ...[
+                    Text(
+                      'الإطار ${frame.frame}'
+                      '${frame.ecuId.isEmpty ? '' : ' • ECU ${frame.ecuId}'}',
+                      style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textMuted),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    for (final value in frame.values)
+                      DiagInfoRow(
+                        label: value.label,
+                        value: '${formatDiagNumber(value.value)} ${value.unit}'
+                            .trim(),
+                      ),
+                    const SizedBox(height: AppSpace.sm),
+                  ],
+                if (raw.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.md),
+                  _SubHeading('بيانات خدمة التحليل كما وردت'),
+                  for (final entry in raw)
                     _ApiFieldRow(
                       label: entry.key,
-                      value: entry.value!,
+                      value: entry.value,
                       ltr: entry.key == 'nameEn' ||
                           entry.key == 'category' ||
                           entry.key == 'type' ||
@@ -459,21 +654,36 @@ class _DtcFaultCards extends StatelessWidget {
                           entry.key == 'status',
                     ),
                 ],
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-        ],
-        for (final section in listSections)
-          if (section.$3.isNotEmpty) ...[
-            _ApiListCard(
-              title: section.$1,
-              icon: section.$2,
-              items: section.$3,
-            ),
-            const SizedBox(height: 10),
-          ],
-      ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SubHeading extends StatelessWidget {
+  const _SubHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm - 2),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: AppFontSize.bodySmall,
+            fontWeight: FontWeight.w800,
+            color: palette.text,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -502,7 +712,7 @@ class _ApiFieldRow extends StatelessWidget {
             '$label:',
             style: TextStyle(
               fontFamily: 'monospace',
-              fontSize: 10,
+              fontSize: AppFontSize.micro,
               color: palette.textMuted,
               fontWeight: FontWeight.w700,
             ),
@@ -512,7 +722,7 @@ class _ApiFieldRow extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: AppFontSize.bodySmall,
               color: palette.text,
               height: 1.5,
             ),
@@ -524,70 +734,81 @@ class _ApiFieldRow extends StatelessWidget {
   }
 }
 
-/// بطاقة قائمة (أسباب/أعراض/خطوات/حلول) من حقول الاستجابة.
+/// بطاقة قائمة (أسباب/أعراض/خطوات/حلول) من حقول الاستجابة — قابلة للطي.
 class _ApiListCard extends StatelessWidget {
   const _ApiListCard({
     required this.title,
+    required this.apiKey,
     required this.icon,
     required this.items,
+    this.initiallyExpanded = false,
   });
 
   final String title;
+
+  /// اسم الحقل في استجابة الخدمة (يظهر صغيراً للمختصين).
+  final String apiKey;
   final IconData icon;
   final List<String> items;
+  final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     return Card(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm + 2),
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md, vertical: AppSpace.xs),
+        child: MotionExpandable(
+          title: '$title (${items.length})',
+          subtitle: apiKey,
+          icon: icon,
+          initiallyExpanded: initiallyExpanded,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(icon, size: 16, color: palette.onPrimary),
-                const SizedBox(width: 8),
-                Text(
-                  '$title:',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: palette.text,
+                for (var i = 0; i < items.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: palette.tint(palette.onPrimary),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${i + 1}',
+                            style: TextStyle(
+                                fontSize: AppFontSize.micro,
+                                fontWeight: FontWeight.w800,
+                                color: palette.onPrimary),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.sm + 2),
+                        Expanded(
+                          child: Text(
+                            items[i],
+                            style: TextStyle(
+                              fontSize: AppFontSize.bodySmall,
+                              color: palette.text,
+                              height: 1.55,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  textDirection: TextDirection.ltr,
-                ),
               ],
             ),
-            const SizedBox(height: 8),
-            for (final item in items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Icon(Icons.remove,
-                          size: 10, color: palette.textMuted),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        item,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: palette.text,
-                          height: 1.55,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -606,21 +827,33 @@ class _LoadingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 14),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: palette.textMuted),
+            const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: AppSpace.sm + 2),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                    fontSize: AppFontSize.bodySmall, color: palette.textMuted),
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: AppSpace.md),
+        SkeletonList(
+          count: 3,
+          itemHeight: 64,
+          label: message,
+          leading: const MotionSkeleton(height: 120),
+        ),
+      ],
     );
   }
 }
@@ -690,21 +923,27 @@ class _ErrorCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            EmptyState(
+            EmptyState.kind(
+              StateKind.error,
               compact: true,
-              icon: Icons.cloud_off_rounded,
-              title: 'فشل تحميل المعلومات',
-              message: message,
-              action: ElevatedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('إعادة المحاولة'),
-              ),
+              title: 'تعذر تحميل شرح العطل',
+              message: FriendlyError.from(message).message,
+              onRetry: onRetry,
             ),
+            if (FriendlyError.from(message).details != null)
+              MotionExpandable(
+                title: 'التفاصيل التقنية',
+                icon: Icons.code_rounded,
+                child: SelectableText(
+                  message,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                      fontFamily: 'monospace', fontSize: AppFontSize.caption),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 }
-

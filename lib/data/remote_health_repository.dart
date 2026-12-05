@@ -352,6 +352,9 @@ class RemoteHealthRecordRepository implements HealthRecordRepository {
     String raw = '',
     List<String> freezeFrameCodes = const <String>[],
     DtcState state = DtcState.stored,
+    Map<String, DtcState> states = const <String, DtcState>{},
+    Map<String, String> ecuByCode = const <String, String>{},
+    double? odometerKm,
   }) async {
     final data = await _request(
       () => _client.post(
@@ -367,10 +370,31 @@ class RemoteHealthRecordRepository implements HealthRecordRepository {
           'raw': raw,
           'freezeFrameCodes': freezeFrameCodes,
           'state': state.name,
+          if (states.isNotEmpty)
+            'states': states.map((code, value) => MapEntry(code, value.name)),
+          if (ecuByCode.isNotEmpty) 'ecuByCode': ecuByCode,
+          if (odometerKm != null) 'odometerKm': odometerKm,
         }),
       ),
     );
     return _maps(data).map(DtcRecord.fromJson).toList(growable: false);
+  }
+
+  @override
+  Future<void> recordManualClear({
+    required String vehicleId,
+    required DateTime clearedAt,
+  }) async {
+    await _request(
+      () => _client.post(
+        _uri(_vehiclePath(vehicleId, 'dtcs/clear-events')),
+        headers: _headers,
+        body: jsonEncode(<String, dynamic>{
+          'clearedAt': clearedAt.toUtc().toIso8601String(),
+          'origin': 'user_via_app',
+        }),
+      ),
+    );
   }
 
   @override

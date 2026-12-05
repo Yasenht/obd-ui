@@ -9,8 +9,32 @@ import 'history_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
 
-/// الهيكل الرئيسي: شريط تنقّل سفلي بخمسة تبويبات مع حماية حالة
-/// الشاشات عبر IndexedStack (لا يُفقد البيانات عند التنقل).
+/// وجهة تبويب واحدة (نظام تنقّل واحد يعرض كشريط سفلي أو شريط جانبي).
+class _ShellDestination {
+  const _ShellDestination(this.label, this.icon, this.selectedIcon);
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+const List<_ShellDestination> _destinations = [
+  _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded),
+  _ShellDestination(
+      'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded),
+  _ShellDestination('الصحة', Icons.health_and_safety_outlined,
+      Icons.health_and_safety_rounded),
+  _ShellDestination('السجل', Icons.history_rounded, Icons.history_rounded),
+  _ShellDestination(
+      'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
+];
+
+/// الهيكل الرئيسي: خمسة تبويبات مع حماية حالة الشاشات عبر IndexedStack
+/// (لا تُفقد البيانات ولا تتوقف العمليات الجارية عند التنقل).
+///
+/// - هاتف/لوحي عمودي: شريط تنقّل سفلي.
+/// - شاشة عريضة (≥ 840): شريط جانبي على جهة البداية (يمين في العربية).
+/// - زر الرجوع في تبويب غير الرئيسية يعيد للرئيسية بدل الخروج.
+/// - الضغط على التبويب الحالي مرة أخرى يمرّر قائمته للأعلى.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -35,8 +59,20 @@ class MainShellState extends State<MainShell>
   );
   int _direction = 1;
 
+  /// متحكم تمرير أساسي لكل تبويب: القوائم داخل التبويب ترتبط به تلقائياً
+  /// (primary)، فيمكن إعادتها للأعلى دون معرفة تفاصيل كل شاشة.
+  final List<ScrollController> _scrollControllers =
+      List.generate(_destinations.length, (_) => ScrollController());
+
+  /// التبويب المعروض حالياً.
+  int get currentIndex => _index;
+
   void selectTab(int index) {
-    if (_index == index) return;
+    if (_index == index) {
+      _scrollToTop(index);
+      return;
+    }
+    AppHaptics.selection(context);
     setState(() {
       _direction = index > _index ? 1 : -1;
       _index = index;
@@ -48,82 +84,147 @@ class MainShellState extends State<MainShell>
     }
   }
 
+  void _scrollToTop(int index) {
+    final controller = _scrollControllers[index];
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    for (final position in controller.positions.toList()) {
+      if (position.pixels <= 0) continue;
+      if (reduced) {
+        position.jumpTo(0);
+      } else {
+        position.animateTo(0,
+            duration: AppMotion.emphasis, curve: AppMotion.emphasized);
+      }
+    }
+  }
+
   @override
   void dispose() {
     _transition.dispose();
+    for (final controller in _scrollControllers) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  Widget _tab(int index, Widget child) => TickerMode(
+        enabled: _index == index,
+        child: PrimaryScrollController(
+          controller: _scrollControllers[index],
+          child: child,
+        ),
+      );
+
+  Widget _icon(BuildContext context, int index, {required bool selected}) {
+    final destination = _destinations[index];
+    final icon = Icon(selected ? destination.selectedIcon : destination.icon);
+    if (index != 1) return icon;
+    final count = context.controller.dtcCodes.length;
+    return Semantics(
+      label: count == 0 ? null : '$count أكواد أعطال',
+      child: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        child: icon,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final controller = context.controller;
+    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
 
-    return Scaffold(
-      body: AnimatedBuilder(
-        animation: _transition,
-        child: IndexedStack(
-          index: _index,
-          children: [
-            TickerMode(enabled: _index == 0, child: const HomeScreen()),
-            TickerMode(enabled: _index == 1, child: const FaultsScreen()),
-            TickerMode(enabled: _index == 2, child: const HealthScreen()),
-            TickerMode(enabled: _index == 3, child: const HistoryScreen()),
-            TickerMode(enabled: _index == 4, child: const SettingsScreen()),
-          ],
-        ),
-        builder: (context, child) {
-          final progress = Curves.easeOutCubic.transform(_transition.value);
-          final rtl = Directionality.of(context) == TextDirection.rtl;
-          return Opacity(
-            opacity: progress,
-            child: FractionalTranslation(
-              translation: Offset(
-                  (rtl ? -1 : 1) * _direction * .025 * (1 - progress), 0),
-              child: child,
-            ),
-          );
-        },
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: selectTab,
-        height: 66,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: palette.onPrimary),
-            label: 'الرئيسية',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: controller.dtcCodes.isNotEmpty,
-              label: Text('${controller.dtcCodes.length}'),
-              backgroundColor: AppColors.error,
-              child: const Icon(Icons.warning_amber_outlined),
-            ),
-            selectedIcon: const Icon(Icons.warning_amber_rounded),
-            label: 'الأعطال',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.health_and_safety_outlined),
-            selectedIcon:
-                Icon(Icons.health_and_safety_rounded, color: palette.onPrimary),
-            label: 'الصحة',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.history_rounded),
-            selectedIcon: Icon(Icons.history_rounded, color: palette.onPrimary),
-            label: 'السجل',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon:
-                Icon(Icons.settings_rounded, color: palette.onPrimary),
-            label: 'الإعدادات',
-          ),
+    final body = AnimatedBuilder(
+      animation: _transition,
+      child: IndexedStack(
+        index: _index,
+        children: [
+          _tab(0, const HomeScreen()),
+          _tab(1, const FaultsScreen()),
+          _tab(2, const HealthScreen()),
+          _tab(3, const HistoryScreen()),
+          _tab(4, const SettingsScreen()),
         ],
       ),
+      builder: (context, child) {
+        final progress = Curves.easeOutCubic.transform(_transition.value);
+        final rtl = Directionality.of(context) == TextDirection.rtl;
+        return Opacity(
+          opacity: progress,
+          child: FractionalTranslation(
+            translation:
+                Offset((rtl ? -1 : 1) * _direction * .025 * (1 - progress), 0),
+            child: child,
+          ),
+        );
+      },
+    );
+
+    return PopScope(
+      // الرجوع من أي تبويب غير الرئيسية يعيد للرئيسية أولاً.
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index != 0) selectTab(0);
+      },
+      child: LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= AppBreakpoints.expanded;
+        if (wide) {
+          return Scaffold(
+            body: Row(
+              children: [
+                SafeArea(
+                  right: false,
+                  left: false,
+                  child: NavigationRail(
+                    selectedIndex: _index,
+                    onDestinationSelected: selectTab,
+                    groupAlignment: -0.85,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                      child: Icon(Icons.directions_car_filled_rounded,
+                          color: palette.onPrimary, size: 28),
+                    ),
+                    destinations: [
+                      for (var i = 0; i < _destinations.length; i++)
+                        NavigationRailDestination(
+                          icon: _icon(context, i, selected: false),
+                          selectedIcon: _icon(context, i, selected: true),
+                          label: Text(_destinations[i].label),
+                        ),
+                    ],
+                  ),
+                ),
+                VerticalDivider(width: 1, color: palette.border),
+                Expanded(child: body),
+              ],
+            ),
+          );
+        }
+        return Scaffold(
+          body: body,
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: palette.border)),
+            ),
+            child: NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: selectTab,
+              // ارتفاع يتسع مع تكبير الخط حتى لا تُقص التسميات.
+              height: 66 + (textScale - 1).clamp(0, 1) * 26,
+              animationDuration: AppMotion.duration(context, AppMotion.card),
+              destinations: [
+                for (var i = 0; i < _destinations.length; i++)
+                  NavigationDestination(
+                    icon: _icon(context, i, selected: false),
+                    selectedIcon: _icon(context, i, selected: true),
+                    label: _destinations[i].label,
+                  ),
+              ],
+            ),
+          ),
+        );
+      }),
     );
   }
 }
@@ -131,4 +232,9 @@ class MainShellState extends State<MainShell>
 /// فتح تبويب الأعطال من أي شاشة (مثل زر «عرض الأعطال والتفاصيل» في الرئيسية).
 void openFaultsTab(BuildContext context) {
   MainShell.maybeOf(context)?.selectTab(1);
+}
+
+/// فتح تبويب الصحة من أي شاشة.
+void openHealthTab(BuildContext context) {
+  MainShell.maybeOf(context)?.selectTab(2);
 }
