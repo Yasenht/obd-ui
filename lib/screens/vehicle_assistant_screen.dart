@@ -25,7 +25,7 @@ import '../widgets/assistant_markdown.dart';
 import '../widgets/common.dart';
 import 'assistant_navigation.dart';
 import 'diagnostic_common.dart';
-import 'home_screen.dart' show VehicleImageCard;
+import '../widgets/vehicle_image_card.dart';
 
 /// يفتح المساعد للمركبة النشطة. مع [attachments] أو [prompt] يفتح محادثة
 /// جديدة جاهزة (المرفقات ظاهرة وقابلة للحذف قبل الإرسال — لا إرسال تلقائي).

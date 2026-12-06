@@ -26,7 +26,8 @@ void main() {
     final collector =
         BaselineCollector(vehicleId: 'vehicle:a', windowStartedAt: base);
     for (var i = 0; i < 20; i++) {
-      collector.addSample(idle(base.add(Duration(seconds: i)), coolant: 88 + i % 3),
+      collector.addSample(
+          idle(base.add(Duration(seconds: i)), coolant: 88 + i % 3),
           sessionId: 's1');
     }
     collector.setActiveFaultContext(['P0171']);

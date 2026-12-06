@@ -4,7 +4,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart' show BluetoothAdapterState;
+import 'package:flutter_blue_plus/flutter_blue_plus.dart'
+    show BluetoothAdapterState;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble_obd_service.dart';
@@ -16,7 +17,6 @@ import '../models.dart';
 import '../models/dtc_analysis.dart';
 import '../models/vehicle_health.dart';
 import '../models/vehicle_management.dart';
-import '../obd_analysis_api.dart';
 import '../obd_protocol.dart';
 import '../services/dtc_analysis_service.dart';
 import '../services/health_analysis_engine.dart';
@@ -47,6 +47,21 @@ import '../services/maintenance_center_controller.dart';
 import '../services/notification_center.dart';
 import '../services/trip_log_controller.dart';
 import '../services/vehicle_assistant_controller.dart';
+import '../data/vehicle_image_store.dart';
+import '../models/monitoring.dart';
+import '../models/vehicle_image.dart';
+import '../models/vehicle_notification.dart';
+import '../services/alert_dispatcher.dart';
+import '../services/background_monitor_host.dart';
+import '../services/dtc_change_detector.dart';
+import '../services/dtc_classifier.dart';
+import '../services/monitoring_settings.dart';
+import '../services/system_notifier.dart';
+import '../services/vehicle_image_processing.dart';
+import '../services/vehicle_image_repository.dart';
+import '../services/vehicle_monitor.dart';
+
+part 'app_controller_monitoring.dart';
 
 /// الحالة المشتركة للتطبيق: الاتصال، الفحص، البيانات الحية،
 /// السجل، وإعدادات المظهر.
@@ -61,7 +76,17 @@ class AppController extends ChangeNotifier {
     RemoteHealthRecordRepository? remoteHealthRepository,
     BleObdService? bleService,
     HealthBackendApi? healthBackendApi,
+    SystemNotifier? systemNotifier,
+    BackgroundMonitorHost? backgroundHost,
+    MonitoringSettings? monitoringSettings,
+    VehicleImageFileStore? vehicleImageFiles,
+    this.monitorDtcInterval = const Duration(seconds: 60),
+    this.monitorSensorInterval = const Duration(seconds: 5),
   })  : _healthBackendOverride = healthBackendApi,
+        systemNotifier = systemNotifier ?? LocalSystemNotifier(),
+        backgroundHost = backgroundHost ?? ForegroundServiceMonitorHost(),
+        monitoringSettings = monitoringSettings ?? MonitoringSettings(),
+        _vehicleImageFiles = vehicleImageFiles,
         vehicleDetailsRepository =
             vehicleDetailsRepository ?? VehicleDetailsRepository(),
         healthRepository = healthRepository ?? LocalHealthRecordRepository(),
@@ -70,7 +95,6 @@ class AppController extends ChangeNotifier {
         bleService = bleService ?? BleObdService();
 
   final BleObdService bleService;
-  final ObdAnalysisApi analysisApi = ObdAnalysisApi();
   final HistoryRepository historyRepository = HistoryRepository();
   final DtcAnalysisService dtcAnalysisService = DtcAnalysisService();
   final VehicleDetailsRepository vehicleDetailsRepository;
@@ -83,7 +107,59 @@ class AppController extends ChangeNotifier {
       DiagnosticScanService(bleService);
   final NotificationCenter notificationCenter = NotificationCenter();
   final LocalAlertRules alertRules = LocalAlertRules();
-  final LiveAlertEvaluator _liveAlerts = LiveAlertEvaluator();
+
+  /// الحدود الفعّالة لكل مركبة (ما ضبطه المستخدم ← الخادم ← العامة).
+  late final LiveAlertEvaluator _liveAlerts = LiveAlertEvaluator(
+      thresholdsFor: (vehicleId) =>
+          monitoringSettings.thresholdsFor(vehicleId).$1);
+
+  // ---- المراقبة التلقائية والتنبيهات الذكية (انظر app_controller_monitoring) ----
+  final SystemNotifier systemNotifier;
+  final BackgroundMonitorHost backgroundHost;
+  final MonitoringSettings monitoringSettings;
+  final Duration monitorDtcInterval;
+  final Duration monitorSensorInterval;
+  late final VehicleMonitor monitor = VehicleMonitor(
+    port: _ControllerMonitorPort(this),
+    settings: monitoringSettings,
+    dtcInterval: monitorDtcInterval,
+    sensorInterval: monitorSensorInterval,
+  );
+  late final AlertDispatcher alertDispatcher = AlertDispatcher(
+    center: notificationCenter,
+    settings: monitoringSettings,
+    notifier: systemNotifier,
+    isForeground: () => !_appInBackground,
+    onInAppAlert: _emitInAppAlert,
+  );
+  final VehicleImageFileStore? _vehicleImageFiles;
+
+  /// صور المركبات (المخصصة لها الأولوية على الافتراضية).
+  late final VehicleImageRepository vehicleImages = VehicleImageRepository(
+    files: _vehicleImageFiles ?? AppSupportImageFileStore(),
+    remote: HealthApiVehicleImageRemote(healthBackend),
+    onSyncNeeded: _enqueueVehicleImageSync,
+  );
+  final StreamController<VehicleNotification> _inAppAlerts =
+      StreamController<VehicleNotification>.broadcast();
+  final StreamController<String> _notificationOpenRequests =
+      StreamController<String>.broadcast();
+  final List<StreamSubscription<Object?>> _monitoringSubscriptions =
+      <StreamSubscription<Object?>>[];
+  bool _appInBackground = false;
+  bool _monitorSampling = false;
+  int _monitorSampleCount = 0;
+  String? _pendingNotificationOpen;
+  String? _backgroundText;
+  DateTime? _backgroundDisconnectedSince;
+  bool _notificationPermissionAsked = false;
+  final Set<String> _thresholdsFetched = <String>{};
+  Timer? _preferencesSyncDebounce;
+  String? _lastSyncedPreferences;
+  String? _lastMonitorSignature;
+  Timer? _backgroundGraceTimer;
+  bool _backgroundSyncBusy = false;
+  bool _backgroundSyncAgain = false;
   late final MaintenanceCenterController maintenanceCenter =
       MaintenanceCenterController(
     store: MaintenancePlanStore(),
@@ -150,8 +226,7 @@ class AppController extends ChangeNotifier {
 
   /// المركبة تتحرك فعلاً: آخر سرعة مقروءة حديثة (غير قديمة) ≥ 5 km/h.
   /// لا يُستنتج من بيانات قديمة أو مفقودة — عندها تُعدّ غير معروفة (false).
-  bool get vehicleInMotion =>
-      (liveSpeed ?? 0) >= motionSpeedThreshold;
+  bool get vehicleInMotion => (liveSpeed ?? 0) >= motionSpeedThreshold;
 
   Future<void> setReduceMotion(bool value) async {
     if (value == _reduceMotion) return;
@@ -256,70 +331,6 @@ class AppController extends ChangeNotifier {
 
   String? _vehicleDetailsError;
   String? get vehicleDetailsError => _vehicleDetailsError;
-
-  List<Vehicle> _vehicleSearchResults = <Vehicle>[];
-  List<Vehicle> get vehicleSearchResults =>
-      List.unmodifiable(_vehicleSearchResults);
-
-  bool _vehicleSearchLoading = false;
-  bool get vehicleSearchLoading => _vehicleSearchLoading;
-
-  bool _vehicleSearchPerformed = false;
-  bool get vehicleSearchPerformed => _vehicleSearchPerformed;
-
-  String? _vehicleSearchError;
-  String? get vehicleSearchError => _vehicleSearchError;
-
-  int? _vehicleSearchTotalCount;
-  int? get vehicleSearchTotalCount => _vehicleSearchTotalCount;
-
-  /// البحث عن مركبة مسجّلة برقم الهيكل أو اسم المركبة.
-  Future<void> searchVehicles(String query) async {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      _vehicleSearchResults = <Vehicle>[];
-      _vehicleSearchTotalCount = null;
-      _vehicleSearchPerformed = false;
-      _vehicleSearchError = 'أدخل رقم الهيكل أو اسم المركبة للبحث.';
-      notifyListeners();
-      return;
-    }
-
-    _vehicleSearchLoading = true;
-    _vehicleSearchError = null;
-    notifyListeners();
-
-    try {
-      final page = await vehicleDetailsRepository.search(trimmed);
-      _vehicleSearchResults = page.results;
-      _vehicleSearchTotalCount = page.totalCount;
-      _vehicleSearchPerformed = true;
-    } on VehicleApiException catch (error) {
-      _vehicleSearchResults = <Vehicle>[];
-      _vehicleSearchTotalCount = null;
-      _vehicleSearchPerformed = true;
-      _vehicleSearchError = error.message;
-      log('VEHICLE SEARCH: فشل البحث عن "$trimmed": ${error.message}');
-    } catch (error) {
-      _vehicleSearchResults = <Vehicle>[];
-      _vehicleSearchTotalCount = null;
-      _vehicleSearchPerformed = true;
-      _vehicleSearchError = 'تعذر البحث عن المركبات: $error';
-      log('VEHICLE SEARCH: فشل البحث عن "$trimmed": $error');
-    } finally {
-      _vehicleSearchLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// مسح نتائج البحث ورسالته.
-  void clearVehicleSearch() {
-    _vehicleSearchResults = <Vehicle>[];
-    _vehicleSearchTotalCount = null;
-    _vehicleSearchPerformed = false;
-    _vehicleSearchError = null;
-    notifyListeners();
-  }
 
   /// اختيار مركبة من نتائج البحث كمركبة حالية (دون إعادة تسجيلها).
   void selectVehicle(Vehicle vehicle) {
@@ -639,27 +650,6 @@ class AppController extends ChangeNotifier {
   num? get liveStft => _liveStft;
   num? _liveLtft;
   num? get liveLtft => _liveLtft;
-  DateTime? _fuelTrimLastUpdate;
-  DateTime? get fuelTrimLastUpdate => _fuelTrimLastUpdate;
-
-  /// مجموع التعديلين (STFT + LTFT) كنسبة مئوية — مؤشر صحة خليط الوقود.
-  num? get fuelTrimSum =>
-      _liveStft == null || _liveLtft == null ? null : _liveStft! + _liveLtft!;
-
-  bool _fuelTrimReading = false;
-  bool get fuelTrimReading => _fuelTrimReading;
-
-  // ---- API التحليل (fire-and-forget) ----
-  bool get apiLoading => _apiLoading;
-  bool _apiLoading = false;
-  Map<String, dynamic>? _lastApiAnalysis;
-  Map<String, dynamic>? get lastApiAnalysis => _lastApiAnalysis;
-  String? _apiError;
-  String? get apiError => _apiError;
-  String _lastApiCommand = '';
-  String get lastApiCommand => _lastApiCommand;
-  String _lastApiRawResponse = '';
-  String get lastApiRawResponse => _lastApiRawResponse;
 
   // ---- السجل ----
   List<InspectionRecord> _history = <InspectionRecord>[];
@@ -747,11 +737,13 @@ class AppController extends ChangeNotifier {
         _lastConnectedDeviceName = connectedDeviceName;
         unawaited(_autoAssociateVehicle());
       }
+      _refreshMonitoring();
     });
     _infoSubscription =
         bleService.infoChanges.listen((_) => _onDeviceInfoChanged());
     maintenanceCenter.addListener(_onMaintenanceChanged);
     unawaited(notificationCenter.load());
+    _startMonitoringServices();
     unawaited(outbox.load().then((_) => syncPendingSubmissions()));
     _outboxTimer = Timer.periodic(
         const Duration(minutes: 5), (_) => unawaited(syncPendingSubmissions()));
@@ -805,6 +797,7 @@ class AppController extends ChangeNotifier {
     _infoSubscription?.cancel();
     _outboxTimer?.cancel();
     _maintenancePlanDebounce?.cancel();
+    _disposeMonitoringServices();
     _multiAnalysisPollCancelled = true;
     outbox.dispose();
     assistant.dispose();
@@ -914,12 +907,11 @@ class AppController extends ChangeNotifier {
     }
 
     // إرسال أمر BLE أحادي (لا يتزامن مع غيره) — انتظر انتهاء دورة
-    // القراءة الحية أو قراءة تعديل الوقود كي لا يفشل أمر المستخدم
-    // بخطأ "يوجد أمر آخر قيد التنفيذ". _liveTick/readFuelTrims يفحصان
-    // _busy فيتوقفا أثناء هذا الأمر، فلا يوجد حلقة انتظار إلا هنا.
+    // القراءة الحية كي لا يفشل أمر المستخدم بخطأ "يوجد أمر آخر قيد
+    // التنفيذ". _liveTick يفحص _busy فيتوقف أثناء هذا الأمر، فلا يوجد
+    // حلقة انتظار إلا هنا.
     var waited = Duration.zero;
-    while ((_liveFetching || _fuelTrimReading) &&
-        waited < const Duration(seconds: 15)) {
+    while (_liveFetching && waited < const Duration(seconds: 15)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       waited += const Duration(milliseconds: 100);
     }
@@ -949,10 +941,6 @@ class AppController extends ChangeNotifier {
         success: !ObdParser.isError(response),
         rawResponse: response,
       );
-
-      // تحليل الرد عبر API: fire-and-forget في الخلفية — لا يحظر
-      // `_busy` ولا انتظار رد BLE التالي.
-      unawaited(_runApiAnalysis(command, response));
       return response;
     } catch (error) {
       _error = '$title: $error';
@@ -960,59 +948,6 @@ class AppController extends ChangeNotifier {
       return null;
     } finally {
       _busy = false;
-      notifyListeners();
-    }
-  }
-
-  /// تحليل الرد عبر API في الخلفية دون حجب دورة الأوامر.
-  Future<void> _runApiAnalysis(String command, String response) async {
-    final apiCommand =
-        command.replaceAll(RegExp(r'[\r\n>]'), '').trim().toUpperCase();
-
-    final cleanedResponse = response.replaceAll(RegExp(r'[\r\n>]'), ' ').trim();
-
-    // أوامر الأعطال ("03"/"DTCS?"/"DTC?") تُحلَّل عبر
-    // `POST /api/analyze/dtc` بمصفوفة الأكواد المستخرجة من الجهاز
-    // (انظر [analyzeDtcCodes]) — لا تُرسَل إلى خدمة تحليل الردود.
-    if (apiCommand == '03' ||
-        apiCommand.startsWith('DTCS') ||
-        apiCommand == 'DTC?') {
-      return;
-    }
-
-    // أوامر الإعداد (AT...) بلا صيغة تحليل — تُستبعد قبل أي ترميز.
-    if (apiCommand.isEmpty || apiCommand.startsWith('AT')) {
-      return;
-    }
-
-    final apiResponse = ObdParser.toRawObdResponse(apiCommand, cleanedResponse);
-
-    // رد فارغ أو خطأ من الجهاز: لا يُرسل شيء لخدمة التحليل (الترميز
-    // نفسه يجري هنا لتسجيل ما سيُرسل فعلاً في سجل "API SEND").
-    if (apiResponse.isEmpty || ObdParser.isError(response)) {
-      log('API SKIP: command=$apiCommand '
-          'reason=${apiResponse.isEmpty ? 'بلا صيغة ترميز' : 'رد خطأ'}');
-      return;
-    }
-
-    log('API SEND: command=$apiCommand response=$apiResponse');
-
-    _apiLoading = true;
-    _apiError = null;
-    _lastApiCommand = apiCommand;
-    _lastApiRawResponse = apiResponse;
-    notifyListeners();
-
-    try {
-      final analysis = await analysisApi.analyzeCommand(
-        command: apiCommand,
-        response: apiResponse,
-      );
-      _lastApiAnalysis = analysis;
-    } catch (error) {
-      _apiError = 'تعذر تحليل الرد عبر API: $error';
-    } finally {
-      _apiLoading = false;
       notifyListeners();
     }
   }
@@ -1063,32 +998,111 @@ class AppController extends ChangeNotifier {
     return response.trim();
   }
 
-  /// قراءة رقم الهيكل (VIN) — يعيد الرقم عند النجاح.
-  /// قراءة VIN فقط قبل التسجيل، دون تغيير المركبة النشطة أو تسجيل فحص.
-  Future<String?> readVinForRegistration() async {
-    if (!connected ||
-        _busy ||
-        _healthScanning ||
-        _liveFetching ||
-        _fuelTrimReading) {
+  /// سبب فشل آخر قراءة مفردة من المركبة ([readVinForRegistration] أو
+  /// [readOdometerFromVehicle])، أو null بعد النجاح. للواجهة فقط: تختار
+  /// منه رسالة مفهومة بدل "تعذرت القراءة" العامة.
+  ObdErrorKind? _vehicleReadError;
+  ObdErrorKind? get lastVehicleReadError => _vehicleReadError;
+
+  /// قراءة مفردة قصيرة من المركبة خارج الفحص والبث الحي: ترفض التداخل مع
+  /// عملية أخرى، وتُسقط النتيجة إن انقطع البلوتوث أثناءها.
+  Future<T?> _quickVehicleRead<T>(
+      Future<({T? value, ObdErrorKind? error})> Function() read) async {
+    _vehicleReadError = null;
+    if (!connected) {
+      _vehicleReadError = ObdErrorKind.bluetoothConnection;
+      return null;
+    }
+    if (_busy || _healthScanning || _liveFetching) {
+      _vehicleReadError = ObdErrorKind.busy;
       return null;
     }
     _busy = true;
     notifyListeners();
     try {
-      final response = await bleService.sendCommand(ObdCommands.vin,
-          timeout: const Duration(seconds: 30));
-      if (!connected || ObdParser.isError(response)) return null;
-      final value =
-          ObdParser.parsePlainVin(response) ?? ObdParser.parseVin(response);
-      final normalized = VehicleVin.normalize(value);
-      return VehicleVin.isValid(normalized) ? normalized : null;
+      final result = await read();
+      if (!connected) {
+        _vehicleReadError = ObdErrorKind.bluetoothConnection;
+        return null;
+      }
+      if (result.value == null) {
+        _vehicleReadError = result.error ?? ObdErrorKind.invalidResponse;
+      }
+      return result.value;
+    } on TimeoutException {
+      _vehicleReadError = ObdErrorKind.timeout;
+      return null;
+    } on ObdProtocolException catch (error) {
+      _vehicleReadError = error.kind;
+      return null;
     } catch (_) {
+      _vehicleReadError = ObdErrorKind.deviceCommunication;
       return null;
     } finally {
       _busy = false;
       notifyListeners();
     }
+  }
+
+  /// قراءة رقم الهيكل (VIN) — يعيد الرقم عند النجاح.
+  /// قراءة VIN فقط قبل التسجيل، دون تغيير المركبة النشطة أو تسجيل فحص.
+  ///
+  /// أولاً أمر "VIN" (النسخة المخزّنة في الجهاز)، ثم — في فيرموير v2 —
+  /// طلب 0902 من ECU مباشرة: الجهاز لا يقرأ VIN إلا إن اتصل بالمركبة عند
+  /// إقلاعه، فيعيد "N/A" إن شُغّل المفتاح بعد ذلك. سبب الفشل في
+  /// [lastVehicleReadError].
+  Future<String?> readVinForRegistration() =>
+      _quickVehicleRead<String>(() async {
+        final response = await bleService.sendCommand(ObdCommands.vin,
+            timeout: const Duration(seconds: 30));
+        if (!ObdParser.isError(response)) {
+          String? value;
+          try {
+            value = ObdParser.parsePlainVin(response) ??
+                ObdParser.parseVin(response);
+          } catch (_) {}
+          final normalized = VehicleVin.normalize(value ?? '');
+          if (VehicleVin.isValid(normalized)) {
+            return (value: normalized, error: null);
+          }
+        }
+        var error = ObdResponseClassifier.classify(response) ??
+            ObdErrorKind.invalidResponse;
+        if (connected &&
+            (bleService.firmwareInfo?.supportsObdPassthrough ?? false)) {
+          final ecu = await scanService.readVinFromEcu();
+          final normalized = VehicleVin.normalize(ecu.vin ?? '');
+          if (VehicleVin.isValid(normalized)) {
+            return (value: normalized, error: null);
+          }
+          error = ecu.error ?? ObdErrorKind.invalidResponse;
+        } else if (error == ObdErrorKind.unsupportedPid) {
+          // "N/A" من فيرموير لا يملك طلب 0902 المباشر: الجهاز لم يحفظ
+          // الرقم، وليس بالضرورة أن السيارة لا توفره.
+          error = ObdErrorKind.firmwareCompatibility;
+        }
+        return (value: null, error: error);
+      });
+
+  /// قراءة عداد المسافة من ECU (PID 01A6) دون تسجيلها. يعيد الكيلومترات
+  /// أو null، وسبب الفشل في [lastVehicleReadError] (غالباً
+  /// [ObdErrorKind.unsupportedPid]: المركبة لا توفر العداد عبر OBD).
+  Future<double?> readOdometerFromVehicle() =>
+      _quickVehicleRead<double>(() async {
+        final result = await scanService.readOdometer();
+        return (value: result.km, error: result.error);
+      });
+
+  /// تسجيل قراءة عداد لمركبة مسجّلة بمعرّف الخادم [vehicleRecordId]
+  /// (ولو لم تكن المركبة النشطة)، وإضافتها إلى صندوق الإرسال للخادم.
+  Future<bool> recordVehicleOdometer(
+      String vehicleRecordId, OdometerReading reading) async {
+    final id = vehicleRecordId.trim();
+    if (id.isEmpty) return false;
+    final vehicleId = 'vehicle:$id';
+    final ok = await maintenanceCenter.recordOdometerFor(vehicleId, reading);
+    if (ok) _enqueueOdometer(reading, vehicleId: vehicleId);
+    return ok;
   }
 
   Future<String?> readVin() async {
@@ -1868,33 +1882,7 @@ class AppController extends ChangeNotifier {
           ? (error.statusCode == null || error.statusCode! >= 500)
           : true;
       if (retryable) {
-        final snapshot = scan.copyWith(vin: VehicleVin.normalize(vehicle.vin));
-        unawaited(_enqueueSubmission(
-          id: 'scan:${scan.id}',
-          kind: PendingSubmissionKind.scan,
-          vehicleId: vehicleId,
-          payload: <String, dynamic>{
-            'scan': snapshot.toJson(),
-            'vehicleSnapshot': <String, dynamic>{
-              'vin': snapshot.vin,
-              'vehicle_name': vehicle.name,
-              if (vehicle.make != null) 'make': vehicle.make,
-              if (vehicle.model != null) 'model': vehicle.model,
-              if (vehicle.year != null) 'year': vehicle.year,
-            },
-            'sensorReadings': _healthReadings
-                .where((reading) =>
-                    reading.vehicleId == vehicleId && reading.scanId == scan.id)
-                .map((reading) => <String, dynamic>{
-                      'key': reading.key,
-                      'value': reading.value,
-                      'unit': reading.unit,
-                      'recordedAt':
-                          reading.recordedAt.toUtc().toIso8601String(),
-                    })
-                .toList(),
-          },
-        ));
+        unawaited(_enqueueScanSubmission(scan, vehicle));
         _healthRemoteError = '$_healthRemoteError — حُفظت للإرسال تلقائياً عند '
             'توفر الاتصال.';
       }
@@ -2200,7 +2188,8 @@ class AppController extends ChangeNotifier {
   }
 
   /// تسجيل جلسة DTC بعد فحص ناجح — قراءة فقط، بلا مسح أو برمجة.
-  Future<void> _persistDtcScan({
+  /// يعيد الجلسة المحفوظة (null عند التعذر).
+  Future<DiagnosticScanSession?> _persistDtcScan({
     required List<String> codes,
     required String response,
     required ScanMode mode,
@@ -2219,6 +2208,7 @@ class AppController extends ChangeNotifier {
     Map<String, dynamic>? details,
     ScanStatus status = ScanStatus.completed,
     String? rawCommand,
+    String? notes,
   }) async {
     try {
       await _syncHealthIdentity(allowDefault: true);
@@ -2227,7 +2217,7 @@ class AppController extends ChangeNotifier {
           vehicleId != 'vehicle:$registeredVehicleId' ||
           _vehicleDetails?.id != registeredVehicleId ||
           vinMismatch) {
-        return;
+        return null;
       }
       final now = DateTime.now().toUtc();
       final mil = _lastMilStatus;
@@ -2279,7 +2269,7 @@ class AppController extends ChangeNotifier {
                     raw.length)
                 .clamp(0, 1)
                 .toDouble(),
-        notes: 'جلسة قراءة فقط — لم يُنفَّذ أي مسح أو برمجة.',
+        notes: notes ?? 'جلسة قراءة فقط — لم يُنفَّذ أي مسح أو برمجة.',
       );
 
       final before = <String, DtcRecord>{
@@ -2302,10 +2292,24 @@ class AppController extends ChangeNotifier {
           ecuByCode: ecuByCode,
           odometerKm: maintenanceCenter.currentOdometer?.km,
         );
-        _postDtcScanAlerts(vehicleId, scanId, before, observed);
+        _postDtcScanAlerts(vehicleId, scanId, before, observed, states: states);
+        // لقطة الأعطال الحالية: الفحص التلقائي يقارن بها فلا يكرر سجلاً
+        // لأكواد سبق تسجيلها بأي مسار فحص (إطار التجميد ليس قائمة نشطة).
+        if (mode != ScanMode.freezeFrame && mode != ScanMode.liveSnapshot) {
+          unawaited(monitoringSettings.saveSnapshot(
+            vehicleId,
+            DtcSnapshot.fromCodeLists(
+              stored: codes,
+              pending: pendingCodes,
+              permanent: permanentCodes,
+              at: now,
+            ),
+          ));
+        }
       }
       await _touchHealthProfile(scanAt: now);
       await loadHealthData(showLoading: false);
+      return scan;
     } on HealthRepositoryException catch (error) {
       _healthError = error.message;
       log('HEALTH: ${error.message}');
@@ -2315,6 +2319,7 @@ class AppController extends ChangeNotifier {
       log('HEALTH: $error');
       notifyListeners();
     }
+    return null;
   }
 
   Future<void> _touchHealthProfile({DateTime? scanAt}) async {
@@ -2363,8 +2368,7 @@ class AppController extends ChangeNotifier {
     if (_healthScanning || !canDiagnose) return false;
     if (firmwareV2) {
       // فيرموير v2: الفحص الأول = الفحص الشامل للقراءة فقط.
-      final result =
-          await runComprehensiveScan(mode: ScanMode.firstConnection);
+      final result = await runComprehensiveScan(mode: ScanMode.firstConnection);
       return result != null && result.completeness != ScanCompleteness.failed;
     }
     final registeredVehicleId = _vehicleDetails!.id;
@@ -3025,7 +3029,6 @@ class AppController extends ChangeNotifier {
         !_liveEnabled ||
         _busy ||
         _liveFetching ||
-        _fuelTrimReading ||
         _comprehensiveScanning ||
         vehicleUnsupported) {
       return;
@@ -3044,57 +3047,6 @@ class AppController extends ChangeNotifier {
       _ingestLiveValues(values, DateTime.now());
     } finally {
       _liveFetching = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> readFuelTrims() async {
-    if (!canDiagnose ||
-        _busy ||
-        _liveFetching ||
-        _fuelTrimReading ||
-        vehicleUnsupported) {
-      return;
-    }
-    _fuelTrimReading = true;
-    notifyListeners();
-    try {
-      final stft = await _readLiveMetric<num>(
-        label: 'STFT',
-        command: ObdCommands.readStft,
-        timeout: const Duration(seconds: 5),
-        parse: (response) =>
-            ObdParser.parsePid(pid: 0x06, response: response).value,
-      );
-      final ltft = await _readLiveMetric<num>(
-        label: 'LTFT',
-        command: ObdCommands.readLtft,
-        timeout: const Duration(seconds: 5),
-        parse: (response) =>
-            ObdParser.parsePid(pid: 0x07, response: response).value,
-      );
-
-      // لا نعرض إلا قيماً ردّ بها الجهاز فعلاً — لا بيانات مصطنعة.
-      if (stft == null && ltft == null) return;
-      if (stft != null) _liveStft = stft;
-      if (ltft != null) _liveLtft = ltft;
-      _fuelTrimLastUpdate = DateTime.now();
-      log('FUEL TRIM: STFT = $stft% • LTFT = $ltft% • SUM = $fuelTrimSum%');
-      if (_healthVehicleId != null) {
-        if (stft != null) {
-          _queueHealthReading(
-            _healthReading(key: HealthSensorKeys.stft, value: stft, pid: 0x06),
-          );
-        }
-        if (ltft != null) {
-          _queueHealthReading(
-            _healthReading(key: HealthSensorKeys.ltft, value: ltft, pid: 0x07),
-          );
-        }
-      }
-      notifyListeners();
-    } finally {
-      _fuelTrimReading = false;
       notifyListeners();
     }
   }
@@ -3184,9 +3136,8 @@ class AppController extends ChangeNotifier {
         firmwareKnown: firmwareInfo != null,
         standby: deviceStatus?.standby == true ||
             vehicleLink == VehicleLinkState.standby,
-        detection: firmwareInfo?.supportsDetection == true
-            ? detectionStatus
-            : null,
+        detection:
+            firmwareInfo?.supportsDetection == true ? detectionStatus : null,
         ecuActive: vehicleLink == VehicleLinkState.active,
         ecuSilent: vehicleLink == VehicleLinkState.noResponse,
       );
@@ -3233,8 +3184,8 @@ class AppController extends ChangeNotifier {
       'DETECT FULL', 'بدأت جولة كشف كاملة لكل البروتوكولات المدعومة.');
 
   /// إغلاق جلسة التشخيص الحالية وبدء اتصال جديد (OBDRESET).
-  Future<String?> resetDiagnosticSession() => _detectionAction(
-      'OBDRESET', 'أُعيد ضبط جلسة التشخيص وسيُعاد الاتصال.');
+  Future<String?> resetDiagnosticSession() =>
+      _detectionAction('OBDRESET', 'أُعيد ضبط جلسة التشخيص وسيُعاد الاتصال.');
 
   /// مسح البروتوكول المختار والمحفوظ في الجهاز (PROTOCLR) وفي التطبيق.
   Future<String?> clearProtocolCache() async {
@@ -3350,8 +3301,8 @@ class AppController extends ChangeNotifier {
     if (option == null || !option.autoCandidate || option.experimental) return;
     _lastHintedVehicle = key;
     try {
-      final reply = await bleService
-          .sendDetectionCommand('PHINT=${saved.toRadixString(16).toUpperCase()}');
+      final reply = await bleService.sendDetectionCommand(
+          'PHINT=${saved.toRadixString(16).toUpperCase()}');
       log('DET: اقتراح بروتوكول المركبة المحفوظ 0x${option.hexId} -> $reply');
     } catch (error) {
       log('DET: تعذر إرسال PHINT: $error');
@@ -3409,10 +3360,12 @@ class AppController extends ChangeNotifier {
         )));
       }
     }
+    _refreshMonitoring();
     final detection = bleService.detectionStatus;
     if (!connected) {
       _lastHintedVehicle = null;
-    } else if (detection != null && !identical(detection, _lastSyncedDetection)) {
+    } else if (detection != null &&
+        !identical(detection, _lastSyncedDetection)) {
       _lastSyncedDetection = detection;
       unawaited(_syncVehicleProtocol(detection));
     }
@@ -3443,6 +3396,7 @@ class AppController extends ChangeNotifier {
     if (details == null) {
       maintenanceCenter.clear();
       unawaited(tripLog.load(null));
+      _refreshMonitoring();
       return;
     }
     final id = 'vehicle:${details.id.trim()}';
@@ -3458,6 +3412,7 @@ class AppController extends ChangeNotifier {
     unawaited(refreshRemoteHealthScore());
     unawaited(_persistSelectedVehicle(details));
     unawaited(_associateDeviceWithVehicle());
+    _onMonitoredVehicleChanged(id, details.name);
   }
 
   Future<void> _persistSelectedVehicle(VehicleDetailsRecord details) async {
@@ -3832,7 +3787,8 @@ class AppController extends ChangeNotifier {
               UnavailableFeature(feature: step.label, reason: step.detail),
           for (final system in result.systems)
             if (system.state == SystemScanState.unsupported)
-              UnavailableFeature(feature: system.system.label, reason: system.reason),
+              UnavailableFeature(
+                  feature: system.system.label, reason: system.reason),
         ],
       );
       if (!failed) {
@@ -3893,18 +3849,29 @@ class AppController extends ChangeNotifier {
   // ============================================================
 
   void _postDtcScanAlerts(String vehicleId, String scanId,
-      Map<String, DtcRecord> before, Set<String> observed) {
+      Map<String, DtcRecord> before, Set<String> observed,
+      {Map<String, DtcState>? states}) {
     final newCodes = observed.where((code) => !before.containsKey(code));
     final recurring = observed.where((code) {
       final previous = before[code];
       return previous != null &&
           (!previous.activeInLatestScan || previous.manuallyClearedAt != null);
     });
+    // تصنيف محلي فوري: الحرج لا ينتظر تحليل الخادم/Gemini.
+    final assessments = <String, LocalDtcAssessment>{
+      for (final code in observed)
+        code: DtcAlertClassifier.assess(code, state: states?[code]),
+    };
+    final changed = <String>{...newCodes, ...recurring};
     final alerts = alertRules.evaluateDtcScan(
       vehicleId: vehicleId,
       sessionId: scanId,
       newCodes: newCodes,
       recurringCodes: recurring,
+      criticalCodes:
+          changed.where((code) => assessments[code]?.isCritical ?? false),
+      assessments: assessments,
+      odometerKm: maintenanceCenter.currentOdometer?.km,
     );
     if (alerts.isNotEmpty) unawaited(notificationCenter.postAll(alerts));
   }
@@ -4054,7 +4021,12 @@ class AppController extends ChangeNotifier {
               : 'العدّاد الحالي: ${odometer.km.toStringAsFixed(0)} km (${odometer.source.label}).',
           'الفترات المعروضة هي ما ضبطه المستخدم؛ راجع جدول الشركة المصنّعة.',
         ],
-        headers: const <String>['البند', 'الحالة', 'المتبقي', 'الاستحقاق التالي'],
+        headers: const <String>[
+          'البند',
+          'الحالة',
+          'المتبقي',
+          'الاستحقاق التالي'
+        ],
         rows: <List<String>>[
           for (final status in statuses)
             <String>[
@@ -4126,7 +4098,13 @@ class AppController extends ChangeNotifier {
           'الانحراف عن خط الأساس لا يعني عطلاً مؤكداً.',
           ...remote.recommendations,
         ],
-        headers: const <String>['الحساس', 'الظرف', 'المرجع', 'الحالي', 'الانحراف'],
+        headers: const <String>[
+          'الحساس',
+          'الظرف',
+          'المرجع',
+          'الحالي',
+          'الانحراف'
+        ],
         rows: <List<String>>[
           for (final deviation in remote.deviations)
             <String>[
@@ -4174,7 +4152,9 @@ class AppController extends ChangeNotifier {
           ],
           <String>[
             'الأكواد',
-            record.dtcCodesBefore.isEmpty ? '—' : record.dtcCodesBefore.join('، '),
+            record.dtcCodesBefore.isEmpty
+                ? '—'
+                : record.dtcCodesBefore.join('، '),
             verification == null
                 ? '—'
                 : [
@@ -4188,8 +4168,8 @@ class AppController extends ChangeNotifier {
           ],
         ],
       ),
-      ...baselineReportSections().where((section) =>
-          section.title == 'نتيجة خط الأساس من الخادم'),
+      ...baselineReportSections()
+          .where((section) => section.title == 'نتيجة خط الأساس من الخادم'),
     ];
   }
 
@@ -4226,8 +4206,8 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void _enqueueOdometer(OdometerReading reading) {
-    final vehicleId = maintenanceCenter.vehicleId ?? _healthVehicleId;
+  void _enqueueOdometer(OdometerReading reading, {String? vehicleId}) {
+    vehicleId ??= maintenanceCenter.vehicleId ?? _healthVehicleId;
     if (vehicleId == null || !vehicleId.startsWith('vehicle:')) return;
     unawaited(_enqueueSubmission(
       id: HealthBackendApi.odometerIdempotencyKey(vehicleId, reading),
@@ -4281,6 +4261,13 @@ class AppController extends ChangeNotifier {
       case PendingSubmissionKind.baseline:
         await healthBackend.submitBaselineCollection(
             item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.notification:
+      case PendingSubmissionKind.notificationState:
+      case PendingSubmissionKind.notificationPreferences:
+      case PendingSubmissionKind.alertThresholds:
+      case PendingSubmissionKind.vehicleImage:
+        await _sendMonitoringSubmission(item);
         return;
       case PendingSubmissionKind.scan:
         final scanJson = item.payload['scan'];
@@ -4374,8 +4361,8 @@ class AppController extends ChangeNotifier {
       final before = previous?.overallScore;
       final after = score?.overallScore;
       if (before != null && after != null) {
-        final alert =
-            alertRules.healthScoreDropped(vehicleId, before.toDouble(), after.toDouble());
+        final alert = alertRules.healthScoreDropped(
+            vehicleId, before.toDouble(), after.toDouble());
         if (alert != null) unawaited(notificationCenter.post(alert));
       }
     } on HealthApiException catch (error) {
@@ -4530,9 +4517,8 @@ class AppController extends ChangeNotifier {
         _multiAnalysisError = 'أبلغ الخادم بفشل التحليل.';
         _multiAnalysisStatusText = null;
       } else {
-        _multiAnalysisStatusText = result.isPartial
-            ? 'وصلت نتيجة جزئية من الخادم.'
-            : 'اكتمل التحليل.';
+        _multiAnalysisStatusText =
+            result.isPartial ? 'وصلت نتيجة جزئية من الخادم.' : 'اكتمل التحليل.';
         await _cacheMultiAnalysis(vehicleId, result);
       }
       return result;
@@ -4577,8 +4563,10 @@ class AppController extends ChangeNotifier {
       var result = current;
       final deadline = DateTime.now().add(const Duration(minutes: 3));
       var delay = const Duration(seconds: 3);
-      while (!_multiAnalysisPollCancelled && DateTime.now().isBefore(deadline)) {
-        result = await healthBackend.getAnalysis(vehicleId, current.analysisId!);
+      while (
+          !_multiAnalysisPollCancelled && DateTime.now().isBefore(deadline)) {
+        result =
+            await healthBackend.getAnalysis(vehicleId, current.analysisId!);
         if (!result.isPending) break;
         await Future<void>.delayed(delay);
         delay = Duration(seconds: (delay.inSeconds * 2).clamp(3, 20));
@@ -4610,11 +4598,13 @@ class AppController extends ChangeNotifier {
   }
 
   /// حذف نتيجة من النسخة المحلية فقط (الخادم يحتفظ بنسخته).
-  Future<void> deleteCachedMultiAnalysis(MultiSessionAnalysisResult result) async {
+  Future<void> deleteCachedMultiAnalysis(
+      MultiSessionAnalysisResult result) async {
     final vehicleId = _activeVehicleKey;
     if (vehicleId == null) return;
-    _multiAnalysisHistory =
-        _multiAnalysisHistory.where((item) => !identical(item, result)).toList();
+    _multiAnalysisHistory = _multiAnalysisHistory
+        .where((item) => !identical(item, result))
+        .toList();
     if (identical(_multiAnalysisResult, result)) _multiAnalysisResult = null;
     notifyListeners();
     try {
@@ -4809,8 +4799,8 @@ class AppController extends ChangeNotifier {
     final battery = await _readLiveMetric<double>(
       label: 'BATT',
       command: ObdCommands.battery,
-      parse: (response) => double.tryParse(
-          response.trim().replaceAll(RegExp(r'[^0-9.\-]'), '')),
+      parse: (response) =>
+          double.tryParse(response.trim().replaceAll(RegExp(r'[^0-9.\-]'), '')),
     );
     if (battery != null) values[HealthSensorKeys.battery] = battery;
     return values;
@@ -4848,11 +4838,9 @@ class AppController extends ChangeNotifier {
     _liveBattery = _fresh(HealthSensorKeys.battery, now)?.toDouble();
     if (values.containsKey(HealthSensorKeys.stft)) {
       _liveStft = values[HealthSensorKeys.stft];
-      _fuelTrimLastUpdate = now;
     }
     if (values.containsKey(HealthSensorKeys.ltft)) {
       _liveLtft = values[HealthSensorKeys.ltft];
-      _fuelTrimLastUpdate = now;
     }
     if (values.isNotEmpty) _liveLastUpdate = now;
 
@@ -4879,7 +4867,8 @@ class AppController extends ChangeNotifier {
     }
 
     if (values.isEmpty) return;
-    final sample = LiveSample(at: now.toUtc(), values: Map.unmodifiable(values));
+    final sample =
+        LiveSample(at: now.toUtc(), values: Map.unmodifiable(values));
     if (_liveRecording) {
       _recordedSamples.add(sample);
       if (_recordedSamples.length > _maxRecordedSamples) {
@@ -4891,12 +4880,24 @@ class AppController extends ChangeNotifier {
 
   void _onLiveSample(LiveSample sample) {
     final vehicleId = _healthVehicleId;
-    if (vehicleId != null && vehicleId.startsWith('vehicle:')) {
-      final alerts = _liveAlerts.evaluate(vehicleId, sample);
-      if (alerts.isNotEmpty) unawaited(notificationCenter.postAll(alerts));
-    }
     tripLog.onLiveSample(sample);
     baseline.onLiveSample(sample);
+    if (vehicleId != null && vehicleId.startsWith('vehicle:')) {
+      // مقارنة خط الأساس المحلي لنفس اللقطة (إن كان خط الأساس لهذه المركبة).
+      final reference = baseline.vehicleId == vehicleId
+          ? baseline.preliminary
+          : const <PreliminaryComparisonItem>[];
+      final evaluation =
+          _liveAlerts.evaluateDetailed(vehicleId, sample, baseline: reference);
+      for (final recovered in evaluation.recovered) {
+        unawaited(notificationCenter.resolveCondition(vehicleId,
+            dedupeKey: recovered.dedupeKey,
+            note: recovered.note.isEmpty ? null : recovered.note));
+      }
+      if (evaluation.candidates.isNotEmpty) {
+        unawaited(notificationCenter.postAll(evaluation.candidates));
+      }
+    }
     final odometer = sample[HealthSensorKeys.odometer];
     if (odometer != null) {
       final reading = OdometerReading(

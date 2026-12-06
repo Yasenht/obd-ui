@@ -50,8 +50,26 @@ class DiagnosticScanService {
 
   /// PIDs ذات أولوية في إطار التجميد ولقطة الحساسات.
   static const List<int> priorityPids = <int>[
-    0x0C, 0x0D, 0x05, 0x04, 0x11, 0x06, 0x07, 0x0F, 0x10, 0x0B, 0x0E,
-    0x42, 0x44, 0x46, 0x5C, 0x2F, 0x5E, 0x33, 0x08, 0x09,
+    0x0C,
+    0x0D,
+    0x05,
+    0x04,
+    0x11,
+    0x06,
+    0x07,
+    0x0F,
+    0x10,
+    0x0B,
+    0x0E,
+    0x42,
+    0x44,
+    0x46,
+    0x5C,
+    0x2F,
+    0x5E,
+    0x33,
+    0x08,
+    0x09,
   ];
 
   void cancel() => _cancelled = true;
@@ -86,12 +104,12 @@ class DiagnosticScanService {
         return _Reply(command, null, error.kind, error.message,
             watch.elapsedMilliseconds);
       } catch (error) {
-        return _Reply(command, null, ObdErrorKind.deviceCommunication,
-            '$error', watch.elapsedMilliseconds);
+        return _Reply(command, null, ObdErrorKind.deviceCommunication, '$error',
+            watch.elapsedMilliseconds);
       }
     }
-    return _Reply(command, null, ObdErrorKind.busy, 'busy',
-        watch.elapsedMilliseconds);
+    return _Reply(
+        command, null, ObdErrorKind.busy, 'busy', watch.elapsedMilliseconds);
   }
 
   ScanStepResult _step(
@@ -179,7 +197,8 @@ class DiagnosticScanService {
 
     // 2) البروتوكول.
     progress('تحديد بروتوكول المركبة');
-    final protoReply = await _send('PROTO?', timeout: const Duration(seconds: 6));
+    final protoReply =
+        await _send('PROTO?', timeout: const Duration(seconds: 6));
     String? protocol;
     var isCan = false;
     var isCan11 = false;
@@ -187,7 +206,8 @@ class DiagnosticScanService {
       final fields = FirmwareInfo.parseFields(protoReply.response!);
       final dpn = (fields['DPN'] ?? '').toUpperCase();
       final dp = fields['DP'] ?? '';
-      protocol = dp.isNotEmpty && dp != '?' ? dp : (dpn.isEmpty ? null : 'DPN $dpn');
+      protocol =
+          dp.isNotEmpty && dp != '?' ? dp : (dpn.isEmpty ? null : 'DPN $dpn');
       // طول معرّف CAN من BUS/BITS أو نص DP، لا من رقم DPN (8/9 يختلفان بين
       // ELM327 وترقيم Freematics؛ كان '8' يُعدّ 11-bit خطأً).
       final bus = sessionBusFromProtoFields(fields);
@@ -219,8 +239,8 @@ class DiagnosticScanService {
     for (var base = 0x20; base <= 0xC0; base += 0x20) {
       final needsNext = perEcuPids.values.any((pids) => pids.contains(base));
       if (!needsNext || _cancelled) break;
-      final reply = await _send(
-          '${headersWork ? 'OBDH' : 'OBD'} 01${_hex(base)}');
+      final reply =
+          await _send('${headersWork ? 'OBDH' : 'OBD'} 01${_hex(base)}');
       if (!reply.ok) break;
       for (final message
           in ObdFrameParser.parse(reply.response!, headers: headersWork)) {
@@ -278,7 +298,8 @@ class DiagnosticScanService {
       }
       if (statuses.isNotEmpty) {
         milOn = statuses.values.any((item) => item.milOn);
-        milCount = statuses.values.fold<int>(0, (sum, item) => sum + item.dtcCount);
+        milCount =
+            statuses.values.fold<int>(0, (sum, item) => sum + item.dtcCount);
         final primary = statuses['7E8'] ?? statuses.values.first;
         readinessReported = primary.readinessReported;
         readinessIncomplete =
@@ -364,12 +385,9 @@ class DiagnosticScanService {
     if (vinCached.ok) vin = ObdParser.parsePlainVin(vinCached.response!);
     var vinReply = vinCached;
     if (vin == null) {
-      vinReply = await _send('OBD 0902');
-      if (vinReply.ok) {
-        try {
-          vin = ObdParser.parseVin(vinReply.response!);
-        } catch (_) {}
-      }
+      final (ecuVin, ecuReply) = await _readVinFromEcu();
+      vin = ecuVin;
+      vinReply = ecuReply;
     }
     steps.add(_step('vin', 'رقم الهيكل', vinReply,
         status: vin == null
@@ -448,7 +466,9 @@ class DiagnosticScanService {
     steps.add(ScanStepResult(
       id: 'distances',
       label: 'العدّاد والمسافات',
-      status: distanceReplies.isEmpty ? ScanStepStatus.unsupported : ScanStepStatus.ok,
+      status: distanceReplies.isEmpty
+          ? ScanStepStatus.unsupported
+          : ScanStepStatus.ok,
       detail: odometer == null
           ? 'العدّاد (PID A6) غير مدعوم في هذه المركبة — استخدم الإدخال اليدوي.'
           : 'العدّاد ${odometer.km.toStringAsFixed(1)} km من ECU',
@@ -471,7 +491,8 @@ class DiagnosticScanService {
             in ObdFrameParser.parse(reply.response!, headers: false)) {
           final d = message.data;
           if (d.length < 6 || d[0] != 0x46 || d[1] != base) continue;
-          final listed = ObdParser.decodeSupportedPidBitmap(d.sublist(2, 6), base + 1);
+          final listed =
+              ObdParser.decodeSupportedPidBitmap(d.sublist(2, 6), base + 1);
           mids.addAll(listed.where((mid) => mid % 0x20 != 0));
           if (listed.contains(base + 0x20)) next = true;
         }
@@ -488,7 +509,9 @@ class DiagnosticScanService {
       }
       steps.add(_step('mode06', 'نتائج مراقبات Mode 06', midReply!,
           status: midReply.ok
-              ? (monitorTests.isEmpty ? ScanStepStatus.empty : ScanStepStatus.ok)
+              ? (monitorTests.isEmpty
+                  ? ScanStepStatus.empty
+                  : ScanStepStatus.ok)
               : null,
           detail: monitorTests.isEmpty
               ? ''
@@ -542,7 +565,10 @@ class DiagnosticScanService {
         }
         ecus = [
           for (final current in ecus)
-            if (current.id == ecu.id) current.copyWith(udsResult: summary) else current,
+            if (current.id == ecu.id)
+              current.copyWith(udsResult: summary)
+            else
+              current,
         ];
       }
       steps.add(ScanStepResult(
@@ -641,7 +667,8 @@ class DiagnosticScanService {
     final ffReply = await _send('$mode 020200');
     if (!ffReply.ok) return (freezeFrames, ffReply);
     final triggers = <String, String?>{};
-    for (final message in ObdFrameParser.parse(ffReply.response!, headers: headers)) {
+    for (final message
+        in ObdFrameParser.parse(ffReply.response!, headers: headers)) {
       final d = message.data;
       if (d.length >= 5 && d[0] == 0x42 && d[1] == 0x02) {
         triggers[message.ecuId] =
@@ -657,7 +684,8 @@ class DiagnosticScanService {
         if (_cancelled) break;
         final reply = await _send('$mode 02${_hex(pid)}00');
         if (!reply.ok) continue;
-        final value = _decodeFreezeValue(reply.response!, pid, headers, entry.key);
+        final value =
+            _decodeFreezeValue(reply.response!, pid, headers, entry.key);
         if (value != null) values.add(value);
       }
       freezeFrames.add(FreezeFrameRecord(
@@ -694,8 +722,11 @@ class DiagnosticScanService {
 
   /// قراءة سريعة للأكواد المخزّنة/المعلّقة/الدائمة مع نسبتها إلى ECU
   /// (فيرموير v2). [ok] = نجحت قراءة الأكواد المخزّنة على الأقل.
+  ///
+  /// [priority] أولوية الطلبات في طابور BLE — الفحص التلقائي الدوري يستخدم
+  /// [CommandPriority.low] حتى تتقدم عليه أوامر المستخدم.
   Future<({List<ScannedDtc> dtcs, String raw, bool ok, String? error})>
-      readDtcsQuick() async {
+      readDtcsQuick({CommandPriority priority = CommandPriority.normal}) async {
     final firmware = ble.firmwareInfo;
     if (firmware == null || !firmware.supportsObdPassthrough) {
       return (
@@ -717,18 +748,20 @@ class DiagnosticScanService {
       ('0A', DtcState.permanent),
     ]) {
       var reply = await _send('${headers ? 'OBDH' : 'OBD'} ${spec.$1}',
-          timeout: _dtcTimeout);
+          timeout: _dtcTimeout, priority: priority);
       var messages = reply.ok
           ? ObdFrameParser.parse(reply.response!, headers: headers)
           : const <EcuPayload>[];
       if (headers && reply.ok && messages.isEmpty) {
         headers = false;
-        reply = await _send('OBD ${spec.$1}', timeout: _dtcTimeout);
+        reply = await _send('OBD ${spec.$1}',
+            timeout: _dtcTimeout, priority: priority);
         messages = reply.ok
             ? ObdFrameParser.parse(reply.response!, headers: false)
             : const <EcuPayload>[];
       }
-      raw.add('${reply.command}: ${reply.response ?? reply.error ?? ''}'.trim());
+      raw.add(
+          '${reply.command}: ${reply.response ?? reply.error ?? ''}'.trim());
       if (spec.$1 == '03') {
         storedOk = reply.ok && messages.isNotEmpty;
         if (!storedOk) {
@@ -752,6 +785,63 @@ class DiagnosticScanService {
     return (dtcs: dtcs, raw: raw.join('\n'), ok: storedOk, error: error);
   }
 
+  // ==========================================================================
+  // قراءات مفردة خارج الفحص الشامل (نموذج إضافة مركبة، تحديث العداد)
+  // ==========================================================================
+
+  /// طلب رقم الهيكل من ECU مباشرة (Mode 09 PID 02).
+  ///
+  /// أمر "VIN" في فيرموير telelogger يعيد نسخة يقرؤها الجهاز مرة واحدة عند
+  /// الإقلاع فقط إن اتصل بالمركبة حينها؛ إن شُغّل المفتاح بعد إقلاع الجهاز
+  /// يبقى "N/A". هذا الطلب لا يعتمد على تلك النسخة.
+  Future<(String?, _Reply)> _readVinFromEcu() async {
+    final reply = await _send('OBD 0902');
+    String? vin;
+    if (reply.ok) {
+      try {
+        final parsed = ObdParser.parseVin(reply.response!).trim();
+        if (parsed.isNotEmpty) vin = parsed;
+      } catch (_) {}
+    }
+    return (vin, reply);
+  }
+
+  /// رقم الهيكل من ECU مع سبب الفشل إن لم يُقرأ
+  /// (فيرموير v2 فقط: يتطلب أمر OBD المباشر).
+  Future<({String? vin, ObdErrorKind? error})> readVinFromEcu() async {
+    final firmware = ble.firmwareInfo;
+    if (firmware == null || !firmware.supportsObdPassthrough) {
+      return (vin: null, error: ObdErrorKind.firmwareCompatibility);
+    }
+    final (vin, reply) = await _readVinFromEcu();
+    if (vin != null) return (vin: vin, error: null);
+    return (
+      vin: null,
+      error: reply.ok
+          ? ObdErrorKind.invalidResponse
+          : (reply.kind ?? ObdErrorKind.invalidResponse),
+    );
+  }
+
+  /// عداد المسافة الفعلي كما يبلغ به ECU (Mode 01 PID A6، بالكيلومتر).
+  ///
+  /// لا بديل تقديري: PID 31 (المسافة منذ مسح الأكواد) ليس عداد المركبة
+  /// ولا يُستخدم هنا. كثير من المركبات (خاصة الأقدم) لا تدعم PID A6؛
+  /// عندها يُعاد [ObdErrorKind.unsupportedPid] ويُدخل العداد يدوياً.
+  Future<({double? km, ObdErrorKind? error})> readOdometer() async {
+    final firmware = ble.firmwareInfo;
+    if (firmware == null || !firmware.supportsObdPassthrough) {
+      return (km: null, error: ObdErrorKind.firmwareCompatibility);
+    }
+    final reply = await _send('OBD 01A6');
+    if (!reply.ok) {
+      return (km: null, error: reply.kind ?? ObdErrorKind.invalidResponse);
+    }
+    final value = decodeMultiPid(reply.response!)[0xA6];
+    if (value == null) return (km: null, error: ObdErrorKind.invalidResponse);
+    return (km: value.toDouble(), error: null);
+  }
+
   /// ما يلزم للاستطلاع الحي: PIDs المدعومة فعلاً ونوع البروتوكول.
   Future<({Set<int> supportedPids, bool isCan})> probeLiveCapabilities() async {
     final firmware = ble.firmwareInfo;
@@ -761,16 +851,17 @@ class DiagnosticScanService {
     final proto = await _send('PROTO?', timeout: const Duration(seconds: 6));
     var isCan = false;
     if (proto.ok) {
-      isCan = sessionBusFromProtoFields(
-              FirmwareInfo.parseFields(proto.response!))
-          .isCan;
+      isCan =
+          sessionBusFromProtoFields(FirmwareInfo.parseFields(proto.response!))
+              .isCan;
     }
     final perEcu = <String, Set<int>>{};
     for (var base = 0x00; base <= 0xC0; base += 0x20) {
       if (base > 0 && !perEcu.values.any((pids) => pids.contains(base))) break;
       final reply = await _send('OBD 01${_hex(base)}');
       if (!reply.ok) break;
-      for (final message in ObdFrameParser.parse(reply.response!, headers: false)) {
+      for (final message
+          in ObdFrameParser.parse(reply.response!, headers: false)) {
         _mergeBitmap(perEcu, message, base);
       }
     }
@@ -787,11 +878,13 @@ class DiagnosticScanService {
       final reply = await _send('$mode 02${_hex(base)}00');
       if (!reply.ok) break;
       var next = false;
-      for (final message in ObdFrameParser.parse(reply.response!, headers: headers)) {
+      for (final message
+          in ObdFrameParser.parse(reply.response!, headers: headers)) {
         if (headers && message.ecuId != ecuId) continue;
         final d = message.data;
         if (d.length < 7 || d[0] != 0x42 || d[1] != base) continue;
-        final listed = ObdParser.decodeSupportedPidBitmap(d.sublist(3, 7), base + 1);
+        final listed =
+            ObdParser.decodeSupportedPidBitmap(d.sublist(3, 7), base + 1);
         pids.addAll(listed);
         if (listed.contains(base + 0x20)) next = true;
       }
@@ -845,7 +938,8 @@ class DiagnosticScanService {
         if (_cancelled) break;
         final reply =
             await _send('OBD 01${batch.map(_hex).join()}', priority: priority);
-        final decoded = reply.ok ? decodeMultiPid(reply.response!) : <int, num>{};
+        final decoded =
+            reply.ok ? decodeMultiPid(reply.response!) : <int, num>{};
         if (batch.length > 1 && _multiPidSupported == null) {
           _multiPidSupported = decoded.length >= (batch.length / 2).ceil();
         }
@@ -858,7 +952,8 @@ class DiagnosticScanService {
           }
         }
         if (_multiPidSupported == false) {
-          unresolved.addAll(batches.skip(batches.indexOf(batch) + 1).expand((b) => b));
+          unresolved.addAll(
+              batches.skip(batches.indexOf(batch) + 1).expand((b) => b));
           break;
         }
       }
@@ -902,7 +997,8 @@ class DiagnosticScanService {
       Map<String, Set<int>> perEcu, EcuPayload message, int base) {
     final d = message.data;
     if (d.length < 6 || d[0] != 0x41 || d[1] != base) return;
-    final listed = ObdParser.decodeSupportedPidBitmap(d.sublist(2, 6), base + 1);
+    final listed =
+        ObdParser.decodeSupportedPidBitmap(d.sublist(2, 6), base + 1);
     perEcu.putIfAbsent(message.ecuId, () => <int>{}).addAll(listed);
   }
 
@@ -966,25 +1062,29 @@ class DiagnosticScanService {
 
     progress('قراءة رقم الهيكل (VIN)');
     final vinReply = await _send('VIN', timeout: const Duration(seconds: 8));
-    final vin = vinReply.ok ? ObdParser.parsePlainVin(vinReply.response!) : null;
+    final vin =
+        vinReply.ok ? ObdParser.parsePlainVin(vinReply.response!) : null;
     steps.add(_step('vin', 'رقم الهيكل', vinReply,
         status: vin == null && vinReply.ok ? ScanStepStatus.empty : null,
         detail: vin ?? ''));
 
     progress('قراءة مصباح العطل');
     final milReply = await _send('0101');
-    final mil = milReply.ok ? ObdParser.parseMilStatus(milReply.response!) : null;
+    final mil =
+        milReply.ok ? ObdParser.parseMilStatus(milReply.response!) : null;
     steps.add(_step('mil', 'مصباح العطل (بلا جاهزية في v1)', milReply));
 
     progress('قراءة الأكواد المخزّنة');
     var dtcReply = await _send('03', timeout: _dtcTimeout);
     if (!dtcReply.ok) dtcReply = await _send('DTCS?', timeout: _dtcTimeout);
-    final codes = dtcReply.ok ? ObdParser.parseDtc(dtcReply.response!) : const <String>[];
+    final codes =
+        dtcReply.ok ? ObdParser.parseDtc(dtcReply.response!) : const <String>[];
     final dtcs = <ScannedDtc>[
       for (final code in codes)
         ScannedDtc(code: code, state: DtcState.stored, sourceMode: '03'),
     ];
-    steps.add(_step('dtc_stored', 'الأكواد المخزّنة (من ذاكرة الجهاز)', dtcReply,
+    steps.add(_step(
+        'dtc_stored', 'الأكواد المخزّنة (من ذاكرة الجهاز)', dtcReply,
         status: dtcReply.ok
             ? (codes.isEmpty ? ScanStepStatus.empty : ScanStepStatus.ok)
             : null,
@@ -1009,7 +1109,8 @@ class DiagnosticScanService {
     progress('لقطة الحساسات');
     final snapshot = <String, num>{};
     for (final pid in const <int>[0x0C, 0x0D, 0x05, 0x04, 0x11]) {
-      final reply = await _send('01${_hex(pid)}', timeout: const Duration(seconds: 6));
+      final reply =
+          await _send('01${_hex(pid)}', timeout: const Duration(seconds: 6));
       if (!reply.ok) continue;
       try {
         snapshot[PidCatalog.of(pid)!.seriesKey] =
@@ -1025,14 +1126,16 @@ class DiagnosticScanService {
 
     progress('قراءة جهد البطارية من الجهاز');
     final batt = await _send('BATT', timeout: const Duration(seconds: 5));
-    final adapterVoltage = batt.ok ? double.tryParse(batt.response!.trim()) : null;
+    final adapterVoltage =
+        batt.ok ? double.tryParse(batt.response!.trim()) : null;
     steps.add(_step('adapter_voltage', 'جهد البطارية (مقاس بالجهاز)', batt));
 
     final reachable = dtcReply.ok;
     return ComprehensiveScanResult(
       startedAt: startedAt,
       completedAt: _clock().toUtc(),
-      completeness: reachable ? ScanCompleteness.partial : ScanCompleteness.failed,
+      completeness:
+          reachable ? ScanCompleteness.partial : ScanCompleteness.failed,
       steps: steps,
       systems: classifySystems(
         ecuReachable: reachable,
@@ -1077,7 +1180,9 @@ class DiagnosticScanService {
         if ((n >= 0x0560 && n <= 0x0563) ||
             (n >= 0x0620 && n <= 0x0625) ||
             (n >= 0x0A00 && n <= 0x0AFF)) {
-          return n >= 0x0A00 ? VehicleSystemId.hybrid : VehicleSystemId.electrical;
+          return n >= 0x0A00
+              ? VehicleSystemId.hybrid
+              : VehicleSystemId.electrical;
         }
         if (n >= 0x0700 && n <= 0x09FF) return VehicleSystemId.transmission;
         if (n >= 0x0300 && n <= 0x03FF) return VehicleSystemId.ignition;
@@ -1173,7 +1278,8 @@ class DiagnosticScanService {
       if (communicationFailed || !ecuReachable) {
         results.add(SystemScanStatus(
           system: system,
-          state: obdCovered.contains(system) || system == VehicleSystemId.transmission
+          state: obdCovered.contains(system) ||
+                  system == VehicleSystemId.transmission
               ? SystemScanState.communicationFailed
               : SystemScanState.notScanned,
           reason: communicationFailed

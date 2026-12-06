@@ -31,8 +31,8 @@ void main() {
       expect(status.dtcCount, 2);
       expect(status.readiness.map((t) => t.name),
           containsAll(['أخطاء الاشتعال (Misfire)', 'المكونات الرئيسية']));
-      expect(status.readiness.map((t) => t.name),
-          isNot(contains('نظام الوقود')));
+      expect(
+          status.readiness.map((t) => t.name), isNot(contains('نظام الوقود')));
       expect(status.incompleteTests, isEmpty);
     });
 
@@ -49,8 +49,8 @@ void main() {
       final status = ObdParser.parseMilStatus('41 01 00 00 05 04\r');
       expect(status!.readiness.map((t) => t.name),
           containsAll(['المحفّز (Catalyst)', 'نظام التبخير (EVAP)']));
-      expect(status.incompleteTests.map((t) => t.name),
-          ['نظام التبخير (EVAP)']);
+      expect(
+          status.incompleteTests.map((t) => t.name), ['نظام التبخير (EVAP)']);
     });
 
     test('SAE J1979 — محرك ديزل يستخدم جدول مراقبات الاشتعال بالضغط', () {

@@ -1,0 +1,291 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../controllers/app_scope.dart';
+import '../models/vehicle_image.dart';
+import '../services/vehicle_image_repository.dart';
+import '../services/vehicle_image_service.dart';
+import '../theme/app_colors.dart';
+import 'app_motion.dart';
+
+/// صورة المركبة — تُستخدم في بطاقة المركبة بالرئيسية ورأس شاشة المساعد.
+///
+/// الأولوية: الصورة المخصصة التي اختارها المستخدم ← الصورة الافتراضية من
+/// Wikimedia Commons (مع مصدرها وترخيصها) ← رمز بديل. تحديث الصورة
+/// الافتراضية لا يمس المخصصة أبداً.
+class VehicleImageCard extends StatefulWidget {
+  const VehicleImageCard({
+    super.key,
+    this.vehicleId,
+    this.make,
+    this.model,
+    this.year,
+    this.height = 180,
+    this.onEdit,
+    this.repository,
+  });
+
+  /// معرّف المركبة (بصيغة الخادم `id` أو `vehicle:<id>`).
+  final String? vehicleId;
+  final String? make;
+  final String? model;
+  final int? year;
+  final double height;
+
+  /// عند تمريره يظهر زر "تعديل صورة المركبة".
+  final VoidCallback? onEdit;
+
+  /// مستودع الصور؛ null = من `AppScope` إن وُجد (وإلا الافتراضية فقط).
+  final VehicleImageRepository? repository;
+
+  @override
+  State<VehicleImageCard> createState() => _VehicleImageCardState();
+}
+
+class _VehicleImageCardState extends State<VehicleImageCard> {
+  VehicleImageRepository? _repository;
+  VehicleImageService? _ownService;
+  Future<VehicleImage?>? _image;
+  String? _customFile;
+  Future<Uint8List?>? _custom;
+
+  String? get _vehicleKey {
+    final id = widget.vehicleId?.trim();
+    if (id == null || id.isEmpty) return null;
+    return id.startsWith('vehicle:') ? id : 'vehicle:$id';
+  }
+
+  VehicleImageService get _service =>
+      _repository?.defaultImages ?? (_ownService ??= VehicleImageService());
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // بلا تسجيل اعتماد: لا يُعاد البناء مع كل تغيّر في حالة التطبيق.
+    final repository = widget.repository ??
+        context
+            .getInheritedWidgetOfExactType<AppScope>()
+            ?.notifier
+            ?.vehicleImages;
+    if (!identical(repository, _repository)) {
+      _repository = repository;
+      _load();
+    } else {
+      _image ??= _lookup();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant VehicleImageCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.repository != null &&
+        !identical(widget.repository, _repository)) {
+      _repository = widget.repository;
+    }
+    if (oldWidget.vehicleId != widget.vehicleId ||
+        oldWidget.make != widget.make ||
+        oldWidget.model != widget.model ||
+        oldWidget.year != widget.year) {
+      _load();
+    }
+  }
+
+  void _load() {
+    _image = _lookup();
+    _customFile = null;
+    _custom = null;
+  }
+
+  Future<VehicleImage?>? _lookup() {
+    final make = widget.make;
+    final model = widget.model;
+    final year = widget.year;
+    return widget.vehicleId == null ||
+            make == null ||
+            model == null ||
+            year == null
+        ? null
+        : _service.find(make: make, model: model, year: year);
+  }
+
+  @override
+  void dispose() {
+    _ownService?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = _repository;
+    if (repository == null) return _frame(context, null);
+    return ListenableBuilder(
+      listenable: repository,
+      builder: (context, _) {
+        final key = _vehicleKey;
+        return _frame(context, key == null ? null : repository.customMeta(key));
+      },
+    );
+  }
+
+  Widget _frame(BuildContext context, CustomVehicleImageMeta? custom) {
+    final palette = Palette.of(context);
+    final placeholder =
+        Icon(Icons.directions_car_rounded, size: 42, color: palette.onPrimary);
+    final Widget content;
+    if (custom != null) {
+      content = _customImage(context, custom, placeholder);
+    } else if (_image == null) {
+      content = placeholder;
+    } else {
+      content = _defaultImage(context, placeholder);
+    }
+    return Container(
+      width: double.infinity,
+      height: widget.height,
+      decoration: BoxDecoration(
+          color: palette.onPrimary.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppRadius.lg)),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(fit: StackFit.expand, children: [
+        MotionSwitcher(
+            child: KeyedSubtree(
+                key: ValueKey(custom?.fileName ?? 'default'), child: content)),
+        if (custom != null)
+          PositionedDirectional(
+            start: 8,
+            bottom: 8,
+            child: _Badge(
+              icon: custom.syncState == VehicleImageSyncState.synced
+                  ? Icons.cloud_done_outlined
+                  : Icons.photo_outlined,
+              label: 'صورة مخصصة',
+            ),
+          ),
+        if (widget.onEdit != null)
+          PositionedDirectional(
+            start: 4,
+            top: 4,
+            child: IconButton.filledTonal(
+              tooltip: 'تعديل صورة المركبة',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: widget.onEdit,
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _customImage(
+      BuildContext context, CustomVehicleImageMeta custom, Widget placeholder) {
+    final repository = _repository!;
+    final key = custom.vehicleKey;
+    final cached = repository.cachedCustomBytes(key);
+    if (_customFile != custom.fileName) {
+      _customFile = custom.fileName;
+      _custom = cached == null ? repository.customBytes(key) : null;
+    }
+    final width = MediaQuery.maybeSizeOf(context)?.width ?? 400;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2;
+    Widget image(Uint8List bytes) => Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: widget.height,
+          gaplessPlayback: true,
+          // فك ترميز بحجم العرض فقط (ذاكرة أقل).
+          cacheWidth: (width * dpr).round().clamp(320, 1280),
+          errorBuilder: (_, __, ___) => placeholder,
+        );
+    if (cached != null) return image(cached);
+    return FutureBuilder<Uint8List?>(
+      future: _custom,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return MotionSkeleton(height: widget.height);
+        }
+        final bytes = snapshot.data;
+        return bytes == null ? placeholder : image(bytes);
+      },
+    );
+  }
+
+  Widget _defaultImage(BuildContext context, Widget placeholder) {
+    return FutureBuilder<VehicleImage?>(
+      key: ValueKey(
+          '${widget.vehicleId}|${widget.make}|${widget.model}|${widget.year}'),
+      future: _image,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return MotionSkeleton(height: widget.height);
+        }
+        final image = snapshot.data;
+        if (image == null) return placeholder;
+        return Stack(fit: StackFit.expand, children: [
+          Image.network(image.thumbnail.toString(),
+              fit: BoxFit.contain,
+              width: double.infinity,
+              height: widget.height,
+              frameBuilder: (context, child, frame, synchronous) {
+                if (synchronous) return child;
+                if (frame == null) {
+                  return MotionSkeleton(height: widget.height);
+                }
+                return MotionEntrance(child: child);
+              },
+              errorBuilder: (_, __, ___) => placeholder),
+          PositionedDirectional(
+              end: 4,
+              bottom: 4,
+              child: IconButton.filledTonal(
+                tooltip: 'مصدر الصورة وترخيصها',
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                          title: const Text('مصدر الصورة وترخيصها'),
+                          content: SingleChildScrollView(
+                              child: SelectableText(
+                                  '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('إغلاق'))
+                          ],
+                        )),
+              )),
+        ]);
+      },
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: AppFontSize.micro,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}

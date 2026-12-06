@@ -72,11 +72,16 @@ Vehicle vehicle() => Vehicle(
     );
 
 void main() {
-  test('registering without selection leaves the active vehicle unchanged', () async {
+  test('registering without selection leaves the active vehicle unchanged',
+      () async {
     final api = _FakeVehicleApi()..registerResult = vehicle();
-    final controller = AppController(vehicleDetailsRepository: VehicleDetailsRepository(api: api));
+    final controller = AppController(
+        vehicleDetailsRepository: VehicleDetailsRepository(api: api));
     final result = await controller.saveVehicleDetails(
-      name: 'Honda Accord', vin: '1HGCM82633A004352', vinSource: 'manual', selectAfterSave: false,
+      name: 'Honda Accord',
+      vin: '1HGCM82633A004352',
+      vinSource: 'manual',
+      selectAfterSave: false,
     );
     expect(result, isNotNull);
     expect(controller.vehicleDetails, isNull);

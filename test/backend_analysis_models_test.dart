@@ -58,7 +58,11 @@ void main() {
         ],
         'recommended_tests': <String>['smoke test'],
         'future_risks': <Object>[
-          <String, dynamic>{'risk': 'misfire', 'evidence': 'lean', 'confidence': 0.3},
+          <String, dynamic>{
+            'risk': 'misfire',
+            'evidence': 'lean',
+            'confidence': 0.3
+          },
         ],
         'limitations': <String>['لا توجد قراءات Mode 06'],
         'disclaimer': 'ليس بديلاً عن فحص فني',
@@ -98,8 +102,8 @@ void main() {
           <String, dynamic>{'analysisId': 'an-2', 'status': 'pending'});
       expect(pending.isPending, isTrue);
       expect(pending.isPartial, isFalse);
-      expect(pending.missingSections,
-          MultiSessionAnalysisResult.expectedSections);
+      expect(
+          pending.missingSections, MultiSessionAnalysisResult.expectedSections);
 
       final partial = MultiSessionAnalysisResult.fromJson(<String, dynamic>{
         'status': 'completed',
@@ -202,7 +206,8 @@ void main() {
       expect(score.systems.last.supported, isFalse);
       expect(score.systems.last.healthStatus, HealthStatus.insufficientData);
       expect(score.factors.single.impact, -12);
-      expect(score.recommendations, <String>['افحص تسريب الهواء', 'راجع الفلتر']);
+      expect(
+          score.recommendations, <String>['افحص تسريب الهواء', 'راجع الفلتر']);
       expect(score.basedOnScanId, 'scan-9');
     });
 
@@ -229,8 +234,7 @@ void main() {
     });
 
     test('HealthScorePoint يرفض النقاط الناقصة', () {
-      expect(
-          HealthScorePoint.fromJson(<String, dynamic>{'score': 70}), isNull);
+      expect(HealthScorePoint.fromJson(<String, dynamic>{'score': 70}), isNull);
       expect(
           HealthScorePoint.fromJson(
               <String, dynamic>{'at': '2026-11-01T00:00:00Z'}),

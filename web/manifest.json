@@ -1,6 +1,6 @@
 {
-    "name": "obd3_scanner",
-    "short_name": "obd3_scanner",
+    "name": "DriveScope",
+    "short_name": "DriveScope",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/vehicle_health.dart';
+import 'dtc_classifier.dart';
 
 /// محرك التحليل الصحي المحلي.
 ///
@@ -1120,40 +1121,12 @@ class HealthAnalysisEngine {
   // أدوات مساعدة
   // ============================================================
 
-  HealthSystem _systemForCode(String code) {
-    final value = code.toUpperCase();
-    if (value.startsWith('C')) return HealthSystem.brakes;
-    if (value.startsWith('U')) return HealthSystem.electrical;
-    if (value.startsWith('B')) return HealthSystem.body;
-    if (value.startsWith('P')) {
-      if (RegExp(r'^P(07|08|09|17|27|28)').hasMatch(value)) {
-        return HealthSystem.transmission;
-      }
-      if (_isCoolingCode(value)) return HealthSystem.cooling;
-      if (value.startsWith('P04') || value.startsWith('P2A')) {
-        return HealthSystem.emissions;
-      }
-      return HealthSystem.engine;
-    }
-    return HealthSystem.sensors;
-  }
+  // القاعدة مشتركة مع تصنيف التنبيهات المحلي (dtc_classifier.dart).
+  HealthSystem _systemForCode(String code) => dtcSystemFor(code);
 
-  bool _isCoolingCode(String code) => const <String>{
-        'P0128',
-        'P0116',
-        'P0117',
-        'P0118',
-        'P0217',
-        'P2181',
-        'P2183',
-        'P2184',
-        'P2185',
-      }.contains(code.toUpperCase());
+  bool _isCoolingCode(String code) => isCoolingDtc(code);
 
-  bool _isMisfireCode(String code) {
-    final match = RegExp(r'^P03([0-9A-F]{2})$').firstMatch(code.toUpperCase());
-    return match != null;
-  }
+  bool _isMisfireCode(String code) => isMisfireDtc(code);
 
   FindingSeverity _severityForCode(String code) {
     final value = code.toUpperCase();

@@ -199,8 +199,8 @@ void main() {
     expect(q.pendingCount, 0);
     final prefs = await SharedPreferences.getInstance();
     expect(
-        prefs.getString(
-            PendingSubmissionQueue.backupKeyFor(PendingSubmissionQueue.storageKey)),
+        prefs.getString(PendingSubmissionQueue.backupKeyFor(
+            PendingSubmissionQueue.storageKey)),
         '{not json');
 
     await q.enqueue(item('a'));
@@ -224,16 +224,15 @@ void main() {
     expect(q.loadIssue, contains('1'));
     final prefs = await SharedPreferences.getInstance();
     expect(
-        prefs.getString(
-            PendingSubmissionQueue.backupKeyFor(PendingSubmissionQueue.storageKey)),
+        prefs.getString(PendingSubmissionQueue.backupKeyFor(
+            PendingSubmissionQueue.storageKey)),
         raw);
   });
 
   test('تجاوز الحد يقص أقدم العناصر غير الفاشلة مع تحذير', () async {
     final q = queue(maxItems: 3);
     await q.enqueue(item('f', createdAt: DateTime.utc(2026, 10, 1)));
-    await q.flush(
-        (_) async => throw apiError(HealthApiErrorKind.validation),
+    await q.flush((_) async => throw apiError(HealthApiErrorKind.validation),
         now: now);
     expect(q.failedCount, 1);
 

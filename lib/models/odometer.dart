@@ -76,3 +76,29 @@ class OdometerReading {
     );
   }
 }
+
+/// يحوّل نص رقم أدخله المستخدم إلى [double]، أو null إن لم يكن رقماً.
+///
+/// يقبل الأرقام العربية-الهندية (٠-٩) والفارسية (۰-۹) والفاصلة العشرية
+/// العربية (٫)، ويتجاهل فواصل الآلاف (، و٬) والمسافات.
+double? parseLocalizedNumber(String input) {
+  final buffer = StringBuffer();
+  for (final rune in input.trim().runes) {
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      buffer.writeCharCode(0x30 + rune - 0x0660);
+    } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+      buffer.writeCharCode(0x30 + rune - 0x06F0);
+    } else if (rune == 0x066B) {
+      buffer.write('.');
+    } else if (rune == 0x066C || rune == 0x2C || rune == 0x20) {
+      continue;
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  final text = buffer.toString();
+  if (text.isEmpty) return null;
+  final value = double.tryParse(text);
+  if (value == null || !value.isFinite) return null;
+  return value;
+}

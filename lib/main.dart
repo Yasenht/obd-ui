@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'controllers/app_controller.dart';
 import 'controllers/app_scope.dart';
+import 'models/vehicle_notification.dart';
+import 'screens/home_widgets/vehicle_overview.dart'
+    show buildNotificationsScreen, openNotificationLink;
 import 'screens/main_shell.dart';
+import 'screens/notifications_screen.dart' show notificationSeverityColor;
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_motion.dart';
@@ -84,12 +89,155 @@ class _BootShell extends StatefulWidget {
 }
 
 class _BootShellState extends State<_BootShell> {
+  AppController? _controller;
+  AppLifecycleListener? _lifecycle;
+  StreamSubscription<VehicleNotification>? _alertsSub;
+  StreamSubscription<String>? _openSub;
+
+  /// توقيع اللافتة الحرجة المعروضة (لتجنب إعادة عرضها بلا تغيير).
+  String? _bannerSignature;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      AppScope.of(context).startServices();
+      if (!mounted) return;
+      final controller = _controller = AppScope.of(context);
+      controller.startServices();
+      // دورة حياة التطبيق: المراقبة تعرف متى يكون في الخلفية (الحالة
+      // المعروضة لا تدّعي أنها نشطة إن لم يسمح النظام بذلك).
+      _lifecycle =
+          AppLifecycleListener(onStateChange: controller.onAppLifecycleChanged);
+      _alertsSub = controller.inAppAlerts.listen(_showInAppAlert);
+      _openSub = controller.notificationOpenRequests.listen(_openNotification);
+      controller.notificationCenter.addListener(_syncCriticalBanner);
+      final pending = controller.takePendingNotificationOpen();
+      if (pending != null) _openNotification(pending);
+      _syncCriticalBanner();
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    unawaited(_alertsSub?.cancel());
+    unawaited(_openSub?.cancel());
+    _controller?.notificationCenter.removeListener(_syncCriticalBanner);
+    super.dispose();
+  }
+
+  /// فتح تفاصيل التنبيه مباشرة (من إشعار النظام أو الشريط).
+  void _openNotification(String id) {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    final notification = controller.notificationCenter.byId(id);
+    final link = notification?.link;
+    if (link != null) {
+      openNotificationLink(context, link);
+    } else {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => buildNotificationsScreen(controller)));
+    }
+  }
+
+  /// تنبيه داخل التطبيق وهو في الواجهة. أثناء الحركة لا يظهر إلا المرتفع
+  /// والحرج حتى لا يتشتت السائق؛ الحرج تتولاه اللافتة الثابتة.
+  void _showInAppAlert(VehicleNotification n) {
+    final controller = _controller;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (controller == null || messenger == null || !mounted) return;
+    final prefs = controller.monitoringSettings.preferences;
+    if (controller.hapticsEnabled && prefs.vibration) {
+      if (n.severity == NotificationSeverity.critical) {
+        unawaited(HapticFeedback.heavyImpact());
+      } else if (n.severity == NotificationSeverity.high) {
+        unawaited(HapticFeedback.mediumImpact());
+      }
+    }
+    if (n.isActiveCritical) return;
+    if (controller.vehicleInMotion &&
+        n.severity.rank < NotificationSeverity.high.rank) {
+      return;
+    }
+    final color = notificationSeverityColor(n.severity, Palette.of(context));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        content: Row(
+          children: [
+            Icon(Icons.notifications_active_rounded, color: color, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                n.system == null ? n.title : '${n.title}\n${n.system}',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: 'عرض',
+          onPressed: () => _openNotification(n.id),
+        ),
+      ));
+  }
+
+  /// لافتة ثابتة أعلى الشاشة ما دام تنبيه حرج نشطاً (غير محلول وغير
+  /// مُقرّ به) — في كل الشاشات، حتى يُحل أو يُقرّ به المستخدم.
+  void _syncCriticalBanner() {
+    final controller = _controller;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (controller == null || messenger == null || !mounted) return;
+    final critical = controller.notificationCenter
+        .activeCritical(vehicleId: controller.healthVehicleId);
+    if (critical.isEmpty) {
+      if (_bannerSignature != null) {
+        _bannerSignature = null;
+        messenger.hideCurrentMaterialBanner();
+      }
+      return;
+    }
+    final top = critical.first;
+    final signature = '${top.id}|${critical.length}';
+    if (signature == _bannerSignature) return;
+    _bannerSignature = signature;
+    messenger
+      ..hideCurrentMaterialBanner()
+      ..showMaterialBanner(MaterialBanner(
+        backgroundColor: Color.alphaBlend(
+            AppColors.error.withValues(alpha: 0.12),
+            Theme.of(context).colorScheme.surface),
+        leading: const Icon(Icons.warning_amber_rounded,
+            color: AppColors.error, size: 28),
+        content: Semantics(
+          liveRegion: true,
+          child: Text(
+            [
+              critical.length > 1
+                  ? '${top.title} (+${critical.length - 1} حرجة أخرى)'
+                  : top.title,
+              if (top.recommendation != null) top.recommendation!,
+            ].join('\n'),
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => _openNotification(top.id),
+            child: const Text('عرض التفاصيل'),
+          ),
+          TextButton(
+            onPressed: () =>
+                unawaited(controller.acknowledgeNotification(top.id)),
+            child: const Text('تم الاطلاع'),
+          ),
+        ],
+      ));
   }
 
   @override

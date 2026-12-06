@@ -154,14 +154,12 @@ void main() {
         .replaceFirst('LAST=UNABLE', 'LAST=$reason'));
 
     test('Bluetooth alone is never a vehicle connection', () {
-      expect(
-          deriveConnectionPhase(bluetoothConnected: false),
+      expect(deriveConnectionPhase(bluetoothConnected: false),
           VehicleConnectionPhase.bluetoothDisconnected);
       expect(deriveConnectionPhase(bluetoothConnected: true),
           VehicleConnectionPhase.bluetoothConnected);
       expect(
-          deriveConnectionPhase(
-              bluetoothConnected: true, firmwareKnown: true),
+          deriveConnectionPhase(bluetoothConnected: true, firmwareKnown: true),
           VehicleConnectionPhase.interfaceAvailable);
       for (final phase in VehicleConnectionPhase.values) {
         expect(phase.isVehicleConnected,
@@ -181,14 +179,13 @@ void main() {
       expect(p(ok), VehicleConnectionPhase.protocolDetected);
       expect(p(ok, active: true), VehicleConnectionPhase.ecuConnected);
       expect(p(failed('TIMEOUT')), VehicleConnectionPhase.noEcuResponse);
-      expect(p(failed('BUS_INIT')),
-          VehicleConnectionPhase.initializationFailed);
-      expect(p(failed('DATA_ERROR')),
-          VehicleConnectionPhase.initializationFailed);
+      expect(
+          p(failed('BUS_INIT')), VehicleConnectionPhase.initializationFailed);
+      expect(
+          p(failed('DATA_ERROR')), VehicleConnectionPhase.initializationFailed);
       expect(p(failed('PROTO_REJECTED')),
           VehicleConnectionPhase.unsupportedProtocol);
-      expect(
-          p(_det(_detRunning.replaceFirst('DET=RUNNING', 'DET=ABORTED'))),
+      expect(p(_det(_detRunning.replaceFirst('DET=RUNNING', 'DET=ABORTED'))),
           VehicleConnectionPhase.interrupted);
       expect(
           deriveConnectionPhase(bluetoothConnected: false, reconnecting: true),
@@ -222,26 +219,24 @@ void main() {
 
     test('DP text decides the identifier length, not DPN 8', () {
       // 5.1.0 treated DPN 8 as 11-bit; in the Freematics enum 8 = 29/250
-      final r = sessionBusFromProtoFields(FirmwareInfo.parseFields(
-          'DPN=8;DP=ISO 15765-4 (CAN 29/250)'));
+      final r = sessionBusFromProtoFields(
+          FirmwareInfo.parseFields('DPN=8;DP=ISO 15765-4 (CAN 29/250)'));
       expect(r.isCan, isTrue);
       expect(r.canBits, 29);
-      final r11 = sessionBusFromProtoFields(FirmwareInfo.parseFields(
-          'DPN=A9;DP=AUTO, ISO 15765-4 (CAN 11/250)'));
+      final r11 = sessionBusFromProtoFields(
+          FirmwareInfo.parseFields('DPN=A9;DP=AUTO, ISO 15765-4 (CAN 11/250)'));
       expect(r11.canBits, 11);
     });
 
     test('number only: 6 is 11-bit, 8/9 unknown length', () {
-      expect(
-          sessionBusFromProtoFields({'DPN': 'A6', 'DP': '?'}).canBits, 11);
+      expect(sessionBusFromProtoFields({'DPN': 'A6', 'DP': '?'}).canBits, 11);
       final r8 = sessionBusFromProtoFields({'DPN': '8', 'DP': '?'});
       expect(r8.isCan, isTrue);
       expect(r8.canBits, 0);
     });
 
     test('K-Line protocols are not CAN', () {
-      expect(
-          sessionBusFromProtoFields({'DPN': '3', 'DP': 'ISO 9141-2'}).isCan,
+      expect(sessionBusFromProtoFields({'DPN': '3', 'DP': 'ISO 9141-2'}).isCan,
           isFalse);
       expect(
           sessionBusFromProtoFields(
@@ -326,14 +321,20 @@ void main() {
       expect(report, contains('device id: **:**:**:**:EE:FF'));
       expect(report, isNot(contains('AA:BB')));
       expect(report, contains('bluetooth: connected (MTU 185)'));
-      expect(report, contains('active protocol: 0x6 CAN11_500 (automatic search) CAN 11-bit'));
+      expect(
+          report,
+          contains(
+              'active protocol: 0x6 CAN11_500 (automatic search) CAN 11-bit'));
       expect(report, contains('not supported: J1850_PWM, J1850_VPW'));
-      expect(report, contains('TRY protocol=0x0 AUTO init=AUTO baud=0 pass=AUTO '
-          'request=0100 result=OK probes=1 response=85ms duration=690ms '
-          'adapter-cmds ok/rejected=1/0 reply="41 00 BE 1F B8 10"'));
+      expect(
+          report,
+          contains('TRY protocol=0x0 AUTO init=AUTO baud=0 pass=AUTO '
+              'request=0100 result=OK probes=1 response=85ms duration=690ms '
+              'adapter-cmds ok/rejected=1/0 reply="41 00 BE 1F B8 10"'));
       expect(report, contains('battery voltage: 12.4 V'));
       expect(report, contains('PIDs 01-20: BE1FB810'));
-      expect(report, contains('round 1 END mode=BOOT result=OK protocol=0x6 CAN11_500'));
+      expect(report,
+          contains('round 1 END mode=BOOT result=OK protocol=0x6 CAN11_500'));
       expect(report, isNot(contains('VIN')));
     });
 

@@ -94,8 +94,7 @@ void main() {
     final result = await controller.runComprehensiveScan();
     expect(result, isNotNull);
     expect(controller.dtcCodes, containsAll(<String>['P0301', 'P0171']));
-    expect(
-        controller.dtcEntries('P0171').single.state, DtcState.pending);
+    expect(controller.dtcEntries('P0171').single.state, DtcState.pending);
     expect(controller.freezeFrames.single.triggerDtc, 'P0301');
     expect(controller.freezeFrameCodes, ['P0301']);
     // لا يُعلن أي نظام خارج نطاق OBD-II العام سليماً.
@@ -120,8 +119,7 @@ void main() {
     controller.dispose();
   });
 
-  test('فيرموير v1: إطار التجميد غير مدعوم ولا يستبدل قائمة الأعطال',
-      () async {
+  test('فيرموير v1: إطار التجميد غير مدعوم ولا يستبدل قائمة الأعطال', () async {
     final device = _FakeDevice(const {
       '03': '43 01 01 71',
       '02': '42 01 01 71',

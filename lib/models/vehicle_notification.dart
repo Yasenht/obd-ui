@@ -97,6 +97,9 @@ enum VehicleNotificationType {
   vehicleCommunicationLost,
   healthScoreDropped,
   baselineDeviation,
+  lowFuel,
+  highOilTemp,
+  faultStatusChanged,
 }
 
 extension VehicleNotificationTypeX on VehicleNotificationType {
@@ -130,6 +133,12 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
         return 'انخفاض درجة الصحة';
       case VehicleNotificationType.baselineDeviation:
         return 'انحراف عن خط الأساس';
+      case VehicleNotificationType.lowFuel:
+        return 'انخفاض مستوى الوقود';
+      case VehicleNotificationType.highOilTemp:
+        return 'ارتفاع حرارة زيت المحرك';
+      case VehicleNotificationType.faultStatusChanged:
+        return 'تغيّر حالة عطل';
     }
   }
 
@@ -164,6 +173,14 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
         return 'انخفاض ملحوظ في درجة صحة المركبة وفق تحليل الخادم.';
       case VehicleNotificationType.baselineDeviation:
         return 'انحراف قراءة عن خط الأساس الخاص بهذه المركبة.';
+      case VehicleNotificationType.lowFuel:
+        return 'مستوى الوقود عند الحد المنخفض أو الحرج الذي تضبطه، أو هبوط '
+            'غير طبيعي مؤكد بعدة قراءات.';
+      case VehicleNotificationType.highOilTemp:
+        return 'حرارة زيت المحرك فوق حد عام لعدة قراءات متتالية (حين تدعم '
+            'المركبة هذا الحساس).';
+      case VehicleNotificationType.faultStatusChanged:
+        return 'كود عطل انتقل من معلّق إلى مؤكد أو دائم في الفحص التلقائي.';
     }
   }
 
@@ -176,6 +193,9 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
       case VehicleNotificationType.healthScoreDropped:
       case VehicleNotificationType.baselineDeviation:
         return NotificationOrigin.backend;
+      case VehicleNotificationType.lowFuel:
+      case VehicleNotificationType.highOilTemp:
+      case VehicleNotificationType.faultStatusChanged:
       case VehicleNotificationType.newFault:
       case VehicleNotificationType.recurringFault:
       case VehicleNotificationType.criticalFault:
@@ -201,6 +221,7 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
       case VehicleNotificationType.highCoolantTemp:
       case VehicleNotificationType.highBatteryVoltage:
       case VehicleNotificationType.chargingSystemSuspected:
+      case VehicleNotificationType.highOilTemp:
         return NotificationSeverity.high;
       case VehicleNotificationType.newFault:
       case VehicleNotificationType.lowBatteryVoltage:
@@ -209,6 +230,8 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
       case VehicleNotificationType.vehicleCommunicationLost:
       case VehicleNotificationType.healthScoreDropped:
       case VehicleNotificationType.baselineDeviation:
+      case VehicleNotificationType.lowFuel:
+      case VehicleNotificationType.faultStatusChanged:
         return NotificationSeverity.medium;
       case VehicleNotificationType.maintenanceUpcoming:
       case VehicleNotificationType.deviceDisconnected:
@@ -216,9 +239,71 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
     }
   }
 
+  /// فئة التنبيه لتصفية مركز الإشعارات.
+  NotificationCategory get category {
+    switch (this) {
+      case VehicleNotificationType.newFault:
+      case VehicleNotificationType.recurringFault:
+      case VehicleNotificationType.criticalFault:
+      case VehicleNotificationType.faultStatusChanged:
+        return NotificationCategory.faults;
+      case VehicleNotificationType.highCoolantTemp:
+      case VehicleNotificationType.highOilTemp:
+      case VehicleNotificationType.abnormalReading:
+      case VehicleNotificationType.baselineDeviation:
+        return NotificationCategory.engine;
+      case VehicleNotificationType.lowBatteryVoltage:
+      case VehicleNotificationType.highBatteryVoltage:
+      case VehicleNotificationType.chargingSystemSuspected:
+        return NotificationCategory.electrical;
+      case VehicleNotificationType.lowFuel:
+        return NotificationCategory.fuel;
+      case VehicleNotificationType.maintenanceUpcoming:
+      case VehicleNotificationType.maintenanceOverdue:
+        return NotificationCategory.maintenance;
+      case VehicleNotificationType.deviceDisconnected:
+      case VehicleNotificationType.vehicleCommunicationLost:
+        return NotificationCategory.connection;
+      case VehicleNotificationType.healthScoreDropped:
+        return NotificationCategory.health;
+    }
+  }
+
   /// يقبل اسم الـ enum أو صيغة snake_case/kebab-case من الخادم.
   static VehicleNotificationType? tryParse(Object? raw) =>
       _matchEnum(VehicleNotificationType.values, raw);
+}
+
+/// فئات التصفية في مركز الإشعارات.
+enum NotificationCategory {
+  faults,
+  engine,
+  electrical,
+  fuel,
+  maintenance,
+  connection,
+  health,
+}
+
+extension NotificationCategoryX on NotificationCategory {
+  String get label {
+    switch (this) {
+      case NotificationCategory.faults:
+        return 'الأعطال';
+      case NotificationCategory.engine:
+        return 'المحرك والحساسات';
+      case NotificationCategory.electrical:
+        return 'الكهرباء والشحن';
+      case NotificationCategory.fuel:
+        return 'الوقود';
+      case NotificationCategory.maintenance:
+        return 'الصيانة';
+      case NotificationCategory.connection:
+        return 'الاتصال';
+      case NotificationCategory.health:
+        return 'صحة المركبة';
+    }
+  }
 }
 
 /// نوع الوجهة التي يفتحها التنبيه عند النقر.
@@ -301,6 +386,16 @@ class VehicleNotification {
     required this.origin,
     this.read = false,
     this.link,
+    this.conditionKey,
+    this.dtcCode,
+    this.system,
+    this.recommendation,
+    this.sensorValue,
+    this.sensorUnit,
+    this.odometerKm,
+    this.acknowledgedAt,
+    this.resolvedAt,
+    this.resolutionNote,
   });
 
   final String id;
@@ -322,10 +417,51 @@ class VehicleNotification {
   final NotificationOrigin origin;
   final NotificationLink? link;
 
+  /// مفتاح "الحالة" التي يصفها التنبيه (مثل `coolant` أو `dtc:P0217`).
+  ///
+  /// تنبيهات الحالة نفسها لا تتكرر ما دامت الحالة قائمة غير محلولة إلا عند
+  /// تصاعد الخطورة؛ وبعد التعافي المؤكد يُسمح بتنبيه جديد إن عادت.
+  final String? conditionKey;
+
+  /// كود العطل المرتبط (إن وُجد).
+  final String? dtcCode;
+
+  /// النظام المتأثر في المركبة (مثل "نظام التبريد").
+  final String? system;
+
+  /// الإجراء الموصى به عند توفره.
+  final String? recommendation;
+
+  /// القراءة التي أطلقت التنبيه (للحساسات) ووحدتها.
+  final num? sensorValue;
+  final String? sensorUnit;
+
+  /// قراءة العداد المعروفة وقت الرصد (إن وُجدت).
+  final double? odometerKm;
+
+  /// وقت إقرار المستخدم بالتنبيه (للتنبيهات الحرجة الثابتة).
+  final DateTime? acknowledgedAt;
+
+  /// وقت زوال الحالة المؤكد (تعافي الحساس أو اختفاء الكود).
+  final DateTime? resolvedAt;
+  final String? resolutionNote;
+
+  bool get isResolved => resolvedAt != null;
+  bool get isAcknowledged => acknowledgedAt != null;
+
+  /// تنبيه حرج يبقى ظاهراً حتى يُحل أو يُقرّ به المستخدم.
+  bool get isActiveCritical =>
+      severity == NotificationSeverity.critical &&
+      !isResolved &&
+      !isAcknowledged;
+
   VehicleNotification copyWith({
     bool? read,
     NotificationOrigin? origin,
     NotificationSeverity? severity,
+    DateTime? acknowledgedAt,
+    DateTime? resolvedAt,
+    String? resolutionNote,
   }) {
     return VehicleNotification(
       id: id,
@@ -339,6 +475,16 @@ class VehicleNotification {
       dedupeKey: dedupeKey,
       origin: origin ?? this.origin,
       link: link,
+      conditionKey: conditionKey,
+      dtcCode: dtcCode,
+      system: system,
+      recommendation: recommendation,
+      sensorValue: sensorValue,
+      sensorUnit: sensorUnit,
+      odometerKm: odometerKm,
+      acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+      resolutionNote: resolutionNote ?? this.resolutionNote,
     );
   }
 
@@ -354,6 +500,18 @@ class VehicleNotification {
         'dedupeKey': dedupeKey,
         'origin': origin.name,
         if (link != null) 'link': link!.toJson(),
+        if (conditionKey != null) 'conditionKey': conditionKey,
+        if (dtcCode != null) 'dtcCode': dtcCode,
+        if (system != null) 'system': system,
+        if (recommendation != null) 'recommendation': recommendation,
+        if (sensorValue != null) 'sensorValue': sensorValue,
+        if (sensorUnit != null) 'sensorUnit': sensorUnit,
+        if (odometerKm != null) 'odometerKm': odometerKm,
+        if (acknowledgedAt != null)
+          'acknowledgedAt': acknowledgedAt!.toUtc().toIso8601String(),
+        if (resolvedAt != null)
+          'resolvedAt': resolvedAt!.toUtc().toIso8601String(),
+        if (resolutionNote != null) 'resolutionNote': resolutionNote,
       };
 
   /// تحليل متسامح يُستخدم للتخزين المحلي ولحمولات الخادم المستقبلية.
@@ -398,6 +556,8 @@ class VehicleNotification {
             '${_stableHash('$title|$body')}';
 
     final readRaw = _first(raw, const ['read', 'is_read']);
+    final valueRaw = _first(raw, const ['sensorValue', 'sensor_value']);
+    final odometerRaw = _first(raw, const ['odometerKm', 'odometer_km']);
     return VehicleNotification(
       id: id,
       vehicleId: vehicleId,
@@ -414,6 +574,22 @@ class VehicleNotification {
           _string(_first(raw, const ['dedupeKey', 'dedupe_key'])) ?? 'id:$id',
       origin: origin,
       link: NotificationLink.fromJson(raw['link']),
+      conditionKey:
+          _string(_first(raw, const ['conditionKey', 'condition_key'])),
+      dtcCode: _string(_first(raw, const ['dtcCode', 'dtc_code'])),
+      system: _string(raw['system']),
+      recommendation:
+          _string(_first(raw, const ['recommendation', 'recommended_action'])),
+      sensorValue: valueRaw is num && valueRaw.isFinite ? valueRaw : null,
+      sensorUnit: _string(_first(raw, const ['sensorUnit', 'sensor_unit'])),
+      odometerKm: odometerRaw is num && odometerRaw.isFinite
+          ? odometerRaw.toDouble()
+          : null,
+      acknowledgedAt:
+          _parseTime(_first(raw, const ['acknowledgedAt', 'acknowledged_at'])),
+      resolvedAt: _parseTime(_first(raw, const ['resolvedAt', 'resolved_at'])),
+      resolutionNote:
+          _string(_first(raw, const ['resolutionNote', 'resolution_note'])),
     );
   }
 

@@ -155,8 +155,8 @@ void main() {
     });
 
     test('device errors are reported, not swallowed', () async {
-      final device = _FakeDevice({'OBDRESET': 'ERR:STANDBY'},
-          firmware: _fw520());
+      final device =
+          _FakeDevice({'OBDRESET': 'ERR:STANDBY'}, firmware: _fw520());
       await expectLater(device.sendDetectionCommand('OBDRESET'),
           throwsA(isA<ObdProtocolException>()));
       device.link = ObdConnectionStatus.disconnected;
@@ -197,8 +197,7 @@ void main() {
       controller.dispose();
     });
 
-    test('manual selection accepts only protocols the device lists',
-        () async {
+    test('manual selection accepts only protocols the device lists', () async {
       final device = _FakeDevice({
         'PROTOS?': _protos,
         'DET?': _detFailed,
@@ -218,8 +217,8 @@ void main() {
       expect(device.sent, contains('PROTO=3'));
       expect(await controller.selectVehicleProtocol(0x10), isNotNull);
       expect(device.sent, contains('PROTO=10'));
-      expect(await controller.selectVehicleProtocol(null),
-          contains('تعذر حفظه'));
+      expect(
+          await controller.selectVehicleProtocol(null), contains('تعذر حفظه'));
       expect(device.sent, contains('PROTO=AUTO'));
       device.link = ObdConnectionStatus.disconnected;
       controller.dispose();
@@ -237,15 +236,17 @@ void main() {
       }, firmware: _fw520());
       final controller = await _controller(device);
 
-      expect(await controller.retryVehicleConnection(),
-          contains('متصلة بالفعل'));
+      expect(
+          await controller.retryVehicleConnection(), contains('متصلة بالفعل'));
       expect(await controller.restartProtocolDetection(), isNotNull);
       expect(await controller.resetDiagnosticSession(), isNull);
       expect(controller.error, contains('ERR:STANDBY'));
       expect(await controller.clearProtocolCache(), isNotNull);
       expect(controller.savedVehicleProtocol, isNull);
-      expect(device.sent,
-          containsAllInOrder(['DETECT', 'DETECT FULL', 'OBDRESET', 'PROTOCLR']));
+      expect(
+          device.sent,
+          containsAllInOrder(
+              ['DETECT', 'DETECT FULL', 'OBDRESET', 'PROTOCLR']));
       // أدوات الاتصال قراءة/تحكم بالجهاز فقط: لا مسح أعطال ولا أوامر UDS
       expect(device.sent.where((c) => c.startsWith('UDS') || c == 'DTCCLR'),
           isEmpty);
@@ -265,8 +266,8 @@ void main() {
       await controller.refreshDetectionStatus();
       await _settle();
       final prefs = await SharedPreferences.getInstance();
-      expect(jsonDecode(prefs.getString('vehicle_protocol_map_v1')!),
-          {'golf': 3});
+      expect(
+          jsonDecode(prefs.getString('vehicle_protocol_map_v1')!), {'golf': 3});
       expect(controller.savedVehicleProtocol, 3);
       expect(device.sent, isNot(contains('PHINT=3')));
 

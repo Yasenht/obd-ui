@@ -357,6 +357,48 @@ class MaintenanceCenterController extends ChangeNotifier {
   // العداد
   // ------------------------------------------------------------------
 
+  /// يُدرج [reading] في سجل مرتب زمنياً (بعد كل ما سبقها أو ساواها)
+  /// ويقصّ الأقدم عند تجاوز سعة التخزين.
+  List<OdometerReading> _insertOdometer(
+      List<OdometerReading> history, OdometerReading reading) {
+    final list = [...history];
+    var insertAt = list.length;
+    while (insertAt > 0 &&
+        list[insertAt - 1].recordedAt.isAfter(reading.recordedAt)) {
+      insertAt--;
+    }
+    list.insert(insertAt, reading);
+    final cap = _store.maxOdometerReadings;
+    return List<OdometerReading>.unmodifiable(
+      list.length > cap ? list.sublist(list.length - cap) : list,
+    );
+  }
+
+  /// يسجّل قراءة عداد لمركبة محددة بمعرّفها `vehicle:<serverId>`.
+  ///
+  /// للمركبة المحمّلة حالياً يطابق [recordOdometer] تماماً. لغيرها (مثل
+  /// مركبة سُجّلت للتو دون اختيارها) تُضاف القراءة إلى سجلها المخزّن مباشرة
+  /// دون تغيير المركبة المعروضة.
+  Future<bool> recordOdometerFor(
+      String vehicleId, OdometerReading reading) async {
+    final id = vehicleId.trim();
+    if (id.isEmpty) return false;
+    if (id == _vehicleId) return recordOdometer(reading);
+    if (!reading.km.isFinite || reading.km < 0) {
+      return _fail('قراءة العداد يجب أن تكون رقماً غير سالب.');
+    }
+    try {
+      final snapshot = await _store.load(id);
+      await _store.saveOdometerHistory(
+          id, _insertOdometer(snapshot.odometerHistory, reading));
+      return true;
+    } catch (error) {
+      _error = 'تعذّر حفظ قراءة العداد: $error';
+      _notify();
+      return false;
+    }
+  }
+
   /// يسجّل قراءة عداد (ECU أو يدوية أو تقديرية).
   ///
   /// - القيم السالبة/غير الرقمية تُرفض.
@@ -395,18 +437,8 @@ class MaintenanceCenterController extends ChangeNotifier {
       _odometerWarning = null;
     }
 
-    // السجل مرتب أصلاً: تُدرج القراءة بعد كل ما سبقها أو ساواها زمنياً.
-    var insertAt = history.length;
-    while (insertAt > 0 &&
-        history[insertAt - 1].recordedAt.isAfter(reading.recordedAt)) {
-      insertAt--;
-    }
-    history.insert(insertAt, reading);
     final previous = _odometerHistory;
-    final cap = _store.maxOdometerReadings;
-    final attempted = List<OdometerReading>.unmodifiable(
-      history.length > cap ? history.sublist(history.length - cap) : history,
-    );
+    final attempted = _insertOdometer(history, reading);
     _odometerHistory = attempted;
     _recompute();
     _notify();

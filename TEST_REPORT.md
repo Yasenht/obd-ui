@@ -5,6 +5,8 @@
 
 **No Freematics device, vehicle or deployed backend was available.** Nothing in this report claims hardware, vehicle or live-backend verification.
 
+> **Part 6 (§31–§36, 2026-12-06)** covers automatic vehicle monitoring, smart alerts and vehicle image customization: `flutter analyze` clean, `flutter test` **658 passed / 0 failed** (579 existing + 79 new). Device, ECU, backend, OS notifications, camera and gallery are **simulated**; no phone, vehicle or backend run.
+>
 > **Part 4 (§23–§28, 2026-12-05)** covers the UI/UX redesign and animations: `flutter analyze` clean, `flutter test` **555 passed / 0 failed**.
 >
 > **Part 2 (§8–§14, 2026-12-02)** covers firmware 5.2.0: vehicle protocol detection and the Golf Mk4 issue (`Improve_Freematics_Firmware.md`). Part 1 (§1–§7) is the earlier 5.1.0 work and is unchanged.
@@ -588,3 +590,127 @@ Existing tests changed, with assertions kept:
 - Swipe-to-delete a notification has no undo (the notification center has no restore API; adding one is a data-layer change).
 - Gauge ranges stay the PID encoding range (spec §9: no arbitrary "healthy" ranges).
 - No before/after screenshots: APK builds and device runs are left to the user.
+
+---
+
+# Part 5 — Add vehicle: VIN button and odometer (2026-12-06)
+
+## 29. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze` | No issues |
+| `flutter test` (full suite) | 579 passed, 0 failed |
+| New `test/vehicle_registration_reads_test.dart` | 12 passed |
+| New `home_screen_test.dart` "add-vehicle form: …" | passed |
+
+The new tests use **simulated** device replies. They are not real vehicle data.
+
+**What the new tests cover:**
+- VIN read straight from the ECU (`OBD 0902`, multi-frame) when the device's stored copy is `N/A`.
+- A stored VIN that is valid is used without a second request.
+- Failure reasons:
+  - no Bluetooth → `bluetoothConnection`;
+  - `ERR:NO_OBD` → `obdConnection`;
+  - VIN not provided → `unsupportedPid`;
+  - v1 firmware → `firmwareCompatibility`.
+- Odometer from PID 01A6 only: `41 A6 00 1C 3F 4A` → 185,121.0 km. `NO DATA` → `unsupportedPid`. PID 31 is never requested.
+- An odometer reading saved for a newly registered vehicle is stored under `vehicle:<id>` and does not change the displayed vehicle.
+- Every failure kind yields a non-empty message, and Arabic-Indic digits parse correctly.
+- Widget test: the form shows the odometer field and its read button. Both read buttons explain the failure when the phone is not connected, and manual entry works.
+
+**Existing test adjusted:** `widget_test.dart` "اختيار المركبة متاح دون اتصال BLE" now expects the specific message, and centres the button before tapping it.
+
+## 30. Not verified
+
+- On a real phone, device and car:
+  - VIN via `OBD 0902` on a car that provides it;
+  - the odometer via PID 01A6 on a car that supports it.
+- **On the user's Golf Mk4:** neither read can succeed while the device cannot connect to the ECU (Part 2 §12). The buttons will show "not connected to the car's computer", and manual entry is the way for that car.
+
+---
+
+# Part 6 — Automatic monitoring, smart alerts, vehicle images (2026-12-06)
+
+Scope: `AUTOMATIC_VEHICLE_MONITORING_AND_SMART_ALERTS.md`. Details: `VEHICLE_MONITORING_IMPLEMENTATION.md`. Backend contract: `VEHICLE_MONITORING_BACKEND_REQUIREMENTS.md`.
+
+## 31. Executed tests
+
+| Run | Result |
+|---|---|
+| Baseline before any change | `flutter analyze` clean; `flutter test` 579 passed |
+| `flutter analyze` (after) | **No issues** |
+| `flutter test` (full suite, after) | **658 passed, 0 failed** |
+| Existing tests changed | **None.** All 579 pre-existing tests pass unmodified, including the 24 alert-rule and 22 notification-center tests whose code was extended. |
+
+**New test files:**
+
+| File | Tests | Category |
+|---|---|---|
+| `test/vehicle_monitor_test.dart` | 11 | Unit (fake timers via `fake_async`) |
+| `test/smart_alerts_test.dart` | 31 | Unit |
+| `test/alert_dispatcher_test.dart` | 7 | Unit (fake timers) |
+| `test/vehicle_image_customization_test.dart` | 17 | Unit + backend contract (`MockClient`) |
+| `test/app_controller_monitoring_test.dart` | 8 | Simulation (scripted v2/v1 device replies, mocked HTTP) |
+| `test/monitoring_ui_test.dart` | 5 | Widget (Arabic, RTL; 375 px phone for settings) |
+
+## 32. Results by requirement (spec §9)
+
+Status marks:
+- ✅ passed in software (simulation, mock or unit)
+- 🔒 needs a phone, vehicle or backend
+- ⏳ not tested
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Automatic diagnostic scanning every 60 s | ✅ / 🔒 | First scan at 15 s, then every 60 s start-to-start. No overlap with a 90 s read. Deferred while a user operation runs. Discarded if the vehicle changes mid-read. Change-only recording (`vehicle_monitor_test`). Controller end-to-end: P0217 recorded once over 3 identical scans, then recorded again when cleared (`app_controller_monitoring_test`). |
+| Critical fault sound notifications | ✅ / 🔒 | Critical alert sent to the OS notifier as sticky, critical sound, with system and action. It is local and immediate, before persistence and before the backend analysis. **Audible playback not verified** (fake notifier). |
+| High engine temperature alerts | ✅ / 🔒 | Warn → high → critical escalation with one candidate per sample. Hysteresis recovery. Normal warm-up is not a "rapid rise"; a hot engine climbing fast is flagged. Sensor sampling raises the critical alert without the Live Data screen (simulated legacy firmware). |
+| Low fuel alerts | ✅ | Configurable low/critical thresholds; abnormal drop confirmed by several readings; slow consumption ignored |
+| Abnormal battery voltage alerts | ✅ | Critical resting voltage; engine-start dip plus alternator step are not a fluctuation; real oscillation is flagged; existing rpm gating and voltage-source tests unchanged |
+| Duplicate notification prevention | ✅ | Active-condition suppression; escalation passes; recovery re-arms; acknowledgement clears the sticky state; reminders max 3 and stop on resolve; no timers left behind |
+| Bluetooth disconnection and reconnection | ✅ / 🔒 | Disconnect → monitor stops, status "Bluetooth disconnected"; reconnect → resumes (simulated status stream) |
+| Background monitoring | ✅ (logic) / 🔒 | Foreground service follows preferences; status stays "active" in the background only while the service runs, otherwise "unavailable". **Real Android service and Doze behaviour not tested.** |
+| Multiple vehicle data isolation | ✅ | Snapshots, alerts and resolution stay per vehicle; vehicle names kept per id; per-vehicle thresholds |
+| Custom vehicle image selection | ✅ / 🔒 | Crop screen: normalise, rotate, crop, preview, return (widget test with a generated JPEG). **Real picker not tested.** |
+| Camera and gallery integration | 🔒 | `image_picker` calls are behind `VehicleImagePickFn` and not executed in tests |
+| Image persistence and synchronisation | ✅ | Survives a repository restart; one file per vehicle after replace; multipart upload with SHA-256 and idempotency key; mismatched confirmation rejected; endpoint missing → "local only"; another device's image downloaded and hash-verified, tampered one rejected; token never sent to a foreign host; HTTP refused |
+| Default image restoration | ✅ | Restore deletes the local file and queues `DELETE`; the card falls back to the default image |
+| Application performance | ✅ (static) / 🔒 | No endless animations (status pulse finite; a test caught the original infinite pulse); notify only on state change; sampling on its own cadence. **Not profiled on a device.** |
+| Regression of existing functionality | ✅ | All 579 earlier tests pass unchanged |
+
+## 33. Defects found and fixed by the new tests
+
+| Found by | Problem | Fix |
+|---|---|---|
+| Widget test (`pumpAndSettle` never settled) | The monitoring status dot pulsed forever. That causes continuous frames on screen, which costs battery and can distract the driver. | Pulses 3 times on activation, then stays steady |
+| Widget test (finder missed) | The "clear filters" button scrolled out of view at the end of the chip row | Pinned outside the scrolling row |
+| Widget test (tap missed) | On short or landscape screens the crop screen overflowed and pushed its buttons off screen | The 16:9 frame shrinks to fit. Not scrollable, because vertical scrolling would fight the image pan gesture. |
+| Rule test | The rapid-rise rule at 6 °C/min was close to a normal radiator-fan cycle on a hot day | Default raised to 8 °C/min, and the whole window must already be ≥ 95 °C |
+| Code review during testing | Concurrent background syncs could start the Android service twice and lose track of it, leaking the wake lock | Syncs are serialized; the host checks the real service state before starting or stopping |
+
+## 34. Tests requiring a phone, vehicle or backend
+
+The manual plan is in `VEHICLE_MONITORING_IMPLEMENTATION.md` §15:
+- the real 60-second cadence on hardware;
+- OS notification sound, vibration and lock-screen display on Android 13/14/15 and iOS 17/18;
+- foreground-service survival under Doze and OEM battery savers;
+- camera and gallery permission flows;
+- the backend endpoints VM1–VM12 once deployed.
+
+## 35. Native build status
+
+**Not built in this session** (APK and iOS builds are left to the user). The new native settings follow each plugin's documentation but are **unverified until the first build**:
+- Gradle `coreLibraryDesugaring`;
+- the foreground service manifest entry with `connectedDevice`;
+- the `tools:node="remove"` on `RECEIVE_BOOT_COMPLETED`;
+- `res/raw/keep.xml`;
+- the AppDelegate notification-center delegate.
+
+## 36. Not verified
+
+Everything marked 🔒 above, and:
+- the accuracy of the local DTC classification table on real cars;
+- iOS time-sensitive delivery without the Apple capability;
+- the generated sounds' loudness on device speakers.
+

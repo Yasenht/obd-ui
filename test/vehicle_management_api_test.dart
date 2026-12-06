@@ -131,15 +131,30 @@ void main() {
       final api = HttpVehicleManagementApi(
         client: MockClient((request) async {
           captured = request;
-          return successResponse({...vehicleJson(), 'make': 'Honda', 'model': 'Accord', 'year': 2020});
+          return successResponse({
+            ...vehicleJson(),
+            'make': 'Honda',
+            'model': 'Accord',
+            'year': 2020
+          });
         }),
       );
       final vehicle = await api.registerVehicle(
-        vin: '1HGCM82633A004352', vehicleName: 'My car',
-        make: 'Honda', model: 'Accord', year: 2020,
+        vin: '1HGCM82633A004352',
+        vehicleName: 'My car',
+        make: 'Honda',
+        model: 'Accord',
+        year: 2020,
       );
-      expect(jsonDecode(captured.body), {'vin': '1HGCM82633A004352', 'vehicle_name': 'My car', 'make': 'Honda', 'model': 'Accord', 'year': 2020});
-      expect([vehicle.make, vehicle.model, vehicle.year], ['Honda', 'Accord', 2020]);
+      expect(jsonDecode(captured.body), {
+        'vin': '1HGCM82633A004352',
+        'vehicle_name': 'My car',
+        'make': 'Honda',
+        'model': 'Accord',
+        'year': 2020
+      });
+      expect([vehicle.make, vehicle.model, vehicle.year],
+          ['Honda', 'Accord', 2020]);
     });
     test('يسجّل مركبة بعد تطبيع VIN والاسم وإرسال الحقول المطلوبة', () async {
       late http.Request captured;

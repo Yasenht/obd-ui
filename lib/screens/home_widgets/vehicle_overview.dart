@@ -4,6 +4,7 @@ import '../../ble_obd_service.dart';
 import '../../controllers/app_controller.dart';
 import '../../controllers/app_controller_assistant.dart';
 import '../../controllers/app_scope.dart';
+import '../../models/monitoring.dart';
 import '../../models/backend_analysis.dart' show AssistantAttachment;
 import '../../models/baseline.dart';
 import '../../models/diagnostic_scan.dart';
@@ -21,6 +22,7 @@ import '../fault_details_screen.dart';
 import '../live_data_screen.dart';
 import '../maintenance_center_screen.dart';
 import '../main_shell.dart';
+import '../monitoring_settings_screen.dart';
 import '../notifications_screen.dart';
 import '../reports_center_screen.dart';
 import '../sync_status_screen.dart';
@@ -38,6 +40,7 @@ class VehicleOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
+    final monitoring = controller.monitoringStatus;
     final palette = Palette.of(context);
     final assessment = controller.healthAssessment;
     final scan = controller.lastScanResult;
@@ -174,6 +177,22 @@ class VehicleOverviewCard extends StatelessWidget {
                 tone: unread > 0 ? StatusTone.warning : StatusTone.neutral,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => buildNotificationsScreen(controller))),
+              ),
+              const SizedBox(height: AppSpace.xs + 2),
+              _OverviewStat(
+                icon: Icons.radar_rounded,
+                label: 'المراقبة',
+                value: monitoring.status.label,
+                tone: switch (monitoring.status) {
+                  MonitoringStatus.active => StatusTone.healthy,
+                  MonitoringStatus.paused ||
+                  MonitoringStatus.vehicleDisconnected =>
+                    StatusTone.warning,
+                  MonitoringStatus.bluetoothDisconnected ||
+                  MonitoringStatus.backgroundUnavailable =>
+                    StatusTone.neutral,
+                },
+                onTap: () => openMonitoringSettings(context),
               ),
             ],
           ),
@@ -450,6 +469,13 @@ class ToolsHub extends StatelessWidget {
   }
 }
 
+/// فتح مركز الصيانة للمركبة النشطة (ومنه تحديث عداد المسافة يدوياً).
+void openMaintenanceCenter(BuildContext context) {
+  final controller = context.controller;
+  Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _MaintenanceRoute(controller: controller)));
+}
+
 /// شاشة الصيانة تعيد البناء مع AppController حتى يظهر السجل الجديد فوراً.
 class _MaintenanceRoute extends StatelessWidget {
   const _MaintenanceRoute({required this.controller});
@@ -501,11 +527,24 @@ class _MaintenanceRoute extends StatelessWidget {
   }
 }
 
+/// يفتح إعدادات المراقبة التلقائية والتنبيهات.
+void openMonitoringSettings(BuildContext context) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const MonitoringSettingsScreen()));
+}
+
 Widget buildNotificationsScreen(AppController controller) {
-  return Builder(
-    builder: (context) => NotificationsScreen(
+  // يُعاد البناء مع تغيّر حالة المراقبة/أسماء المركبات (الحالة الداخلية
+  // للشاشة — عوامل التصفية — تبقى).
+  return ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => NotificationsScreen(
       center: controller.notificationCenter,
       vehicleId: controller.healthVehicleId,
+      thresholds: controller.activeVehicleThresholds.$1,
+      vehicleLabels: controller.vehicleLabels,
+      monitoringStatus: controller.monitoringStatus,
+      onOpenMonitoringSettings: () => openMonitoringSettings(context),
       onOpenLink: (link) => openNotificationLink(context, link),
       // §11: التنبيه ← المساعد الذكي (فقط لتنبيهات المركبة النشطة).
       onAskAssistant: controller.assistantVehicleId == null

@@ -36,8 +36,8 @@ void main() {
     await controller.load('vehicle:a');
     controller.onLiveSample(idle(base));
     expect(await controller.submitNow(), isFalse);
-    expect(controller.submitError,
-        BaselineController.notConfiguredSubmitMessage);
+    expect(
+        controller.submitError, BaselineController.notConfiguredSubmitMessage);
     expect(controller.acceptedSampleCount, 1);
     expect(controller.remoteState, BaselineRemoteState.notConfigured);
     controller.dispose();

@@ -88,11 +88,19 @@ void main() {
   test('an incomplete scan alone does not imply a healthy DTC scan', () {
     final result = engine.analyze(
       vehicleId: 'vehicle:test',
-      scans: [DiagnosticScanSession(
-        id: 'partial', vehicleId: 'vehicle:test', mode: ScanMode.firstConnection,
-        startedAt: now, status: ScanStatus.partial, readOnly: true,
-      )],
-      dtcs: const [], readings: const [], now: now,
+      scans: [
+        DiagnosticScanSession(
+          id: 'partial',
+          vehicleId: 'vehicle:test',
+          mode: ScanMode.firstConnection,
+          startedAt: now,
+          status: ScanStatus.partial,
+          readOnly: true,
+        )
+      ],
+      dtcs: const [],
+      readings: const [],
+      now: now,
     );
     expect(result.overallScore, isNull);
     expect(result.overallStatus, HealthStatus.insufficientData);
@@ -119,7 +127,9 @@ void main() {
   test('الكود النشط يُسجَّل كملاحظة ECU ويخفض درجة نظامه', () {
     final withCode = engine.analyze(
       vehicleId: 'vin:TEST',
-      scans: <DiagnosticScanSession>[scan(codes: const ['P0300'])],
+      scans: <DiagnosticScanSession>[
+        scan(codes: const ['P0300'])
+      ],
       dtcs: <DtcRecord>[dtc('P0300', freezeFrame: true)],
       readings: const <SensorReading>[],
       now: now,
@@ -177,7 +187,8 @@ void main() {
       isTrue,
     );
     expect(
-      emissions.findings.any((finding) => finding.ruleId == 'readiness-incomplete'),
+      emissions.findings
+          .any((finding) => finding.ruleId == 'readiness-incomplete'),
       isTrue,
     );
     expect(emissions.score, lessThan(100));
@@ -210,10 +221,12 @@ void main() {
     final battery = result.systemFor(HealthSystem.battery);
     expect(battery, isNotNull);
     expect(
-      battery!.findings.any((finding) => finding.ruleId == 'trend-battery-decline'),
+      battery!.findings
+          .any((finding) => finding.ruleId == 'trend-battery-decline'),
       isTrue,
     );
-    expect(result.trends.any((trend) => trend.key == HealthSensorKeys.battery), isTrue);
+    expect(result.trends.any((trend) => trend.key == HealthSensorKeys.battery),
+        isTrue);
     expect(result.readingCount, readings.length);
   });
 

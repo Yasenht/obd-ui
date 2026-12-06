@@ -176,8 +176,7 @@ void main() {
     });
 
     await expectLater(
-      api(client).submitTrip(
-          vehicleId, <String, dynamic>{'trip_id': 'trip-2'}),
+      api(client).submitTrip(vehicleId, <String, dynamic>{'trip_id': 'trip-2'}),
       throwsA(isA<HealthApiException>()
           .having((e) => e.kind, 'kind', HealthApiErrorKind.validation)
           .having((e) => e.message, 'message', 'duration_s must be >= 0')
@@ -227,8 +226,7 @@ void main() {
     ]);
   });
 
-  test('مفتاح التكرار لخط الأساس = collectionId، وغائب في PUT الخطة',
-      () async {
+  test('مفتاح التكرار لخط الأساس = collectionId، وغائب في PUT الخطة', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
       requests.add(request);
@@ -251,8 +249,8 @@ void main() {
     expect(requests[0].method, 'POST');
     expect(requests[0].url.toString(), '$encodedPrefix/baseline/collections');
     expect(requests[0].headers['Idempotency-Key'], 'col-7');
-    expect(requests[0].headers['Content-Type'],
-        'application/json; charset=utf-8');
+    expect(
+        requests[0].headers['Content-Type'], 'application/json; charset=utf-8');
     expect(jsonDecode(requests[0].body)['collectionId'], 'col-7');
     expect(requests[1].method, 'PUT');
     expect(requests[1].url.toString(), '$encodedPrefix/maintenance-plan');
@@ -323,8 +321,7 @@ void main() {
     expect(calls, 3);
   });
 
-  test('POST بمفتاح التكرار نفسه أثناء التنفيذ يتشارك Future واحداً',
-      () async {
+  test('POST بمفتاح التكرار نفسه أثناء التنفيذ يتشارك Future واحداً', () async {
     var calls = 0;
     final gate = Completer<void>();
     final client = MockClient((_) async {
@@ -342,7 +339,8 @@ void main() {
     final b = shared.submitMultiSessionAnalysis(
         vehicleId: vehicleId, payload: payload, requestId: 'req-1');
     gate.complete();
-    final results = await Future.wait(<Future<MultiSessionAnalysisResult>>[a, b]);
+    final results =
+        await Future.wait(<Future<MultiSessionAnalysisResult>>[a, b]);
 
     expect(calls, 1);
     expect(results.every((r) => r.analysisId == 'an-1' && r.isPending), isTrue);
@@ -410,8 +408,8 @@ void main() {
 
   test('401 و403 تتحول إلى unauthorized', () async {
     for (final status in <int>[401, 403]) {
-      final client = MockClient(
-          (_) async => jsonResponse(<String, dynamic>{'status': false}, status));
+      final client = MockClient((_) async =>
+          jsonResponse(<String, dynamic>{'status': false}, status));
       await expectLater(
         api(client).getBaseline(vehicleId),
         throwsA(isA<HealthApiException>()
