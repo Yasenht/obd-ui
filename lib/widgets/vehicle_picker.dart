@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../services/vehicle_catalog.dart';
 import '../theme/app_colors.dart';
+import 'app_motion.dart';
 
 // ============================================================
-// منتقي قابل للبحث للماركة/الموديل:
+// منتقي قابل للبحث للماركة/الموديل/السنة:
 // حقل أنيق يفتح ورقة سفلية بمحرك بحث حي فوق القائمة.
 // يحل محل DropdownButtonFormField الذي لا يناسب القوائم الطويلة.
+//
+// - [showVehiclePickerSheet]: قائمة نصوص بسيطة (الواجهة الأصلية).
+// - [showVehicleItemPickerSheet]: عناصر غنية (شعار، وصف، أسماء بديلة للبحث
+//   بالعربية) مقسّمة إلى أقسام (الأكثر اختياراً، الشائعة، أ–ي) مع خيار
+//   الإدخال اليدوي عند غياب العنصر.
 // ============================================================
 
 /// حقل الاختيار: يظهر القيمة الحالية أو التلميح، ويفتح
@@ -21,6 +28,10 @@ class VehiclePickerField extends StatelessWidget {
     this.icon = Icons.directions_car_rounded,
     this.enabled = true,
     this.disabledHint,
+    this.leading,
+    this.onTap,
+    this.badge,
+    this.subtitle,
   });
 
   /// العنوان الظاهر أعلى الحقل (مثل "ماركة السيارة").
@@ -47,7 +58,23 @@ class VehiclePickerField extends StatelessWidget {
   /// نص يظهر بدل التلميح عندما يكون الحقل معطلاً.
   final String? disabledHint;
 
+  /// بديل للأيقونة البادئة (مثل شعار الشركة).
+  final Widget? leading;
+
+  /// فتح منتقٍ مخصص بدل الورقة النصية الافتراضية.
+  final VoidCallback? onTap;
+
+  /// شارة صغيرة بجانب العنوان (مثل «من رقم الهيكل»).
+  final String? badge;
+
+  /// سطر ثانوي تحت القيمة (مثل سنوات الإنتاج).
+  final String? subtitle;
+
   Future<void> _openPicker(BuildContext context) async {
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
     final selected = await showVehiclePickerSheet(
       context,
       title: label,
@@ -59,83 +86,17 @@ class VehiclePickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final hasValue = value != null && value!.isNotEmpty;
-    final hintText = disabledHint ?? hint;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: AppFontSize.caption,
-            fontWeight: FontWeight.w700,
-            color: palette.textMuted,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Material(
-          color: enabled
-              ? palette.surface
-              : palette.surface.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: enabled ? () => _openPicker(context) : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: enabled
-                      ? (hasValue
-                          ? palette.onPrimary.withValues(alpha: 0.45)
-                          : palette.border)
-                      : palette.border.withValues(alpha: 0.6),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 19,
-                    color: enabled
-                        ? (hasValue ? palette.onPrimary : palette.textMuted)
-                        : palette.textMuted.withValues(alpha: 0.6),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      hasValue ? value! : hintText,
-                      style: TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight:
-                            hasValue ? FontWeight.w700 : FontWeight.w400,
-                        color: hasValue
-                            ? palette.text
-                            : palette.textMuted
-                                .withValues(alpha: enabled ? 1 : 0.7),
-                      ),
-                      textDirection: TextDirection.ltr,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                    ),
-                  ),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 20,
-                    color: enabled
-                        ? palette.textMuted
-                        : palette.textMuted.withValues(alpha: 0.5),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return _PickerFieldFrame(
+      label: label,
+      badge: badge,
+      enabled: enabled,
+      hasValue: value != null && value!.isNotEmpty,
+      text:
+          value != null && value!.isNotEmpty ? value! : (disabledHint ?? hint),
+      subtitle: subtitle,
+      icon: icon,
+      leading: leading,
+      onTap: () => _openPicker(context),
     );
   }
 }
@@ -154,6 +115,9 @@ class VehicleYearPickerField extends StatelessWidget {
     this.icon = Icons.event_available_rounded,
     this.enabled = true,
     this.disabledHint,
+    this.onTap,
+    this.badge,
+    this.subtitle,
   });
 
   final String label;
@@ -170,7 +134,16 @@ class VehicleYearPickerField extends StatelessWidget {
   final bool enabled;
   final String? disabledHint;
 
+  /// فتح منتقٍ مخصص بدل الورقة الافتراضية.
+  final VoidCallback? onTap;
+  final String? badge;
+  final String? subtitle;
+
   Future<void> _openPicker(BuildContext context) async {
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
     final selected = await showVehicleYearPickerSheet(
       context,
       title: label,
@@ -182,20 +155,66 @@ class VehicleYearPickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final hasValue = value != null;
-    final hintText = disabledHint ?? hint;
+    return _PickerFieldFrame(
+      label: label,
+      badge: badge,
+      enabled: enabled,
+      hasValue: value != null,
+      text: value != null ? '$value' : (disabledHint ?? hint),
+      subtitle: subtitle,
+      icon: icon,
+      onTap: () => _openPicker(context),
+    );
+  }
+}
 
+/// الإطار المشترك لحقلي الاختيار (نفس التصميم السابق حرفياً).
+class _PickerFieldFrame extends StatelessWidget {
+  const _PickerFieldFrame({
+    required this.label,
+    required this.enabled,
+    required this.hasValue,
+    required this.text,
+    required this.icon,
+    required this.onTap,
+    this.badge,
+    this.subtitle,
+    this.leading,
+  });
+
+  final String label;
+  final bool enabled;
+  final bool hasValue;
+  final String text;
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? badge;
+  final String? subtitle;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: AppFontSize.caption,
-            fontWeight: FontWeight.w700,
-            color: palette.textMuted,
-          ),
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: AppFontSize.caption,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textMuted,
+                ),
+              ),
+            ),
+            if (badge != null) ...[
+              const SizedBox(width: 6),
+              PickerBadge(label: badge!),
+            ],
+          ],
         ),
         const SizedBox(height: 6),
         Material(
@@ -205,9 +224,10 @@ class VehicleYearPickerField extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: enabled ? () => _openPicker(context) : null,
+            onTap: enabled ? onTap : null,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              padding: EdgeInsets.symmetric(
+                  horizontal: 14, vertical: leading == null ? 13 : 9),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
@@ -220,30 +240,47 @@ class VehicleYearPickerField extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    icon,
-                    size: 19,
-                    color: enabled
-                        ? (hasValue ? palette.onPrimary : palette.textMuted)
-                        : palette.textMuted.withValues(alpha: 0.6),
-                  ),
+                  leading ??
+                      Icon(
+                        icon,
+                        size: 19,
+                        color: enabled
+                            ? (hasValue ? palette.onPrimary : palette.textMuted)
+                            : palette.textMuted.withValues(alpha: 0.6),
+                      ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      hasValue ? '$value' : hintText,
-                      style: TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight:
-                            hasValue ? FontWeight.w700 : FontWeight.w400,
-                        color: hasValue
-                            ? palette.text
-                            : palette.textMuted
-                                .withValues(alpha: enabled ? 1 : 0.7),
-                      ),
-                      textDirection: TextDirection.ltr,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          text,
+                          style: TextStyle(
+                            fontSize: AppFontSize.body,
+                            fontWeight:
+                                hasValue ? FontWeight.w700 : FontWeight.w400,
+                            color: hasValue
+                                ? palette.text
+                                : palette.textMuted
+                                    .withValues(alpha: enabled ? 1 : 0.7),
+                          ),
+                          textDirection: TextDirection.ltr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                        ),
+                        if (subtitle != null && hasValue)
+                          Text(
+                            subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppFontSize.micro,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   Icon(
@@ -263,6 +300,35 @@ class VehicleYearPickerField extends StatelessWidget {
   }
 }
 
+/// شارة مصدر صغيرة (مثل «من رقم الهيكل»).
+class PickerBadge extends StatelessWidget {
+  const PickerBadge({super.key, required this.label, this.color});
+
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final tone = color ?? palette.onPrimary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.12),
+        borderRadius: AppRadius.pillAll,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: AppFontSize.micro,
+          fontWeight: FontWeight.w700,
+          color: tone,
+        ),
+      ),
+    );
+  }
+}
+
 /// ورقة سفلية أنيقة للاختيار مع بحث حي:
 /// - حقل بحث يرشّح القائمة لحظياً (غير حساس لحالة الأحرف).
 /// - العنصر المختار مميّز بلون العلامة مع أيقونة تأكيد.
@@ -273,23 +339,20 @@ Future<String?> showVehiclePickerSheet(
   required List<String> values,
   String? selected,
   IconData icon = Icons.directions_car_rounded,
-}) {
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    backgroundColor: Palette.of(context).card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
-    ),
-    builder: (sheetContext) => _VehiclePickerSheet(
-      title: title,
-      values: values,
-      selected: selected,
-      icon: icon,
-    ),
+}) async {
+  final outcome = await showVehicleItemPickerSheet<String>(
+    context,
+    title: title,
+    icon: icon,
+    selected: selected,
+    sections: <VehiclePickerSection<String>>[
+      VehiclePickerSection<String>(items: <VehiclePickerItem<String>>[
+        for (final value in values)
+          VehiclePickerItem<String>(value: value, label: value),
+      ]),
+    ],
   );
+  return outcome?.value;
 }
 
 /// ورقة اختيار سنة الصنع: نفس لغة التصميم مع قيم رقمية —
@@ -311,31 +374,136 @@ Future<int?> showVehicleYearPickerSheet(
   return int.tryParse(picked);
 }
 
-class _VehiclePickerSheet extends StatefulWidget {
-  const _VehiclePickerSheet({
+// ============================================================
+// المنتقي الغني
+// ============================================================
+
+/// عنصر في المنتقي الغني.
+class VehiclePickerItem<T> {
+  const VehiclePickerItem({
+    required this.value,
+    required this.label,
+    this.subtitle,
+    this.leading,
+    this.searchTerms = const <String>[],
+    this.badge,
+  });
+
+  final T value;
+
+  /// النص الأساسي (لاتيني غالباً: اسم الشركة/الموديل).
+  final String label;
+  final String? subtitle;
+  final Widget? leading;
+
+  /// أسماء بديلة يُبحث فيها ولا تُعرض (الاسم العربي، الاختصارات...).
+  final List<String> searchTerms;
+  final String? badge;
+}
+
+/// قسم بعنوان (العنوان null = قائمة بلا ترويسة).
+class VehiclePickerSection<T> {
+  const VehiclePickerSection({
+    required this.items,
+    this.title,
+    this.icon,
+  });
+
+  final String? title;
+  final IconData? icon;
+  final List<VehiclePickerItem<T>> items;
+}
+
+/// نتيجة المنتقي: عنصر مختار أو طلب إدخال يدوي (مع نص البحث إن وُجد).
+class VehiclePickerOutcome<T> {
+  const VehiclePickerOutcome.value(T this.value)
+      : manualText = null,
+        isManual = false;
+  const VehiclePickerOutcome.manual(this.manualText)
+      : value = null,
+        isManual = true;
+
+  final T? value;
+  final String? manualText;
+  final bool isManual;
+}
+
+/// ورقة اختيار غنية بأقسام وبحث في الأسماء البديلة.
+///
+/// عند البحث تُدمج الأقسام في قائمة واحدة بلا تكرار، والمطابقة من بداية
+/// الاسم تظهر أولاً. [manualEntryLabel] يضيف خيار «إدخال يدوي» أسفل القائمة
+/// وفي حالة عدم وجود نتائج.
+Future<VehiclePickerOutcome<T>?> showVehicleItemPickerSheet<T>(
+  BuildContext context, {
+  required String title,
+  required List<VehiclePickerSection<T>> sections,
+  T? selected,
+  IconData icon = Icons.directions_car_rounded,
+  String? manualEntryLabel,
+  String? footerNote,
+}) {
+  return showModalBottomSheet<VehiclePickerOutcome<T>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    sheetAnimationStyle: AppMotion.sheetStyle(context),
+    backgroundColor: Palette.of(context).card,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+    ),
+    builder: (sheetContext) => _ItemPickerSheet<T>(
+      title: title,
+      sections: sections,
+      selected: selected,
+      icon: icon,
+      manualEntryLabel: manualEntryLabel,
+      footerNote: footerNote,
+    ),
+  );
+}
+
+/// صف في القائمة المسطحة: ترويسة قسم أو عنصر.
+class _Row<T> {
+  const _Row.header(this.title, this.icon) : item = null;
+  const _Row.item(VehiclePickerItem<T> this.item)
+      : title = null,
+        icon = null;
+  final String? title;
+  final IconData? icon;
+  final VehiclePickerItem<T>? item;
+}
+
+class _ItemPickerSheet<T> extends StatefulWidget {
+  const _ItemPickerSheet({
     required this.title,
-    required this.values,
+    required this.sections,
     required this.selected,
-    this.icon = Icons.directions_car_rounded,
+    required this.icon,
+    this.manualEntryLabel,
+    this.footerNote,
   });
 
   final String title;
-  final List<String> values;
-  final String? selected;
+  final List<VehiclePickerSection<T>> sections;
+  final T? selected;
   final IconData icon;
+  final String? manualEntryLabel;
+  final String? footerNote;
 
   @override
-  State<_VehiclePickerSheet> createState() => _VehiclePickerSheetState();
+  State<_ItemPickerSheet<T>> createState() => _ItemPickerSheetState<T>();
 }
 
-class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
+class _ItemPickerSheetState<T> extends State<_ItemPickerSheet<T>> {
   final TextEditingController _search = TextEditingController();
-  late List<String> _filtered;
+  late List<_Row<T>> _rows;
+  int _count = 0;
 
   @override
   void initState() {
     super.initState();
-    _filtered = widget.values;
+    _rebuild();
     _search.addListener(_applyFilter);
   }
 
@@ -346,24 +514,98 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
     super.dispose();
   }
 
-  void _applyFilter() {
-    final query = _search.text.trim().toLowerCase();
-    setState(() {
-      _filtered = query.isEmpty
-          ? widget.values
-          : widget.values
-              .where((v) => v.toLowerCase().contains(query))
-              .toList(growable: false);
-    });
+  void _applyFilter() => setState(_rebuild);
+
+  void _rebuild() {
+    final query = _search.text.trim();
+    final rows = <_Row<T>>[];
+    if (query.isEmpty) {
+      final seen = <T>{};
+      for (final section in widget.sections) {
+        if (section.items.isEmpty) continue;
+        if (section.title != null) {
+          rows.add(_Row<T>.header(section.title, section.icon));
+        }
+        for (final item in section.items) {
+          rows.add(_Row<T>.item(item));
+          seen.add(item.value);
+        }
+      }
+      _count = seen.length;
+    } else {
+      final seen = <T>{};
+      final starts = <VehiclePickerItem<T>>[];
+      final contains = <VehiclePickerItem<T>>[];
+      final queryKey = query.toLowerCase();
+      for (final section in widget.sections) {
+        for (final item in section.items) {
+          if (seen.contains(item.value)) continue;
+          final terms = <String>[item.label, ...item.searchTerms];
+          if (!VehicleCatalog.matchesQuery(query, terms)) continue;
+          seen.add(item.value);
+          final prefix = terms.any((t) => t.toLowerCase().startsWith(queryKey));
+          (prefix ? starts : contains).add(item);
+        }
+      }
+      for (final item in <VehiclePickerItem<T>>[...starts, ...contains]) {
+        rows.add(_Row<T>.item(item));
+      }
+      _count = seen.length;
+    }
+    _rows = rows;
+  }
+
+  Widget _manualTile(BuildContext context) {
+    final palette = Palette.of(context);
+    final query = _search.text.trim();
+    final label = query.isEmpty
+        ? widget.manualEntryLabel!
+        : '${widget.manualEntryLabel!} — «$query»';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Material(
+        color: palette.onPrimary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          key: const ValueKey('picker-manual-entry'),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: () => Navigator.of(context).pop(
+              VehiclePickerOutcome<T>.manual(query.isEmpty ? null : query)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(Icons.edit_note_rounded,
+                    size: 20, color: palette.onPrimary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: AppFontSize.bodySmall,
+                      fontWeight: FontWeight.w700,
+                      color: palette.onPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final maxHeight = MediaQuery.of(context).size.height * 0.78;
+    final manual = widget.manualEntryLabel != null;
+    final itemRows = _rows.where((row) => row.item != null).length;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+      padding: EdgeInsets.fromLTRB(
+          18, 4, 18, 12 + MediaQuery.viewInsetsOf(context).bottom),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Column(
@@ -394,7 +636,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                   ),
                 ),
                 Text(
-                  '${_filtered.length} ${_filtered.length == 1 ? 'خيار' : 'خياراً'}',
+                  '$_count ${_count == 1 ? 'خيار' : 'خياراً'}',
                   style: TextStyle(
                     fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w600,
@@ -419,7 +661,7 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
                         tooltip: 'مسح البحث',
                         onPressed: () {
                           _search.clear();
-                          setState(() {});
+                          setState(_rebuild);
                         },
                         icon: Icon(Icons.close_rounded,
                             size: 18, color: palette.textMuted),
@@ -436,61 +678,157 @@ class _VehiclePickerSheetState extends State<_VehiclePickerSheet> {
 
             // القائمة: مرشّحة حياً، المختار مميّز.
             Flexible(
-              child: _filtered.isEmpty
-                  ? _EmptyResults(query: _search.text.trim())
+              child: itemRows == 0
+                  ? SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _EmptyResults(query: _search.text.trim()),
+                          if (manual) _manualTile(context),
+                        ],
+                      ),
+                    )
                   : ListView.builder(
                       shrinkWrap: true,
                       padding: EdgeInsets.zero,
-                      itemCount: _filtered.length,
+                      itemCount: _rows.length + (manual ? 1 : 0),
                       itemBuilder: (context, index) {
-                        final item = _filtered[index];
-                        final isSelected = item == widget.selected;
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Material(
-                            color: isSelected
-                                ? palette.onPrimary.withValues(alpha: 0.10)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              onTap: () => Navigator.of(context).pop(item),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 11),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item,
-                                        style: TextStyle(
-                                          fontSize: AppFontSize.body,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w800
-                                              : FontWeight.w500,
-                                          color: isSelected
-                                              ? palette.onPrimary
-                                              : palette.text,
-                                        ),
-                                        textDirection: TextDirection.ltr,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.right,
-                                      ),
-                                    ),
-                                    if (isSelected)
-                                      Icon(Icons.check_circle_rounded,
-                                          size: 18, color: palette.onPrimary),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                        if (index == _rows.length) return _manualTile(context);
+                        final row = _rows[index];
+                        if (row.item == null) {
+                          return _SectionHeader(
+                              title: row.title!, icon: row.icon);
+                        }
+                        return _ItemTile<T>(
+                          item: row.item!,
+                          selected: row.item!.value == widget.selected,
                         );
                       },
                     ),
             ),
+            if (widget.footerNote != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                widget.footerNote!,
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.textMuted),
+              ),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.icon});
+
+  final String title;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: palette.textMuted),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFontSize.caption,
+                fontWeight: FontWeight.w800,
+                color: palette.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemTile<T> extends StatelessWidget {
+  const _ItemTile({required this.item, required this.selected});
+
+  final VehiclePickerItem<T> item;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: selected
+            ? palette.onPrimary.withValues(alpha: 0.10)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: () => Navigator.of(context)
+              .pop(VehiclePickerOutcome<T>.value(item.value)),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+                horizontal: 14, vertical: item.leading == null ? 11 : 7),
+            child: Row(
+              children: [
+                if (item.leading != null) ...[
+                  item.leading!,
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          fontSize: AppFontSize.body,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w500,
+                          color: selected ? palette.onPrimary : palette.text,
+                        ),
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                      ),
+                      if (item.subtitle != null)
+                        Text(
+                          item.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppFontSize.micro,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (item.badge != null) ...[
+                  const SizedBox(width: 6),
+                  PickerBadge(label: item.badge!),
+                ],
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.check_circle_rounded,
+                      size: 18, color: palette.onPrimary),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

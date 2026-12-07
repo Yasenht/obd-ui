@@ -36,7 +36,9 @@ void main() {
     await tester.pumpWidget(AppScope(
         controller: controller, child: const MaterialApp(home: MainShell())));
     await tester.pump();
-    final button = find.text('عرض سجل الصحة المحفوظ');
+    // زر «سجل الصحة» في بطاقة المركبة (بأيقونته — مستقل عن لغة الواجهة).
+    final button =
+        find.widgetWithIcon(OutlinedButton, Icons.health_and_safety_outlined);
     await tester.ensureVisible(button);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(button);

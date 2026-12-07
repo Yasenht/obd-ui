@@ -34,6 +34,13 @@ class PendingSubmissionKind {
   static const String maintenancePlan = 'maintenancePlan';
   static const String capabilities = 'capabilities';
   static const String scan = 'scan';
+  static const String notification = 'notification';
+  static const String notificationState = 'notificationState';
+  static const String notificationPreferences = 'notificationPreferences';
+  static const String alertThresholds = 'alertThresholds';
+  static const String vehicleImage = 'vehicleImage';
+  static const String sensorAnomaly = 'sensorAnomaly';
+  static const String vehicleSpecs = 'vehicleSpecs';
 
   static String label(String kind) {
     switch (kind) {
@@ -51,6 +58,20 @@ class PendingSubmissionKind {
         return 'قدرات الجهاز والمركبة';
       case scan:
         return 'جلسة فحص';
+      case notification:
+        return 'تنبيه مركبة';
+      case notificationState:
+        return 'حالة تنبيه (قراءة/إقرار)';
+      case notificationPreferences:
+        return 'تفضيلات التنبيهات';
+      case alertThresholds:
+        return 'حدود التنبيه الخاصة بالمركبة';
+      case vehicleImage:
+        return 'صورة المركبة';
+      case sensorAnomaly:
+        return 'سجل شذوذ حساس';
+      case vehicleSpecs:
+        return 'مواصفات المركبة';
       default:
         return kind;
     }

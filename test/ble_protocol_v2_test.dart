@@ -60,14 +60,15 @@ void main() {
     test('ردود v1 وELM', () {
       expect(ObdResponseClassifier.classify('ERROR'),
           ObdErrorKind.unsupportedCommand);
-      expect(ObdResponseClassifier.classify('N/A'), ObdErrorKind.unsupportedPid);
+      expect(
+          ObdResponseClassifier.classify('N/A'), ObdErrorKind.unsupportedPid);
       expect(ObdResponseClassifier.classify('NO DATA'),
           ObdErrorKind.unsupportedPid);
       expect(ObdResponseClassifier.classify('UNABLE TO CONNECT'),
           ObdErrorKind.ecuCommunication);
       expect(ObdResponseClassifier.classify('41 0C 1A F8'), isNull);
-      expect(ObdResponseClassifier.classify('FW=telelogger 5.1.0;BLEP=2'),
-          isNull);
+      expect(
+          ObdResponseClassifier.classify('FW=telelogger 5.1.0;BLEP=2'), isNull);
     });
 
     test('ObdParser.isError يتعرف على ERR: ولا يعتبر CAP? خطأ عبر المصنّف', () {

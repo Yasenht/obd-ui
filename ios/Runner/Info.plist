@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Obd3 Scanner</string>
+	<string>DriveScope</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>obd3_scanner</string>
+	<string>DriveScope</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>يحتاج التطبيق إلى الوصول إلى Bluetooth لاكتشاف أجهزة OBD القريبة.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>يُستخدم لالتقاط صورة لمركبتك تظهر في بطاقة المركبة، فقط عندما تختار ذلك.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يُستخدم لاختيار صورة لمركبتك من الصور، فقط عندما تختار ذلك.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>يحتاج التطبيق إلى استخدام البلوتوث لاكتشاف جهاز Freematics القريب.</string>
 	<key>UIApplicationSceneManifest</key>

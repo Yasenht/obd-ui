@@ -7,6 +7,8 @@
 /// للأسماء البديلة كي لا تتعطل الواجهة عند اختلاف بسيط في التسمية.
 library;
 
+import 'vehicle_specs.dart';
+
 double? _asDouble(dynamic value) {
   if (value is num) return value.toDouble();
   if (value is String) return double.tryParse(value);
@@ -62,6 +64,7 @@ class Vehicle {
     this.make,
     this.model,
     this.year,
+    this.specs,
   });
 
   final String id;
@@ -73,6 +76,10 @@ class Vehicle {
   final String? model;
   final int? year;
 
+  /// المواصفات الموسّعة إن أعادها الخادم (حقل `specs` اختياري؛ الخادم
+  /// الحالي لا يعيده، فتُقرأ من التخزين المحلي).
+  final VehicleSpecs? specs;
+
   factory Vehicle.fromJson(Map<String, dynamic> json) {
     return Vehicle(
       id: _nonEmpty(json['_id'] ?? json['id']) ?? '',
@@ -83,6 +90,7 @@ class Vehicle {
       make: _nonEmpty(json['make']),
       model: _nonEmpty(json['model']),
       year: _asInt(json['year']),
+      specs: VehicleSpecs.fromJson(json['specs']),
     );
   }
 
@@ -95,6 +103,7 @@ class Vehicle {
         'make': make,
         'model': model,
         'year': year,
+        if (specs != null) 'specs': specs!.toJson(),
       };
 }
 

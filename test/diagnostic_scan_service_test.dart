@@ -31,10 +31,11 @@ class _ScriptedDevice extends BleObdService {
   }
 }
 
-FirmwareInfo _v2() => FirmwareInfo.parseVersion(
-        'FW=telelogger 5.1.0;BLEP=2;BUILD=Dec 1 2026')!
-    .withCapabilities('BLEP=2;TAGS=1;CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS;'
-        'OBDMODES=01,02,03,05,06,07,09,0A;UDS=1901,1902,22');
+FirmwareInfo _v2() =>
+    FirmwareInfo.parseVersion('FW=telelogger 5.1.0;BLEP=2;BUILD=Dec 1 2026')!
+        .withCapabilities(
+            'BLEP=2;TAGS=1;CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS;'
+            'OBDMODES=01,02,03,05,06,07,09,0A;UDS=1901,1902,22');
 
 const _v2Responses = <String, String>{
   'PROTO?': 'DPN=A6;DP=AUTO, ISO 15765-4 (CAN 11/500)',
@@ -154,8 +155,11 @@ void main() {
     });
 
     test('لا يرسل أي أمر كتابة أو مسح', () {
-      expect(device.sent.where((cmd) =>
-              cmd.contains('04') && cmd.startsWith('OBD') && cmd.endsWith(' 04') ||
+      expect(
+          device.sent.where((cmd) =>
+              cmd.contains('04') &&
+                  cmd.startsWith('OBD') &&
+                  cmd.endsWith(' 04') ||
               cmd == 'DTCCLR' ||
               cmd.startsWith('OBD 08') ||
               cmd.startsWith('OBDH 08')),
@@ -171,12 +175,11 @@ void main() {
   });
 
   test('المركبة لا تستجيب (OBD=0): فشل اتصال بلا أنظمة "سليمة"', () async {
-    final device =
-        _ScriptedDevice(const {}, firmware: _v2(), obdReady: false);
+    final device = _ScriptedDevice(const {}, firmware: _v2(), obdReady: false);
     final result = await DiagnosticScanService(device).run();
     expect(result.completeness, ScanCompleteness.failed);
-    expect(
-        result.systems.where((s) => s.state == SystemScanState.noFaults), isEmpty);
+    expect(result.systems.where((s) => s.state == SystemScanState.noFaults),
+        isEmpty);
     expect(device.sent, isEmpty);
   });
 
@@ -203,23 +206,25 @@ void main() {
 
   group('ObdFrameParser / DtcCodec / UdsParser', () {
     test('CAN 29-bit', () {
-      final messages = ObdFrameParser.parse(
-          '18 DA F1 10 04 43 01 03 01', headers: true);
+      final messages =
+          ObdFrameParser.parse('18 DA F1 10 04 43 01 03 01', headers: true);
       expect(messages.single.ecuId, '18DAF110');
       expect(DtcCodec.decodeServicePayload(messages.single), ['P0301']);
     });
 
     test('K-Line: يزيل الرأس وبايت التدقيق ولا يوجد بايت عدد', () {
-      final messages = ObdFrameParser.parse(
-          '48 6B 10 43 01 33 00 00 00 00 75', headers: true);
+      final messages = ObdFrameParser.parse('48 6B 10 43 01 33 00 00 00 00 75',
+          headers: true);
       expect(messages.single.ecuId, '10');
       expect(messages.single.canFormat, isFalse);
       expect(DtcCodec.decodeServicePayload(messages.single), ['P0133']);
     });
 
     test('بلا رؤوس: يستنتج بايت العدد في صيغة CAN', () {
-      final messages = ObdFrameParser.parse('43 02 01 08 01 09', headers: false);
-      expect(DtcCodec.decodeServicePayload(messages.single), ['P0108', 'P0109']);
+      final messages =
+          ObdFrameParser.parse('43 02 01 08 01 09', headers: false);
+      expect(
+          DtcCodec.decodeServicePayload(messages.single), ['P0108', 'P0109']);
     });
 
     test('UDS 59 02: أكواد بحالتها', () {

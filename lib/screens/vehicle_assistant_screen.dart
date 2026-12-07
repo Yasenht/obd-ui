@@ -25,7 +25,7 @@ import '../widgets/assistant_markdown.dart';
 import '../widgets/common.dart';
 import 'assistant_navigation.dart';
 import 'diagnostic_common.dart';
-import 'home_screen.dart' show VehicleImageCard;
+import '../widgets/vehicle_image_card.dart';
 
 /// يفتح المساعد للمركبة النشطة. مع [attachments] أو [prompt] يفتح محادثة
 /// جديدة جاهزة (المرفقات ظاهرة وقابلة للحذف قبل الإرسال — لا إرسال تلقائي).
@@ -261,6 +261,12 @@ class _OverviewCard extends StatelessWidget {
           const SizedBox(height: 10),
           if (model.isNotEmpty)
             DiagInfoRow(label: s.en ? 'Model' : 'الطراز', value: model),
+          if (overview.specs != null &&
+              overview.specs!.summary(english: s.en).isNotEmpty)
+            DiagInfoRow(
+              label: s.en ? 'Specs' : 'المواصفات',
+              value: overview.specs!.summary(english: s.en),
+            ),
           DiagInfoRow(
             label: s.healthScore,
             value: overview.healthScore == null

@@ -1,0 +1,35 @@
+1
+00:00:00,550 --> 00:00:03,408
+Your car is talking. Do you understand it?
+
+2
+00:00:05,458 --> 00:00:08,394
+driveScop. Your car, understood.
+
+3
+00:00:10,194 --> 00:00:12,807
+Connect your diagnostic device in one tap.
+
+4
+00:00:15,194 --> 00:00:19,644
+Scan every system and catch
+critical faults instantly.
+
+5
+00:00:21,344 --> 00:00:24,997
+Watch live sensors with smart alerts.
+
+6
+00:00:27,438 --> 00:00:33,842
+Ask your AI assistant and get
+answers built on your car's data.
+
+7
+00:00:35,542 --> 00:00:41,140
+Timely maintenance, a clear
+health score and PDF reports.
+
+8
+00:00:46,390 --> 00:00:49,467
+Diagnose. Monitor. Understand.
+Drive with confidence.

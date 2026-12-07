@@ -7,7 +7,9 @@ import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
 import 'package:drive_scope/main.dart';
 import 'package:drive_scope/screens/main_shell.dart';
+import 'package:drive_scope/services/vehicle_catalog.dart';
 import 'package:drive_scope/theme/app_theme.dart';
+import 'package:drive_scope/widgets/vehicle_picker.dart';
 
 void main() {
   setUpAll(() async {
@@ -57,12 +59,17 @@ void main() {
     await tester.pump();
     expect(find.text('ابحث برقم الهيكل أو اسم المركبة'), findsNothing);
     expect(find.text('الماركة'), findsOneWidget);
-    await tester.ensureVisible(find.text('قراءة VIN من الجهاز'));
+    // النموذج أطول الآن (حقل العداد)، فيُوسَّط الزر حتى لا يقع تحت رأس
+    // الورقة الثابت عند التمرير إلى الحافة العليا.
+    await Scrollable.ensureVisible(
+        tester.element(find.text('قراءة VIN من الجهاز')),
+        alignment: 0.5);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('قراءة VIN من الجهاز'));
     await tester.pump();
-    expect(
-        find.textContaining('تعذرت قراءة رقم الهيكل تلقائياً'), findsOneWidget);
+    // بلا اتصال BLE: سبب محدد بدل "تعذرت القراءة" العامة (2026-12-06).
+    expect(find.textContaining('غير متصل بجهاز التشخيص عبر البلوتوث'),
+        findsOneWidget);
     expect(find.byType(TextField), findsWidgets);
     await tester.ensureVisible(find.byTooltip('العودة'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -98,10 +105,14 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('الرئيسية'), findsOneWidget);
-    expect(find.text('الأعطال'), findsOneWidget);
-    expect(find.text('السجل'), findsOneWidget);
-    expect(find.text('الإعدادات'), findsOneWidget);
+    // تسميات شريط التنقل نفسه (بطاقة «حالة المركبة» تحمل سطر «الأعطال»
+    // أيضاً وصارت ظاهرة بعد تقليص الرئيسية).
+    Finder navLabel(String text) => find.descendant(
+        of: find.byType(NavigationBar), matching: find.text(text));
+    expect(navLabel('الرئيسية'), findsOneWidget);
+    expect(navLabel('الأعطال'), findsOneWidget);
+    expect(navLabel('السجل'), findsOneWidget);
+    expect(navLabel('الإعدادات'), findsOneWidget);
     expect(find.text('مرحباً بك في مركز تشخيص سيارتك'), findsOneWidget);
 
     controller.dispose();
@@ -132,8 +143,9 @@ void main() {
       ),
     );
 
-    // الانتقال إلى تبويب «الأعطال».
-    await tester.tap(find.text('الأعطال'));
+    // الانتقال إلى تبويب «الأعطال» من شريط التنقل.
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('الأعطال')));
     await tester.pump();
 
     // القسمان مُضافان مع زرّيهما — بلا اتصال، الزران ظاهران لكنهما
@@ -151,32 +163,61 @@ void main() {
 
   testWidgets('منتقي الماركة: البحث الحي والاختيار من الورقة السفلية',
       (WidgetTester tester) async {
-    final controller = AppController();
+    // المنتقي مستقلاً بنفس الآلية (ورقة سفلية + بحث حي) التي يستخدمها
+    // نموذج إضافة مركبة.
+    String? make;
+    int? year;
     await tester.pumpWidget(
-      AppScope(
-        controller: controller,
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          locale: const Locale('ar'),
-          supportedLocales: const [Locale('ar')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          builder: (context, child) => Directionality(
-            textDirection: TextDirection.rtl,
-            child: child ?? const SizedBox.shrink(),
+      MaterialApp(
+        theme: AppTheme.light(),
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ListView(
+              children: [
+                VehiclePickerField(
+                  label: 'ماركة السيارة',
+                  hint: 'اضغط للاختيار والبحث',
+                  value: make,
+                  values: VehicleCatalog.makes,
+                  onChanged: (value) => setState(() => make = value),
+                ),
+                VehiclePickerField(
+                  label: 'الموديل',
+                  hint: 'اختر موديلاً',
+                  values: make == null
+                      ? const <String>[]
+                      : VehicleCatalog.modelsFor(make!),
+                  enabled: make != null,
+                  disabledHint: make == null ? 'اختر الماركة أولاً' : null,
+                  onChanged: (_) {},
+                ),
+                VehicleYearPickerField(
+                  label: 'سنة الصنع',
+                  hint: 'اختر سنة الصنع',
+                  value: year,
+                  values: VehicleCatalog.years(),
+                  enabled: make != null,
+                  onChanged: (value) => setState(() => year = value),
+                ),
+              ],
+            ),
           ),
-          home: const MainShell(),
         ),
       ),
     );
 
     // فتح منتقي الماركة من حقل القيمة (داخل نطاق الضغط).
-    await tester.tap(find.byTooltip('مؤقت'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('اضغط للاختيار والبحث'));
     await tester.tap(find.text('اضغط للاختيار والبحث'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -201,18 +242,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     // القيمة اختيرت: الحقل يعرضها والموديل صار متاحاً.
-    expect(controller.vehicleMake, 'Toyota');
+    expect(make, 'Toyota');
     expect(find.text('Toyota'), findsOneWidget);
     expect(find.text('اختر موديلاً'), findsOneWidget);
 
     // منتقي سنة الصنع: نفس الآلية مع بحث رقمي.
-    // الحقل أسفل الشاشة بعد توسّع ملخص الاختيار — تمرير أولاً.
-    await tester.scrollUntilVisible(
-      find.text('اختر سنة الصنع'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
     await tester.tap(find.text('اختر سنة الصنع'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -236,10 +270,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    // السنة اختيرت: الحقل يعرضها ووحدة التحكم تسجّلها.
-    expect(controller.vehicleYear, 2015);
+    // السنة اختيرت: الحقل يعرضها.
+    expect(year, 2015);
     expect(find.text('2015'), findsOneWidget);
-
-    controller.dispose();
   });
 }

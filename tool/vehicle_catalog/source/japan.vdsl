@@ -1,0 +1,2707 @@
+# =====================================================================
+# driveScop offline vehicle catalog: Japanese brands
+# Format and rules: tool/vehicle_catalog/README.md
+# GCC / Middle East / North Africa variants are listed first where they
+# differ. Values the author was not sure about are deliberately omitted.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# TOYOTA
+# ---------------------------------------------------------------------
+make Toyota | country=JP | ar=تويوتا | logo=toyota | regions=ly,mena,gcc,global | years=1937- | rank=1 | aliases=تيوتا,toyota motor
+
+  model Corolla | body=sedan,hatchback,wagon | years=1966- | aliases=كورولا,كرولا,Corolla Altis,Corolla Axio,Corolla Hybrid
+    gen E80 | years=1984-1987 | label=5th generation
+      eng 1.3 | fuel=petrol | code=2E | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4A-GE | cyl=4 | trans=MT | drive=RWD
+    gen E90 | years=1988-1992 | label=6th generation
+      eng 1.3 | fuel=petrol | code=2E | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4A-GE | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=2C | cyl=4 | trans=MT | drive=FWD
+    gen E100 | years=1992-1998 | label=7th generation
+      eng 1.3 | fuel=petrol | code=4E-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=7A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=2C | cyl=4 | trans=MT | drive=FWD
+    gen E110 | years=1997-2002 | label=8th generation
+      eng 1.3 | fuel=petrol | code=4E-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=3ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+    gen E120 | years=2001-2007 | label=9th generation | trims=XLi,GLi
+      eng 1.3 | fuel=petrol | code=2NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=3ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=4ZZ-FE | cyl=4 | trans=MT | drive=FWD | markets=eu
+      eng 1.4 | fuel=diesel | code=1ND-TV | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+      eng 2.0 | fuel=diesel | code=1CD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen E140/E150 | years=2007-2013 | label=10th generation | trims=XLi,GLi
+      eng 1.6 | fuel=petrol | code=1ZR-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 1.3 | fuel=petrol | code=1NR-FE | cyl=4 | trans=MT | drive=FWD | markets=eu
+      eng 1.4 | fuel=diesel | code=1ND-TV | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+      eng 2.0 | fuel=diesel | code=1AD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen E170 | years=2014-2019 | label=11th generation | trims=XLi,GLi,SE,Limited
+      eng 1.6 | fuel=petrol | code=1ZR-FE | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+      eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | trans=MT,CVT | drive=FWD | markets=na
+      eng 1.2 | fuel=petrol | code=8NR-FTS | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD | markets=eu,cn
+      eng 1.4 | fuel=diesel | code=1ND-TV | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen E210 | years=2019- | label=12th generation
+      eng 1.6 | fuel=petrol | code=1ZR-FE | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=M20A-FKS | cyl=4 | trans=CVT,MT | drive=FWD
+      eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=hybrid | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD | markets=eu
+      eng 1.8 | fuel=petrol | code=2ZR-FAE | cyl=4 | trans=CVT | drive=FWD | markets=na
+      eng 1.2 | fuel=petrol | code=8NR-FTS | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD | markets=eu
+      eng 1.6 | fuel=petrol | code=G16E-GTS | cyl=3 | turbo=1 | trans=MT,AT | drive=AWD | markets=na,jp,au
+
+  model Corolla Cross | body=crossover | years=2020- | aliases=كورولا كروس
+    eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | trans=CVT | drive=FWD
+    eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD,AWD
+    eng 2.0 | fuel=petrol | code=M20A-FKS | cyl=4 | trans=CVT | drive=FWD,AWD
+    eng 2.0 | fuel=hybrid | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+
+  model Camry | body=sedan | years=1983- | aliases=كامري,Camry Hybrid
+    gen V20 | years=1987-1991 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=3S-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=2VZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV10 | years=1992-1996 | label=3rd generation
+      eng 2.2 | fuel=petrol | code=5S-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=3VZ-FE | cyl=6 | trans=AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV20 | years=1997-2001 | label=4th generation
+      eng 2.2 | fuel=petrol | code=5S-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV30 | years=2002-2006 | label=5th generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+      eng 3.3 | fuel=petrol | code=3MZ-FE | cyl=6 | trans=AT | drive=FWD | markets=na
+    gen XV40 | years=2007-2011 | label=6th generation | trims=GL,GLX,Grande
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=hybrid | code=2AZ-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 2.5 | fuel=petrol | code=2AR-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD | markets=na
+    gen XV50 | years=2012-2017 | label=7th generation | trims=GL,GLX,SE,Grande
+      eng 2.5 | fuel=petrol | code=2AR-FE | cyl=4 | trans=AT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=2AR-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD | markets=na
+    gen XV70 | years=2018-2024 | label=8th generation | trims=LE,SE,XLE,XSE
+      eng 2.5 | fuel=petrol | code=A25A-FKS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD
+    gen XV80 | years=2025- | label=9th generation
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+
+  model Aurion | body=sedan | years=2006-2017 | markets=gcc,mena,au | aliases=أوريون
+    gen XV40 | years=2006-2011 | label=1st generation
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV50 | years=2012-2017 | label=2nd generation
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+
+  model Avalon | body=sedan | years=1995-2022 | aliases=أفالون
+    gen XX10 | years=1995-1999 | label=1st generation
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XX20 | years=2000-2004 | label=2nd generation
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XX30 | years=2005-2012 | label=3rd generation
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+    gen XX40 | years=2013-2018 | label=4th generation
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=2AR-FXE | cyl=4 | trans=CVT | drive=FWD
+    gen XX50 | years=2019-2022 | label=5th generation
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD
+
+  model Yaris | body=hatchback,sedan | years=1999- | aliases=ياريس,Echo,Vitz,Vios,Yaris Ativ,Yaris Hybrid
+    gen XP10 | years=1999-2005 | label=1st generation (Yaris / Echo / Vitz)
+      eng 1.0 | fuel=petrol | code=1SZ-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=eu,jp
+      eng 1.3 | fuel=petrol | code=2NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=1NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen XP90 | years=2005-2012 | label=2nd generation
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT | drive=FWD | markets=eu
+      eng 1.3 | fuel=petrol | code=2SZ-FE | cyl=4 | trans=MT,AMT | drive=FWD | markets=eu
+      eng 1.3 | fuel=petrol | code=2NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=1NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=diesel | code=1ND-TV | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen XP130 | years=2011-2020 | label=3rd generation (hatchback)
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT | drive=FWD | markets=eu
+      eng 1.3 | fuel=petrol | code=1NR-FE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=1NZ-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 1.5 | fuel=hybrid | code=1NZ-FXE | cyl=4 | trans=CVT | drive=FWD | markets=eu
+    gen XP150 | years=2013-2022 | label=Yaris sedan / Vios | body=sedan,hatchback | markets=gcc,mena,asean,latam,af
+      eng 1.3 | fuel=petrol | code=1NR-FE | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT,CVT | drive=FWD
+    gen XP210 | years=2020- | label=4th generation (Europe / Japan)
+      eng 1.5 | fuel=hybrid | code=M15A-FXE | cyl=3 | trans=CVT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | code=M15A-FKS | cyl=3 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT | drive=FWD | markets=eu
+    gen AC100 | years=2023- | label=Yaris Ativ sedan | body=sedan | markets=gcc,mena,asean
+
+  model GR Yaris | body=hatchback | years=2020- | aliases=Yaris GR
+    eng 1.6 | fuel=petrol | code=G16E-GTS | cyl=3 | turbo=1 | trans=MT,AT | drive=AWD
+
+  model Yaris Cross | body=crossover | years=2020- | aliases=ياريس كروس
+    eng 1.5 | fuel=petrol | cyl=3 | trans=CVT | drive=FWD,AWD
+    eng 1.5 | fuel=hybrid | cyl=3 | trans=CVT | drive=FWD,AWD
+
+  model Belta | body=sedan | years=2022- | markets=gcc,mena,af | aliases=بيلتا
+    eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Starlet | body=hatchback | years=1973- | aliases=ستارلت
+    gen P70 | years=1984-1989 | label=3rd generation
+      eng 1.3 | fuel=petrol | code=2E | cyl=4 | trans=MT,AT | drive=FWD
+    gen P80 | years=1989-1996 | label=4th generation
+      eng 1.3 | fuel=petrol | code=2E | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.3 | fuel=petrol | code=4E-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen P90 | years=1996-1999 | label=5th generation
+      eng 1.3 | fuel=petrol | code=4E-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen Baleno-based | years=2020- | label=6th generation (Suzuki Baleno based) | markets=af
+
+  model Tercel | body=sedan,hatchback | years=1978-1999 | aliases=ترسيل
+    gen L30 | years=1987-1990 | label=3rd generation
+      eng 1.5 | fuel=petrol | code=3E | cyl=4 | trans=MT,AT | drive=FWD
+    gen L40 | years=1991-1994 | label=4th generation
+      eng 1.5 | fuel=petrol | code=3E-E | cyl=4 | trans=MT,AT | drive=FWD
+    gen L50 | years=1995-1999 | label=5th generation
+      eng 1.5 | fuel=petrol | code=5E-FE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Corona | body=sedan,liftback | years=1957-2001 | aliases=كورونا,Carina E
+    gen T150 | years=1983-1987 | label=8th generation
+    gen T170 | years=1987-1992 | label=9th generation
+      eng 2.0 | fuel=petrol | code=3S-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen T190 | years=1992-1998 | label=10th generation
+      eng 1.6 | fuel=petrol | code=4A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3S-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen T210 | years=1996-2001 | label=Corona Premio | markets=jp
+
+  model Cressida | body=sedan,wagon | years=1977-1992 | aliases=كريسيدا,Mark II
+    gen X70 | years=1985-1988 | label=3rd generation
+      eng 2.8 | fuel=petrol | code=5M-GE | cyl=6 | trans=MT,AT | drive=RWD | markets=na
+    gen X80 | years=1989-1992 | label=4th generation
+      eng 3.0 | fuel=petrol | code=7M-GE | cyl=6 | trans=AT | drive=RWD | markets=na
+
+  model Crown | body=sedan,crossover | years=1955- | aliases=كراون,Crown Crossover
+    gen S130 | years=1987-1991 | label=8th generation
+    gen S140 | years=1991-1995 | label=9th generation
+    gen S150 | years=1995-1999 | label=10th generation
+    gen S170 | years=1999-2003 | label=11th generation | markets=jp
+    gen S180 | years=2003-2008 | label=12th generation | markets=jp,cn
+      eng 2.5 | fuel=petrol | code=4GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=petrol | code=3GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD
+    gen S200 | years=2008-2012 | label=13th generation | markets=jp,cn
+      eng 2.5 | fuel=petrol | code=4GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD
+      eng 3.5 | fuel=hybrid | code=2GR-FSE | cyl=6 | trans=CVT | drive=RWD
+    gen S210 | years=2012-2018 | label=14th generation | markets=jp,cn
+      eng 2.5 | fuel=hybrid | code=2AR-FSE | cyl=4 | trans=CVT | drive=RWD
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=4GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD
+    gen S220 | years=2018-2022 | label=15th generation | markets=jp
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=RWD,AWD
+      eng 3.5 | fuel=hybrid | code=8GR-FXS | cyl=6 | trans=AT | drive=RWD
+    gen Gen 16 | years=2023- | label=16th generation (Crown Crossover)
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=AWD
+      eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+
+  model Century | body=sedan | years=1967- | markets=jp | aliases=سنشري
+    gen G40 | years=1967-1997 | label=1st generation
+    gen G50 | years=1997-2017 | label=2nd generation
+      eng 5.0 | fuel=petrol | code=1GZ-FE | cyl=12 | trans=AT | drive=RWD
+    gen G60 | years=2018- | label=3rd generation
+      eng 5.0 | fuel=hybrid | code=2UR-FSE | cyl=8 | trans=CVT | drive=RWD
+
+  model Celica | body=coupe,liftback,convertible | years=1970-2006 | aliases=سيليكا
+    gen T160 | years=1985-1989 | label=4th generation
+      eng 1.6 | fuel=petrol | code=4A-GE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3S-GE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3S-GTE | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen T180 | years=1989-1993 | label=5th generation
+      eng 1.6 | fuel=petrol | code=4A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3S-GE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=petrol | code=5S-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 2.0 | fuel=petrol | code=3S-GTE | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen T200 | years=1993-1999 | label=6th generation
+      eng 1.8 | fuel=petrol | code=7A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3S-GE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=petrol | code=5S-FE | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 2.0 | fuel=petrol | code=3S-GTE | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen T230 | years=1999-2006 | label=7th generation
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=2ZZ-GE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Supra | body=coupe | years=1978- | aliases=سوبرا,GR Supra
+    gen A70 | years=1986-1993 | label=3rd generation (Mk3)
+      eng 3.0 | fuel=petrol | code=7M-GE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=7M-GTE | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=1JZ-GTE | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD | markets=jp
+    gen A80 | years=1993-2002 | label=4th generation (Mk4)
+      eng 3.0 | fuel=petrol | code=2JZ-GE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=2JZ-GTE | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+    gen A90 | years=2019- | label=5th generation (Mk5)
+      eng 3.0 | fuel=petrol | code=B58 | cyl=6 | turbo=1 | trans=AT,MT | drive=RWD
+      eng 2.0 | fuel=petrol | code=B48 | cyl=4 | turbo=1 | trans=AT | drive=RWD
+
+  model GR86 | body=coupe | years=2012- | aliases=86,GT86,Toyota 86
+    gen ZN6 | years=2012-2021 | label=1st generation (86 / GT86)
+      eng 2.0 | fuel=petrol | code=FA20 | cyl=4 | trans=MT,AT | drive=RWD
+    gen ZN8 | years=2022- | label=2nd generation (GR86)
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | trans=MT,AT | drive=RWD
+
+  model MR2 | body=coupe,roadster | years=1984-2007
+    gen W10 | years=1984-1989 | label=1st generation
+      eng 1.6 | fuel=petrol | code=4A-GE | cyl=4 | trans=MT,AT | drive=RWD
+    gen W20 | years=1989-1999 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=3S-GE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=3S-GTE | cyl=4 | turbo=1 | trans=MT | drive=RWD
+      eng 2.2 | fuel=petrol | code=5S-FE | cyl=4 | trans=MT,AT | drive=RWD | markets=na
+    gen W30 | years=1999-2007 | label=3rd generation (MR2 Spyder)
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AMT | drive=RWD
+
+  model Camry Solara | body=coupe,convertible | years=1999-2008 | markets=na | aliases=Solara
+    gen XV20 | years=1999-2003 | label=1st generation
+      eng 2.2 | fuel=petrol | code=5S-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=MT,AT | drive=FWD
+    gen XV30 | years=2004-2008 | label=2nd generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.3 | fuel=petrol | code=3MZ-FE | cyl=6 | trans=AT | drive=FWD
+
+  model Matrix | body=hatchback | years=2003-2014 | markets=na
+    gen E130 | years=2003-2008 | label=1st generation
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.8 | fuel=petrol | code=2ZZ-GE | cyl=4 | trans=MT | drive=FWD
+    gen E140 | years=2009-2014 | label=2nd generation
+      eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+
+  model Avensis | body=sedan,liftback,wagon | years=1997-2018 | markets=eu,uk,mena | aliases=أفنسيس
+    gen T220 | years=1997-2003 | label=1st generation
+      eng 1.6 | fuel=petrol | code=4A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=7A-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3S-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=2C-TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=1CD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen T250 | years=2003-2009 | label=2nd generation
+      eng 1.6 | fuel=petrol | code=3ZZ-FE | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=1AZ-FSE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=2AZ-FSE | cyl=4 | trans=AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=1CD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=2AD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen T270 | years=2009-2018 | label=3rd generation
+      eng 1.6 | fuel=petrol | code=1ZR-FAE | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=2ZR-FAE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=3ZR-FAE | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=diesel | code=1AD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=2AD-FHV | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model Auris | body=hatchback,wagon | years=2006-2018 | markets=eu,uk,jp,mena
+    gen E150 | years=2006-2012 | label=1st generation
+      eng 1.3 | fuel=petrol | code=1NR-FE | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=4ZZ-FE | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=1ZR-FE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 1.4 | fuel=diesel | code=1ND-TV | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=1AD-FTV | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen E180 | years=2012-2018 | label=2nd generation
+      eng 1.2 | fuel=petrol | code=8NR-FTS | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 1.3 | fuel=petrol | code=1NR-FE | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=1ZR-FAE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 1.4 | fuel=diesel | code=1ND-TV | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Aygo | body=hatchback | years=2005-2022 | markets=eu,uk
+    gen AB10 | years=2005-2014 | label=1st generation
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen AB40 | years=2014-2022 | label=2nd generation
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT,AMT | drive=FWD
+
+  model Aygo X | body=crossover | years=2022- | markets=eu,uk
+    eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT,CVT | drive=FWD
+
+  model Prius | body=liftback | years=1997- | aliases=بريوس,Prius Prime,Prius PHV,Prius Plug-in
+    gen XW10 | years=1997-2003 | label=1st generation
+      eng 1.5 | fuel=hybrid | code=1NZ-FXE | cyl=4 | trans=CVT | drive=FWD
+    gen XW20 | years=2004-2009 | label=2nd generation
+      eng 1.5 | fuel=hybrid | code=1NZ-FXE | cyl=4 | trans=CVT | drive=FWD
+    gen XW30 | years=2010-2015 | label=3rd generation
+      eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 1.8 | fuel=phev | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+    gen XW50 | years=2016-2022 | label=4th generation
+      eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 1.8 | fuel=phev | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+    gen XW60 | years=2023- | label=5th generation
+      eng 2.0 | fuel=hybrid | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=phev | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD
+
+  model Prius v | body=wagon,minivan | years=2011-2021 | aliases=Prius Plus,Prius Alpha
+    eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+
+  model Aqua | body=hatchback | years=2011- | aliases=Prius c
+    eng 1.5 | fuel=hybrid | code=1NZ-FXE | cyl=4 | trans=CVT | drive=FWD
+
+  model Mirai | body=sedan | years=2015- | aliases=ميراي
+    gen JPD10 | years=2015-2020 | label=1st generation
+      eng ev | fuel=fcev | kw=113 | trans=SINGLE | drive=FWD
+    gen JPD20 | years=2021- | label=2nd generation
+      eng ev | fuel=fcev | kw=134 | trans=SINGLE | drive=RWD
+
+  model bZ4X | body=crossover | years=2022- | aliases=bZ
+    eng ev | fuel=ev | kw=150 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=160 | trans=SINGLE | drive=AWD
+
+  model bZ3 | body=sedan | years=2023- | markets=cn
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+  model Hilux | body=pickup | years=1968- | aliases=هايلكس,هايلوكس,هيلكس,Hilux Vigo,Hilux Revo
+    gen N50 | years=1984-1988 | label=4th generation (N50/N60/N70)
+      eng 2.4 | fuel=petrol | code=22R | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.4 | fuel=diesel | code=2L | cyl=4 | trans=MT | drive=RWD,4WD
+    gen N80 | years=1988-1997 | label=5th generation (N80-N110)
+      eng 2.4 | fuel=petrol | code=22R | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.4 | fuel=diesel | code=2L | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=3L | cyl=4 | trans=MT | drive=RWD,4WD
+    gen N140 | years=1997-2005 | label=6th generation (N140-N170)
+      eng 2.7 | fuel=petrol | code=3RZ-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.4 | fuel=diesel | code=2L | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=5L | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=2KD-FTV | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+    gen AN10 | years=2005-2015 | label=7th generation (AN10/AN20/AN30) | trims=GL,GLX,SR5
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=MT,AT | drive=4WD
+      eng 2.0 | fuel=petrol | code=1TR-FE | cyl=4 | trans=MT | drive=RWD
+      eng 2.5 | fuel=diesel | code=2KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=1KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen AN120 | years=2015- | label=8th generation (AN120/AN130) | trims=GL,GLX,S-GLX,SR5,Adventure,GR Sport
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD | markets=gcc,mena
+      eng 2.4 | fuel=diesel | code=2GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=mhev | code=1GD-FTV | cyl=4 | turbo=1 | trans=AT | drive=4WD | markets=eu
+      eng 2.0 | fuel=petrol | code=1TR-FE | cyl=4 | trans=MT | drive=RWD
+
+  model Land Cruiser | body=suv | years=1951- | aliases=لاندكروزر,LC,LC200,LC300,Land Cruiser Station Wagon,جكسار
+    gen J60 | years=1980-1990 | label=J60 station wagon
+      eng 4.2 | fuel=petrol | code=2F | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | code=3F-E | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=diesel | code=2H | cyl=6 | trans=MT | drive=4WD
+    gen J80 | years=1990-1998 | label=J80 | trims=STD,GX,GXR,VX,VXR
+      eng 4.0 | fuel=petrol | code=3F-E | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.5 | fuel=petrol | code=1FZ-FE | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.2 | fuel=diesel | code=1HZ | cyl=6 | trans=MT | drive=4WD
+      eng 4.2 | fuel=diesel | code=1HD-T | cyl=6 | turbo=1 | trans=MT,AT | drive=4WD
+    gen J100 | years=1998-2007 | label=J100 / J105 | trims=STD,GX,GXR,VX,VXR
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=4WD
+      eng 4.5 | fuel=petrol | code=1FZ-FE | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.2 | fuel=diesel | code=1HZ | cyl=6 | trans=MT | drive=4WD
+      eng 4.2 | fuel=diesel | code=1HD-FTE | cyl=6 | turbo=1 | trans=MT,AT | drive=4WD
+    gen J200 | years=2008-2021 | label=J200 | trims=GX,GXR,VX,VXR
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD | markets=gcc,mena
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=4WD
+      eng 4.6 | fuel=petrol | code=1UR-FE | cyl=8 | trans=AT | drive=4WD
+      eng 5.7 | fuel=petrol | code=3UR-FE | cyl=8 | trans=AT | drive=4WD
+      eng 4.5 | fuel=diesel | code=1VD-FTV | cyl=8 | turbo=1 | trans=AT | drive=4WD | markets=eu,au,ru,af
+    gen J300 | years=2022- | label=J300 | trims=GX,GXR,VX,VXR,GR Sport
+      eng 3.4 | fuel=petrol | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD | markets=gcc,mena
+      eng 3.3 | fuel=diesel | code=F33A-FTV | cyl=6 | turbo=1 | trans=AT | drive=4WD | markets=au,jp,af,ru
+
+  model Land Cruiser 70 | body=suv,pickup | years=1984- | aliases=LC70,LC71,LC76,LC78,LC79,Land Cruiser 79,Land Cruiser Pickup,Land Cruiser Hardtop,شاص,لاندكروزر بيك اب
+    eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=MT | drive=4WD
+    eng 4.5 | fuel=petrol | cyl=6 | trans=MT | drive=4WD
+    eng 4.2 | fuel=diesel | code=1HZ | cyl=6 | trans=MT | drive=4WD
+    eng 4.5 | fuel=diesel | code=1VD-FTV | cyl=8 | turbo=1 | trans=MT | drive=4WD
+    eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=AT | drive=4WD | markets=jp,au
+
+  model Land Cruiser Prado | body=suv | years=1990- | aliases=برادو,Prado,LC Prado,Land Cruiser 250,LC250
+    gen J70 | years=1990-1996 | label=1st generation (J70 Prado)
+    gen J90 | years=1996-2002 | label=2nd generation
+      eng 2.7 | fuel=petrol | code=3RZ-FE | cyl=4 | trans=MT,AT | drive=4WD
+      eng 3.4 | fuel=petrol | code=5VZ-FE | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=1KZ-TE | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=1KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen J120 | years=2003-2009 | label=3rd generation | trims=TX,TXL,VX
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=1KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen J150 | years=2010-2023 | label=4th generation | trims=TX,TXL,VX
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=1KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen J250 | years=2024- | label=5th generation (Land Cruiser 250)
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=4WD | markets=na
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=AT | drive=4WD | markets=eu,au,jp,af
+
+  model FJ Cruiser | body=suv | years=2007-2023 | aliases=اف جي كروزر,FJ
+    gen XJ10 | years=2007-2023 | label=1st generation
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+
+  model 4Runner | body=suv | years=1984- | aliases=فور رنر,Hilux Surf
+    gen N60 | years=1984-1989 | label=1st generation
+      eng 2.4 | fuel=petrol | code=22R-E | cyl=4 | trans=MT,AT | drive=4WD
+    gen N120 | years=1990-1995 | label=2nd generation (N120/N130)
+      eng 2.4 | fuel=petrol | code=22R-E | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 3.0 | fuel=petrol | code=3VZ-E | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen N180 | years=1996-2002 | label=3rd generation
+      eng 2.7 | fuel=petrol | code=3RZ-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.4 | fuel=petrol | code=5VZ-FE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen N210 | years=2003-2009 | label=4th generation
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen N280 | years=2010-2024 | label=5th generation
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=RWD,4WD
+    gen N300 | years=2025- | label=6th generation
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=4WD
+
+  model Fortuner | body=suv | years=2005- | aliases=فورتشنر,فورتونر,SW4,Hilux SW4
+    gen AN50 | years=2005-2015 | label=1st generation (AN50/AN60)
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=2KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=1KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen AN150 | years=2016- | label=2nd generation (AN150/AN160)
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=4WD | markets=gcc,mena
+      eng 2.4 | fuel=diesel | code=2GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+  model RAV4 | body=suv,crossover | years=1994- | aliases=راف فور,RAV4 Hybrid,RAV4 Prime,RAV4 Plug-in Hybrid
+    gen XA10 | years=1994-2000 | label=1st generation
+      eng 2.0 | fuel=petrol | code=3S-FE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen XA20 | years=2001-2005 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=1AZ-FE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD,AWD | markets=na
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT | drive=FWD | markets=eu
+      eng 2.0 | fuel=diesel | code=1CD-FTV | cyl=4 | turbo=1 | trans=MT | drive=AWD | markets=eu
+    gen XA30 | years=2006-2012 | label=3rd generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD | markets=na
+      eng 2.0 | fuel=petrol | code=3ZR-FAE | cyl=4 | trans=MT,CVT | drive=FWD,AWD | markets=eu
+      eng 2.2 | fuel=diesel | code=2AD-FTV | cyl=4 | turbo=1 | trans=MT | drive=AWD | markets=eu
+    gen XA40 | years=2013-2018 | label=4th generation
+      eng 2.5 | fuel=petrol | code=2AR-FE | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=3ZR-FAE | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=2AR-FXE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.2 | fuel=diesel | code=2AD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu
+    gen XA50 | years=2019-2025 | label=5th generation
+      eng 2.5 | fuel=petrol | code=A25A-FKS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=M20A-FKS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=phev | code=A25A-FXS | cyl=4 | trans=CVT | drive=AWD
+    gen Gen 6 | years=2026- | label=6th generation
+      eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=phev | cyl=4 | trans=CVT | drive=AWD
+
+  model C-HR | body=crossover | years=2016- | aliases=سي اتش ار,CHR
+    gen Gen 1 | years=2017-2023 | label=1st generation
+      eng 1.2 | fuel=petrol | code=8NR-FTS | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=hybrid | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD | markets=eu
+      eng 2.0 | fuel=petrol | code=3ZR-FAE | cyl=4 | trans=CVT | drive=FWD | markets=na
+    gen Gen 2 | years=2024- | label=2nd generation | markets=eu,uk
+      eng 1.8 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=phev | cyl=4 | trans=CVT | drive=FWD
+
+  model Highlander | body=suv | years=2001- | aliases=هايلاندر,Kluger
+    gen XU20 | years=2001-2007 | label=1st generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.3 | fuel=petrol | code=3MZ-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.3 | fuel=hybrid | code=3MZ-FE | cyl=6 | trans=CVT | drive=AWD
+    gen XU40 | years=2008-2013 | label=2nd generation
+      eng 2.7 | fuel=petrol | code=1AR-FE | cyl=4 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.3 | fuel=hybrid | code=3MZ-FE | cyl=6 | trans=CVT | drive=AWD
+      eng 3.5 | fuel=hybrid | code=2GR-FXE | cyl=6 | trans=CVT | drive=AWD
+    gen XU50 | years=2014-2019 | label=3rd generation
+      eng 2.7 | fuel=petrol | code=1AR-FE | cyl=4 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=hybrid | code=2GR-FXE | cyl=6 | trans=CVT | drive=AWD
+    gen XU70 | years=2020- | label=4th generation
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+
+  model Grand Highlander | body=suv | years=2024- | aliases=جراند هايلاندر
+    eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+    eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+
+  model Venza | body=crossover | years=2009-2024 | aliases=فينزا
+    gen AV10 | years=2009-2015 | label=1st generation
+      eng 2.7 | fuel=petrol | code=1AR-FE | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+    gen XU80 | years=2021-2024 | label=2nd generation (Harrier based)
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=AWD
+
+  model Sequoia | body=suv | years=2001- | aliases=سيكويا
+    gen XK30 | years=2001-2007 | label=1st generation
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen XK60 | years=2008-2022 | label=2nd generation
+      eng 5.7 | fuel=petrol | code=3UR-FE | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 4.6 | fuel=petrol | code=1UR-FE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen XK80 | years=2023- | label=3rd generation
+      eng 3.4 | fuel=hybrid | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+
+  model Tundra | body=pickup | years=2000- | aliases=تندرا
+    gen XK30 | years=2000-2006 | label=1st generation
+      eng 3.4 | fuel=petrol | code=5VZ-FE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen XK50 | years=2007-2021 | label=2nd generation
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 4.6 | fuel=petrol | code=1UR-FE | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=3UR-FE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen XK70 | years=2022- | label=3rd generation
+      eng 3.4 | fuel=petrol | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 3.4 | fuel=hybrid | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=4WD
+
+  model Tacoma | body=pickup | years=1995- | markets=na,latam | aliases=تاكوما
+    gen Gen 1 | years=1995-2004 | label=1st generation
+      eng 2.4 | fuel=petrol | code=2RZ-FE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.7 | fuel=petrol | code=3RZ-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.4 | fuel=petrol | code=5VZ-FE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=2005-2015 | label=2nd generation
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | code=1GR-FE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 3 | years=2016-2023 | label=3rd generation
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 4 | years=2024- | label=4th generation
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=4WD
+
+  model Rush | body=suv | years=2006- | aliases=راش
+    gen J200 | years=2006-2017 | label=1st generation (Daihatsu Terios based)
+      eng 1.5 | fuel=petrol | code=3SZ-VE | cyl=4 | trans=MT,AT | drive=RWD,AWD
+    gen F800 | years=2018- | label=2nd generation
+      eng 1.5 | fuel=petrol | code=2NR-VE | cyl=4 | trans=MT,AT | drive=RWD
+
+  model Raize | body=crossover | years=2019- | aliases=رايز
+    eng 1.0 | fuel=petrol | code=1KR-VET | cyl=3 | turbo=1 | trans=CVT | drive=FWD,AWD
+    eng 1.2 | fuel=petrol | code=WA-VE | cyl=3 | trans=MT,CVT | drive=FWD
+
+  model Innova | body=minivan | years=2004- | aliases=إينوفا,انوفا,Innova Crysta,Innova Hycross,Innova Zenix
+    gen AN40 | years=2004-2015 | label=1st generation
+      eng 2.0 | fuel=petrol | code=1TR-FE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=diesel | code=2KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+    gen AN140 | years=2016- | label=2nd generation (Innova Crysta)
+      eng 2.0 | fuel=petrol | code=1TR-FE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.4 | fuel=diesel | code=2GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=AT | drive=RWD
+    gen AG10 | years=2023- | label=3rd generation (Innova Hycross / Zenix) | markets=in,asean
+      eng 2.0 | fuel=petrol | code=M20A-FKS | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=hybrid | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD
+
+  model Avanza | body=minivan | years=2003- | aliases=أفانزا
+    gen F600 | years=2003-2011 | label=1st generation
+      eng 1.3 | fuel=petrol | code=K3-VE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 1.5 | fuel=petrol | code=3SZ-VE | cyl=4 | trans=MT,AT | drive=RWD
+    gen F650 | years=2012-2021 | label=2nd generation
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    gen W100 | years=2022- | label=3rd generation
+      eng 1.5 | fuel=petrol | code=2NR-VE | cyl=4 | trans=MT,CVT | drive=FWD
+
+  model Veloz | body=minivan | years=2022- | aliases=فيلوز
+    eng 1.5 | fuel=petrol | code=2NR-VE | cyl=4 | trans=CVT | drive=FWD
+
+  model Rumion | body=minivan | years=2021- | markets=in,af | aliases=روميون
+    eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Previa | body=minivan | years=1990-2019 | aliases=بريفيا,Estima
+    gen XR10 | years=1990-1999 | label=1st generation (XR10/XR20)
+      eng 2.4 | fuel=petrol | code=2TZ-FE | cyl=4 | trans=MT,AT | drive=RWD,AWD
+    gen XR30 | years=2000-2006 | label=2nd generation (XR30/XR40)
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XR50 | years=2006-2019 | label=3rd generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=AT,CVT | drive=FWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+
+  model Sienna | body=minivan | years=1998- | markets=na | aliases=سيينا
+    gen XL10 | years=1998-2003 | label=1st generation
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XL20 | years=2004-2010 | label=2nd generation
+      eng 3.3 | fuel=petrol | code=3MZ-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+    gen XL30 | years=2011-2020 | label=3rd generation
+      eng 2.7 | fuel=petrol | code=1AR-FE | cyl=4 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD,AWD
+    gen XL40 | years=2021- | label=4th generation
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+
+  model Alphard | body=minivan | years=2002- | markets=jp,cn,asean | aliases=ألفارد,Vellfire
+    gen AH10 | years=2002-2008 | label=1st generation
+    gen AH20 | years=2008-2015 | label=2nd generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.4 | fuel=hybrid | code=2AZ-FXE | cyl=4 | trans=CVT | drive=AWD
+    gen AH30 | years=2015-2023 | label=3rd generation
+      eng 2.5 | fuel=petrol | code=2AR-FE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=2AR-FXE | cyl=4 | trans=CVT | drive=AWD
+    gen AH40 | years=2023- | label=4th generation
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+
+  model Granvia | body=van,minivan | years=2019- | aliases=جرانفيا
+    eng 3.5 | fuel=petrol | code=7GR-FKS | cyl=6 | trans=AT | drive=RWD
+    eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=AT | drive=RWD
+
+  model Hiace | body=van,bus | years=1967- | aliases=هايس,هاي اس,Hi-Ace,Commuter
+    gen H50 | years=1983-1989 | label=3rd generation
+    gen H100 | years=1989-2004 | label=4th generation
+      eng 2.4 | fuel=petrol | code=2RZ-E | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.4 | fuel=diesel | code=2L | cyl=4 | trans=MT | drive=RWD
+      eng 2.8 | fuel=diesel | code=3L | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=5L | cyl=4 | trans=MT | drive=RWD
+      eng 3.0 | fuel=diesel | code=1KZ-TE | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen H200 | years=2004- | label=5th generation | markets=jp,gcc,mena,af,asean
+      eng 2.7 | fuel=petrol | code=2TR-FE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.0 | fuel=petrol | code=1TR-FE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=diesel | code=2KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=diesel | code=1KD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD | markets=jp
+    gen H300 | years=2019- | label=6th generation
+      eng 3.5 | fuel=petrol | code=7GR-FKS | cyl=6 | trans=AT | drive=RWD
+      eng 2.8 | fuel=diesel | code=1GD-FTV | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Coaster | body=bus | years=1969- | aliases=كوستر
+    gen B20 | years=1982-1992 | label=2nd generation (B20/B30)
+    gen B50 | years=1993-2016 | label=3rd generation
+      eng 4.2 | fuel=diesel | code=1HZ | cyl=6 | trans=MT | drive=RWD
+    gen Gen 4 | years=2017- | label=4th generation
+
+  model Dyna | body=truck | years=1959- | aliases=دينا,Toyoace
+
+# ---------------------------------------------------------------------
+# LEXUS
+# ---------------------------------------------------------------------
+make Lexus | country=JP | ar=لكزس | logo=lexus | regions=ly,mena,gcc,na,global | years=1989- | parent=toyota | rank=25 | aliases=لكسز,ليكسس
+
+  model ES | body=sedan | years=1989- | aliases=ES250,ES300,ES330,ES350,ES300h,ES200
+    gen V20 | years=1989-1991 | label=1st generation (ES 250)
+      eng 2.5 | fuel=petrol | code=2VZ-FE | cyl=6 | trans=MT,AT | drive=FWD
+    gen XV10 | years=1992-1996 | label=2nd generation (ES 300)
+      eng 3.0 | fuel=petrol | code=3VZ-FE | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV20 | years=1997-2001 | label=3rd generation (ES 300)
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV30 | years=2002-2006 | label=4th generation (ES 300 / ES 330)
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD
+      eng 3.3 | fuel=petrol | code=3MZ-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV40 | years=2007-2012 | label=5th generation (ES 350)
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+    gen XV60 | years=2013-2018 | label=6th generation
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=2AR-FXE | cyl=4 | trans=CVT | drive=FWD
+      eng 2.5 | fuel=petrol | code=2AR-FE | cyl=4 | trans=AT | drive=FWD
+    gen XZ10 | years=2019- | label=7th generation
+      eng 2.5 | fuel=petrol | code=A25A-FKS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=M20A-FKS | cyl=4 | trans=CVT | drive=FWD | markets=cn,ru
+
+  model GS | body=sedan | years=1993-2020 | aliases=GS300,GS350,GS400,GS430,GS450h,GS460,GS250,GS200t,GS F
+    gen S140 | years=1993-1997 | label=1st generation
+      eng 3.0 | fuel=petrol | code=2JZ-GE | cyl=6 | trans=AT | drive=RWD
+    gen S160 | years=1998-2005 | label=2nd generation
+      eng 3.0 | fuel=petrol | code=2JZ-GE | cyl=6 | trans=AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=1UZ-FE | cyl=8 | trans=AT | drive=RWD
+      eng 4.3 | fuel=petrol | code=3UZ-FE | cyl=8 | trans=AT | drive=RWD
+    gen S190 | years=2006-2011 | label=3rd generation
+      eng 3.0 | fuel=petrol | code=3GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 4.3 | fuel=petrol | code=3UZ-FE | cyl=8 | trans=AT | drive=RWD
+      eng 4.6 | fuel=petrol | code=1UR-FSE | cyl=8 | trans=AT | drive=RWD
+      eng 3.5 | fuel=hybrid | code=2GR-FSE | cyl=6 | trans=CVT | drive=RWD
+    gen L10 | years=2012-2020 | label=4th generation
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.5 | fuel=petrol | code=4GR-FSE | cyl=6 | trans=AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 3.5 | fuel=hybrid | code=2GR-FXE | cyl=6 | trans=CVT | drive=RWD
+      eng 5.0 | fuel=petrol | code=2UR-GSE | cyl=8 | trans=AT | drive=RWD
+
+  model IS | body=sedan,convertible | years=1999- | aliases=IS200,IS250,IS300,IS350,IS300h,IS200t,IS500,IS F
+    gen XE10 | years=1999-2005 | label=1st generation
+      eng 2.0 | fuel=petrol | code=1G-FE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=2JZ-GE | cyl=6 | trans=MT,AT | drive=RWD
+    gen XE20 | years=2006-2013 | label=2nd generation
+      eng 2.5 | fuel=petrol | code=4GR-FSE | cyl=6 | trans=MT,AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=2UR-GSE | cyl=8 | trans=AT | drive=RWD
+      eng 2.2 | fuel=diesel | code=2AD-FHV | cyl=4 | turbo=1 | trans=MT | drive=RWD | markets=eu
+    gen XE30 | years=2014- | label=3rd generation
+      eng 2.5 | fuel=petrol | code=4GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.5 | fuel=hybrid | code=2AR-FSE | cyl=4 | trans=CVT | drive=RWD
+      eng 5.0 | fuel=petrol | code=2UR-GSE | cyl=8 | trans=AT | drive=RWD
+
+  model LS | body=sedan | years=1989- | aliases=LS400,LS430,LS460,LS600h,LS500,LS500h
+    gen XF10 | years=1989-1994 | label=1st generation (LS 400)
+      eng 4.0 | fuel=petrol | code=1UZ-FE | cyl=8 | trans=AT | drive=RWD
+    gen XF20 | years=1995-2000 | label=2nd generation (LS 400)
+      eng 4.0 | fuel=petrol | code=1UZ-FE | cyl=8 | trans=AT | drive=RWD
+    gen XF30 | years=2001-2006 | label=3rd generation (LS 430)
+      eng 4.3 | fuel=petrol | code=3UZ-FE | cyl=8 | trans=AT | drive=RWD
+    gen XF40 | years=2007-2017 | label=4th generation (LS 460 / LS 600h)
+      eng 4.6 | fuel=petrol | code=1UR-FSE | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 5.0 | fuel=hybrid | code=2UR-FSE | cyl=8 | trans=CVT | drive=AWD
+    gen XF50 | years=2018- | label=5th generation (LS 500 / LS 500h)
+      eng 3.4 | fuel=petrol | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=hybrid | code=8GR-FXS | cyl=6 | trans=AT | drive=RWD,AWD
+
+  model NX | body=crossover | years=2015- | aliases=NX200,NX200t,NX300,NX300h,NX250,NX350,NX350h,NX450h+
+    gen AZ10 | years=2015-2021 | label=1st generation
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=2AR-FXE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=3ZR-FAE | cyl=4 | trans=CVT | drive=FWD,AWD
+    gen AZ20 | years=2022- | label=2nd generation
+      eng 2.5 | fuel=petrol | code=A25A-FKS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=phev | code=A25A-FXS | cyl=4 | trans=CVT | drive=AWD
+
+  model RX | body=suv,crossover | years=1998- | aliases=RX300,RX330,RX350,RX400h,RX450h,RX270,RX200t,RX350h,RX500h,RX450h+
+    gen XU10 | years=1998-2003 | label=1st generation (RX 300)
+      eng 3.0 | fuel=petrol | code=1MZ-FE | cyl=6 | trans=AT | drive=FWD,AWD
+    gen XU30 | years=2004-2009 | label=2nd generation
+      eng 3.3 | fuel=petrol | code=3MZ-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.3 | fuel=hybrid | code=3MZ-FE | cyl=6 | trans=CVT | drive=FWD,AWD
+    gen AL10 | years=2010-2015 | label=3rd generation
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.7 | fuel=petrol | code=1AR-FE | cyl=4 | trans=AT | drive=FWD
+      eng 3.5 | fuel=hybrid | code=2GR-FXE | cyl=6 | trans=CVT | drive=FWD,AWD
+    gen AL20 | years=2016-2022 | label=4th generation
+      eng 3.5 | fuel=petrol | code=2GR-FKS | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=hybrid | code=2GR-FXS | cyl=6 | trans=CVT | drive=AWD
+    gen Gen 5 | years=2023- | label=5th generation
+      eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=A25A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+      eng 2.5 | fuel=phev | code=A25A-FXS | cyl=4 | trans=CVT | drive=AWD
+
+  model GX | body=suv | years=2003- | aliases=GX470,GX460,GX550
+    gen J120 | years=2003-2009 | label=1st generation (GX 470)
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=4WD
+    gen J150 | years=2010-2023 | label=2nd generation (GX 460)
+      eng 4.6 | fuel=petrol | code=1UR-FE | cyl=8 | trans=AT | drive=4WD
+    gen J250 | years=2024- | label=3rd generation (GX 550)
+      eng 3.4 | fuel=petrol | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=4WD
+
+  model LX | body=suv | years=1996- | aliases=LX450,LX470,LX570,LX600,LX700h
+    gen J80 | years=1996-1997 | label=1st generation (LX 450)
+      eng 4.5 | fuel=petrol | code=1FZ-FE | cyl=6 | trans=AT | drive=4WD
+    gen J100 | years=1998-2007 | label=2nd generation (LX 470)
+      eng 4.7 | fuel=petrol | code=2UZ-FE | cyl=8 | trans=AT | drive=4WD
+    gen J200 | years=2008-2021 | label=3rd generation (LX 570)
+      eng 5.7 | fuel=petrol | code=3UR-FE | cyl=8 | trans=AT | drive=4WD
+    gen J300 | years=2022- | label=4th generation (LX 600 / LX 700h)
+      eng 3.4 | fuel=petrol | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 3.4 | fuel=hybrid | code=V35A-FTS | cyl=6 | turbo=1 | trans=AT | drive=4WD
+
+  model UX | body=crossover | years=2019- | aliases=UX200,UX250h,UX300h,UX300e
+    gen ZA10 | years=2019- | label=1st generation
+      eng 2.0 | fuel=petrol | code=M20A-FKS | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=hybrid | code=M20A-FXS | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model LBX | body=crossover | years=2024- | markets=eu,uk,jp
+    eng 1.5 | fuel=hybrid | code=M15A-FXE | cyl=3 | trans=CVT | drive=FWD,AWD
+
+  model RZ | body=crossover | years=2023- | aliases=RZ450e,RZ300e
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+
+  model TX | body=suv | years=2024- | markets=na | aliases=TX350,TX500h,TX550h+
+    eng 2.4 | fuel=petrol | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    eng 2.4 | fuel=hybrid | code=T24A-FTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+    eng 3.5 | fuel=phev | cyl=6 | trans=CVT | drive=AWD
+
+  model LM | body=minivan | years=2020- | markets=cn,asean,jp,gcc
+
+  model RC | body=coupe | years=2015- | aliases=RC350,RC300,RC200t,RC300h,RC F
+    gen XC10 | years=2015- | label=1st generation
+      eng 3.5 | fuel=petrol | code=2GR-FSE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=petrol | code=8AR-FTS | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 2.5 | fuel=hybrid | code=2AR-FSE | cyl=4 | trans=CVT | drive=RWD
+      eng 5.0 | fuel=petrol | code=2UR-GSE | cyl=8 | trans=AT | drive=RWD
+
+  model LC | body=coupe,convertible | years=2018- | aliases=LC500,LC500h
+    gen Z100 | years=2018- | label=1st generation
+      eng 5.0 | fuel=petrol | code=2UR-GSE | cyl=8 | trans=AT | drive=RWD
+      eng 3.5 | fuel=hybrid | code=8GR-FXS | cyl=6 | trans=AT | drive=RWD
+
+  model SC | body=coupe,convertible | years=1992-2010 | aliases=SC300,SC400,SC430
+    gen Z30 | years=1992-2000 | label=1st generation
+      eng 3.0 | fuel=petrol | code=2JZ-GE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=1UZ-FE | cyl=8 | trans=AT | drive=RWD
+    gen Z40 | years=2002-2010 | label=2nd generation (SC 430)
+      eng 4.3 | fuel=petrol | code=3UZ-FE | cyl=8 | trans=AT | drive=RWD
+
+  model CT | body=hatchback | years=2011-2022 | aliases=CT200h
+    eng 1.8 | fuel=hybrid | code=2ZR-FXE | cyl=4 | trans=CVT | drive=FWD
+
+  model LFA | body=coupe | years=2011-2012
+    eng 4.8 | fuel=petrol | code=1LR-GUE | cyl=10 | trans=AMT | drive=RWD
+
+# ---------------------------------------------------------------------
+# SCION (Toyota brand for North America, 2003-2016)
+# ---------------------------------------------------------------------
+make Scion | country=JP | ar=سايون | logo=scion | regions=na | years=2003-2016 | parent=toyota
+
+  model xA | body=hatchback | years=2004-2006
+    eng 1.5 | fuel=petrol | code=1NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model xB | body=hatchback,wagon | years=2004-2015
+    gen Gen 1 | years=2004-2006 | label=1st generation
+      eng 1.5 | fuel=petrol | code=1NZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=2008-2015 | label=2nd generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model tC | body=coupe | years=2005-2016
+    gen Gen 1 | years=2005-2010 | label=1st generation
+      eng 2.4 | fuel=petrol | code=2AZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=2011-2016 | label=2nd generation
+      eng 2.5 | fuel=petrol | code=2AR-FE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model xD | body=hatchback | years=2008-2014
+    eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model iQ | body=hatchback | years=2012-2015
+    eng 1.3 | fuel=petrol | code=1NR-FE | cyl=4 | trans=CVT | drive=FWD
+
+  model FR-S | body=coupe | years=2013-2016
+    eng 2.0 | fuel=petrol | code=FA20 | cyl=4 | trans=MT,AT | drive=RWD
+
+  model iA | body=sedan | years=2016
+    eng 1.5 | fuel=petrol | code=P5-VPS | cyl=4 | trans=MT,AT | drive=FWD
+
+  model iM | body=hatchback | years=2016
+    eng 1.8 | fuel=petrol | code=2ZR-FAE | cyl=4 | trans=MT,CVT | drive=FWD
+
+# ---------------------------------------------------------------------
+# NISSAN
+# ---------------------------------------------------------------------
+make Nissan | country=JP | ar=نيسان | logo=nissan | regions=ly,mena,gcc,global | years=1933- | rank=4 | aliases=نيسن,nissan motor
+
+  model Sunny | body=sedan,hatchback | years=1966- | aliases=صني,Versa
+    gen B11 | years=1982-1985 | label=5th generation
+      eng 1.3 | fuel=petrol | code=E13 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=E15 | cyl=4 | trans=MT,AT | drive=FWD
+    gen B12 | years=1986-1990 | label=6th generation
+      eng 1.3 | fuel=petrol | code=E13 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=E15 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=E16 | cyl=4 | trans=MT,AT | drive=FWD
+    gen B13 | years=1991-1995 | label=7th generation
+      eng 1.6 | fuel=petrol | code=GA16DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD | markets=na,jp
+    gen B14 | years=1995-1999 | label=8th generation
+      eng 1.6 | fuel=petrol | code=GA16DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen B15 | years=1998-2004 | label=9th generation
+      eng 1.5 | fuel=petrol | code=QG15DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=QG18DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen N17 | years=2011-2019 | label=N17 (Sunny / Versa / Almera) | trims=S,SV,SL
+      eng 1.5 | fuel=petrol | code=HR15DE | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,CVT | drive=FWD | markets=na
+    gen N18 | years=2020- | label=N18 (Sunny / Versa) | trims=S,SV,SL
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,CVT | drive=FWD
+
+  model Almera | body=sedan,hatchback | years=1995- | aliases=الميرا,ألميرا
+    gen N15 | years=1995-2000 | label=1st generation
+      eng 1.4 | fuel=petrol | code=GA14DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=GA16DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=CD20 | cyl=4 | trans=MT | drive=FWD
+    gen N16 | years=2000-2006 | label=2nd generation
+      eng 1.5 | fuel=petrol | code=QG15DE | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=QG18DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=YD22DDT | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen N17 | years=2011-2019 | label=N17 (Sunny twin) | markets=asean
+      eng 1.5 | fuel=petrol | code=HR15DE | cyl=4 | trans=MT,AT,CVT | drive=FWD
+    gen N18 | years=2020- | label=N18 (Sunny twin) | markets=asean
+      eng 1.0 | fuel=petrol | code=HRA0 | cyl=3 | turbo=1 | trans=CVT | drive=FWD
+
+  model Sentra | body=sedan | years=1982- | aliases=سنترا,سينترا
+    gen B13 | years=1991-1994 | label=3rd generation
+      eng 1.6 | fuel=petrol | code=GA16DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen B14 | years=1995-1999 | label=4th generation
+      eng 1.6 | fuel=petrol | code=GA16DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen B15 | years=2000-2006 | label=5th generation
+      eng 1.8 | fuel=petrol | code=QG18DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen B16 | years=2007-2012 | label=6th generation
+      eng 2.0 | fuel=petrol | code=MR20DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,CVT | drive=FWD | markets=na
+    gen B17 | years=2013-2019 | label=7th generation
+      eng 1.8 | fuel=petrol | code=MRA8DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=MR16DDT | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD | markets=na
+    gen B18 | years=2020- | label=8th generation
+      eng 2.0 | fuel=petrol | code=MR20DD | cyl=4 | trans=CVT | drive=FWD
+
+  model Tiida | body=hatchback,sedan | years=2004- | aliases=تيدا,Latio
+    gen C11 | years=2004-2012 | label=1st generation
+      eng 1.5 | fuel=petrol | code=HR15DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=MR18DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+
+  model Altima | body=sedan,coupe | years=1993- | aliases=التيما
+    gen U13 | years=1993-1997 | label=1st generation
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen L30 | years=1998-2001 | label=2nd generation
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen L31 | years=2002-2006 | label=3rd generation
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,AT | drive=FWD
+    gen L32 | years=2007-2012 | label=4th generation
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,CVT | drive=FWD
+      eng 2.5 | fuel=hybrid | code=QR25DE | cyl=4 | trans=CVT | drive=FWD | markets=na
+    gen L33 | years=2013-2018 | label=5th generation | trims=S,SV,SL,SR
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=CVT | drive=FWD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD
+    gen L34 | years=2019- | label=6th generation | trims=S,SV,SR,SL,Platinum
+      eng 2.5 | fuel=petrol | code=PR25DD | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=KR20DDET | cyl=4 | turbo=1 | trans=CVT | drive=FWD | markets=na
+
+  model Maxima | body=sedan | years=1981-2023 | aliases=ماكسيما,Cefiro
+    gen J30 | years=1989-1994 | label=3rd generation
+      eng 3.0 | fuel=petrol | code=VG30E | cyl=6 | trans=MT,AT | drive=FWD
+    gen A32 | years=1995-1999 | label=4th generation
+      eng 3.0 | fuel=petrol | code=VQ30DE | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=VQ20DE | cyl=6 | trans=MT,AT | drive=FWD | markets=jp,asean
+    gen A33 | years=2000-2003 | label=5th generation
+      eng 3.0 | fuel=petrol | code=VQ30DE | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=VQ20DE | cyl=6 | trans=MT,AT | drive=FWD | markets=jp,asean
+    gen A34 | years=2004-2008 | label=6th generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,AT,CVT | drive=FWD
+    gen A35 | years=2009-2015 | label=7th generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD
+    gen A36 | years=2016-2023 | label=8th generation | trims=S,SV,SL,SR,Platinum
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD
+
+  model Bluebird | body=sedan | years=1957-2001 | aliases=بلوبيرد
+    gen U12 | years=1987-1991 | label=8th generation
+    gen U13 | years=1991-1996 | label=9th generation
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen U14 | years=1996-2001 | label=10th generation | markets=jp
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+
+  model Primera | body=sedan,hatchback,wagon | years=1990-2008 | markets=eu,uk,jp,mena | aliases=بريميرا
+    gen P10 | years=1990-1996 | label=1st generation
+      eng 1.6 | fuel=petrol | code=GA16DS | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen P11 | years=1996-2002 | label=2nd generation
+      eng 1.6 | fuel=petrol | code=GA16DE | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=QG18DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT,CVT | drive=FWD
+    gen P12 | years=2002-2008 | label=3rd generation
+      eng 1.6 | fuel=petrol | code=QG16DE | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=QG18DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=QR20DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=YD22DDTi | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Micra | body=hatchback | years=1982- | aliases=ميكرا,March
+    gen K10 | years=1982-1992 | label=1st generation
+    gen K11 | years=1992-2002 | label=2nd generation
+      eng 1.0 | fuel=petrol | code=CG10DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.3 | fuel=petrol | code=CG13DE | cyl=4 | trans=MT,CVT | drive=FWD
+    gen K12 | years=2002-2010 | label=3rd generation
+      eng 1.2 | fuel=petrol | code=CR12DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=CR14DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen K13 | years=2010-2017 | label=4th generation
+      eng 1.5 | fuel=petrol | code=HR15DE | cyl=4 | trans=MT,AT | drive=FWD | markets=gcc,mena
+      eng 1.2 | fuel=petrol | code=HR12DE | cyl=3 | trans=MT,CVT | drive=FWD
+      eng 1.2 | fuel=petrol | code=HR12DDR | cyl=3 | turbo=1 | trans=MT,CVT | drive=FWD | markets=eu
+    gen K14 | years=2017-2023 | label=5th generation | markets=eu,uk
+      eng 1.0 | fuel=petrol | code=HR10DET | cyl=3 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 0.9 | fuel=petrol | cyl=3 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 6 | years=2025- | label=6th generation (electric) | markets=eu,uk
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model Note | body=hatchback,minivan | years=2004- | markets=eu,uk,jp
+    gen E11 | years=2004-2012 | label=1st generation
+      eng 1.4 | fuel=petrol | code=CR14DE | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen E12 | years=2012-2020 | label=2nd generation
+      eng 1.2 | fuel=petrol | code=HR12DE | cyl=3 | trans=MT,CVT | drive=FWD
+      eng 1.2 | fuel=petrol | code=HR12DDR | cyl=3 | turbo=1 | trans=CVT | drive=FWD
+      eng 1.2 | fuel=hybrid | code=HR12DE | cyl=3 | trans=SINGLE | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen E13 | years=2020- | label=3rd generation (e-POWER) | markets=jp
+      eng 1.2 | fuel=hybrid | cyl=3 | trans=SINGLE | drive=FWD,AWD
+
+  model Juke | body=crossover | years=2010- | aliases=جوك
+    gen F15 | years=2010-2019 | label=1st generation
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=MR16DDT | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen F16 | years=2020- | label=2nd generation | markets=eu,uk
+      eng 1.0 | fuel=petrol | cyl=3 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=hybrid | cyl=4 | drive=FWD
+
+  model Kicks | body=crossover | years=2016- | aliases=كيكس
+    gen P15 | years=2016-2024 | label=1st generation
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.2 | fuel=hybrid | cyl=3 | trans=SINGLE | drive=FWD | markets=asean,jp
+    gen Gen 2 | years=2025- | label=2nd generation
+      eng 2.0 | fuel=petrol | code=MR20DD | cyl=4 | trans=CVT | drive=FWD,AWD
+
+  model Qashqai | body=crossover | years=2007- | aliases=قشقاي,قاشقاي,Dualis,Rogue Sport
+    gen J10 | years=2007-2013 | label=1st generation
+      eng 1.6 | fuel=petrol | code=HR16DE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=MR20DE | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen J11 | years=2014-2021 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=MR20DD | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 1.2 | fuel=petrol | code=HRA2DDT | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 1.3 | fuel=petrol | code=HR13DDT | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=MR16DDT | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+    gen J12 | years=2021- | label=3rd generation
+      eng 1.3 | fuel=mhev | code=HR13DDT | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.5 | fuel=hybrid | code=KR15DDT | cyl=3 | turbo=1 | trans=SINGLE | drive=FWD
+
+  model X-Trail | body=suv,crossover | years=2001- | aliases=اكس تريل
+    gen T30 | years=2001-2007 | label=1st generation
+      eng 2.0 | fuel=petrol | code=QR20DE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.2 | fuel=diesel | code=YD22DDTi | cyl=4 | turbo=1 | trans=MT | drive=AWD | markets=eu
+    gen T31 | years=2007-2013 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=MR20DE | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD | markets=eu
+    gen T32 | years=2014-2021 | label=3rd generation
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=MR20DD | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.6 | fuel=petrol | code=MR16DDT | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD | markets=eu
+      eng 2.0 | fuel=hybrid | code=MR20DD | cyl=4 | trans=CVT | drive=FWD,AWD | markets=jp
+    gen T33 | years=2022- | label=4th generation
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 1.5 | fuel=hybrid | code=KR15DDT | cyl=3 | turbo=1 | trans=SINGLE | drive=FWD,AWD
+      eng 1.5 | fuel=mhev | code=KR15DDT | cyl=3 | turbo=1 | trans=CVT | drive=FWD | markets=eu
+
+  model Rogue | body=crossover | years=2008- | markets=na | aliases=روج
+    gen S35 | years=2008-2013 | label=1st generation
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=CVT | drive=FWD,AWD
+    gen T32 | years=2014-2020 | label=2nd generation (X-Trail twin)
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=hybrid | code=MR20DD | cyl=4 | trans=CVT | drive=FWD,AWD
+    gen T33 | years=2021- | label=3rd generation (X-Trail twin)
+      eng 2.5 | fuel=petrol | code=PR25DD | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | code=KR15DDT | cyl=3 | turbo=1 | trans=CVT | drive=FWD,AWD
+
+  model Murano | body=crossover | years=2003- | aliases=مورانو
+    gen Z50 | years=2003-2007 | label=1st generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD,AWD
+    gen Z51 | years=2009-2014 | label=2nd generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=diesel | code=YD25DDTi | cyl=4 | turbo=1 | trans=AT | drive=AWD | markets=eu
+    gen Z52 | years=2015-2024 | label=3rd generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=QR25DER | cyl=4 | trans=CVT | drive=FWD,AWD | markets=na,cn
+    gen Gen 4 | years=2025- | label=4th generation
+      eng 2.0 | fuel=petrol | code=KR20DDET | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+
+  model Pathfinder | body=suv | years=1986- | aliases=باثفايندر,باثفندر
+    gen WD21 | years=1987-1995 | label=1st generation
+      eng 2.4 | fuel=petrol | code=Z24i | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 3.0 | fuel=petrol | code=VG30E | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen R50 | years=1996-2004 | label=2nd generation
+      eng 3.3 | fuel=petrol | code=VG33E | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen R51 | years=2005-2012 | label=3rd generation
+      eng 4.0 | fuel=petrol | code=VQ40DE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.6 | fuel=petrol | code=VK56DE | cyl=8 | trans=AT | drive=RWD,4WD | markets=na
+      eng 2.5 | fuel=diesel | code=YD25DDTi | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD | markets=eu,au
+    gen R52 | years=2013-2020 | label=4th generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=QR25DER | cyl=4 | trans=CVT | drive=FWD,AWD | markets=na
+    gen R53 | years=2022- | label=5th generation | trims=S,SV,SL,Platinum,Rock Creek
+      eng 3.5 | fuel=petrol | code=VQ35DD | cyl=6 | trans=AT | drive=FWD,AWD
+
+  model Patrol | body=suv | years=1951- | aliases=باترول
+    gen 160 | years=1980-1987 | label=160 / 260 series
+    gen Y60 | years=1988-1997 | label=Y60
+      eng 4.2 | fuel=petrol | code=TB42 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.2 | fuel=diesel | code=TD42 | cyl=6 | trans=MT | drive=4WD
+      eng 2.8 | fuel=diesel | code=RD28T | cyl=6 | turbo=1 | trans=MT | drive=4WD | markets=eu
+    gen Y61 | years=1998-2010 | label=Y61
+      eng 4.5 | fuel=petrol | code=TB45E | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.8 | fuel=petrol | code=TB48DE | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.2 | fuel=diesel | code=TD42 | cyl=6 | trans=MT | drive=4WD
+      eng 3.0 | fuel=diesel | code=ZD30DDTi | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.8 | fuel=diesel | code=RD28ETi | cyl=6 | turbo=1 | trans=MT | drive=4WD | markets=eu,au
+    gen Y62 | years=2010-2024 | label=Y62 | trims=XE,SE,LE,Platinum,Titanium,Nismo
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=4WD
+      eng 4.0 | fuel=petrol | code=VQ40DE | cyl=6 | trans=AT | drive=4WD | markets=gcc,mena
+    gen Y63 | years=2025- | label=Y63
+      eng 3.5 | fuel=petrol | code=VR35DDTT | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 3.8 | fuel=petrol | code=VQ38DD | cyl=6 | trans=AT | drive=4WD
+
+  model Patrol Safari | body=suv | years=2010- | markets=gcc,mena | aliases=Safari,Super Safari,Patrol Super Safari,سفاري,سوبر سفاري
+    gen Y61 | years=2010- | label=Y61 continued for the Gulf
+      eng 4.8 | fuel=petrol | code=TB48DE | cyl=6 | trans=MT,AT | drive=4WD
+
+  model Armada | body=suv | years=2004- | aliases=أرمادا,Pathfinder Armada
+    gen TA60 | years=2004-2015 | label=1st generation
+      eng 5.6 | fuel=petrol | code=VK56DE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen Y62 | years=2017-2024 | label=2nd generation (Patrol Y62 based)
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=RWD,4WD
+    gen Y63 | years=2025- | label=3rd generation (Patrol Y63 based)
+      eng 3.5 | fuel=petrol | code=VR35DDTT | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+
+  model Xterra | body=suv | years=2000- | aliases=X-Terra,اكستيرا,اكس تيرا,Terra
+    gen WD22 | years=2000-2004 | label=1st generation
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 3.3 | fuel=petrol | code=VG33E | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen N50 | years=2005-2015 | label=2nd generation
+      eng 4.0 | fuel=petrol | code=VQ40DE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 3 | years=2021- | label=3rd generation (Terra based) | markets=gcc,mena,asean
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=AT | drive=RWD,4WD
+
+  model Navara | body=pickup | years=1997- | aliases=نافارا,NP300 Navara
+    gen D40 | years=2005-2015 | label=D40
+      eng 4.0 | fuel=petrol | code=VQ40DE | cyl=6 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=YD25DDTi | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=V9X | cyl=6 | turbo=1 | trans=AT | drive=4WD | markets=eu,au
+    gen D23 | years=2015- | label=D23 (NP300 Navara)
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=YD25DDTi | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.3 | fuel=diesel | code=YS23DDT | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD | markets=eu,au
+
+  model Pickup | body=pickup | years=1986-2015 | aliases=بيك اب,بكب,Hardbody,NP300,Nissan Pickup
+    gen D21 | years=1986-1997 | label=D21 (Hardbody)
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=petrol | code=VG30E | cyl=6 | trans=MT,AT | drive=RWD,4WD | markets=na
+      eng 2.7 | fuel=diesel | code=TD27 | cyl=4 | trans=MT | drive=RWD,4WD
+    gen D22 | years=1997-2015 | label=D22 | markets=gcc,mena,af,latam,asean
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.7 | fuel=diesel | code=TD27 | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=YD25DDTi | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+
+  model Frontier | body=pickup | years=1998- | markets=na,latam | aliases=فرونتير
+    gen D22 | years=1998-2004 | label=1st generation
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.3 | fuel=petrol | code=VG33E | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen D40 | years=2005-2021 | label=2nd generation
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=VQ40DE | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen D41 | years=2022- | label=3rd generation
+      eng 3.8 | fuel=petrol | code=VQ38DD | cyl=6 | trans=AT | drive=RWD,4WD
+
+  model Titan | body=pickup | years=2004-2024 | aliases=تيتان
+    gen A60 | years=2004-2015 | label=1st generation
+      eng 5.6 | fuel=petrol | code=VK56DE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen A61 | years=2016-2024 | label=2nd generation
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.0 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD | markets=na
+
+  model Urvan | body=van,bus | years=1980- | aliases=أورفان,اورفان,Caravan,NV350
+    gen E24 | years=1986-2001 | label=E24
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 2.7 | fuel=diesel | code=TD27 | cyl=4 | trans=MT | drive=RWD
+    gen E25 | years=2001-2012 | label=E25
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=diesel | code=ZD30DDTi | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+    gen E26 | years=2012- | label=E26 (NV350 Urvan)
+      eng 2.5 | fuel=petrol | code=QR25DE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=diesel | code=YD25DDTi | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Civilian | body=bus | years=1971-2021 | aliases=سيفيليان
+    eng 4.2 | fuel=diesel | code=TD42 | cyl=6 | trans=MT | drive=RWD
+
+  model Leaf | body=hatchback,crossover | years=2011- | aliases=ليف
+    gen ZE0 | years=2011-2017 | label=1st generation
+      eng ev | fuel=ev | kw=80 | trans=SINGLE | drive=FWD
+    gen ZE1 | years=2018-2025 | label=2nd generation
+      eng ev | fuel=ev | kw=110 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=160 | trans=SINGLE | drive=FWD
+    gen Gen 3 | years=2026- | label=3rd generation (crossover) | body=crossover
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model Ariya | body=crossover | years=2022- | aliases=أريا
+    eng ev | fuel=ev | kw=160 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=225 | trans=SINGLE | drive=AWD
+
+  model 300ZX | body=coupe,convertible | years=1984-1996
+    gen Z31 | years=1984-1989 | label=Z31
+      eng 3.0 | fuel=petrol | code=VG30E | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=VG30ET | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+    gen Z32 | years=1990-1996 | label=Z32
+      eng 3.0 | fuel=petrol | code=VG30DE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=VG30DETT | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model 350Z | body=coupe,roadster | years=2003-2009
+    gen Z33 | years=2003-2009 | label=Z33
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.5 | fuel=petrol | code=VQ35HR | cyl=6 | trans=MT,AT | drive=RWD
+
+  model 370Z | body=coupe,roadster | years=2009-2020
+    gen Z34 | years=2009-2020 | label=Z34
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=MT,AT | drive=RWD
+
+  model Z | body=coupe | years=2023- | aliases=Fairlady Z,Nissan Z
+    gen RZ34 | years=2023- | label=RZ34
+      eng 3.0 | fuel=petrol | code=VR30DDTT | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model GT-R | body=coupe | years=2007-2025 | aliases=جي تي ار
+    gen R35 | years=2007-2025 | label=R35
+      eng 3.8 | fuel=petrol | code=VR38DETT | cyl=6 | turbo=1 | trans=DCT | drive=AWD
+
+  model Skyline | body=sedan,coupe | years=1957- | markets=jp | aliases=Skyline GT-R,سكايلاين
+    gen R32 | years=1989-1994 | label=8th generation
+      eng 2.0 | fuel=petrol | code=RB20DE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=RB25DE | cyl=6 | trans=AT | drive=RWD
+      eng 2.6 | fuel=petrol | code=RB26DETT | cyl=6 | turbo=1 | trans=MT | drive=AWD
+    gen R33 | years=1993-1998 | label=9th generation
+      eng 2.5 | fuel=petrol | code=RB25DE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=RB25DET | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.6 | fuel=petrol | code=RB26DETT | cyl=6 | turbo=1 | trans=MT | drive=AWD
+    gen R34 | years=1998-2002 | label=10th generation
+      eng 2.0 | fuel=petrol | code=RB20DE | cyl=6 | trans=MT,AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=RB25DET | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.6 | fuel=petrol | code=RB26DETT | cyl=6 | turbo=1 | trans=MT | drive=AWD
+    gen V35 | years=2001-2006 | label=11th generation (Infiniti G35 twin)
+    gen V36 | years=2006-2014 | label=12th generation (Infiniti G37 twin)
+    gen V37 | years=2014- | label=13th generation (Infiniti Q50 twin)
+
+  model Silvia | body=coupe | years=1965-2002 | aliases=200SX,240SX,180SX
+    gen S13 | years=1988-1994 | label=S13
+      eng 1.8 | fuel=petrol | code=CA18DET | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=SR20DET | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.4 | fuel=petrol | code=KA24E | cyl=4 | trans=MT,AT | drive=RWD | markets=na
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=RWD | markets=na
+    gen S14 | years=1993-1999 | label=S14
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=SR20DET | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.4 | fuel=petrol | code=KA24DE | cyl=4 | trans=MT,AT | drive=RWD | markets=na
+    gen S15 | years=1999-2002 | label=S15 | markets=jp,au
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=SR20DET | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+
+# ---------------------------------------------------------------------
+# INFINITI
+# ---------------------------------------------------------------------
+make Infiniti | country=JP | ar=إنفينيتي | logo=infiniti | regions=ly,mena,gcc,na,cn,ru | years=1989- | parent=nissan | rank=38 | aliases=انفنتي,انفينتي,infinity
+
+  model Q45 | body=sedan | years=1990-2006
+    gen G50 | years=1990-1996 | label=1st generation
+      eng 4.5 | fuel=petrol | code=VH45DE | cyl=8 | trans=AT | drive=RWD
+    gen Y33 | years=1997-2001 | label=2nd generation
+      eng 4.1 | fuel=petrol | code=VH41DE | cyl=8 | trans=AT | drive=RWD
+    gen F50 | years=2002-2006 | label=3rd generation
+      eng 4.5 | fuel=petrol | code=VK45DE | cyl=8 | trans=AT | drive=RWD
+
+  model J30 | body=sedan | years=1993-1997
+    eng 3.0 | fuel=petrol | code=VG30DE | cyl=6 | trans=AT | drive=RWD
+
+  model I30 | body=sedan | years=1996-2004 | aliases=I35
+    gen A32 | years=1996-1999 | label=1st generation (I30)
+      eng 3.0 | fuel=petrol | code=VQ30DE | cyl=6 | trans=MT,AT | drive=FWD
+    gen A33 | years=2000-2004 | label=2nd generation (I30 / I35)
+      eng 3.0 | fuel=petrol | code=VQ30DE | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=AT | drive=FWD
+
+  model G | body=sedan,coupe,convertible | years=1991-2015 | aliases=G20,G25,G35,G37,Q40,G Sedan,G Coupe
+    gen P10 | years=1991-1996 | label=G20 1st generation
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen P11 | years=1999-2002 | label=G20 2nd generation
+      eng 2.0 | fuel=petrol | code=SR20DE | cyl=4 | trans=MT,AT | drive=FWD
+    gen V35 | years=2003-2007 | label=G35
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=MT,AT | drive=RWD,AWD
+    gen V36 | years=2007-2015 | label=G35 / G37 / G25 (Q40 in 2015)
+      eng 3.5 | fuel=petrol | code=VQ35HR | cyl=6 | trans=MT,AT | drive=RWD,AWD
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=MT,AT | drive=RWD,AWD
+      eng 2.5 | fuel=petrol | code=VQ25HR | cyl=6 | trans=AT | drive=RWD
+
+  model M | body=sedan | years=2003-2013 | aliases=M35,M37,M45,M56,M35h,M25
+    gen Y34 | years=2003-2004 | label=M45
+      eng 4.5 | fuel=petrol | code=VK45DE | cyl=8 | trans=AT | drive=RWD
+    gen Y50 | years=2006-2010 | label=M35 / M45
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=VQ35HR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 4.5 | fuel=petrol | code=VK45DE | cyl=8 | trans=AT | drive=RWD,AWD
+    gen Y51 | years=2011-2013 | label=M37 / M56 / M35h
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=hybrid | code=VQ35HR | cyl=6 | trans=AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=VQ25HR | cyl=6 | trans=AT | drive=RWD
+
+  model Q70 | body=sedan | years=2014-2019 | aliases=Q70L
+    gen Y51 | years=2014-2019 | label=Y51 (renamed M)
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=hybrid | code=VQ35HR | cyl=6 | trans=AT | drive=RWD
+      eng 2.5 | fuel=petrol | code=VQ25HR | cyl=6 | trans=AT | drive=RWD
+
+  model Q50 | body=sedan | years=2014- | aliases=كيو 50
+    gen V37 | years=2014- | label=1st generation | trims=Pure,Luxe,Sensory,Red Sport 400
+      eng 3.0 | fuel=petrol | code=VR30DDTT | cyl=6 | turbo=1 | kw=224 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=petrol | code=VR30DDTT | cyl=6 | turbo=1 | kw=298 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=petrol | code=M274 | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=hybrid | code=VQ35HR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.1 | fuel=diesel | code=OM651 | cyl=4 | turbo=1 | trans=AT | drive=RWD | markets=eu
+
+  model Q60 | body=coupe,convertible | years=2014-2022
+    gen CV36 | years=2014-2015 | label=1st generation (renamed G37 coupe / convertible)
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=MT,AT | drive=RWD,AWD
+    gen CV37 | years=2017-2022 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=M274 | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=petrol | code=VR30DDTT | cyl=6 | turbo=1 | kw=224 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=petrol | code=VR30DDTT | cyl=6 | turbo=1 | kw=298 | trans=AT | drive=RWD,AWD
+
+  model Q30 | body=hatchback | years=2016-2019
+    eng 1.6 | fuel=petrol | code=M270 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 2.0 | fuel=petrol | code=M270 | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD | markets=eu
+    eng 2.1 | fuel=diesel | code=OM651 | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD | markets=eu
+
+  model QX30 | body=crossover | years=2017-2019
+    eng 2.0 | fuel=petrol | code=M270 | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+
+  model EX | body=crossover | years=2008-2013 | aliases=EX35,EX37,EX25
+    gen J50 | years=2008-2013 | label=EX35 / EX37
+      eng 3.5 | fuel=petrol | code=VQ35HR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.5 | fuel=petrol | code=VQ25HR | cyl=6 | trans=AT | drive=RWD,AWD
+
+  model QX50 | body=crossover | years=2014- | aliases=كيو اكس 50
+    gen J50 | years=2014-2017 | label=1st generation (renamed EX)
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+    gen J55 | years=2019- | label=2nd generation | trims=Pure,Luxe,Sensory,Autograph
+      eng 2.0 | fuel=petrol | code=KR20DDET | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+
+  model QX55 | body=crossover | years=2022-
+    eng 2.0 | fuel=petrol | code=KR20DDET | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+
+  model FX | body=suv,crossover | years=2003-2013 | aliases=FX35,FX37,FX45,FX50,FX30d
+    gen S50 | years=2003-2008 | label=1st generation
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 4.5 | fuel=petrol | code=VK45DE | cyl=8 | trans=AT | drive=AWD
+    gen S51 | years=2009-2013 | label=2nd generation
+      eng 3.5 | fuel=petrol | code=VQ35HR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.0 | fuel=petrol | code=VK50VE | cyl=8 | trans=AT | drive=AWD
+      eng 3.0 | fuel=diesel | code=V9X | cyl=6 | turbo=1 | trans=AT | drive=AWD | markets=eu,ru
+
+  model QX70 | body=suv,crossover | years=2014-2017
+    gen S51 | years=2014-2017 | label=S51 (renamed FX)
+      eng 3.7 | fuel=petrol | code=VQ37VHR | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.0 | fuel=petrol | code=VK50VE | cyl=8 | trans=AT | drive=AWD
+      eng 3.0 | fuel=diesel | code=V9X | cyl=6 | turbo=1 | trans=AT | drive=AWD | markets=eu,ru
+
+  model QX4 | body=suv | years=1997-2003
+    gen R50 | years=1997-2003 | label=Pathfinder R50 based
+      eng 3.3 | fuel=petrol | code=VG33E | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=AT | drive=RWD,4WD
+
+  model QX56 | body=suv | years=2004-2013
+    gen JA60 | years=2004-2010 | label=1st generation
+      eng 5.6 | fuel=petrol | code=VK56DE | cyl=8 | trans=AT | drive=RWD,4WD
+    gen Z62 | years=2011-2013 | label=2nd generation
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=RWD,4WD
+
+  model QX60 | body=suv | years=2013- | aliases=JX35,JX
+    gen L50 | years=2013-2020 | label=1st generation (JX35 in 2013)
+      eng 3.5 | fuel=petrol | code=VQ35DE | cyl=6 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | code=QR25DER | cyl=4 | trans=CVT | drive=FWD,AWD | markets=na
+    gen L51 | years=2022- | label=2nd generation
+      eng 3.5 | fuel=petrol | code=VQ35DD | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=KR20DDET | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+
+  model QX80 | body=suv | years=2014- | aliases=كيو اكس 80
+    gen Z62 | years=2014-2024 | label=Z62 (renamed QX56)
+      eng 5.6 | fuel=petrol | code=VK56VD | cyl=8 | trans=AT | drive=RWD,4WD
+    gen Gen 3 | years=2025- | label=3rd generation
+      eng 3.5 | fuel=petrol | code=VR35DDTT | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+
+# ---------------------------------------------------------------------
+# DATSUN (Nissan brand; original 1931-1986, revived 2013-2022)
+# ---------------------------------------------------------------------
+make Datsun | country=JP | ar=داتسون | logo=datsun | regions=in,ru,af,asean,mena | years=1931-2022 | parent=nissan
+
+  model 120Y | body=sedan,coupe,wagon | years=1973-1979 | aliases=Sunny B210,B210
+    eng 1.2 | fuel=petrol | code=A12 | cyl=4 | trans=MT,AT | drive=RWD
+
+  model 240Z | body=coupe | years=1969-1978 | aliases=260Z,280Z,Fairlady Z,S30
+    eng 2.4 | fuel=petrol | code=L24 | cyl=6 | trans=MT,AT | drive=RWD
+    eng 2.6 | fuel=petrol | code=L26 | cyl=6 | trans=MT,AT | drive=RWD
+    eng 2.8 | fuel=petrol | code=L28E | cyl=6 | trans=MT,AT | drive=RWD
+
+  model 280ZX | body=coupe | years=1979-1983 | aliases=S130
+    eng 2.8 | fuel=petrol | code=L28E | cyl=6 | trans=MT,AT | drive=RWD
+
+  model 620 | body=pickup | years=1972-1979 | aliases=Datsun Pickup 620
+  model 720 | body=pickup | years=1979-1986 | aliases=Datsun Pickup 720,King Cab
+
+  model Go | body=hatchback | years=2014-2022 | markets=in,ru,af,asean
+    eng 1.2 | fuel=petrol | code=HR12DE | cyl=3 | trans=MT,CVT | drive=FWD
+
+  model Go Plus | body=minivan | years=2014-2022 | markets=in,af,asean
+    eng 1.2 | fuel=petrol | code=HR12DE | cyl=3 | trans=MT,CVT | drive=FWD
+
+  model redi-GO | body=hatchback | years=2016-2022 | markets=in
+  model on-DO | body=sedan | years=2014-2020 | markets=ru
+  model mi-DO | body=hatchback | years=2015-2020 | markets=ru
+  model Cross | body=crossover | years=2018-2022 | markets=asean
+
+# ---------------------------------------------------------------------
+# HONDA
+# ---------------------------------------------------------------------
+make Honda | country=JP | ar=هوندا | logo=honda | regions=ly,mena,gcc,global | years=1963- | rank=19 | aliases=هوندة
+
+  model City | body=sedan,hatchback | years=1981- | aliases=سيتي
+    gen GD | years=2002-2008 | label=4th generation
+      eng 1.3 | fuel=petrol | code=L13A | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=L15A | cyl=4 | trans=MT,CVT | drive=FWD
+    gen GM2 | years=2008-2014 | label=5th generation
+      eng 1.5 | fuel=petrol | code=L15A | cyl=4 | trans=MT,AT | drive=FWD
+    gen GM6 | years=2014-2020 | label=6th generation
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=in
+    gen GN | years=2020- | label=7th generation
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=petrol | cyl=3 | turbo=1 | trans=CVT | drive=FWD | markets=asean
+      eng 1.5 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD | markets=asean,in
+
+  model Civic | body=sedan,hatchback,coupe | years=1972- | aliases=سيفيك,Civic Type R,Civic Hybrid
+    gen EF | years=1988-1991 | label=4th generation
+      eng 1.5 | fuel=petrol | code=D15B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=D16A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=B16A | cyl=4 | trans=MT | drive=FWD | markets=jp
+    gen EG | years=1992-1995 | label=5th generation
+      eng 1.5 | fuel=petrol | code=D15B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=D16Z6 | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 1.6 | fuel=petrol | code=B16A | cyl=4 | trans=MT | drive=FWD | markets=jp,eu
+    gen EK | years=1996-2000 | label=6th generation
+      eng 1.5 | fuel=petrol | code=D15B | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=D16Y8 | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 1.6 | fuel=petrol | code=B16B | cyl=4 | trans=MT | drive=FWD | markets=jp
+    gen ES | years=2001-2005 | label=7th generation (ES / EP / EU)
+      eng 1.7 | fuel=petrol | code=D17A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=K20A | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=hybrid | code=LDA | cyl=4 | trans=MT,CVT | drive=FWD
+    gen FD | years=2006-2011 | label=8th generation (sedan)
+      eng 1.8 | fuel=petrol | code=R18A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=K20Z3 | cyl=4 | trans=MT | drive=FWD | markets=na
+      eng 1.3 | fuel=hybrid | code=LDA | cyl=4 | trans=CVT | drive=FWD
+    gen FB | years=2012-2015 | label=9th generation (sedan)
+      eng 1.8 | fuel=petrol | code=R18Z1 | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 2.4 | fuel=petrol | code=K24Z7 | cyl=4 | trans=MT | drive=FWD | markets=na
+      eng 1.5 | fuel=hybrid | code=LEA | cyl=4 | trans=CVT | drive=FWD
+    gen FC | years=2016-2021 | label=10th generation
+      eng 2.0 | fuel=petrol | code=K20C2 | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=L15B7 | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=K20C1 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen FE | years=2022- | label=11th generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD
+      eng 2.0 | fuel=petrol | code=K20C1 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Accord | body=sedan,coupe,wagon | years=1976- | aliases=أكورد
+    gen CA | years=1986-1989 | label=3rd generation
+    gen CB | years=1990-1993 | label=4th generation
+      eng 2.2 | fuel=petrol | code=F22A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F20A | cyl=4 | trans=MT,AT | drive=FWD
+    gen CD | years=1994-1997 | label=5th generation
+      eng 2.2 | fuel=petrol | code=F22B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.7 | fuel=petrol | code=C27A | cyl=6 | trans=AT | drive=FWD
+    gen CG | years=1998-2002 | label=6th generation (US / Middle East type)
+      eng 2.3 | fuel=petrol | code=F23A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=J30A | cyl=6 | trans=AT | drive=FWD
+    gen CM | years=2003-2007 | label=7th generation (US / Middle East type)
+      eng 2.4 | fuel=petrol | code=K24A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=J30A | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=hybrid | code=J30A | cyl=6 | trans=AT | drive=FWD | markets=na
+    gen CL | years=2003-2008 | label=7th generation (Europe / Japan type) | markets=eu,uk,jp,au
+      eng 2.0 | fuel=petrol | code=K20A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=K24A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=N22A | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen CP | years=2008-2012 | label=8th generation (US / Middle East type)
+      eng 2.4 | fuel=petrol | code=K24Z | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=J35Z | cyl=6 | trans=MT,AT | drive=FWD
+    gen CU | years=2008-2015 | label=8th generation (Europe / Japan type) | markets=eu,uk,jp,au
+      eng 2.0 | fuel=petrol | code=R20A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=K24Z | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=N22B | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen CR | years=2013-2017 | label=9th generation
+      eng 2.4 | fuel=petrol | code=K24W | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD
+    gen CV | years=2018-2022 | label=10th generation | trims=LX,Sport,EX,EX-L,Touring
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=K20C4 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD
+    gen CY | years=2023- | label=11th generation
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD
+
+  model Fit | body=hatchback | years=2001- | aliases=Jazz,جاز,فيت
+    gen GD | years=2001-2008 | label=1st generation
+      eng 1.2 | fuel=petrol | code=L12A | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.3 | fuel=petrol | code=L13A | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | code=L15A | cyl=4 | trans=MT,AT,CVT | drive=FWD
+    gen GE | years=2008-2014 | label=2nd generation
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=L15A | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.3 | fuel=hybrid | code=LDA | cyl=4 | trans=CVT | drive=FWD
+    gen GK | years=2014-2020 | label=3rd generation
+      eng 1.3 | fuel=petrol | code=L13B | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=L15B | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=hybrid | code=LEB | cyl=4 | trans=DCT | drive=FWD
+    gen GR | years=2020- | label=4th generation
+      eng 1.5 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD,AWD
+      eng 1.3 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+
+  model HR-V | body=crossover | years=1999- | aliases=اتش ار في,Vezel
+    gen GH | years=1999-2006 | label=1st generation
+      eng 1.6 | fuel=petrol | code=D16W | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+    gen RU | years=2015-2022 | label=2nd generation
+      eng 1.8 | fuel=petrol | code=R18Z | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=hybrid | cyl=4 | trans=DCT | drive=FWD,AWD | markets=jp,asean
+      eng 1.6 | fuel=diesel | code=N16A | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+    gen Gen 3 | years=2022- | label=3rd generation
+      eng 1.5 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD,AWD | markets=na
+
+  model ZR-V | body=crossover | years=2023-
+    eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD,AWD
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+
+  model CR-V | body=suv,crossover | years=1997- | aliases=سي ار في
+    gen RD1 | years=1997-2001 | label=1st generation
+      eng 2.0 | fuel=petrol | code=B20B | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen RD4 | years=2002-2006 | label=2nd generation (RD4-RD7)
+      eng 2.4 | fuel=petrol | code=K24A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=K20A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.2 | fuel=diesel | code=N22A | cyl=4 | turbo=1 | trans=MT | drive=AWD | markets=eu
+    gen RE | years=2007-2011 | label=3rd generation
+      eng 2.4 | fuel=petrol | code=K24Z | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=R20A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD | markets=eu
+    gen RM | years=2012-2016 | label=4th generation
+      eng 2.4 | fuel=petrol | code=K24Z | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=K24W | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=R20A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.6 | fuel=diesel | code=N16A | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu
+    gen RW | years=2017-2022 | label=5th generation
+      eng 1.5 | fuel=petrol | code=L15B7 | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=K24W | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD,AWD
+    gen RS | years=2023- | label=6th generation
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD,AWD
+      eng 2.0 | fuel=phev | cyl=4 | trans=SINGLE | drive=FWD | markets=eu
+      eng ev | fuel=fcev | trans=SINGLE | drive=FWD | markets=na,jp
+
+  model Pilot | body=suv | years=2003- | aliases=بايلوت
+    gen Gen 1 | years=2003-2008 | label=1st generation
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2009-2015 | label=2nd generation
+      eng 3.5 | fuel=petrol | code=J35Z | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 3 | years=2016-2022 | label=3rd generation
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 4 | years=2023- | label=4th generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+
+  model Passport | body=suv | years=1994- | markets=na | aliases=باسبورت
+    gen Gen 1 | years=1994-1997 | label=1st generation (Isuzu Rodeo based)
+    gen Gen 2 | years=1998-2002 | label=2nd generation (Isuzu Rodeo based)
+    gen Gen 3 | years=2019-2025 | label=3rd generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 4 | years=2026- | label=4th generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=AWD
+
+  model Odyssey | body=minivan | years=1994- | aliases=أوديسي
+    gen RA1 | years=1995-1998 | label=1st generation
+      eng 2.2 | fuel=petrol | code=F22B | cyl=4 | trans=AT | drive=FWD
+    gen RL1 | years=1999-2004 | label=2nd generation (North America)
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=FWD
+    gen RL3 | years=2005-2010 | label=3rd generation (North America)
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=FWD
+    gen RL5 | years=2011-2017 | label=4th generation (North America)
+      eng 3.5 | fuel=petrol | code=J35Z | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD
+    gen RL6 | years=2018- | label=5th generation (North America)
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD
+
+  model Legend | body=sedan,coupe | years=1985-2021 | aliases=ليجند
+    gen KA7 | years=1991-1995 | label=2nd generation
+      eng 3.2 | fuel=petrol | code=C32A | cyl=6 | trans=MT,AT | drive=FWD
+    gen KA9 | years=1996-2004 | label=3rd generation
+      eng 3.5 | fuel=petrol | code=C35A | cyl=6 | trans=AT | drive=FWD
+    gen KB1 | years=2005-2012 | label=4th generation
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=AWD
+      eng 3.7 | fuel=petrol | code=J37A | cyl=6 | trans=AT | drive=AWD
+    gen KC2 | years=2015-2021 | label=5th generation
+      eng 3.5 | fuel=hybrid | code=J35Y | cyl=6 | trans=DCT | drive=AWD
+
+  model Prelude | body=coupe | years=1978- | aliases=بريليود
+    gen BA | years=1988-1991 | label=3rd generation
+      eng 2.0 | fuel=petrol | code=B20A | cyl=4 | trans=MT,AT | drive=FWD
+    gen BB1 | years=1992-1996 | label=4th generation
+      eng 2.2 | fuel=petrol | code=H22A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=H23A | cyl=4 | trans=MT,AT | drive=FWD
+    gen BB6 | years=1997-2001 | label=5th generation
+      eng 2.2 | fuel=petrol | code=H22A | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 6 | years=2026- | label=6th generation
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=SINGLE | drive=FWD
+
+  model S2000 | body=roadster | years=1999-2009
+    gen AP1 | years=1999-2003 | label=AP1
+      eng 2.0 | fuel=petrol | code=F20C | cyl=4 | trans=MT | drive=RWD
+    gen AP2 | years=2004-2009 | label=AP2
+      eng 2.2 | fuel=petrol | code=F22C1 | cyl=4 | trans=MT | drive=RWD
+
+  model NSX | body=coupe | years=1990-2022
+    gen NA1 | years=1990-2005 | label=1st generation
+      eng 3.0 | fuel=petrol | code=C30A | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.2 | fuel=petrol | code=C32B | cyl=6 | trans=MT | drive=RWD
+    gen NC1 | years=2016-2022 | label=2nd generation
+      eng 3.5 | fuel=hybrid | code=JNC1 | cyl=6 | turbo=1 | trans=DCT | drive=AWD
+
+  model Insight | body=hatchback,sedan | years=1999-2022
+    gen ZE1 | years=1999-2006 | label=1st generation
+      eng 1.0 | fuel=hybrid | code=ECA | cyl=3 | trans=MT,CVT | drive=FWD
+    gen ZE2 | years=2009-2014 | label=2nd generation
+      eng 1.3 | fuel=hybrid | code=LDA | cyl=4 | trans=CVT | drive=FWD
+    gen ZE4 | years=2019-2022 | label=3rd generation | body=sedan
+      eng 1.5 | fuel=hybrid | code=LEB | cyl=4 | trans=SINGLE | drive=FWD
+
+  model CR-Z | body=coupe,hatchback | years=2010-2016
+    eng 1.5 | fuel=hybrid | code=LEA | cyl=4 | trans=MT,CVT | drive=FWD
+
+  model Element | body=suv | years=2003-2011 | markets=na
+    eng 2.4 | fuel=petrol | code=K24A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+
+  model Ridgeline | body=pickup | years=2006- | markets=na
+    gen YK1 | years=2006-2014 | label=1st generation
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=AWD
+    gen Gen 2 | years=2017- | label=2nd generation
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD,AWD
+
+  model Prologue | body=crossover | years=2024- | markets=na
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+
+  model e | body=hatchback | years=2020-2024 | markets=eu,uk,jp | aliases=Honda e
+    eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=RWD
+    eng ev | fuel=ev | kw=113 | trans=SINGLE | drive=RWD
+
+# ---------------------------------------------------------------------
+# ACURA (Honda luxury brand, mainly North America and China)
+# ---------------------------------------------------------------------
+make Acura | country=JP | ar=أكيورا | logo=acura | regions=na,cn | years=1986- | parent=honda | aliases=اكورا,أكورا
+
+  model Integra | body=coupe,hatchback,sedan,liftback | years=1986- | aliases=إنتجرا
+    gen Gen 1 | years=1986-1989 | label=1st generation
+    gen Gen 2 | years=1990-1993 | label=2nd generation
+      eng 1.8 | fuel=petrol | code=B18A | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 3 | years=1994-2001 | label=3rd generation
+      eng 1.8 | fuel=petrol | code=B18B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=B18C | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 5 | years=2023- | label=5th generation | body=liftback
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=K20C1 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model RSX | body=coupe | years=2002-2006
+    eng 2.0 | fuel=petrol | code=K20A | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Legend | body=sedan,coupe | years=1986-1995
+    gen Gen 1 | years=1986-1990 | label=1st generation
+      eng 2.5 | fuel=petrol | code=C25A | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.7 | fuel=petrol | code=C27A | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=1991-1995 | label=2nd generation
+      eng 3.2 | fuel=petrol | code=C32A | cyl=6 | trans=MT,AT | drive=FWD
+
+  model Vigor | body=sedan | years=1992-1994
+    eng 2.5 | fuel=petrol | code=G25A | cyl=5 | trans=MT,AT | drive=FWD
+
+  model TL | body=sedan | years=1996-2014
+    gen Gen 1 | years=1996-1998 | label=1st generation
+      eng 2.5 | fuel=petrol | code=G25A | cyl=5 | trans=AT | drive=FWD
+      eng 3.2 | fuel=petrol | code=C32A | cyl=6 | trans=AT | drive=FWD
+    gen Gen 2 | years=1999-2003 | label=2nd generation
+      eng 3.2 | fuel=petrol | code=J32A | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 3 | years=2004-2008 | label=3rd generation
+      eng 3.2 | fuel=petrol | code=J32A | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 4 | years=2009-2014 | label=4th generation
+      eng 3.5 | fuel=petrol | code=J35Z | cyl=6 | trans=AT | drive=FWD
+      eng 3.7 | fuel=petrol | code=J37A | cyl=6 | trans=MT,AT | drive=AWD
+
+  model CL | body=coupe | years=1997-2003
+    eng 2.2 | fuel=petrol | code=F22B | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.3 | fuel=petrol | code=F23A | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | code=J30A | cyl=6 | trans=AT | drive=FWD
+    eng 3.2 | fuel=petrol | code=J32A | cyl=6 | trans=MT,AT | drive=FWD
+
+  model RL | body=sedan | years=1996-2012
+    gen KA9 | years=1996-2004 | label=1st generation
+      eng 3.5 | fuel=petrol | code=C35A | cyl=6 | trans=AT | drive=FWD
+    gen KB1 | years=2005-2012 | label=2nd generation
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=AWD
+      eng 3.7 | fuel=petrol | code=J37A | cyl=6 | trans=AT | drive=AWD
+
+  model RLX | body=sedan | years=2014-2020
+    eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD
+    eng 3.5 | fuel=hybrid | code=J35Y | cyl=6 | trans=DCT | drive=AWD
+
+  model TSX | body=sedan,wagon | years=2004-2014
+    gen CL9 | years=2004-2008 | label=1st generation
+      eng 2.4 | fuel=petrol | code=K24A | cyl=4 | trans=MT,AT | drive=FWD
+    gen CU2 | years=2009-2014 | label=2nd generation
+      eng 2.4 | fuel=petrol | code=K24Z | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=J35Z | cyl=6 | trans=AT | drive=FWD
+
+  model ILX | body=sedan | years=2013-2022
+    eng 2.0 | fuel=petrol | code=R20A | cyl=4 | trans=AT | drive=FWD
+    eng 2.4 | fuel=petrol | code=K24Z | cyl=4 | trans=MT | drive=FWD
+    eng 2.4 | fuel=petrol | code=K24V | cyl=4 | trans=DCT | drive=FWD
+    eng 1.5 | fuel=hybrid | code=LEA | cyl=4 | trans=CVT | drive=FWD
+
+  model TLX | body=sedan | years=2015-
+    gen Gen 1 | years=2015-2020 | label=1st generation
+      eng 2.4 | fuel=petrol | code=K24W | cyl=4 | trans=DCT | drive=FWD
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2021- | label=2nd generation
+      eng 2.0 | fuel=petrol | code=K20C | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=J30AC | cyl=6 | turbo=1 | trans=AT | drive=AWD
+
+  model MDX | body=suv | years=2001-
+    gen YD1 | years=2001-2006 | label=1st generation
+      eng 3.5 | fuel=petrol | code=J35A | cyl=6 | trans=AT | drive=AWD
+    gen YD2 | years=2007-2013 | label=2nd generation
+      eng 3.7 | fuel=petrol | code=J37A | cyl=6 | trans=AT | drive=AWD
+    gen YD3 | years=2014-2020 | label=3rd generation
+      eng 3.5 | fuel=petrol | code=J35Y | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=hybrid | cyl=6 | trans=DCT | drive=AWD
+    gen Gen 4 | years=2022- | label=4th generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=J30AC | cyl=6 | turbo=1 | trans=AT | drive=AWD
+
+  model RDX | body=crossover | years=2007-
+    gen Gen 1 | years=2007-2012 | label=1st generation
+      eng 2.3 | fuel=petrol | code=K23A1 | cyl=4 | turbo=1 | trans=AT | drive=AWD
+    gen Gen 2 | years=2013-2018 | label=2nd generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 3 | years=2019- | label=3rd generation
+      eng 2.0 | fuel=petrol | code=K20C4 | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+
+  model ZDX | body=crossover | years=2010-
+    gen Gen 1 | years=2010-2013 | label=1st generation
+      eng 3.7 | fuel=petrol | code=J37A | cyl=6 | trans=AT | drive=AWD
+    gen Gen 2 | years=2024- | label=2nd generation (electric)
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+  model ADX | body=crossover | years=2025-
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+
+  model NSX | body=coupe | years=1991-2022
+    gen NA1 | years=1991-2005 | label=1st generation
+      eng 3.0 | fuel=petrol | code=C30A | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.2 | fuel=petrol | code=C32B | cyl=6 | trans=MT | drive=RWD
+    gen NC1 | years=2017-2022 | label=2nd generation
+      eng 3.5 | fuel=hybrid | code=JNC1 | cyl=6 | turbo=1 | trans=DCT | drive=AWD
+
+# ---------------------------------------------------------------------
+# MAZDA
+# ---------------------------------------------------------------------
+make Mazda | country=JP | ar=مازدا | logo=mazda | regions=ly,mena,gcc,global | years=1960- | rank=24 | aliases=مزدا
+
+  model 323 | body=hatchback,sedan,wagon | years=1977-2003 | aliases=Familia,Protegé,323F
+    gen BF | years=1985-1989 | label=6th generation
+    gen BG | years=1989-1994 | label=7th generation
+      eng 1.6 | fuel=petrol | code=B6 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=BP | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen BA | years=1994-1998 | label=8th generation
+      eng 1.5 | fuel=petrol | code=Z5 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=BP | cyl=4 | trans=MT,AT | drive=FWD
+    gen BJ | years=1998-2003 | label=9th generation
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=FP | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=FS | cyl=4 | trans=MT,AT | drive=FWD
+
+  model 626 | body=sedan,hatchback,wagon | years=1979-2002 | aliases=Capella
+    gen GC | years=1983-1987 | label=2nd generation
+    gen GD | years=1988-1992 | label=3rd generation
+      eng 2.0 | fuel=petrol | code=FE | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=petrol | code=F2 | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+    gen GE | years=1992-1997 | label=4th generation
+      eng 2.0 | fuel=petrol | code=FS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=KL-DE | cyl=6 | trans=MT,AT | drive=FWD
+    gen GF | years=1997-2002 | label=5th generation
+      eng 2.0 | fuel=petrol | code=FS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=KL-DE | cyl=6 | trans=MT,AT | drive=FWD | markets=na
+
+  model 929 | body=sedan | years=1973-1997
+
+  model Mazda2 | body=hatchback,sedan | years=2002- | aliases=Mazda 2,Demio,مازدا 2
+    gen DY | years=2002-2007 | label=1st generation
+    gen DE | years=2007-2014 | label=2nd generation
+      eng 1.3 | fuel=petrol | code=ZJ-VE | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=petrol | code=ZY-VE | cyl=4 | trans=MT,AT | drive=FWD
+    gen DJ | years=2014- | label=3rd generation
+      eng 1.5 | fuel=petrol | code=P5-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=S5-DPTS | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD | markets=eu,jp
+    gen Mazda2 Hybrid | years=2022- | label=Toyota Yaris XP210 based | markets=eu
+      eng 1.5 | fuel=hybrid | code=M15A-FXE | cyl=3 | trans=CVT | drive=FWD
+
+  model Mazda3 | body=sedan,hatchback | years=2003- | aliases=Mazda 3,Axela,مازدا 3
+    gen BK | years=2003-2009 | label=1st generation
+      eng 1.6 | fuel=petrol | code=Z6 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=LF | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=L3 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=L3-VDT | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen BL | years=2009-2013 | label=2nd generation
+      eng 1.6 | fuel=petrol | code=Z6 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=LF | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=L5 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 2.3 | fuel=petrol | code=L3-VDT | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen BM | years=2014-2018 | label=3rd generation (BM / BN)
+      eng 1.5 | fuel=petrol | code=P5-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=Z6 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=SH-VPTS | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD | markets=eu,jp,au
+    gen BP | years=2019- | label=4th generation
+      eng 1.5 | fuel=petrol | code=P5-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=PY-VPTS | cyl=4 | turbo=1 | trans=AT | drive=AWD | markets=na
+      eng 2.0 | fuel=mhev | cyl=4 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp
+      eng 1.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD | markets=eu,jp
+
+  model Mazda6 | body=sedan,hatchback,wagon | years=2002- | aliases=Mazda 6,Atenza,مازدا 6
+    gen GG | years=2002-2008 | label=1st generation
+      eng 2.0 | fuel=petrol | code=LF | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=L3 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD | markets=na
+      eng 2.3 | fuel=petrol | code=L3-VDT | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen GH | years=2008-2013 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=LF | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=L5 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD | markets=na
+    gen GJ | years=2013- | label=3rd generation (GJ / GL)
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=PY-VPTS | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=SH-VPTS | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp,au
+
+  model CX-3 | body=crossover | years=2015- | aliases=سي اكس 3
+    gen DK | years=2015- | label=1st generation
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=S5-DPTS | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp
+      eng 1.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp
+
+  model CX-30 | body=crossover | years=2019- | aliases=سي اكس 30
+    gen DM | years=2019- | label=1st generation
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=PY-VPTS | cyl=4 | turbo=1 | trans=AT | drive=AWD | markets=na
+      eng 2.0 | fuel=mhev | cyl=4 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp
+
+  model CX-5 | body=suv,crossover | years=2012- | aliases=سي اكس 5
+    gen KE | years=2012-2017 | label=1st generation
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.2 | fuel=diesel | code=SH-VPTS | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp,au
+    gen KF | years=2017-2025 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=PE-VPS | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=PY-VPTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+      eng 2.2 | fuel=diesel | code=SH-VPTS | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu,jp,au
+    gen Gen 3 | years=2026- | label=3rd generation
+      eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD,AWD
+
+  model CX-7 | body=crossover | years=2007-2012 | aliases=سي اكس 7
+    gen ER | years=2007-2012 | label=1st generation
+      eng 2.3 | fuel=petrol | code=L3-VDT | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=L5-VE | cyl=4 | trans=AT | drive=FWD
+
+  model CX-9 | body=suv | years=2007-2023 | aliases=سي اكس 9
+    gen TB | years=2007-2015 | label=1st generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen TC | years=2016-2023 | label=2nd generation
+      eng 2.5 | fuel=petrol | code=PY-VPTS | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+
+  model CX-50 | body=crossover | years=2023- | markets=na
+    eng 2.5 | fuel=petrol | code=PY-VPS | cyl=4 | trans=AT | drive=AWD
+    eng 2.5 | fuel=petrol | code=PY-VPTS | cyl=4 | turbo=1 | trans=AT | drive=AWD
+    eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=AWD
+
+  model CX-60 | body=suv | years=2022- | markets=eu,uk,jp,au
+    eng 2.5 | fuel=phev | cyl=4 | trans=AT | drive=AWD
+    eng 3.3 | fuel=mhev | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+    eng 3.3 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+
+  model CX-70 | body=suv | years=2025- | markets=na
+    eng 3.3 | fuel=mhev | cyl=6 | turbo=1 | trans=AT | drive=AWD
+    eng 2.5 | fuel=phev | cyl=4 | trans=AT | drive=AWD
+
+  model CX-80 | body=suv | years=2024- | markets=eu,uk,jp,au
+    eng 2.5 | fuel=phev | cyl=4 | trans=AT | drive=AWD
+    eng 3.3 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+
+  model CX-90 | body=suv | years=2024- | aliases=سي اكس 90
+    eng 3.3 | fuel=mhev | cyl=6 | turbo=1 | trans=AT | drive=AWD
+    eng 2.5 | fuel=phev | cyl=4 | trans=AT | drive=AWD
+
+  model MX-5 | body=roadster,convertible | years=1989- | aliases=Miata,MX5 Miata,Roadster,Eunos Roadster
+    gen NA | years=1989-1997 | label=1st generation
+      eng 1.6 | fuel=petrol | code=B6ZE | cyl=4 | trans=MT,AT | drive=RWD
+      eng 1.8 | fuel=petrol | code=BP | cyl=4 | trans=MT,AT | drive=RWD
+    gen NB | years=1998-2005 | label=2nd generation
+      eng 1.6 | fuel=petrol | code=B6 | cyl=4 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=BP | cyl=4 | trans=MT,AT | drive=RWD
+    gen NC | years=2006-2015 | label=3rd generation
+      eng 1.8 | fuel=petrol | code=L8 | cyl=4 | trans=MT | drive=RWD
+      eng 2.0 | fuel=petrol | code=LF | cyl=4 | trans=MT,AT | drive=RWD
+    gen ND | years=2016- | label=4th generation
+      eng 1.5 | fuel=petrol | code=P5-VP | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=PE-VPR | cyl=4 | trans=MT,AT | drive=RWD
+
+  model RX-7 | body=coupe | years=1978-2002
+    gen FB | years=1978-1985 | label=1st generation
+    gen FC | years=1986-1992 | label=2nd generation
+      eng 1.3 | fuel=petrol | code=13B | trans=MT,AT | drive=RWD
+      eng 1.3 | fuel=petrol | code=13B-T | turbo=1 | trans=MT | drive=RWD
+    gen FD | years=1992-2002 | label=3rd generation
+      eng 1.3 | fuel=petrol | code=13B-REW | turbo=1 | trans=MT,AT | drive=RWD
+
+  model RX-8 | body=coupe | years=2003-2012
+    eng 1.3 | fuel=petrol | code=13B-MSP | trans=MT,AT | drive=RWD
+
+  model MX-30 | body=crossover | years=2020-
+    eng ev | fuel=ev | kw=107 | trans=SINGLE | drive=FWD
+    eng 0.8 | fuel=erev | code=8C | trans=SINGLE | drive=FWD | markets=eu,jp
+
+  model Mazda5 | body=minivan | years=2005-2015 | aliases=Mazda 5,Premacy
+    gen CR | years=2005-2010 | label=1st generation
+      eng 2.0 | fuel=petrol | code=LF | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=L3 | cyl=4 | trans=MT,AT | drive=FWD
+    gen CW | years=2011-2015 | label=2nd generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=L5 | cyl=4 | trans=MT,AT | drive=FWD
+
+  model MPV | body=minivan | years=1988-2016
+    gen LV | years=1988-1999 | label=1st generation
+      eng 3.0 | fuel=petrol | code=JE | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 2.6 | fuel=petrol | code=G6 | cyl=4 | trans=MT,AT | drive=RWD
+    gen LW | years=1999-2006 | label=2nd generation
+      eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen LY | years=2006-2016 | label=3rd generation | markets=jp,cn
+      eng 2.3 | fuel=petrol | code=L3 | cyl=4 | trans=AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=L3-VDT | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+
+  model Tribute | body=suv | years=2001-2011 | aliases=تريبيوت
+    gen Gen 1 | years=2001-2007 | label=1st generation
+      eng 2.0 | fuel=petrol | code=FS | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.3 | fuel=petrol | code=L3 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2008-2011 | label=2nd generation
+      eng 2.5 | fuel=petrol | code=L5 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+
+  model B-Series | body=pickup | years=1961-2006 | aliases=B2000,B2200,B2500,B2600,Mazda Pickup,بيك اب مازدا
+    gen UF | years=1985-1998 | label=UF
+      eng 2.2 | fuel=petrol | code=F2 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.6 | fuel=petrol | code=G6 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.2 | fuel=diesel | code=R2 | cyl=4 | trans=MT | drive=RWD
+    gen UN | years=1998-2006 | label=UN (Ford Ranger twin)
+      eng 2.5 | fuel=diesel | code=WL | cyl=4 | trans=MT | drive=RWD,4WD
+
+  model BT-50 | body=pickup | years=2006- | aliases=بي تي 50
+    gen Gen 1 | years=2006-2011 | label=1st generation (Ford Ranger based)
+      eng 2.5 | fuel=diesel | code=WL-C | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=WE-C | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=2011-2020 | label=2nd generation (Ford Ranger PX based)
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.2 | fuel=diesel | cyl=5 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 3 | years=2020- | label=3rd generation (Isuzu D-Max based)
+      eng 3.0 | fuel=diesel | code=4JJ3-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 1.9 | fuel=diesel | code=RZ4E-TC | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+# ---------------------------------------------------------------------
+# MITSUBISHI
+# ---------------------------------------------------------------------
+make Mitsubishi | country=JP | ar=ميتسوبيشي | logo=mitsubishi | regions=ly,mena,gcc,global | years=1917- | rank=5 | aliases=متسوبيشي,ميتسوبيشى,mitsubishi motors
+
+  model Lancer | body=sedan,hatchback,wagon | years=1973- | aliases=لانسر,Lancer EX,Galant Fortis,Lancer Cedia
+    gen C60 | years=1988-1992 | label=C60 series
+    gen CB | years=1992-1996 | label=CB / CD series
+      eng 1.3 | fuel=petrol | code=4G13 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=4G15 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4G92 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=4G93 | cyl=4 | trans=MT,AT | drive=FWD
+    gen CK | years=1996-2002 | label=CK / CM series
+      eng 1.3 | fuel=petrol | code=4G13 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=4G15 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4G92 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=4G93 | cyl=4 | trans=MT,AT | drive=FWD
+    gen CS | years=2001-2007 | label=CS series (Lancer Cedia)
+      eng 1.3 | fuel=petrol | code=4G13 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4G18 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=4G94 | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 2.4 | fuel=petrol | code=4G69 | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+    gen CY | years=2007-2017 | label=CY / CZ series | trims=GLX,GLS,GT
+      eng 1.5 | fuel=petrol | code=4A91 | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=4A92 | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.8 | fuel=petrol | code=4B10 | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=4B11 | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=4B12 | cyl=4 | trans=MT,CVT | drive=FWD,AWD | markets=na
+
+  model Lancer Evolution | body=sedan | years=1992-2016 | aliases=Evo,Evolution,لانسر إيفو,ايفو
+    gen Evo I-III | years=1992-1995 | label=Evolution I to III (CD9A / CE9A) | markets=jp
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen Evo IV-VI | years=1996-2001 | label=Evolution IV to VI (CN9A / CP9A)
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen Evo VII-IX | years=2001-2007 | label=Evolution VII to IX (CT9A)
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+    gen Evo X | years=2007-2016 | label=Evolution X (CZ4A)
+      eng 2.0 | fuel=petrol | code=4B11 | cyl=4 | turbo=1 | trans=MT,DCT | drive=AWD
+
+  model Mirage | body=hatchback,sedan | years=1978- | aliases=ميراج,Space Star
+    gen A03A | years=2012- | label=6th generation
+      eng 1.2 | fuel=petrol | code=3A92 | cyl=3 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=petrol | code=3A90 | cyl=3 | trans=MT,CVT | drive=FWD | markets=eu,asean
+
+  model Attrage | body=sedan | years=2013- | aliases=أتراج,اتراج,Mirage G4
+    eng 1.2 | fuel=petrol | code=3A92 | cyl=3 | trans=MT,CVT | drive=FWD
+
+  model Colt | body=hatchback | years=1962- | aliases=كولت
+    gen Z30 | years=2002-2012 | label=Z30
+      eng 1.1 | fuel=petrol | code=3A91 | cyl=3 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | code=4A90 | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.5 | fuel=petrol | code=4A91 | cyl=4 | trans=MT,AMT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=4G15T | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 7 | years=2023- | label=Renault Clio based | markets=eu
+
+  model Galant | body=sedan,wagon | years=1969-2012 | aliases=جالانت,غالانت
+    gen E30 | years=1988-1992 | label=6th generation
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen E50 | years=1992-1996 | label=7th generation
+    gen EA | years=1997-2003 | label=8th generation
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=AT | drive=FWD | markets=na
+    gen DJ | years=2004-2012 | label=9th generation
+      eng 2.4 | fuel=petrol | code=4G69 | cyl=4 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=6G75 | cyl=6 | trans=AT | drive=FWD
+
+  model Eclipse | body=coupe,convertible | years=1990-2012
+    gen Gen 1 | years=1990-1994 | label=1st generation
+      eng 1.8 | fuel=petrol | code=4G37 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=4G63T | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen Gen 2 | years=1995-1999 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=420A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=4G63T | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen Gen 3 | years=2000-2005 | label=3rd generation
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 4 | years=2006-2012 | label=4th generation
+      eng 2.4 | fuel=petrol | code=4G69 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=6G75 | cyl=6 | trans=MT,AT | drive=FWD
+
+  model 3000GT | body=coupe | years=1990-2000 | aliases=GTO
+    eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | code=6G72TT | cyl=6 | turbo=1 | trans=MT | drive=AWD
+
+  model Pajero | body=suv | years=1982-2021 | aliases=باجيرو,Montero,مونتيرو,Shogun
+    gen L040 | years=1982-1991 | label=1st generation
+      eng 2.6 | fuel=petrol | code=4G54 | cyl=4 | trans=MT,AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT | drive=4WD
+    gen V20 | years=1991-1999 | label=2nd generation
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.5 | fuel=petrol | code=6G74 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT | drive=4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT | drive=4WD
+      eng 2.8 | fuel=diesel | code=4M40 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen V60 | years=2000-2006 | label=3rd generation
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.5 | fuel=petrol | code=6G74 | cyl=6 | trans=AT | drive=4WD
+      eng 3.2 | fuel=diesel | code=4M41 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen V80 | years=2007-2021 | label=4th generation | trims=GL,GLS
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.5 | fuel=petrol | code=6G74 | cyl=6 | trans=AT | drive=4WD
+      eng 3.8 | fuel=petrol | code=6G75 | cyl=6 | trans=AT | drive=4WD
+      eng 3.2 | fuel=diesel | code=4M41 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+
+  model Pajero Sport | body=suv | years=1996- | aliases=باجيرو سبورت,Montero Sport,Challenger,Shogun Sport,Nativa
+    gen K90 | years=1996-2008 | label=1st generation
+      eng 3.0 | fuel=petrol | code=6G72 | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=4M40 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 3.5 | fuel=petrol | code=6G74 | cyl=6 | trans=AT | drive=RWD,4WD | markets=na
+    gen KH | years=2008-2015 | label=2nd generation (KG / KH)
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.2 | fuel=diesel | code=4M41 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen QE | years=2016- | label=3rd generation
+      eng 3.0 | fuel=petrol | code=6B31 | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 2.4 | fuel=diesel | code=4N15 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+  model Outlander | body=suv,crossover | years=2001- | aliases=أوتلاندر,Airtrek,Outlander PHEV
+    gen CU | years=2001-2006 | label=1st generation
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=4G69 | cyl=4 | trans=MT,AT | drive=FWD,AWD | markets=na
+    gen CW | years=2006-2012 | label=2nd generation
+      eng 2.4 | fuel=petrol | code=4B12 | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=6B31 | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=4B11 | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+    gen GF | years=2012-2021 | label=3rd generation
+      eng 2.4 | fuel=petrol | code=4B12 | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=4B11 | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=6B31 | cyl=6 | trans=AT | drive=AWD
+      eng 2.0 | fuel=phev | code=4B11 | cyl=4 | trans=SINGLE | drive=AWD
+      eng 2.4 | fuel=phev | code=4B12 | cyl=4 | trans=SINGLE | drive=AWD
+    gen GN | years=2022- | label=4th generation
+      eng 2.5 | fuel=petrol | code=PR25DD | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.4 | fuel=phev | code=4B12 | cyl=4 | trans=SINGLE | drive=AWD
+
+  model ASX | body=crossover | years=2010- | aliases=Outlander Sport,RVR
+    gen GA | years=2010- | label=1st generation
+      eng 2.0 | fuel=petrol | code=4B11 | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.6 | fuel=petrol | code=4A92 | cyl=4 | trans=MT | drive=FWD
+      eng 2.4 | fuel=petrol | code=4B12 | cyl=4 | trans=CVT | drive=FWD,AWD | markets=na
+      eng 1.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD | markets=eu
+    gen Gen 2 | years=2023- | label=2nd generation (Renault Captur based) | markets=eu
+
+  model Eclipse Cross | body=crossover | years=2018- | aliases=اكليبس كروس,إكليبس كروس
+    gen GK | years=2018- | label=1st generation
+      eng 1.5 | fuel=petrol | code=4B40 | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.4 | fuel=phev | code=4B12 | cyl=4 | trans=SINGLE | drive=AWD
+      eng 2.3 | fuel=diesel | code=4N14 | cyl=4 | turbo=1 | trans=AT | drive=AWD | markets=eu,jp
+
+  model Xpander | body=minivan,crossover | years=2017- | aliases=اكسباندر,Xpander Cross
+    eng 1.5 | fuel=petrol | code=4A91 | cyl=4 | trans=MT,AT,CVT | drive=FWD
+
+  model Xforce | body=crossover | years=2023- | markets=asean
+    eng 1.5 | fuel=petrol | code=4A91 | cyl=4 | trans=CVT | drive=FWD
+
+  model L200 | body=pickup | years=1978- | aliases=Triton,ترايتون,Strada,Mighty Max,ال 200
+    gen Gen 2 | years=1986-1996 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | trans=MT | drive=RWD,4WD
+    gen K60 | years=1996-2005 | label=3rd generation (K60 / K70)
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=4M40 | cyl=4 | turbo=1 | trans=MT | drive=4WD
+    gen KB | years=2005-2015 | label=4th generation (KA / KB)
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.2 | fuel=diesel | code=4M41 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen KL | years=2015-2023 | label=5th generation (KJ / KK / KL)
+      eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.4 | fuel=diesel | code=4N15 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+    gen Gen 6 | years=2024- | label=6th generation
+      eng 2.4 | fuel=diesel | code=4N16 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+  model L300 | body=van,pickup | years=1979- | aliases=Delica,Delica L300,ال 300
+    eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=diesel | code=4D56 | cyl=4 | trans=MT | drive=RWD
+
+  model Destinator | body=suv | years=2025- | markets=asean
+
+  model i-MiEV | body=hatchback | years=2009-2021
+    eng ev | fuel=ev | kw=49 | trans=SINGLE | drive=RWD
+
+# ---------------------------------------------------------------------
+# SUZUKI
+# ---------------------------------------------------------------------
+make Suzuki | country=JP | ar=سوزوكي | logo=suzuki | regions=ly,mena,gcc,global | years=1955- | rank=18 | aliases=سوزكي,سوزوكى
+
+  model Swift | body=hatchback,sedan | years=1983- | aliases=سويفت
+    gen RS | years=2004-2010 | label=2004 generation (RS / ZC / ZD)
+      eng 1.3 | fuel=petrol | code=M13A | cyl=4 | trans=MT,AMT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | code=M15A | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu,in
+    gen FZ/NZ | years=2010-2017 | label=2010 generation
+      eng 1.2 | fuel=petrol | code=K12B | cyl=4 | trans=MT,AT,CVT | drive=FWD,AWD
+      eng 1.4 | fuel=petrol | code=K14B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT,AT | drive=FWD
+    gen A2L | years=2017-2024 | label=2017 generation
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT,AMT,CVT | drive=FWD,AWD
+      eng 1.2 | fuel=mhev | cyl=4 | trans=MT,CVT | drive=FWD,AWD | markets=eu,jp
+      eng 1.0 | fuel=petrol | code=K10C | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD | markets=eu
+      eng 1.4 | fuel=petrol | code=K14C | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen AZ | years=2024- | label=2024 generation
+      eng 1.2 | fuel=petrol | code=Z12E | cyl=3 | trans=MT,AMT,CVT | drive=FWD,AWD
+      eng 1.2 | fuel=mhev | code=Z12E | cyl=3 | trans=MT,CVT | drive=FWD,AWD | markets=eu,jp
+
+  model Dzire | body=sedan | years=2008- | aliases=ديزاير,Swift Dzire
+    gen Gen 3 | years=2017-2024 | label=3rd generation
+      eng 1.2 | fuel=petrol | code=K12M | cyl=4 | trans=MT,AMT | drive=FWD
+    gen Gen 4 | years=2024- | label=4th generation
+      eng 1.2 | fuel=petrol | code=Z12E | cyl=3 | trans=MT,AMT | drive=FWD
+
+  model Ciaz | body=sedan | years=2014- | aliases=سياز,Alivio
+    eng 1.4 | fuel=petrol | code=K14B | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Baleno | body=hatchback,sedan,wagon | years=1995- | aliases=بالينو,Esteem
+    gen Gen 1 | years=1995-2002 | label=1st generation (sedan / hatchback / wagon)
+      eng 1.3 | fuel=petrol | code=G13BB | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=G16B | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen Gen 2 | years=2016-2022 | label=2nd generation | body=hatchback
+      eng 1.4 | fuel=petrol | code=K14B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=petrol | code=K10C | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD | markets=eu
+    gen Gen 3 | years=2022- | label=3rd generation | body=hatchback
+      eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT,AMT | drive=FWD | markets=in
+
+  model Celerio | body=hatchback | years=2014- | aliases=سيليريو
+    gen Gen 1 | years=2014-2021 | label=1st generation
+      eng 1.0 | fuel=petrol | code=K10B | cyl=3 | trans=MT,AMT | drive=FWD
+    gen Gen 2 | years=2021- | label=2nd generation
+      eng 1.0 | fuel=petrol | code=K10C | cyl=3 | trans=MT,AMT | drive=FWD
+
+  model Alto | body=hatchback | years=1979- | aliases=ألتو,Alto 800,Alto K10
+    eng 0.8 | fuel=petrol | code=F8D | cyl=3 | trans=MT | drive=FWD
+    eng 1.0 | fuel=petrol | code=K10B | cyl=3 | trans=MT,AMT | drive=FWD
+
+  model S-Presso | body=hatchback | years=2019- | aliases=اس بريسو
+    eng 1.0 | fuel=petrol | cyl=3 | trans=MT,AMT | drive=FWD
+
+  model Ignis | body=hatchback,crossover | years=2000- | aliases=اجنيس
+    eng 1.2 | fuel=petrol | cyl=4 | trans=MT,AMT,CVT | drive=FWD,AWD
+
+  model Liana | body=sedan,hatchback | years=2001-2007 | aliases=Aerio
+    eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+
+  model Kizashi | body=sedan | years=2010-2015 | aliases=كيزاشي
+    eng 2.4 | fuel=petrol | code=J24B | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+
+  model SX4 | body=hatchback,sedan,crossover | years=2006-2014
+    eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    eng 2.0 | fuel=petrol | code=J20A | cyl=4 | trans=MT,AT,CVT | drive=FWD,AWD
+
+  model S-Cross | body=crossover | years=2013- | aliases=SX4 S-Cross
+    gen Gen 1 | years=2013-2021 | label=1st generation
+      eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.4 | fuel=petrol | code=K14C | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen Gen 2 | years=2022- | label=2nd generation
+      eng 1.4 | fuel=mhev | code=K14D | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=hybrid | cyl=4 | trans=AMT | drive=FWD,AWD | markets=eu
+
+  model Ertiga | body=minivan | years=2012- | aliases=ارتيجا,ارتيغا
+    gen Gen 1 | years=2012-2018 | label=1st generation
+      eng 1.4 | fuel=petrol | code=K14B | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=2018- | label=2nd generation
+      eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=mhev | code=K15B | cyl=4 | trans=MT,AT | drive=FWD | markets=in,asean
+
+  model XL7 | body=suv,crossover | years=1998- | aliases=Grand Vitara XL-7
+    gen Gen 1 | years=1998-2006 | label=Grand Vitara XL-7
+      eng 2.7 | fuel=petrol | code=H27A | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=2007-2009 | label=XL7 (North America)
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 3 | years=2020- | label=XL7 (Ertiga based)
+      eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Vitara | body=suv | years=1988- | aliases=فيتارا,Escudo,Sidekick
+    gen Gen 1 | years=1988-1998 | label=1st generation
+      eng 1.6 | fuel=petrol | code=G16A | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=petrol | code=H25A | cyl=6 | trans=MT,AT | drive=4WD
+    gen LY | years=2015- | label=4th generation (LY)
+      eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.4 | fuel=petrol | code=K14C | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 1.4 | fuel=mhev | code=K14D | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu
+      eng 1.5 | fuel=hybrid | cyl=4 | trans=AMT | drive=FWD,AWD | markets=eu
+
+  model Grand Vitara | body=suv | years=1998- | aliases=جراند فيتارا,غراند فيتارا
+    gen Gen 1 | years=1998-2005 | label=1st generation
+      eng 1.6 | fuel=petrol | code=G16B | cyl=4 | trans=MT,AT | drive=4WD
+      eng 2.0 | fuel=petrol | code=J20A | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=petrol | code=H25A | cyl=6 | trans=MT,AT | drive=4WD
+    gen JT | years=2005-2015 | label=2nd generation (JT)
+      eng 2.0 | fuel=petrol | code=J20A | cyl=4 | trans=MT,AT | drive=4WD
+      eng 2.4 | fuel=petrol | code=J24B | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.7 | fuel=petrol | code=H27A | cyl=6 | trans=AT | drive=4WD
+      eng 3.2 | fuel=petrol | code=N32A | cyl=6 | trans=AT | drive=4WD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=4WD | markets=eu
+    gen Gen 3 | years=2022- | label=3rd generation (Toyota Urban Cruiser Hyryder twin) | body=crossover
+      eng 1.5 | fuel=petrol | code=K15C | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=hybrid | cyl=3 | trans=CVT | drive=FWD
+
+  model Fronx | body=crossover | years=2023- | aliases=فرونكس
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.0 | fuel=petrol | code=K10C | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD | markets=in
+
+  model e Vitara | body=crossover | years=2025-
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+
+  model Jimny | body=suv | years=1970- | aliases=جيمني,Samurai,Sierra,Jimny Sierra
+    gen SJ | years=1981-1998 | label=2nd generation (SJ410 / SJ413)
+      eng 1.0 | fuel=petrol | code=F10A | cyl=4 | trans=MT | drive=4WD
+      eng 1.3 | fuel=petrol | code=G13A | cyl=4 | trans=MT | drive=4WD
+    gen JB43 | years=1998-2018 | label=3rd generation (JB23 / JB33 / JB43)
+      eng 1.3 | fuel=petrol | code=M13A | cyl=4 | trans=MT,AT | drive=4WD
+    gen JB74 | years=2018- | label=4th generation (JB64 / JB74, 5-door from 2023)
+      eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT,AT | drive=4WD
+
+  model APV | body=van,minivan,pickup | years=2004- | aliases=اي بي في
+    eng 1.6 | fuel=petrol | code=G16A | cyl=4 | trans=MT | drive=RWD
+
+  model Eeco | body=van | years=2010- | aliases=ايكو
+    eng 1.2 | fuel=petrol | code=G12B | cyl=4 | trans=MT | drive=RWD
+
+  model Carry | body=pickup,truck,van | years=1961- | aliases=كاري,سوزوكي كاري
+    eng 1.5 | fuel=petrol | code=K15B | cyl=4 | trans=MT | drive=RWD
+
+  model Super Carry | body=pickup,van | years=1979- | aliases=سوبر كاري
+
+# ---------------------------------------------------------------------
+# SUBARU
+# ---------------------------------------------------------------------
+make Subaru | country=JP | ar=سوبارو | logo=subaru | regions=gcc,mena,na,eu,au,jp,ru | years=1958-
+
+  model Impreza | body=sedan,hatchback,wagon | years=1992- | aliases=إمبريزا,امبريزا
+    gen GC | years=1992-2000 | label=1st generation (GC / GF)
+      eng 1.6 | fuel=petrol | code=EJ16 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.8 | fuel=petrol | code=EJ18 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.2 | fuel=petrol | code=EJ22 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=EJ20G | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+    gen GD | years=2000-2007 | label=2nd generation (GD / GG)
+      eng 1.5 | fuel=petrol | code=EJ15 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.6 | fuel=petrol | code=EJ16 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=EJ205 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ257 | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen GE | years=2007-2011 | label=3rd generation (GE / GH)
+      eng 1.5 | fuel=petrol | code=EL15 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ257 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+    gen GJ | years=2012-2016 | label=4th generation (GJ / GP)
+      eng 1.6 | fuel=petrol | code=FB16 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=MT,CVT | drive=AWD
+    gen GK | years=2017-2023 | label=5th generation (GK / GT)
+      eng 1.6 | fuel=petrol | code=FB16 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.0 | fuel=mhev | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=eu,jp
+    gen GU | years=2024- | label=6th generation
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=mhev | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=eu,jp
+
+  model WRX | body=sedan | years=2015- | aliases=WRX STI,STI,دبليو ار اكس
+    gen VA | years=2015-2021 | label=1st standalone generation
+      eng 2.0 | fuel=petrol | code=FA20DIT | cyl=4 | turbo=1 | trans=MT,CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ257 | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen VB | years=2022- | label=2nd standalone generation
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | turbo=1 | trans=MT,CVT | drive=AWD
+
+  model Legacy | body=sedan,wagon | years=1989-2025 | aliases=ليجاسي,Liberty
+    gen BC | years=1989-1993 | label=1st generation (BC / BJ)
+      eng 1.8 | fuel=petrol | code=EJ18 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.2 | fuel=petrol | code=EJ22 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen BD | years=1994-1998 | label=2nd generation (BD / BG)
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.2 | fuel=petrol | code=EJ22 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+    gen BE | years=1999-2003 | label=3rd generation (BE / BH)
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=EZ30 | cyl=6 | trans=AT | drive=AWD
+    gen BL | years=2004-2009 | label=4th generation (BL / BP)
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=EZ30 | cyl=6 | trans=MT,AT | drive=AWD
+    gen BM | years=2010-2014 | label=5th generation (BM / BR)
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 3.6 | fuel=petrol | code=EZ36 | cyl=6 | trans=AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen BN | years=2015-2019 | label=6th generation (BN / BS)
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 3.6 | fuel=petrol | code=EZ36 | cyl=6 | trans=CVT | drive=AWD
+    gen BW | years=2020-2025 | label=7th generation
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+
+  model Outback | body=wagon,crossover | years=1995- | aliases=أوتباك,Legacy Outback
+    gen BG | years=1995-1999 | label=1st generation (Legacy Outback)
+      eng 2.2 | fuel=petrol | code=EJ22 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+    gen BH | years=2000-2004 | label=2nd generation
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=EZ30 | cyl=6 | trans=AT | drive=AWD
+    gen BP | years=2005-2009 | label=3rd generation
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=EZ30 | cyl=6 | trans=AT | drive=AWD
+    gen BR | years=2010-2014 | label=4th generation
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 3.6 | fuel=petrol | code=EZ36 | cyl=6 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=EE20 | cyl=4 | turbo=1 | trans=MT,CVT | drive=AWD | markets=eu,au
+    gen BS | years=2015-2019 | label=5th generation
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 3.6 | fuel=petrol | code=EZ36 | cyl=6 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=diesel | code=EE20 | cyl=4 | turbo=1 | trans=MT,CVT | drive=AWD | markets=eu,au
+    gen BT | years=2020-2025 | label=6th generation
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+    gen Gen 7 | years=2026- | label=7th generation
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+
+  model Forester | body=suv,crossover | years=1997- | aliases=فورستر
+    gen SF | years=1997-2002 | label=1st generation
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+    gen SG | years=2002-2008 | label=2nd generation
+      eng 2.0 | fuel=petrol | code=EJ20 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ25 | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+    gen SH | years=2008-2013 | label=3rd generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=AWD
+      eng 2.5 | fuel=petrol | code=EJ255 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=EE20 | cyl=4 | turbo=1 | trans=MT | drive=AWD | markets=eu,au
+    gen SJ | years=2013-2018 | label=4th generation
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.0 | fuel=petrol | code=FA20DIT | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=diesel | code=EE20 | cyl=4 | turbo=1 | trans=MT,CVT | drive=AWD | markets=eu,au
+    gen SK | years=2019-2024 | label=5th generation
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=mhev | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=eu,jp
+    gen SL | years=2025- | label=6th generation
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.5 | fuel=hybrid | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+
+  model Crosstrek | body=crossover | years=2012- | aliases=XV,XV Crosstrek,اكس في
+    gen GP | years=2012-2017 | label=1st generation
+      eng 1.6 | fuel=petrol | code=FB16 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.0 | fuel=hybrid | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=na,jp
+    gen GT | years=2018-2023 | label=2nd generation
+      eng 1.6 | fuel=petrol | code=FB16 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=MT,CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD | markets=na
+      eng 2.0 | fuel=mhev | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=eu,jp
+      eng 2.0 | fuel=phev | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=na
+    gen GU | years=2023- | label=3rd generation
+      eng 2.0 | fuel=petrol | code=FB20 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.5 | fuel=petrol | code=FB25 | cyl=4 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=mhev | code=FB20 | cyl=4 | trans=CVT | drive=AWD | markets=eu,jp
+
+  model BRZ | body=coupe | years=2012-
+    gen ZC6 | years=2012-2020 | label=1st generation
+      eng 2.0 | fuel=petrol | code=FA20 | cyl=4 | trans=MT,AT | drive=RWD
+    gen ZD8 | years=2022- | label=2nd generation
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | trans=MT,AT | drive=RWD
+
+  model Levorg | body=wagon | years=2014- | markets=jp,eu,au
+    gen VM | years=2014-2020 | label=1st generation
+      eng 1.6 | fuel=petrol | code=FB16DIT | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+      eng 2.0 | fuel=petrol | code=FA20DIT | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+    gen VN | years=2020- | label=2nd generation
+      eng 1.8 | fuel=petrol | code=CB18 | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+      eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+
+  model Tribeca | body=suv | years=2006-2014 | aliases=B9 Tribeca,تريبيكا
+    eng 3.0 | fuel=petrol | code=EZ30 | cyl=6 | trans=AT | drive=AWD
+    eng 3.6 | fuel=petrol | code=EZ36 | cyl=6 | trans=AT | drive=AWD
+
+  model Ascent | body=suv | years=2019- | markets=na
+    eng 2.4 | fuel=petrol | code=FA24 | cyl=4 | turbo=1 | trans=CVT | drive=AWD
+
+  model Solterra | body=crossover | years=2023-
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+  model SVX | body=coupe | years=1992-1997
+    eng 3.3 | fuel=petrol | code=EG33 | cyl=6 | trans=AT | drive=FWD,AWD
+
+# ---------------------------------------------------------------------
+# ISUZU (passenger pickups / SUVs and light trucks)
+# ---------------------------------------------------------------------
+make Isuzu | country=JP | ar=إيسوزو | logo=isuzu | regions=ly,mena,gcc,af,asean,au,jp,global | rank=17 | aliases=اسوزو
+
+  model D-Max | body=pickup | years=2002- | aliases=دي ماكس,ديماكس
+    gen TF | years=2002-2012 | label=1st generation
+      eng 2.5 | fuel=diesel | code=4JA1-T | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=4JH1-TC | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=4JJ1-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen RT | years=2012-2020 | label=2nd generation
+      eng 2.5 | fuel=diesel | code=4JK1-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=4JJ1-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 1.9 | fuel=diesel | code=RZ4E-TC | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen RG | years=2020- | label=3rd generation
+      eng 3.0 | fuel=diesel | code=4JJ3-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 1.9 | fuel=diesel | code=RZ4E-TC | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+  model MU-X | body=suv | years=2013- | aliases=ميو اكس
+    gen Gen 1 | years=2013-2020 | label=1st generation
+      eng 3.0 | fuel=diesel | code=4JJ1-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4JK1-TCX | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 1.9 | fuel=diesel | code=RZ4E-TC | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=2021- | label=2nd generation
+      eng 3.0 | fuel=diesel | code=4JJ3-TCX | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 1.9 | fuel=diesel | code=RZ4E-TC | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+
+  model Faster | body=pickup | years=1972-2002 | aliases=فاستر,KB,TF,TFR,Isuzu Pickup,بيك اب ايسوزو
+    gen KB | years=1980-1988 | label=2nd generation (KB)
+    gen TF | years=1988-2002 | label=3rd generation (TF)
+      eng 2.3 | fuel=petrol | code=4ZD1 | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.6 | fuel=petrol | code=4ZE1 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | code=4JA1 | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | code=4JB1 | cyl=4 | trans=MT | drive=RWD,4WD
+
+  model Trooper | body=suv | years=1981-2005 | aliases=تروبر,Bighorn
+    gen Gen 1 | years=1981-1991 | label=1st generation
+      eng 2.6 | fuel=petrol | code=4ZE1 | cyl=4 | trans=MT,AT | drive=4WD
+      eng 2.8 | fuel=diesel | code=4JB1-T | cyl=4 | turbo=1 | trans=MT | drive=4WD
+    gen Gen 2 | years=1992-2005 | label=2nd generation
+      eng 3.2 | fuel=petrol | code=6VD1 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.5 | fuel=petrol | code=6VE1 | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.1 | fuel=diesel | code=4JG2 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=4JX1 | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+
+  model N-Series | body=truck | years=1959- | aliases=Elf,NPR,NKR,NHR,NQR,NMR,NLR,NPS,ان بي ار,ايلف
+    eng 2.8 | fuel=diesel | code=4JB1 | cyl=4 | trans=MT | drive=RWD
+    eng 3.0 | fuel=diesel | code=4JJ1 | cyl=4 | turbo=1 | trans=MT,AMT | drive=RWD
+    eng 4.3 | fuel=diesel | code=4HF1 | cyl=4 | trans=MT | drive=RWD
+    eng 5.2 | fuel=diesel | code=4HK1 | cyl=4 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+
+  model F-Series | body=truck | years=1970- | aliases=Forward,FRR,FTR,FVR,فورورد
+
+# ---------------------------------------------------------------------
+# DAIHATSU
+# ---------------------------------------------------------------------
+make Daihatsu | country=JP | ar=دايهاتسو | logo=daihatsu | regions=jp,asean,mena,gcc,af
+
+  model Charade | body=hatchback,sedan | years=1977-2013 | aliases=شاريد
+    gen G100 | years=1987-1993 | label=3rd generation
+      eng 1.0 | fuel=petrol | code=CB | cyl=3 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | code=HC-E | cyl=4 | trans=MT,AT | drive=FWD
+    gen G200 | years=1993-2000 | label=4th generation
+      eng 1.3 | fuel=petrol | code=HC-E | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Terios | body=suv | years=1997- | aliases=تيريوس
+    gen J100 | years=1997-2005 | label=1st generation
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=AWD
+    gen J200 | years=2006-2017 | label=2nd generation
+      eng 1.5 | fuel=petrol | code=3SZ-VE | cyl=4 | trans=MT,AT | drive=RWD,AWD
+      eng 1.3 | fuel=petrol | code=K3-VE | cyl=4 | trans=MT,AT | drive=RWD
+    gen F800 | years=2018- | label=3rd generation
+      eng 1.5 | fuel=petrol | code=2NR-VE | cyl=4 | trans=MT,AT | drive=RWD
+
+  model Sirion | body=hatchback | years=1998- | aliases=سيريون,Storia,Boon
+    gen M100 | years=1998-2004 | label=1st generation
+      eng 1.0 | fuel=petrol | code=EJ-DE | cyl=3 | trans=MT,AT | drive=FWD
+      eng 1.3 | fuel=petrol | code=K3-VE | cyl=4 | trans=MT,AT | drive=FWD
+    gen M300 | years=2004-2013 | label=2nd generation
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT,AT | drive=FWD
+      eng 1.3 | fuel=petrol | code=K3-VE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | code=3SZ-VE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model YRV | body=hatchback | years=2000-2005
+    eng 1.3 | fuel=petrol | code=K3-VE | cyl=4 | trans=MT,AT | drive=FWD,AWD
+
+  model Materia | body=hatchback,minivan | years=2006-2013
+    eng 1.5 | fuel=petrol | code=3SZ-VE | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Feroza | body=suv | years=1988-1998
+    eng 1.6 | fuel=petrol | code=HD-E | cyl=4 | trans=MT | drive=4WD
+
+  model Xenia | body=minivan | years=2003- | markets=asean
+    gen F600 | years=2003-2011 | label=1st generation
+      eng 1.3 | fuel=petrol | code=K3-VE | cyl=4 | trans=MT,AT | drive=RWD
+    gen F650 | years=2012-2021 | label=2nd generation
+    gen W100 | years=2022- | label=3rd generation
+
+  model Rocky | body=crossover | years=2019- | markets=jp,asean
+    eng 1.0 | fuel=petrol | code=1KR-VET | cyl=3 | turbo=1 | trans=CVT | drive=FWD,AWD
+    eng 1.2 | fuel=petrol | code=WA-VE | cyl=3 | trans=CVT | drive=FWD
+    eng 1.2 | fuel=hybrid | code=WA-VEX | cyl=3 | trans=SINGLE | drive=FWD
+
+  model Gran Max | body=van,pickup | years=2007- | aliases=جران ماكس
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+
+  model Hijet | body=truck,van | years=1960- | aliases=هايجت
+
+  model Copen | body=roadster | years=2002- | markets=jp
+
+# ---------------------------------------------------------------------
+# HINO (Toyota group trucks)
+# ---------------------------------------------------------------------
+make Hino | country=JP | ar=هينو | logo=hino | regions=gcc,mena,af,asean,jp,au,latam
+
+  model 300 Series | body=truck | years=1999- | aliases=Dutro,دوترو,هينو 300
+    eng 4.0 | fuel=diesel | code=N04C | cyl=4 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+
+  model 500 Series | body=truck | years=1964- | aliases=Ranger,هينو 500
+    eng 7.7 | fuel=diesel | code=J08E | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD
+
+  model 700 Series | body=truck | years=1981- | aliases=Profia,هينو 700
+
+# ---------------------------------------------------------------------
+# MITSUOKA (low-volume coachbuilder)
+# ---------------------------------------------------------------------
+make Mitsuoka | country=JP | ar=ميتسوكا | logo=mitsuoka | regions=jp | years=1968-
+
+  model Viewt | body=sedan | years=1993-
+  model Galue | body=sedan | years=1996-
+  model Himiko | body=roadster | years=2008-
+  model Orochi | body=coupe | years=2006-2014
+  model Buddy | body=suv | years=2020-

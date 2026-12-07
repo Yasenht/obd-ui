@@ -1,0 +1,297 @@
+1
+00:00:02,400 --> 00:00:05,416
+driveScop — your car, understood.
+
+2
+00:00:07,216 --> 00:00:12,932
+An app that turns your car's
+diagnostic device into a complete hub:
+
+3
+00:00:12,982 --> 00:00:14,309
+it reads faults,
+
+4
+00:00:14,359 --> 00:00:19,902
+monitors sensors and explains
+what's happening in plain language.
+
+5
+00:00:19,952 --> 00:00:23,861
+All vehicle data in this
+demo is illustrative.
+
+6
+00:00:25,561 --> 00:00:31,042
+We start by connecting the
+Freematics ONE+ over Bluetooth.
+
+7
+00:00:31,092 --> 00:00:37,145
+The app scans nearby devices,
+puts the diagnostic adapter first,
+
+8
+00:00:37,195 --> 00:00:40,101
+and connects with a single tap.
+
+9
+00:00:41,801 --> 00:00:49,670
+Once connected, the device detects
+the vehicle protocol automatically,
+
+10
+00:00:49,720 --> 00:00:56,797
+step by step, until it reaches
+the ECU — here, CAN at 500 kbps.
+
+11
+00:00:58,497 --> 00:01:05,769
+You can also pick the protocol manually
+or use retry and full-detection tools
+
+12
+00:01:05,819 --> 00:01:08,146
+when the link struggles —
+
+13
+00:01:08,196 --> 00:01:12,901
+with live firmware,
+capability and status details.
+
+14
+00:01:14,601 --> 00:01:21,262
+Next we add the car: the app reads
+the VIN straight from the ECU,
+
+15
+00:01:21,312 --> 00:01:29,315
+we choose make, model and year, and it
+reads the odometer from the car itself.
+
+16
+00:01:31,015 --> 00:01:36,852
+Pick a photo of your car from
+the gallery and crop it —
+
+17
+00:01:36,902 --> 00:01:44,345
+the vehicle card then shows everything:
+photo, year, VIN and odometer.
+
+18
+00:01:46,045 --> 00:01:53,441
+The home screen summarizes the vehicle's
+status and gives quick access to every
+
+19
+00:01:53,491 --> 00:01:54,491
+tool.
+
+20
+00:01:55,612 --> 00:01:58,070
+Now the comprehensive scan.
+
+21
+00:01:58,120 --> 00:02:04,294
+The app walks through the vehicle's
+systems one by one — read-only,
+
+22
+00:02:04,344 --> 00:02:05,873
+changing nothing.
+
+23
+00:02:07,573 --> 00:02:11,926
+As soon as a critical
+airbag-circuit fault is found,
+
+24
+00:02:11,976 --> 00:02:18,108
+a persistent alert with a warning
+sound appears until you acknowledge it.
+
+25
+00:02:19,808 --> 00:02:27,017
+The result: five confirmed faults,
+one pending and one permanent —
+
+26
+00:02:27,067 --> 00:02:34,496
+with MIL and readiness status and
+the state of every system: engine,
+
+27
+00:02:34,546 --> 00:02:40,326
+transmission, ABS and airbags.
+Then the freeze frame,
+
+28
+00:02:40,376 --> 00:02:44,835
+monitor test results and responding ECUs.
+
+29
+00:02:46,535 --> 00:02:52,550
+In Faults, every code is analyzed:
+what it means, how severe it is,
+
+30
+00:02:52,600 --> 00:02:57,257
+likely causes, diagnostic
+steps and suggested fixes.
+
+31
+00:02:58,957 --> 00:03:06,704
+Live Data tracks engine RPM, speed,
+coolant temperature, battery voltage,
+
+32
+00:03:06,754 --> 00:03:14,287
+fuel level and engine load on animated
+gauges that update in real time.
+
+33
+00:03:15,987 --> 00:03:22,444
+Every reading has an interactive chart
+and a comparison with your own car's
+
+34
+00:03:22,494 --> 00:03:24,092
+historical average.
+
+35
+00:03:25,792 --> 00:03:29,026
+The app watches values automatically:
+
+36
+00:03:29,076 --> 00:03:33,108
+as engine temperature
+climbs you get an alert,
+
+37
+00:03:33,158 --> 00:03:37,457
+and at a dangerous level
+a critical alert sounds.
+
+38
+00:03:37,507 --> 00:03:42,427
+The same goes for low fuel
+or abnormal charging voltage.
+
+39
+00:03:44,127 --> 00:03:50,054
+All alerts live in one history,
+and monitoring is configurable:
+
+40
+00:03:50,104 --> 00:03:55,841
+automatic fault checks every 60
+seconds, sound and vibration,
+
+41
+00:03:55,891 --> 00:03:59,067
+and alert thresholds for your car.
+
+42
+00:04:00,767 --> 00:04:03,043
+Every scan session is saved,
+
+43
+00:04:03,093 --> 00:04:08,277
+so you know when each fault
+appeared and how often it recurred.
+
+44
+00:04:09,977 --> 00:04:15,011
+Select several sessions and
+send them for AI analysis:
+
+45
+00:04:15,061 --> 00:04:17,459
+it links recurring faults,
+
+46
+00:04:17,509 --> 00:04:23,203
+identifies the likely root cause
+and ranks repair priorities.
+
+47
+00:04:24,903 --> 00:04:28,663
+Each car has its own AI assistant. We ask:
+
+48
+00:04:28,713 --> 00:04:33,107
+why does the cylinder 1
+misfire keep coming back?
+
+49
+00:04:34,807 --> 00:04:39,600
+It answers with evidence from
+your car's data — scan history,
+
+50
+00:04:39,650 --> 00:04:45,871
+maintenance records and live readings —
+and suggests checks and direct actions,
+
+51
+00:04:45,921 --> 00:04:48,888
+like opening the maintenance schedule.
+
+52
+00:04:50,588 --> 00:04:56,554
+The Maintenance Center tracks
+every item by mileage — overdue,
+
+53
+00:04:56,604 --> 00:04:59,659
+upcoming and progress for each —
+
+54
+00:04:59,709 --> 00:05:04,995
+with a full service history
+and customizable intervals.
+
+55
+00:05:06,695 --> 00:05:11,387
+The health baseline learns
+your car's normal values,
+
+56
+00:05:11,437 --> 00:05:15,856
+catching gradual drift
+before it becomes a fault,
+
+57
+00:05:15,906 --> 00:05:20,233
+and compares readings
+before and after a repair.
+
+58
+00:05:21,933 --> 00:05:28,155
+The health score brings it all into
+one number, with each system's status,
+
+59
+00:05:28,205 --> 00:05:33,664
+contributing factors, score history
+and recommended improvements.
+
+60
+00:05:35,364 --> 00:05:41,867
+With one tap you create a
+professional PDF report, preview it,
+
+61
+00:05:41,917 --> 00:05:44,192
+then share or save it.
+
+62
+00:05:47,979 --> 00:05:56,371
+Plus vehicle systems, trip history,
+server sync, and light and dark themes.
+
+63
+00:06:04,621 --> 00:06:09,133
+driveScop. Diagnose. Monitor.
+Understand. Drive with confidence.

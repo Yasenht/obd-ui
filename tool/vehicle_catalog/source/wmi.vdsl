@@ -1,0 +1,306 @@
+# VIN World Manufacturer Identifiers (positions 1-3 of the VIN).
+#
+# Used offline by the app to suggest the manufacturer from a VIN. A WMI names
+# the manufacturer *and plant region*, not the model, and some groups share
+# one WMI between brands; those list every candidate and the app asks the user.
+# Only codes we are confident about are listed: an unknown WMI simply yields
+# no suggestion (the user selects the manufacturer manually).
+# 2-character heads are fallbacks used only when no 3-character code matches.
+
+# ---------------------------------------------------------------- Japan (J)
+wmi JT | make=toyota | country=JP | note=Toyota Japan (fallback)
+wmi JTH | make=lexus | country=JP
+wmi JTJ | make=lexus | country=JP | note=Lexus SUV
+wmi JT6 | make=lexus | country=JP | note=Lexus SUV (older)
+wmi JT8 | make=lexus | country=JP | note=Lexus passenger (older)
+wmi JN | make=nissan | country=JP | note=Nissan Japan (fallback)
+wmi JNK | make=infiniti | country=JP
+wmi JNR | make=infiniti | country=JP | note=Infiniti SUV
+wmi JH | make=honda | country=JP | note=Honda Japan (fallback)
+wmi JH4 | make=acura | country=JP
+wmi JM | make=mazda | country=JP | note=Mazda Japan (fallback)
+wmi JA3 | make=mitsubishi | country=JP
+wmi JA4 | make=mitsubishi | country=JP | note=Mitsubishi MPV/SUV
+wmi JMB | make=mitsubishi | country=JP
+wmi JMY | make=mitsubishi | country=JP
+wmi JAA | make=isuzu | country=JP
+wmi JAL | make=isuzu | country=JP | note=Isuzu trucks
+wmi JS | make=suzuki | country=JP | note=Suzuki Japan (fallback)
+wmi JF | make=subaru | country=JP | note=Subaru Japan (fallback)
+wmi JD | make=daihatsu | country=JP | note=Daihatsu Japan (fallback)
+
+# ---------------------------------------------------------------- Korea (K)
+wmi KMH | make=hyundai | country=KR
+wmi KM8 | make=hyundai | country=KR | note=Hyundai SUV
+wmi KMF | make=hyundai | country=KR | note=Hyundai van / commercial
+wmi KMJ | make=hyundai | country=KR | note=Hyundai bus / minibus
+wmi KMT | make=genesis | country=KR
+wmi KMU | make=genesis | country=KR | note=Genesis SUV
+wmi KN | make=kia | country=KR | note=Kia Korea (fallback)
+wmi KNA | make=kia | country=KR
+wmi KNC | make=kia | country=KR | note=Kia truck
+wmi KND | make=kia | country=KR | note=Kia MPV/SUV
+wmi KLA | make=daewoo | country=KR
+wmi KLY | make=daewoo | country=KR
+wmi KL1 | make=chevrolet,daewoo | country=KR | note=GM Korea (ex-Daewoo plants)
+wmi KL4 | make=buick | country=KR | note=GM Korea
+wmi KL7 | make=chevrolet | country=KR | note=GM Korea
+wmi KPT | make=kgm | country=KR | note=SsangYong / KGM
+wmi KNM | make=renault-korea | country=KR | note=Renault Samsung / Renault Korea
+
+# ----------------------------------------------------- United States (1, 4, 5)
+wmi 1FA | make=ford | country=US
+wmi 1FB | make=ford | country=US | note=Ford bus / van
+wmi 1FD | make=ford | country=US | note=Ford incomplete vehicle
+wmi 1FM | make=ford | country=US | note=Ford MPV/SUV
+wmi 1FT | make=ford | country=US | note=Ford truck
+wmi 1ZV | make=ford | country=US | note=AutoAlliance (Mustang)
+wmi 1LN | make=lincoln | country=US
+wmi 5LM | make=lincoln | country=US | note=Lincoln SUV
+wmi 1ME | make=mercury | country=US
+wmi 1G1 | make=chevrolet | country=US
+wmi 1GB | make=chevrolet | country=US | note=Chevrolet incomplete vehicle
+wmi 1GC | make=chevrolet | country=US | note=Chevrolet truck
+wmi 1GN | make=chevrolet | country=US | note=Chevrolet MPV/SUV
+wmi 1GT | make=gmc | country=US | note=GMC truck
+wmi 1GK | make=gmc | country=US | note=GMC MPV/SUV
+wmi 1GD | make=gmc | country=US | note=GMC incomplete vehicle
+wmi 1G4 | make=buick | country=US
+wmi 5GA | make=buick | country=US | note=Buick SUV
+wmi 1G6 | make=cadillac | country=US
+wmi 1GY | make=cadillac | country=US | note=Cadillac SUV
+wmi 1G2 | make=pontiac | country=US
+wmi 1G3 | make=oldsmobile | country=US
+wmi 1G8 | make=saturn | country=US
+wmi 5GZ | make=saturn | country=US | note=Saturn SUV
+wmi 5GR | make=hummer | country=US
+wmi 1C3 | make=chrysler,dodge | country=US | note=FCA passenger car
+wmi 1C4 | make=chrysler,dodge,jeep | country=US | note=FCA MPV/SUV
+wmi 1C6 | make=ram | country=US | note=Ram truck
+wmi 1C8 | make=chrysler | country=US | note=Chrysler MPV
+wmi 1B3 | make=dodge | country=US
+wmi 1B4 | make=dodge | country=US | note=Dodge MPV
+wmi 1B7 | make=dodge,ram | country=US | note=Dodge / Ram truck
+wmi 1D3 | make=dodge,ram | country=US | note=Dodge / Ram truck
+wmi 1D4 | make=dodge | country=US | note=Dodge MPV
+wmi 1D7 | make=dodge,ram | country=US | note=Dodge / Ram truck
+wmi 1J4 | make=jeep | country=US
+wmi 1J8 | make=jeep | country=US
+wmi 1P3 | make=plymouth | country=US
+wmi 1HG | make=honda | country=US
+wmi 5FN | make=honda | country=US | note=Honda MPV/SUV
+wmi 5J6 | make=honda | country=US | note=Honda SUV
+wmi 19X | make=honda | country=US
+wmi 19U | make=acura | country=US
+wmi 5J8 | make=acura | country=US | note=Acura SUV
+wmi 1N4 | make=nissan | country=US
+wmi 1N6 | make=nissan | country=US | note=Nissan truck
+wmi 5N1 | make=nissan | country=US | note=Nissan MPV/SUV
+wmi 5N3 | make=infiniti | country=US | note=Infiniti SUV
+wmi 4T1 | make=toyota | country=US
+wmi 4T3 | make=toyota | country=US | note=Toyota MPV/SUV
+wmi 4T4 | make=toyota | country=US
+wmi 5TD | make=toyota | country=US | note=Toyota MPV/SUV
+wmi 5TF | make=toyota | country=US | note=Toyota truck
+wmi 58A | make=lexus | country=US
+wmi 1VW | make=volkswagen | country=US
+wmi 1V2 | make=volkswagen | country=US | note=Volkswagen SUV
+wmi 4S3 | make=subaru | country=US
+wmi 4S4 | make=subaru | country=US | note=Subaru SUV
+wmi 4A3 | make=mitsubishi | country=US
+wmi 4A4 | make=mitsubishi | country=US | note=Mitsubishi SUV
+wmi 1YV | make=mazda | country=US
+wmi 5NP | make=hyundai | country=US
+wmi 5NM | make=hyundai | country=US | note=Hyundai SUV
+wmi 5XX | make=kia | country=US
+wmi 5XY | make=kia | country=US | note=Kia SUV
+wmi 5YJ | make=tesla | country=US
+wmi 7SA | make=tesla | country=US
+wmi 5UX | make=bmw | country=US | note=BMW SUV (Spartanburg)
+wmi 4US | make=bmw | country=US
+wmi 4JG | make=mercedes-benz | country=US | note=Mercedes-Benz SUV
+wmi 55S | make=mercedes-benz | country=US
+
+# ------------------------------------------------------------- Canada (2)
+wmi 2FA | make=ford | country=CA
+wmi 2FM | make=ford | country=CA | note=Ford MPV/SUV
+wmi 2FT | make=ford | country=CA | note=Ford truck
+wmi 2LM | make=lincoln | country=CA
+wmi 2G1 | make=chevrolet | country=CA
+wmi 2GN | make=chevrolet | country=CA | note=Chevrolet SUV
+wmi 2CN | make=chevrolet | country=CA | note=CAMI
+wmi 2G2 | make=pontiac | country=CA
+wmi 2G4 | make=buick | country=CA
+wmi 2C3 | make=chrysler,dodge | country=CA | note=FCA passenger car
+wmi 2C4 | make=chrysler,dodge | country=CA | note=FCA minivan
+wmi 2B3 | make=dodge | country=CA
+wmi 2HG | make=honda | country=CA
+wmi 2HK | make=honda | country=CA | note=Honda SUV
+wmi 2T1 | make=toyota | country=CA
+wmi 2T3 | make=toyota | country=CA | note=Toyota SUV
+wmi 2T2 | make=lexus | country=CA
+
+# ------------------------------------------------------------- Mexico (3)
+wmi 3FA | make=ford | country=MX
+wmi 3LN | make=lincoln | country=MX
+wmi 3G1 | make=chevrolet | country=MX
+wmi 3GC | make=chevrolet | country=MX | note=Chevrolet truck
+wmi 3GN | make=chevrolet | country=MX | note=Chevrolet SUV
+wmi 3GT | make=gmc | country=MX | note=GMC truck
+wmi 3GK | make=gmc | country=MX | note=GMC SUV
+wmi 3C4 | make=chrysler,dodge | country=MX | note=FCA MPV
+wmi 3C6 | make=ram | country=MX
+wmi 3D7 | make=dodge,ram | country=MX
+wmi 3N1 | make=nissan | country=MX
+wmi 3VW | make=volkswagen | country=MX
+wmi 3VV | make=volkswagen | country=MX | note=Volkswagen SUV
+wmi 3MZ | make=mazda | country=MX
+wmi 3KP | make=kia | country=MX
+wmi 3TM | make=toyota | country=MX | note=Toyota truck
+
+# ----------------------------------------------------------- Germany (W)
+wmi WVW | make=volkswagen | country=DE | note=passenger cars
+wmi WVG | make=volkswagen | country=DE | note=SUV / MPV
+wmi WV1 | make=volkswagen | country=DE | note=commercial vehicles
+wmi WV2 | make=volkswagen | country=DE | note=bus / van
+wmi WAU | make=audi | country=DE
+wmi WA1 | make=audi | country=DE | note=Audi SUV
+wmi WUA | make=audi | country=DE | note=Audi Sport / quattro GmbH
+wmi WBA | make=bmw | country=DE
+wmi WBS | make=bmw | country=DE | note=BMW M
+wmi WBX | make=bmw | country=DE | note=BMW SUV
+wmi WBY | make=bmw | country=DE | note=BMW i
+wmi WMW | make=mini | country=DE
+wmi WDB | make=mercedes-benz | country=DE
+wmi WDC | make=mercedes-benz | country=DE | note=Mercedes-Benz SUV
+wmi WDD | make=mercedes-benz | country=DE
+wmi WDF | make=mercedes-benz | country=DE | note=Mercedes-Benz van
+wmi W1K | make=mercedes-benz | country=DE | note=passenger cars (2019+)
+wmi W1N | make=mercedes-benz | country=DE | note=SUV (2019+)
+wmi W1V | make=mercedes-benz | country=DE | note=vans (2019+)
+wmi WMX | make=mercedes-benz | country=DE | note=Mercedes-AMG
+wmi WME | make=smart | country=DE
+wmi WP0 | make=porsche | country=DE
+wmi WP1 | make=porsche | country=DE | note=Porsche SUV
+wmi W0L | make=opel | country=DE
+wmi W0V | make=opel | country=DE
+wmi WF0 | make=ford | country=DE | note=Ford Europe
+
+# ------------------------------------------------------ Rest of Europe (S-Z)
+wmi TMB | make=skoda | country=CZ
+wmi TMA | make=hyundai | country=CZ
+wmi TRU | make=audi | country=HU
+wmi TSM | make=suzuki | country=HU
+wmi U5Y | make=kia | country=SK
+wmi UU1 | make=dacia | country=RO
+wmi VSS | make=seat | country=ES
+wmi VWV | make=volkswagen | country=ES
+wmi VSK | make=nissan | country=ES
+wmi VF1 | make=renault | country=FR
+wmi VF3 | make=peugeot | country=FR
+wmi VR3 | make=peugeot | country=FR | note=Stellantis (2018+)
+wmi VF7 | make=citroen | country=FR
+wmi VR7 | make=citroen | country=FR | note=Stellantis (2018+)
+wmi VR1 | make=ds-automobiles | country=FR
+wmi VF9 | make=bugatti | country=FR
+wmi VNK | make=toyota | country=FR
+wmi YV1 | make=volvo | country=SE
+wmi YV4 | make=volvo | country=SE | note=Volvo SUV
+wmi YS3 | make=saab | country=SE
+wmi ZFA | make=fiat | country=IT
+wmi ZAR | make=alfa-romeo | country=IT
+wmi ZLA | make=lancia | country=IT
+wmi ZFF | make=ferrari | country=IT
+wmi ZAM | make=maserati | country=IT
+wmi ZHW | make=lamborghini | country=IT
+wmi ZCF | make=iveco | country=IT
+wmi SAL | make=land-rover,range-rover | country=GB
+wmi SAJ | make=jaguar | country=GB
+wmi SAD | make=jaguar | country=GB | note=Jaguar SUV
+wmi SCA | make=rolls-royce | country=GB
+wmi SCB | make=bentley | country=GB
+wmi SCC | make=lotus | country=GB
+wmi SCF | make=aston-martin | country=GB
+wmi SBM | make=mclaren | country=GB
+wmi SB1 | make=toyota | country=GB
+wmi SJN | make=nissan | country=GB
+wmi SHH | make=honda | country=GB
+wmi SHS | make=honda | country=GB | note=Honda SUV
+wmi NMT | make=toyota | country=TR
+wmi NM0 | make=ford | country=TR
+wmi NM4 | make=fiat | country=TR | note=Tofas
+wmi NLH | make=hyundai | country=TR
+wmi XTA | make=lada | country=RU
+wmi XTT | make=uaz | country=RU
+wmi X96 | make=gaz | country=RU
+wmi XW8 | make=volkswagen | country=RU
+wmi Z94 | make=hyundai | country=RU
+
+# ------------------------------------------------------ Asia-Pacific & others
+wmi MA1 | make=mahindra | country=IN
+wmi MAT | make=tata | country=IN
+wmi MA3 | make=maruti-suzuki | country=IN
+wmi MAL | make=hyundai | country=IN
+wmi MBJ | make=toyota | country=IN
+wmi MR0 | make=toyota | country=TH
+wmi MMB | make=mitsubishi | country=TH
+wmi MNT | make=nissan | country=TH
+wmi MNB | make=ford | country=TH
+wmi MPA | make=isuzu | country=TH
+wmi MRH | make=honda | country=TH
+wmi MHF | make=toyota | country=ID
+wmi MHK | make=daihatsu | country=ID
+wmi PL1 | make=proton | country=MY
+wmi NAA | make=iran-khodro | country=IR
+wmi NAS | make=saipa | country=IR
+wmi 6G1 | make=holden,chevrolet | country=AU | note=GM Holden (incl. GCC Chevrolet Caprice / Lumina)
+wmi 6G2 | make=pontiac | country=AU
+wmi 6FP | make=ford | country=AU
+wmi 6T1 | make=toyota | country=AU
+wmi AHT | make=toyota | country=ZA
+wmi AAV | make=volkswagen | country=ZA
+wmi AFA | make=ford | country=ZA
+wmi 9BW | make=volkswagen | country=BR
+wmi 9BG | make=chevrolet | country=BR
+wmi 9BF | make=ford | country=BR
+wmi 9BD | make=fiat | country=BR
+wmi 9BR | make=toyota | country=BR
+wmi 93Y | make=renault | country=BR
+wmi 8AJ | make=toyota | country=AR
+wmi 8AW | make=volkswagen | country=AR
+wmi 8AF | make=ford | country=AR
+wmi 8AP | make=fiat | country=AR
+wmi 8AD | make=peugeot | country=AR
+
+# --------------------------------------------------------------- China (L)
+wmi LVV | make=chery | country=CN
+wmi L6T | make=geely | country=CN
+wmi LGX | make=byd | country=CN
+wmi LC0 | make=byd | country=CN
+wmi LGW | make=great-wall,haval,tank,ora,wey | country=CN | note=Great Wall Motor group
+wmi LS5 | make=changan | country=CN
+wmi LJ1 | make=jac | country=CN
+wmi LMG | make=gac | country=CN
+wmi LGJ | make=dongfeng | country=CN
+wmi LNB | make=baic | country=CN
+wmi LFP | make=faw,hongqi,bestune | country=CN | note=FAW group
+wmi LSJ | make=mg | country=CN | note=SAIC (MG)
+wmi LZW | make=wuling,baojun | country=CN | note=SAIC-GM-Wuling
+wmi LSY | make=brilliance | country=CN
+wmi LRW | make=tesla | country=CN | note=Tesla Shanghai
+wmi LFV | make=volkswagen,audi,jetta | country=CN | note=FAW-Volkswagen
+wmi LSV | make=volkswagen,skoda | country=CN | note=SAIC Volkswagen
+wmi LSG | make=buick,chevrolet,cadillac | country=CN | note=SAIC-GM
+wmi LFM | make=toyota | country=CN | note=FAW Toyota
+wmi LTV | make=toyota | country=CN | note=FAW Toyota (Tianjin)
+wmi LVG | make=toyota | country=CN | note=GAC Toyota
+wmi LHG | make=honda | country=CN | note=GAC Honda
+wmi LVH | make=honda | country=CN | note=Dongfeng Honda
+wmi LGB | make=nissan | country=CN | note=Dongfeng Nissan
+wmi LDC | make=peugeot,citroen | country=CN | note=Dongfeng Peugeot-Citroen
+wmi LBE | make=hyundai | country=CN | note=Beijing Hyundai
+wmi LJD | make=kia | country=CN | note=Dongfeng Yueda Kia
+wmi LBV | make=bmw | country=CN | note=BMW Brilliance
+wmi LE4 | make=mercedes-benz | country=CN | note=Beijing Benz
+wmi LVS | make=ford | country=CN | note=Changan Ford
+wmi LYV | make=volvo | country=CN

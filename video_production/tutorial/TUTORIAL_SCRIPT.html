@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriveScope — سيناريو الفيديو التعريفي</title>
+<style>
+@font-face { font-family: 'Tajawal'; src: url('../../assets/fonts/Tajawal-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Tajawal'; src: url('../../assets/fonts/Tajawal-Bold.ttf'); font-weight: 700 900; }
+:root { --bg:#F5F7FA; --card:#fff; --ink:#27374D; --muted:#526D82; --line:#DDE6ED; --teal:#3E8E9E; --navy:#172432; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.75 'Tajawal', 'Geeza Pro', 'Segoe UI', sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 40px 28px 80px; }
+h1 { font-size: 34px; margin: 0 0 6px; }
+h2 { font-size: 24px; margin: 46px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 18px; margin: 22px 0 8px; color: var(--muted); }
+.lead { color: var(--muted); font-size: 18px; margin: 0; }
+.facts { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 0; }
+.facts span { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 14px; font-size:14px; }
+.facts b { color: var(--teal); }
+.callout { background:#fff8ec; border:1px solid #e8c98e; border-radius:14px; padding:16px 20px; margin:22px 0; }
+.callout h3 { margin-top:0; color:#8a5a12; }
+.callout ol { margin:0; padding-inline-start:22px; }
+.callout li { margin:6px 0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 22px; }
+ul.inv { list-style:none; padding:0; margin:0; }
+ul.inv li { display:flex; justify-content:space-between; gap:16px; padding:7px 0; border-bottom:1px dashed var(--line); }
+ul.inv li:last-child { border-bottom:0; }
+ul.inv li code { flex:none; font: 600 13px/1.9 ui-monospace, Menlo, monospace; color:var(--teal); direction:ltr; }
+.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+table { width:100%; border-collapse: separate; border-spacing:0; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+th, td { text-align:right; vertical-align:top; padding:12px 14px; border-bottom:1px solid var(--line); }
+th { background:#eef3f7; font-size:14px; color:var(--muted); }
+tr:last-child td { border-bottom:0; }
+tr.part td { background:var(--navy); color:#F5F7FA; font-weight:700; font-size:15px; padding:8px 14px; }
+td.id { width:92px; white-space:nowrap; }
+td.id b { display:block; font: 700 15px ui-monospace, Menlo, monospace; direction:ltr; text-align:right; }
+td.id span { display:block; font: 13px ui-monospace, Menlo, monospace; color:var(--muted); direction:ltr; text-align:right; }
+td.id em { display:inline-block; margin-top:4px; font-style:normal; font-size:13px; background:#e6f2f4; color:#235d68; border-radius:6px; padding:0 8px; }
+td.panel { width:42%; }
+td.panel .k { font-size:13px; color:var(--teal); font-weight:700; }
+td.panel .t { font-size:20px; font-weight:800; line-height:1.4; }
+td.panel .step { display:inline-block; margin:4px 0; font-size:13px; font-weight:700; color:#fff; background:var(--teal); border-radius:999px; padding:0 12px; }
+td.panel .b { margin-top:4px; }
+td.panel .meta { margin-top:6px; font-size:12px; color:var(--muted); }
+td.phone { font-size:15px; color:#34495e; }
+td.phone .hl { margin-top:6px; font-size:13px; color:#235d68; }
+.tag { background:#e6f2f4; color:#235d68; border-radius:6px; padding:0 6px; }
+tr.new td.id { box-shadow: inset -4px 0 0 var(--teal); }
+.excl td:first-child { width:34%; font-weight:700; }
+.sw { display:flex; flex-wrap:wrap; gap:10px; }
+.sw div { display:flex; align-items:center; gap:8px; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px 10px 6px 6px; }
+.sw i { width:26px; height:26px; border-radius:7px; border:1px solid rgba(0,0,0,.08); }
+.sw code { direction:ltr; font-size:12px; color:var(--muted); }
+/* معاينة التخطيط */
+.frame { position:relative; aspect-ratio:16/9; border-radius:16px; overflow:hidden; margin:14px 0 8px;
+  background: radial-gradient(70% 90% at 80% 30%, rgba(82,109,130,.35), transparent 60%), linear-gradient(160deg,#0E1823,#172432 50%,#1F3042); }
+.frame .ph { position:absolute; left:9%; top:7%; height:86%; aspect-ratio: 9/19.5; border-radius:28px; background:#0b1118;
+  box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 0 0 2px rgba(221,230,237,.15); }
+.frame .ph::after { content:''; position:absolute; inset:7px; border-radius:22px; background: linear-gradient(#27374D 0 18%, #172432 18% 100%); }
+.frame .tap { position:absolute; left:17%; top:44%; width:22px; height:22px; border-radius:50%; background:rgba(245,247,250,.55); box-shadow:0 0 0 3px rgba(127,202,214,.9); z-index:2; }
+.frame .glow { position:absolute; left:11.2%; top:38%; width:14.5%; height:12%; border:2px solid #7FCAD6; border-radius:8px; box-shadow:0 0 18px rgba(127,202,214,.7); z-index:2; }
+.frame .tx { position:absolute; right:7%; top:50%; transform:translateY(-50%); width:52%; color:#F5F7FA; }
+.frame .tx .k { color:#7FCAD6; font-weight:700; font-size: clamp(11px, 1.3vw, 15px); }
+.frame .tx .st { display:inline-block; margin:6px 0; font-weight:700; font-size: clamp(10px, 1.1vw, 13px); color:#0E1823; background:#7FCAD6; border-radius:999px; padding:0 10px; }
+.frame .tx .t { font-weight:800; font-size: clamp(20px, 3.4vw, 40px); line-height:1.25; }
+.frame .tx .b { margin-top:8px; color:#DDE6ED; font-size: clamp(12px, 1.6vw, 19px); line-height:1.6; }
+.frame .bar { position:absolute; bottom:0; left:0; height:4px; width:31%; background:linear-gradient(90deg,#3E8E9E,#7FCAD6); }
+.frame .dots { position:absolute; bottom:16px; right:7%; display:flex; gap:6px; }
+.frame .dots i { width:22px; height:4px; border-radius:2px; background:rgba(221,230,237,.25); }
+.frame .dots i.on { background:#7FCAD6; }
+.cap { font-size:13px; color:var(--muted); }
+@media (max-width: 760px) { .grid2 { grid-template-columns:1fr; } td.panel { width:auto; } }
+</style>
+</head>
+<body><main>
+<h1>DriveScope — سيناريو الفيديو التعريفي</h1>
+<p class="lead">فيديو يشرح التطبيق خطوة بخطوة بالنص والصورة، دون تعليق صوتي. هذا هو السيناريو المعتمد كما أُنتج في <code>deliverables/DriveScope_TUTORIAL_AR.mp4</code>.</p>
+<div class="facts">
+  <span>المدة <b>7:00</b></span><span><b>43</b> مشهداً</span>
+  <span>1920×1080 · 16:9 · 30 إطاراً/ث · MP4</span><span>موسيقى فقط، 80 نبضة/دقيقة</span>
+  <span>كل الانتقالات على الإيقاع (كل 0٫75 ث)</span>
+</div>
+
+<div class="callout">
+  <h3>قرارات الإنتاج</h3>
+  <ol><li><b>الموسيقى:</b> لم تُحدَّد مقطوعة، فاستُخدمت مقطوعة أصلية هادئة بلا كلمات (بيانو وأوتار ناعمة، 80 نبضة في الدقيقة) مركّبة برمجياً بالكامل، فلا تحتاج ترخيصاً (tutorial/music.mjs). لاستبدالها بمقطوعة مرخّصة: ضعها مكان out/audio/music_tutorial.wav وأعد الدمج.</li><li><b>روابط المتاجر:</b> لم تصل روابط، فالخاتمة تقول «قريباً على App Store و Google Play» دون شارات المتجرين. عند النشر تُضاف الشارات والرابط في storyboard.mjs (BRAND.S43).</li><li><b>المدة:</b> قاعدة القراءة (ثانية لكل 3 كلمات + ثانيتان) مع تغطية كل الصفحات أعطت 9:01 في النسخة الأولى. النسخة المنتَجة 7:00 بدمج المشاهد المتقاربة، ولا يقل أي مشهد عن زمن قراءة نصه.</li><li><b>اسم التطبيق:</b> استُخدم «DriveScope» كما يظهر في واجهة التطبيق وشاشته الافتتاحية.</li></ol>
+</div>
+
+<div class="callout" style="background:#eef6f8;border-color:#a9d3dc">
+  <h3 style="color:#235d68">أقسام طلبتها وليست في التطبيق</h3>
+  <p style="margin:0">لن أخترع واجهات غير موجودة. التطبيق <b>لا يحتوي</b> على: تسجيل دخول أو إنشاء حساب أو استعادة كلمة المرور، وشاشات تعريف (Onboarding)، وملف شخصي للمستخدم، وتغيير اللغة، وإعداد خصوصية. البديل في السيناريو: مشهد البداية يوضح أن التطبيق يعمل دون حساب، و«ملف المركبة» (بطاقتها وصورتها وعدادها) يقابل الملف الشخصي، والإعدادات تعرض ما هو موجود فعلاً. التفاصيل في آخر الوثيقة.</p>
+</div>
+
+<h2>١. الشكل البصري</h2>
+<div class="frame" aria-label="معاينة تخطيط المشهد">
+  <div class="ph"></div><div class="glow"></div><div class="tap"></div>
+  <div class="tx">
+    <div class="k">الاتصال بجهاز التشخيص</div>
+    <div class="st">خطوة ١ من ٢</div>
+    <div class="t">ابحث واتصل</div>
+    <div class="b">اضغط «إدارة الاتصال» ثم «البحث عن الأجهزة»، ثم «اتصال» بجانب جهاز Freematics. تتحول الحالة إلى «متصل».</div>
+  </div>
+  <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="bar"></div>
+</div>
+<p class="cap">رسم تقريبي للتخطيط فقط. الهاتف في الفيديو يعرض شاشات التطبيق الحقيقية.</p>
+<div class="grid2">
+  <div class="card">
+    <h3>التخطيط</h3>
+    <ul>
+      <li>الهاتف على اليسار داخل إطار جوال عام حديث (غير مطابق لأي جهاز تجاري)، ولوحة النص على اليمين لأنها أول ما تقرؤه العين في العربية.</li>
+      <li>في اللوحة: تسمية القسم، ثم رقم الخطوة للعمليات المتسلسلة («خطوة ٢ من ٤»)، ثم العنوان بخط كبير، ثم الشرح من سطر إلى ثلاثة.</li>
+      <li>أسفل الشاشة شريط تقدم رفيع، ونقاط تبيّن موضع القسم الحالي.</li>
+      <li>الخلفية كحلية متدرجة بتوهج خفيف يتحرك ببطء، دون شبكة أو خطوط متحركة.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>الحركة</h3>
+    <ul>
+      <li>الانتقال بين المشاهد تلاشٍ متقاطع أو انزلاق خفيف (0٫75 ث) يقع على نبضة الموسيقى.</li>
+      <li>النص يظهر بتلاشٍ وانزلاق بسيط قبل حركة الهاتف بنصف ثانية، ويبقى كاملاً حتى نهاية المشهد.</li>
+      <li>كل لمسة: دائرة بيضاء شفافة بحلقة فيروزية تنبض في مكانها قبل الانتقال.</li>
+      <li>التمرير بطيء (نحو 400 نقطة في الثانية) والكتابة حرفاً حرفاً.</li>
+      <li>العنصر المهم يُبرز بإطار فيروزي مضيء أو بتكبير خفيف (1٫25 إلى 1٫4 ضعف) ثم يعود.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>الخط</h3>
+    <p style="margin:0">Tajawal، وهو خط التطبيق نفسه (عريض 800 للعناوين، وعادي للشرح). الأرقام داخل لقطات التطبيق كما يعرضها، وأرقام الخطوات في اللوحة هندية: «خطوة ٢ من ٤».</p>
+  </div>
+  <div class="card">
+    <h3>الألوان (من <code>lib/theme/app_colors.dart</code>)</h3>
+    <div class="sw"><div><i style="background:#172432"></i>الخلفية الداكنة <code>#172432</code></div><div><i style="background:#27374D"></i>الكحلي <code>#27374D</code></div><div><i style="background:#526D82"></i>الأساسي <code>#526D82</code></div><div><i style="background:#9DB2BF"></i>الثانوي <code>#9DB2BF</code></div><div><i style="background:#3E8E9E"></i>لون الإبراز <code>#3E8E9E</code></div><div><i style="background:#7FCAD6"></i>إبراز مضيء <code>#7FCAD6</code></div><div><i style="background:#DDE6ED"></i>الحدود الفاتحة <code>#DDE6ED</code></div><div><i style="background:#F5F7FA"></i>النص الفاتح <code>#F5F7FA</code></div><div><i style="background:#B84A4A"></i>الحرج <code>#B84A4A</code></div></div>
+  </div>
+</div>
+
+<h2>٢. الصفحات والميزات الموجودة في التطبيق</h2>
+<p class="cap">من قراءة الكود في <code>lib/</code> مباشرة، لا من الوثائق. الرمز على اليسار هو المشهد الذي تظهر فيه.</p>
+<div class="grid2">
+<div class="card"><h3>البداية والتنقل</h3><ul class="inv"><li><span>الشاشة الافتتاحية (1.5 ث بحركة تكبير)</span><code>S02</code></li><li><span>الرئيسية: بطاقة الترحيب بحالة الاتصال وزر الخطوة التالية</span><code>S02</code></li><li><span>شريط التبويبات الخمسة: الرئيسية، الأعطال (بعدد الأكواد)، الصحة، السجل، الإعدادات</span><code>S13 · S20</code></li></ul></div>
+<div class="card"><h3>الاتصال بجهاز التشخيص (إدارة الجهاز)</h3><ul class="inv"><li><span>البحث عن أجهزة البلوتوث، وتمييز أجهزة Freematics وقوة الإشارة</span><code>S03</code></li><li><span>الاتصال والفصل وإعادة الاتصال بآخر جهاز</span><code>S03</code></li><li><span>الكشف التلقائي لبروتوكول السيارة بمراحله الأربع</span><code>S04</code></li><li><span>اختيار البروتوكول يدوياً، وإعادة المحاولة، والكشف الكامل، وإعادة الضبط، ومسح المحفوظ، وتصدير سجل الكشف</span><code>S05</code></li><li><span>الفيرموير وقدراته، والتواصل مع المركبة (STAT?)، وإحصاءات الرابط، وسجل الاتصال</span><code>S05</code></li></ul></div>
+<div class="card"><h3>المركبة</h3><ul class="inv"><li><span>اختيار مركبة والبحث برقم الهيكل أو الاسم</span><code>S06</code></li><li><span>إضافة مركبة: قراءة VIN من السيارة، والاسم، والماركة والموديل والسنة بقوائم قابلة للبحث، وقراءة العداد</span><code>S07–S09</code></li><li><span>صورة المركبة: المعرض أو الكاميرا، والقص، والمعاينة، واستعادة الصورة الافتراضية</span><code>S10–S11</code></li><li><span>بطاقة المركبة: سنة الصنع، والعداد ومصدره، ورقم الهيكل مع شارة التحقق والنسخ</span><code>S12</code></li><li><span>حالة المركبة: درجة الصحة، والأعطال، والصيانة، والتنبيهات، والمراقبة، وتفاصيل الاتصال</span><code>S13</code></li><li><span>الأدوات الست والمزيد من الأدوات الست</span><code>S13</code></li></ul></div>
+<div class="card"><h3>التشخيص</h3><ul class="inv"><li><span>الفحص الشامل للقراءة فقط: 15 خطوة مع التقدم والإلغاء</span><code>S14–S15</code></li><li><span>لافتة العطل الحرج الثابتة: «عرض التفاصيل» و«تم الاطلاع»</span><code>S16</code></li><li><span>نتيجة الفحص: المؤشرات الستة، ومصباح العطل والجاهزية، والأعطال حسب النظام، وإطارات التجميد، وMode 06، ووحدات التحكم، والعداد والمسافات، وسجل الخطوات</span><code>S17</code></li><li><span>الإجراءات: شرح الأكواد، وحفظ الجلسة على الخادم، وتصدير PDF، ومسح الأكواد بتأكيدين</span><code>S18</code></li><li><span>أنظمة المركبة: 15 نظاماً بحالاتها</span><code>S19</code></li><li><span>تبويب الأعطال: البطاقات، والخطورة، وإطار التجميد، والمسح، والتقرير</span><code>S20</code></li><li><span>تفاصيل العطل: المعنى، والخطورة، والأسباب، والأعراض، وخطوات التشخيص، والحلول، والتفاصيل التقنية</span><code>S21</code></li></ul></div>
+<div class="card"><h3>البيانات الحية والتنبيهات</h3><ul class="inv"><li><span>جمع تلقائي للبيانات الحية عند الاتصال (جديد)</span><code>S22</code></li><li><span>المفضلة: حتى ستة عدادات متحركة</span><code>S22</code></li><li><span>كل القراءات: شرائح التصنيف، والرسوم الصغيرة، وحالة كل حساس (جديد)، والمتوسط التاريخي</span><code>S23</code></li><li><span>تنبيه داخل التطبيق ولافتة حرجة عند القراءة غير الطبيعية</span><code>S24</code></li><li><span>ورقة تفاصيل الحساس: الرسم، والإحصاءات، والنطاق المتوقع (جديد)، والمقارنة التاريخية، وسجل الحالة غير الطبيعية (جديد)</span><code>S25</code></li><li><span>تسجيل جلسة القيادة والتسجيلات المحفوظة</span><code>S26</code></li><li><span>مركز التنبيهات: التجميع حسب اليوم، والتصفية، والحذف بالسحب، والانتقال إلى السبب، والتنبيهات الحرجة النشطة</span><code>S27</code></li><li><span>تفضيلات التنبيهات: تشغيل كل نوع أو إيقافه</span><code>S28</code></li><li><span>المراقبة والتنبيهات: فحص كل 60 ثانية، وجمع تلقائي، ومراقبة في الخلفية، وإشعارات وصوت واهتزاز وتذكير</span><code>S28</code></li><li><span>حدود التنبيه الخاصة بالمركبة</span><code>S29</code></li></ul></div>
+<div class="card"><h3>الصحة والسجل والتحليل</h3><ul class="inv"><li><span>تبويب الصحة: الدرجة المحلية ودرجة الخادم، والعوامل والتوصيات، وتقييم 9 أنظمة، واتجاهات الحساسات، وسجل الأكواد، وسجل الإصلاح والتحقق، وجلسات الفحص</span><code>S30</code></li><li><span>تبويب السجل: البحث، والتفاصيل، والرد الخام</span><code>S31</code></li><li><span>سجل صحة المركبة على الخادم</span><code>S31</code></li><li><span>التحليل الذكي للجلسات: الاختيار والتصفية، والمقارنة، والمعاينة، والإرسال، والنتيجة، والتحليلات السابقة</span><code>S32–S33</code></li><li><span>المساعد الذكي: الأسئلة المقترحة، والمحادثات السابقة، والبث اللحظي، والمصادر، والإجراءات المقترحة</span><code>S34–S35</code></li></ul></div>
+<div class="card"><h3>الصيانة والتقارير والمزيد</h3><ul class="inv"><li><span>مركز الصيانة: العداد، والملخص، والمتأخر والقريب، والجدول الكامل، وتسجيل صيانة، وتعديل الفترات، والسجل</span><code>S36</code></li><li><span>خط الأساس الصحي: الانحرافات، والمقارنة قبل الإصلاح وبعده، والجمع المحلي</span><code>S37</code></li><li><span>مركز التقارير: 9 تقارير في 3 أقسام، وخيارات الخصوصية والمحتوى، والمعاينة والطباعة والمشاركة</span><code>S38–S39</code></li><li><span>سجل الرحلات: التسجيل التلقائي والمجاميع والتفاصيل</span><code>S40</code></li><li><span>حالة المزامنة: ما ينتظر الإرسال، والمرفوض، و«مزامنة الآن»</span><code>S40</code></li><li><span>الإعدادات: المظهر (فاتح/داكن/حسب النظام)، وتقليل الحركة، والاهتزاز، والمراقبة، والأدوات الفنية، والإصدار</span><code>S41</code></li><li><span>حالات خاصة: الشاشات الفارغة، ورسائل الخطأ، ورسائل النجاح</span><code>S42</code></li></ul></div>
+</div>
+
+<h2>٣. السيناريو مشهداً مشهداً</h2>
+<p class="cap">المدة محسوبة لكل مشهد: (عدد كلمات العنوان والخطوة والشرح ÷ 3) + 2 ث، ولا تقل عن 8 ث، وتزيد حين تحتاج حركة الهاتف وقتاً أطول، ثم تُقرَّب لأعلى إلى نبضة الموسيقى. المشاهد المعلّمة بخط فيروزي على الجانب ميزات أُضيفت بعد الفيديو السابق.</p>
+<table>
+  <thead><tr><th>المشهد</th><th>النص بجانب الهاتف</th><th>ما يظهر على الهاتف</th></tr></thead>
+  <tbody><tr class="part"><td colspan="3">المقدمة</td></tr>
+  <tr>
+    <td class="id"><b>S01</b><span>0:00</span><em>12 ث</em></td>
+    <td class="panel">
+      
+      <div class="t">DriveScope</div>
+      
+      <div class="b">مركز تشخيص سيارتك في جيبك: يقرأ الأعطال، ويراقب الحساسات، ويشرح لك حالة سيارتك بالعربية.</div>
+      <div class="meta">15 كلمة · وقت القراءة 7.0 ث</div>
+    </td>
+    <td class="phone">لا هاتف. شعار التطبيق كما في شاشته الافتتاحية (مربع بزوايا دائرية وأيقونة سيارة) يظهر بتكبير ناعم على خلفية كحلية هادئة، ثم الاسم، ثم الجملة التعريفية. تبدأ الموسيقى تدريجياً.</td>
+  </tr><tr class="part"><td colspan="3">البداية</td></tr>
+  <tr>
+    <td class="id"><b>S02</b><span>0:12</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">أول تشغيل</div>
+      <div class="t">افتح التطبيق وابدأ</div>
+      
+      <div class="b">تظهر الشاشة الافتتاحية ثم الرئيسية مباشرة دون حساب أو كلمة مرور، وتدلّك بطاقة الترحيب على أول خطوة.</div>
+      <div class="meta">20 كلمة · وقت القراءة 8.7 ث</div>
+    </td>
+    <td class="phone">الشاشة الافتتاحية الحقيقية (الشعار + «DriveScope» + «مركز تشخيص المركبات عبر OBD-II») بحركة التكبير، ثم تلاشٍ إلى الرئيسية الفارغة: «مرحباً بك في مركز تشخيص سيارتك» و«لم يتم اختيار مركبة».<div class="hl">✦ إطار مضيء حول بطاقة الترحيب وزر «إدارة الاتصال».</div></td>
+  </tr><tr class="part"><td colspan="3">الاتصال بجهاز التشخيص</td></tr>
+  <tr>
+    <td class="id"><b>S03</b><span>0:21</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">الاتصال بجهاز التشخيص</div>
+      <div class="t">ابحث واتصل</div>
+      <div class="step">خطوة ١ من ٢</div>
+      <div class="b">اضغط «إدارة الاتصال» ثم «البحث عن الأجهزة»، ثم «اتصال» بجانب جهاز Freematics. تتحول الحالة إلى «متصل».</div>
+      <div class="meta">22 كلمة · وقت القراءة 9.3 ث</div>
+    </td>
+    <td class="phone">لمسة على «إدارة الاتصال» ← شاشة «إدارة الجهاز» ← لمسة على «البحث عن الأجهزة» ← نبض البحث ← بطاقة «Freematics ONE+» بوسمي «Freematics محتمل» و«الإشارة −56 dBm» ← لمسة على «اتصال» ← بطاقة «اتصال Bluetooth» بحالة «متصل».<div class="hl">✦ بطاقة الجهاز، ثم مؤشر «متصل».</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S04</b><span>0:31.50</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">الاتصال بجهاز التشخيص</div>
+      <div class="t">يتعرّف على لغة سيارتك</div>
+      <div class="step">خطوة ٢ من ٢</div>
+      <div class="b">يجرّب الجهاز بروتوكولات السيارة تلقائياً حتى ترد وحدة التحكم، فتكتمل المراحل الأربع بعلامة صح.</div>
+      <div class="meta">22 كلمة · وقت القراءة 9.3 ث</div>
+    </td>
+    <td class="phone">تمرير بطيء إلى «الاتصال بالمركبة وكشف البروتوكول»: «الخطوة 2 من 8» ثم 4 ثم 6، ثم «CAN معرّف 11-bit • 500 kbps (ISO 15765-4)» والمراحل الأربع (Bluetooth • واجهة التشخيص • البروتوكول • وحدة التحكم) بعلامة صح.<div class="hl">✦ شريط المراحل الأربع، ثم اسم البروتوكول.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S05</b><span>0:42</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">إدارة الجهاز</div>
+      <div class="t">أدوات عند تعثّر الاتصال</div>
+      
+      <div class="b">اختر البروتوكول يدوياً، أو أعد المحاولة أو الكشف الكامل، وراجع الفيرموير وحالة التواصل وسجله.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">فتح قائمة «كشف تلقائي (مستحسن)» وإغلاقها ← أزرار «إعادة محاولة الاتصال» و«إعادة الكشف الكامل» و«تصدير سجل الكشف» ← تمرير عبر «الفيرموير» و«التواصل مع المركبة» و«إحصاءات الرابط» و«سجل الاتصال الأخير».<div class="hl">✦ إطار مضيء يتنقل بين الأزرار.</div></td>
+  </tr><tr class="part"><td colspan="3">إضافة المركبة</td></tr>
+  <tr>
+    <td class="id"><b>S06</b><span>0:51.75</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">إضافة مركبتك</div>
+      <div class="t">افتح قائمة المركبات</div>
+      <div class="step">خطوة ١ من ٤</div>
+      <div class="b">من الرئيسية اضغط «اختيار أو إضافة مركبة»، ثم «إضافة مركبة جديدة».</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">العودة إلى الرئيسية (المؤشر الآن «متصل») ← لمسة على «اختيار أو إضافة مركبة» ← ورقة «اختيار مركبة» بحقل «ابحث برقم الهيكل أو اسم المركبة» ← لمسة على «إضافة مركبة جديدة».<div class="hl">✦ زر «إضافة مركبة جديدة».</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S07</b><span>1:00</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">إضافة مركبتك</div>
+      <div class="t">رقم الهيكل والاسم</div>
+      <div class="step">خطوة ٢ من ٤</div>
+      <div class="b">اضغط «قراءة VIN من الجهاز» فيُقرأ رقم الهيكل من السيارة مباشرة، ثم اكتب اسماً للمركبة.</div>
+      <div class="meta">22 كلمة · وقت القراءة 9.3 ث</div>
+    </td>
+    <td class="phone">نموذج «إضافة مركبة» ← لمسة على «قراءة VIN من الجهاز» ← «جارٍ قراءة VIN...» ← 4T1B11HK5KU123456 بأيقونة «مقروء من الجهاز» ← كتابة «سيارة العائلة» حرفاً حرفاً.<div class="hl">✦ تكبير على حقل رقم الهيكل.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S08</b><span>1:09.75</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">إضافة مركبتك</div>
+      <div class="t">الماركة والموديل والسنة</div>
+      <div class="step">خطوة ٣ من ٤</div>
+      <div class="b">اختر من قوائم قابلة للبحث: اكتب أول حروف الماركة، ثم اختر الموديل والسنة.</div>
+      <div class="meta">20 كلمة · وقت القراءة 8.7 ث</div>
+    </td>
+    <td class="phone">ورقة «الماركة» وكتابة «Toy» ← Toyota ← ورقة «الموديل» ← Camry ← ورقة «سنة الصنع» ← 2019.<div class="hl">✦ الخيار المحدد بعلامة صح في كل قائمة.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S09</b><span>1:19.50</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">إضافة مركبتك</div>
+      <div class="t">العداد ثم الحفظ</div>
+      <div class="step">خطوة ٤ من ٤</div>
+      <div class="b">اقرأ العداد من السيارة أو أدخله يدوياً، ثم «حفظ المركبة» واخترها من نتيجة البحث.</div>
+      <div class="meta">21 كلمة · وقت القراءة 9.0 ث</div>
+    </td>
+    <td class="phone">لمسة على «قراءة العداد من السيارة» ← 103513 كم ← «حفظ المركبة» ← تعود القائمة وفيها «سيارة العائلة» برقم هيكلها ← لمسة ← بطاقة المركبة في الرئيسية.<div class="hl">✦ المركبة الجديدة في نتيجة البحث.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S10</b><span>1:30</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">صورة المركبة</div>
+      <div class="t">اختر صورة لسيارتك</div>
+      <div class="step">خطوة ١ من ٢</div>
+      <div class="b">اضغط زر التعديل على الصورة، ثم «اختيار من المعرض»، وحرّك الصورة داخل إطار القص.</div>
+      <div class="meta">21 كلمة · وقت القراءة 9.0 ث</div>
+    </td>
+    <td class="phone">لمسة على زر «تعديل صورة المركبة» ← ورقة «صورة المركبة» (المعرض • الكاميرا • استعادة الافتراضية) ← «اختيار من المعرض» ← شاشة «قص صورة المركبة» بإطار 16:9 ← «قص ومعاينة».<div class="hl">✦ إطار القص.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S11</b><span>1:39</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">صورة المركبة</div>
+      <div class="t">معاينة واعتماد</div>
+      <div class="step">خطوة ٢ من ٢</div>
+      <div class="b">تظهر الصورة كما ستبدو في البطاقة بعد حذف بيانات الموقع منها. اضغط «استخدام هذه الصورة».</div>
+      <div class="meta">21 كلمة · وقت القراءة 9.0 ث</div>
+    </td>
+    <td class="phone">شاشة «معاينة» ← «استخدام هذه الصورة» ← الرئيسية بالصورة الجديدة ووسم «صورة مخصصة» ← رسالة «حُفظت صورة المركبة».<div class="hl">✦ بطاقة المركبة بالصورة الجديدة.</div></td>
+  </tr><tr class="part"><td colspan="3">الشاشة الرئيسية</td></tr>
+  <tr>
+    <td class="id"><b>S12</b><span>1:48</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">الشاشة الرئيسية</div>
+      <div class="t">بطاقة مركبتك</div>
+      
+      <div class="b">الصورة وسنة الصنع وعداد المسافة ومصدره، ورقم الهيكل بشارة «مقروء من الجهاز».</div>
+      <div class="meta">14 كلمة · وقت القراءة 6.7 ث</div>
+    </td>
+    <td class="phone">بطاقة «سيارة العائلة» كاملة: TOYOTA / Camry، سنة الصنع 2019، العداد 103,513 كم بوسم ECU، رقم الهيكل، وزرّا «سجل الصحة» و«سجل التشخيص».<div class="hl">✦ إطار يتنقل: سنة الصنع ← العداد ← رقم الهيكل.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S13</b><span>1:56.25</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">الشاشة الرئيسية</div>
+      <div class="t">حالة المركبة والأدوات</div>
+      
+      <div class="b">درجة الصحة، والأعطال والصيانة والتنبيهات والمراقبة، ثم ست أدوات رئيسية والبقية في «المزيد من الأدوات».</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">تمرير إلى «حالة المركبة» (حلقة الدرجة وأربعة صفوف) ← تمرير إلى «الأدوات» ← لمسة تفتح «المزيد من الأدوات» ← الشريط السفلي بتبويباته الخمسة.<div class="hl">✦ حلقة الدرجة، ثم شبكة الأدوات.</div></td>
+  </tr><tr class="part"><td colspan="3">الفحص الشامل</td></tr>
+  <tr>
+    <td class="id"><b>S14</b><span>2:06</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">الفحص الشامل</div>
+      <div class="t">ابدأ الفحص</div>
+      <div class="step">خطوة ١ من ٣</div>
+      <div class="b">اضغط «فحص شامل» في الرئيسية، ثم «بدء الفحص الشامل». الفحص للقراءة فقط ولا يغيّر شيئاً.</div>
+      <div class="meta">21 كلمة · وقت القراءة 9.0 ث</div>
+    </td>
+    <td class="phone">لمسة على «فحص شامل» في بطاقة الترحيب ← بطاقة «فحص شامل للقراءة فقط» ← لمسة على «بدء الفحص الشامل».<div class="hl">✦ زر «بدء الفحص الشامل».</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S15</b><span>2:15</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">الفحص الشامل</div>
+      <div class="t">يمر على كل الأنظمة</div>
+      <div class="step">خطوة ٢ من ٣</div>
+      <div class="b">خمس عشرة خطوة: وحدات التحكم، والأكواد المخزّنة والمعلّقة والدائمة، وإطار التجميد، والعداد.</div>
+      <div class="meta">20 كلمة · وقت القراءة 8.7 ث</div>
+    </td>
+    <td class="phone">تقدّم حقيقي: «النظام الجاري فحصه: الأكواد المعلّقة (Mode 07)» و«الخطوة 6 من 15» وشريط التقدم يتحرك، وزر «إلغاء الفحص».<div class="hl">✦ تكبير خفيف على سطر النظام الجاري فحصه.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S16</b><span>2:25.50</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">الفحص الشامل</div>
+      <div class="t">تنبيه فوري للعطل الحرج</div>
+      <div class="step">خطوة ٣ من ٣</div>
+      <div class="b">تظهر لافتة حمراء ثابتة أعلى الشاشة، وتبقى حتى تضغط «تم الاطلاع» أو «عرض التفاصيل».</div>
+      <div class="meta">22 كلمة · وقت القراءة 9.3 ث</div>
+    </td>
+    <td class="phone">رسالة «فحص مكتمل: 6 كود مُبلَّغ عنه» ← اللافتة الحمراء لعطل الوسادة الهوائية B0001 ← لمسة على «تم الاطلاع» فتختفي.<div class="hl">✦ اللافتة الحمراء بإطار مضيء.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S17</b><span>2:35.25</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">نتيجة الفحص</div>
+      <div class="t">نتيجة واضحة</div>
+      
+      <div class="b">ملخص الأعطال المؤكدة والمعلّقة والدائمة والحرجة، ثم الأعطال حسب النظام، وإطار التجميد، واختبارات Mode 06.</div>
+      <div class="meta">17 كلمة · وقت القراءة 7.7 ث</div>
+    </td>
+    <td class="phone">«نتيجة الفحص: فحص مكتمل» والمربعات الستة ← تمرير بطيء: «مصباح العطل (MIL) والجاهزية» ← «الأعطال حسب النظام» ← «إطارات التجميد (Mode 02)» ← «نتائج اختبارات المراقبة (Mode 06)».<div class="hl">✦ المربعات الستة، ثم عنوان كل قسم عند وصوله.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S18</b><span>2:45.75</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">نتيجة الفحص</div>
+      <div class="t">ما بعد الفحص</div>
+      
+      <div class="b">اطلب شرح الأكواد، واحفظ الجلسة، وصدّر تقرير PDF. ومسح الأكواد يحتاج تأكيدين ويُمنع أثناء القيادة.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">قسم «الإجراءات» ← لمسة على «مسح الأكواد» ← حوار «مسح أكواد الأعطال؟» ← «متابعة» ← حوار «تأكيد نهائي» بمربع الإقرار ← «إلغاء» (لا يُمسح شيء).<div class="hl">✦ مربع الإقرار في الحوار الثاني.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S19</b><span>2:56.25</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">أنظمة المركبة</div>
+      <div class="t">حالة كل نظام</div>
+      
+      <div class="b">خمسة عشر نظاماً بحالة واضحة. والنظام غير المقروء يظهر «غير مدعوم» ولا يُعدّ سليماً.</div>
+      <div class="meta">17 كلمة · وقت القراءة 7.7 ث</div>
+    </td>
+    <td class="phone">لمسة على أيقونة «أنظمة المركبة» ← قائمة الأنظمة بألوان حالاتها وأكوادها.<div class="hl">✦ نظام «الوسائد الهوائية (SRS)» بحالة «عطل مكتشف».</div></td>
+  </tr><tr class="part"><td colspan="3">الأعطال</td></tr>
+  <tr>
+    <td class="id"><b>S20</b><span>3:04.50</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">الأعطال</div>
+      <div class="t">كل عطل بلغة مفهومة</div>
+      
+      <div class="b">يعرض تبويب «الأعطال» عددها على أيقونته، وكل كود باسمه ومعناه وخطورته. اضغط البطاقة لتفاصيله.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">لمسة على تبويب «الأعطال» (عليه شارة 6) ← «أعطال السيارة» وبطاقات P0301 وP0420 وB0001 وغيرها ← تمرير.<div class="hl">✦ شارة العدد، ثم وسم الخطورة على أول بطاقة.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S21</b><span>3:12.75</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">الأعطال</div>
+      <div class="t">تفاصيل العطل</div>
+      
+      <div class="b">معناه ونسبة خطورته، ثم الأسباب المحتملة والأعراض وخطوات التشخيص والحلول المقترحة.</div>
+      <div class="meta">13 كلمة · وقت القراءة 6.3 ث</div>
+    </td>
+    <td class="phone">لمسة على P0301 ← «ماذا يعني هذا العطل؟» وشريط الخطورة ← «الأسباب المحتملة (4)» مفتوحة ← فتح «الحلول المقترحة» ← زر «اسأل المساعد الذكي».<div class="hl">✦ شريط الخطورة، ثم قائمة الأسباب.</div></td>
+  </tr><tr class="part"><td colspan="3">البيانات الحية</td></tr>
+  <tr class="new">
+    <td class="id"><b>S22</b><span>3:22.50</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">البيانات الحية</div>
+      <div class="t">تبدأ وحدها عند الاتصال</div>
+      
+      <div class="b">تُجمع قراءات سيارتك تلقائياً دون أي زر، وأهمها في «المفضلة» كعدادات تتحدّث لحظياً.</div>
+      <div class="meta">17 كلمة · وقت القراءة 7.7 ث · <span class="tag">ميزة جديدة</span></div>
+    </td>
+    <td class="phone">لمسة على أداة «البيانات الحية» ← شريط «المراقبة نشطة» ← القيم تمتلئ ← عدادات المفضلة: الدوران يرتفع من 780 إلى 3,100 ثم يعود.<div class="hl">✦ عداد الدوران أثناء الارتفاع.</div></td>
+  </tr>
+  <tr class="new">
+    <td class="id"><b>S23</b><span>3:33</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">البيانات الحية</div>
+      <div class="t">كل القراءات بحالتها</div>
+      
+      <div class="b">صنّف الحساسات بالشرائح، ولكل حساس رسم صغير وحالة مثل «طبيعي» أو «قيد المراقبة».</div>
+      <div class="meta">16 كلمة · وقت القراءة 7.3 ث · <span class="tag">ميزة جديدة</span></div>
+    </td>
+    <td class="phone">تمرير إلى «كل القراءات» ← لمسة على شريحة «درجات الحرارة» ← بطاقات الحساسات برسومها ووسوم حالتها و«المتوسط التاريخي».<div class="hl">✦ وسم الحالة على بطاقة حرارة سائل التبريد.</div></td>
+  </tr>
+  <tr class="new">
+    <td class="id"><b>S24</b><span>3:41.25</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">التنبيهات الذكية</div>
+      <div class="t">يكتشف القراءة غير الطبيعية</div>
+      
+      <div class="b">ترتفع حرارة المحرك فيصلك تحذير، وإذا بلغت حداً خطراً يظهر تنبيه حرج يبقى حتى تطّلع عليه.</div>
+      <div class="meta">20 كلمة · وقت القراءة 8.7 ث · <span class="tag">ميزة جديدة</span></div>
+    </td>
+    <td class="phone">عداد الحرارة يرتفع من 89 إلى 108°م ← رسالة «حرارة المحرك فوق المعتاد» مع زر «عرض» ← يرتفع إلى 122°م ← لافتة حمراء «حرارة المحرك حرجة».<div class="hl">✦ عداد الحرارة يتغير لونه، ثم اللافتة.</div></td>
+  </tr>
+  <tr class="new">
+    <td class="id"><b>S25</b><span>3:51.75</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">البيانات الحية</div>
+      <div class="t">تفاصيل الحساس</div>
+      
+      <div class="b">سجل الحالة غير الطبيعية مع توصية بما تفعله، وأدنى قيمة ومتوسطها وأعلاها، والنطاق المتوقع لسيارتك.</div>
+      <div class="meta">17 كلمة · وقت القراءة 7.7 ث · <span class="tag">ميزة جديدة</span></div>
+    </td>
+    <td class="phone">لمسة على حرارة سائل التبريد ← ورقة التفاصيل ← تقريب نحو بطاقة الحالة: «النوع: أعلى من المتوقع»، «الحالة: شذوذ مؤكد»، «النطاق المتوقع»، «القيم خلال الحالة: أدنى • متوسط • أعلى»، والتوصية.<div class="hl">✦ بطاقة الحالة.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S26</b><span>4:02.25</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">البيانات الحية</div>
+      <div class="t">سجّل جلسة قيادة</div>
+      
+      <div class="b">اضغط «تسجيل» ثم «إيقاف وحفظ»، فتُحفظ الجلسة على هاتفك بمدتها وعيناتها وملخص قيمها.</div>
+      <div class="meta">16 كلمة · وقت القراءة 7.3 ث</div>
+    </td>
+    <td class="phone">لمسة على «تسجيل» ← الزر يصبح أحمر بالعدّاد ← «إيقاف وحفظ» ← رسالة «حُفظ التسجيل على هذا الجهاز» ← بطاقة التسجيل في «التسجيلات».<div class="hl">✦ زر التسجيل، ثم بطاقة التسجيل.</div></td>
+  </tr><tr class="part"><td colspan="3">التنبيهات والمراقبة</td></tr>
+  <tr>
+    <td class="id"><b>S27</b><span>4:10.50</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">التنبيهات</div>
+      <div class="t">كل التنبيهات في مكان واحد</div>
+      
+      <div class="b">مرتبة حسب اليوم وقابلة للتصفية. اضغط التنبيه لتصل إلى سببه، أو اسحبه لحذفه.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">لمسة على الجرس ← قائمة «اليوم» و«أمس» ← فتح تصفية الخطورة واختيار «حرج» ثم مسحها ← سحب تنبيه قديم ← رسالة «تم حذف التنبيه».<div class="hl">✦ شريط التصفية.</div></td>
+  </tr>
+  <tr class="new">
+    <td class="id"><b>S28</b><span>4:20.25</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">المراقبة التلقائية</div>
+      <div class="t">مراقبة تعمل وحدها</div>
+      
+      <div class="b">فحص الأعطال كل 60 ثانية، وجمع تلقائي للبيانات الحية، واختر أنواع التنبيهات والصوت والاهتزاز.</div>
+      <div class="meta">17 كلمة · وقت القراءة 7.7 ث · <span class="tag">ميزة جديدة</span></div>
+    </td>
+    <td class="phone">لمسة على «تفضيلات التنبيهات» ← ورقة أنواع التنبيهات بمفاتيحها ← «المراقبة التلقائية والصوت والحدود» ← شاشة «المراقبة والتنبيهات»: شريط «المراقبة نشطة» ومفاتيح «المراقبة التلقائية» و«طريقة التنبيه».<div class="hl">✦ مفتاح «فحص الأعطال كل 60 ثانية».</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S29</b><span>4:30</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">المراقبة التلقائية</div>
+      <div class="t">حدود خاصة بسيارتك</div>
+      
+      <div class="b">عدّل حدود الوقود والحرارة والجهد، ثم «حفظ الحدود» لتُستخدم بدل الحدود العامة.</div>
+      <div class="meta">15 كلمة · وقت القراءة 7.0 ث</div>
+    </td>
+    <td class="phone">تمرير إلى «حدود التنبيه لمركبتك» ← لمستان على «+» لحد «حرارة المحرك فوق المعتاد» ← «حفظ الحدود» ← رسالة «حُفظت حدود هذه المركبة».<div class="hl">✦ الحد الذي تغيّر.</div></td>
+  </tr><tr class="part"><td colspan="3">صحة المركبة والسجل</td></tr>
+  <tr>
+    <td class="id"><b>S30</b><span>4:38.25</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">صحة المركبة</div>
+      <div class="t">درجة صحة سيارتك</div>
+      
+      <div class="b">درجة من 100 مع العوامل المؤثرة والتوصيات، وتقييم تسعة أنظمة، وسجل الإصلاحات مع التحقق من نتيجتها.</div>
+      <div class="meta">19 كلمة · وقت القراءة 8.3 ث</div>
+    </td>
+    <td class="phone">تبويب «الصحة» ← الحلقة تمتلئ إلى 68 ← «العوامل المؤثرة» و«توصيات الخادم» ← «تقييم الأنظمة» ← «سجل الصيانة والإصلاح» وزر «تحقق» لكل إصلاح.<div class="hl">✦ الحلقة، ثم «العوامل المؤثرة».</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S31</b><span>4:48.75</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">السجل</div>
+      <div class="t">كل عملية محفوظة</div>
+      
+      <div class="b">يحفظ تبويب «السجل» كل قراءة وفحص بنتيجته، مع بحث بالكود أو التاريخ.</div>
+      <div class="meta">15 كلمة · وقت القراءة 7.0 ث</div>
+    </td>
+    <td class="phone">تبويب «السجل» ← كتابة P0301 في البحث ← لمسة على بطاقة تفتح «النتيجة» و«الرد الخام» ← لقطة سريعة لشاشة «سجل صحة المركبة» من زر البطاقة.<div class="hl">✦ حقل البحث.</div></td>
+  </tr><tr class="part"><td colspan="3">التحليل الذكي</td></tr>
+  <tr>
+    <td class="id"><b>S32</b><span>4:57.75</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">التحليل الذكي للجلسات</div>
+      <div class="t">اختر الجلسات وأرسلها</div>
+      <div class="step">خطوة ١ من ٢</div>
+      <div class="b">حدّد جلستين أو أكثر، وراجع ما سيُرسل، ثم اضغط «إرسال للتحليل على الخادم».</div>
+      <div class="meta">20 كلمة · وقت القراءة 8.7 ث</div>
+    </td>
+    <td class="phone">«التحليل الذكي للجلسات» ← تحديد ثلاث جلسات ← جدول «مقارنة الجلسات المختارة» ← «معاينة ما سيُرسل» و«الخط الزمني للأكواد» ← لمسة على الإرسال ← «التحليل قيد المعالجة على الخادم…».<div class="hl">✦ مربعات الاختيار، ثم زر الإرسال.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S33</b><span>5:08.25</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">التحليل الذكي للجلسات</div>
+      <div class="t">السبب الجذري وأولويات الإصلاح</div>
+      <div class="step">خطوة ٢ من ٢</div>
+      <div class="b">يربط التحليل بين الأعطال المتكررة، ويرتّب أسبابها الجذرية وأولويات إصلاحها.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">تبويب «النتيجة»: «ملخص التحليل» ← «الأعطال المترابطة» ← «الأسباب الجذرية» ← «أولويات الإصلاح» (1: فحص دائرة الوسادة الهوائية لدى مختص).<div class="hl">✦ «الأسباب الجذرية»، ثم الأولوية رقم 1.</div></td>
+  </tr><tr class="part"><td colspan="3">المساعد الذكي</td></tr>
+  <tr>
+    <td class="id"><b>S34</b><span>5:18.75</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">المساعد الذكي</div>
+      <div class="t">اسأل عن سيارتك</div>
+      <div class="step">خطوة ١ من ٢</div>
+      <div class="b">لكل مركبة مساعد يعرف حالتها. اختر سؤالاً مقترحاً أو اكتب سؤالك.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">أداة «المساعد الذكي للمركبة» ← بطاقة «مساعد DriveScope» و«أسئلة مقترحة» و«المحادثات السابقة» ← «محادثة جديدة» ← كتابة «لماذا يتكرر عطل P0301 في سيارتي، وهل له علاقة بالصيانة؟» ← «إرسال».<div class="hl">✦ الأسئلة المقترحة، ثم حقل الكتابة.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S35</b><span>5:29.25</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">المساعد الذكي</div>
+      <div class="t">إجابة مبنية على بياناتك</div>
+      <div class="step">خطوة ٢ من ٢</div>
+      <div class="b">تُكتب الإجابة لحظياً مع مصادرها من سجل سيارتك، وإجراءات مقترحة تفتح الشاشة المناسبة.</div>
+      <div class="meta">21 كلمة · وقت القراءة 9.0 ث</div>
+    </td>
+    <td class="phone">«استرجاع بيانات مركبتك…» ← الإجابة تُكتب كلمة كلمة ← «فحوصات مقترحة قبل استبدال القطع» و«المصادر المستخدمة في الإجابة» ← لمسة على الإجراء المقترح فيُفتح مركز الصيانة.<div class="hl">✦ زر الإجراء المقترح.</div></td>
+  </tr><tr class="part"><td colspan="3">الصيانة وخط الأساس</td></tr>
+  <tr>
+    <td class="id"><b>S36</b><span>5:39.75</span><em>10٫5 ث</em></td>
+    <td class="panel">
+      <div class="k">مركز الصيانة</div>
+      <div class="t">صيانة في وقتها</div>
+      
+      <div class="b">البنود المتأخرة والقريبة ونسبة تقدم كل بند. اضغط «تسجيل» عند إنجاز الصيانة فتُضاف إلى السجل.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">بطاقة «عداد المسافة» ← شريط «متأخر / مستحق الآن / قريب / ضمن الموعد» ← «مستحق أو متأخر»: شمعات الإشعال «متأخر 3,513 كم» وزيت المحرك وفلتر الزيت ← لمسة على «تسجيل» بجانب الشمعات ← حوار «تسجيل صيانة: شمعات الإشعال» والعداد مُعبّأ ← «تسجيل» ← رسالة «سُجّلت الصيانة وأُضيفت إلى سجل الصيانة.».<div class="hl">✦ بند شمعات الإشعال المتأخر.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S37</b><span>5:50.25</span><em>8٫25 ث</em></td>
+    <td class="panel">
+      <div class="k">خط الأساس</div>
+      <div class="t">يعرف الطبيعي لسيارتك</div>
+      
+      <div class="b">يتعلّم خط الأساس قيم سيارتك المعتادة، فيكشف الانحرافات التدريجية قبل أن تصبح أعطالاً.</div>
+      <div class="meta">16 كلمة · وقت القراءة 7.3 ث</div>
+    </td>
+    <td class="phone">شاشة «خط الأساس الصحي»: «الانحرافات المحلَّلة (3)» بأشرطة الانحراف ← «مقارنة قبل الإصلاح وبعده» ← «الجمع المحلي على هذا الجهاز».<div class="hl">✦ شريط انحراف تعويض الوقود.</div></td>
+  </tr><tr class="part"><td colspan="3">التقارير</td></tr>
+  <tr>
+    <td class="id"><b>S38</b><span>5:58.50</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">مركز التقارير</div>
+      <div class="t">اختر التقرير</div>
+      <div class="step">خطوة ١ من ٢</div>
+      <div class="b">تقارير للفحص والتحليل والصحة والصيانة. حدّد محتواه، ويمكنك إخفاء رقم الهيكل جزئياً.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">أداة «مركز التقارير» ← الأقسام الثلاثة ← لمسة على «تقرير تشخيص شامل» ← ورقة الخيارات ← تشغيل «إخفاء رقم الهيكل (VIN) جزئياً».<div class="hl">✦ مفتاح الخصوصية.</div></td>
+  </tr>
+  <tr>
+    <td class="id"><b>S39</b><span>6:07.50</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">مركز التقارير</div>
+      <div class="t">معاينة ومشاركة</div>
+      <div class="step">خطوة ٢ من ٢</div>
+      <div class="b">اضغط «إنشاء ومعاينة» فيظهر تقرير PDF تتصفحه ثم تطبعه أو تشاركه.</div>
+      <div class="meta">17 كلمة · وقت القراءة 7.7 ث</div>
+    </td>
+    <td class="phone">لمسة على «إنشاء ومعاينة» ← «جارٍ توليد التقرير…» ← صفحات التقرير الحقيقي تُمرَّر ← لمسة على زر المشاركة.<div class="hl">✦ الصفحة الأولى من التقرير.</div></td>
+  </tr><tr class="part"><td colspan="3">الرحلات والمزامنة</td></tr>
+  <tr>
+    <td class="id"><b>S40</b><span>6:16.50</span><em>9 ث</em></td>
+    <td class="panel">
+      <div class="k">الرحلات والمزامنة</div>
+      <div class="t">رحلاتك وبياناتك محفوظة</div>
+      
+      <div class="b">تُسجَّل الرحلات تلقائياً بمدتها ومسافتها، وتبقى بياناتك على هاتفك حتى يقبلها الخادم.</div>
+      <div class="meta">15 كلمة · وقت القراءة 7.0 ث</div>
+    </td>
+    <td class="phone">«سجل الرحلات»: مفتاح «تسجيل تلقائي للرحلات» والمجاميع والرحلات المسجّلة ← لمسة تفتح تفاصيل رحلة ← شاشة «حالة المزامنة» ← «مزامنة الآن» ← رسالة «لا توجد بيانات بانتظار الإرسال.» (كل شيء متزامن).<div class="hl">✦ مجموع المسافة، ثم زر «مزامنة الآن».</div></td>
+  </tr><tr class="part"><td colspan="3">الإعدادات</td></tr>
+  <tr>
+    <td class="id"><b>S41</b><span>6:25.50</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">الإعدادات</div>
+      <div class="t">اضبط التطبيق كما تحب</div>
+      
+      <div class="b">الوضع الفاتح أو الداكن، وتقليل الحركة والاهتزاز، وإعدادات المراقبة، وأدوات فنية للمختصين.</div>
+      <div class="meta">16 كلمة · وقت القراءة 7.3 ث</div>
+    </td>
+    <td class="phone">تبويب «الإعدادات» ← لمسة على «الفاتح» فيتحول التطبيق كله ← تمرير: «الحركة وسهولة الاستخدام» ← «عرض الأدوات المتقدمة» ← «الإصدار» ← العودة إلى «الداكن».<div class="hl">✦ خيارات «المظهر»، ثم مفتاح «تقليل الحركة».</div></td>
+  </tr><tr class="part"><td colspan="3">حالات خاصة</td></tr>
+  <tr>
+    <td class="id"><b>S42</b><span>6:35.25</span><em>9٫75 ث</em></td>
+    <td class="panel">
+      <div class="k">حالات خاصة</div>
+      <div class="t">رسائل تشرح ما يحدث</div>
+      
+      <div class="b">حين لا توجد بيانات يخبرك بما ينقص، وحين يتعذر أمر يشرح السبب، وحين ينجح يؤكد ذلك.</div>
+      <div class="meta">20 كلمة · وقت القراءة 8.7 ث</div>
+    </td>
+    <td class="phone">ثلاثة هواتف متجاورة، تحت كل منها كلمة: «فارغة»: «لم يُجرَ فحص شامل بعد» • «خطأ»: «جهاز التشخيص غير متصل» مع زر «إدارة الجهاز والاتصال» • «نجاح»: رسالة «حُفظت صورة المركبة».<div class="hl">✦ كل هاتف يُبرز بدوره.</div></td>
+  </tr><tr class="part"><td colspan="3">الخاتمة</td></tr>
+  <tr>
+    <td class="id"><b>S43</b><span>6:45</span><em>15 ث</em></td>
+    <td class="panel">
+      
+      <div class="t">منصة واحدة لسيارتك</div>
+      
+      <div class="b">تشخيص، ومراقبة، وتنبيهات ذكية، ومساعد، وصيانة وتقارير. DriveScope قريباً على App Store و Google Play.</div>
+      <div class="meta">18 كلمة · وقت القراءة 8.0 ث</div>
+    </td>
+    <td class="phone">من 0 إلى 7 ث: ثلاثة هواتف (البيانات الحية • إجابة المساعد • درجة الصحة) والكلمات الست. من 7 إلى 15 ث: الشعار والاسم و«قريباً على App Store و Google Play» (دون شارات المتجرين لعدم وجود روابط بعد). تتلاشى الموسيقى في آخر 4 ثوانٍ.</td>
+  </tr></tbody>
+</table>
+
+<h2>٤. الصوت</h2>
+<div class="card"><ul>
+  <li>لا تعليق صوتي ولا مؤثرات صوتية، موسيقى فقط.</li>
+  <li>مستوى ثابت ومريح (‎−14 LUFS‎، المعيار الذي يطبّعه يوتيوب)، بداية تدريجية في أول 3 ثوانٍ ونهاية تدريجية في آخر 4 ثوانٍ.</li>
+  <li>كل انتقال بين مشهدين يقع على نبضة، وبدايات الأقسام الكبيرة (الفحص، البيانات الحية، المساعد…) على بداية مازورة.</li>
+  <li>إن أرسلت مقطوعة غير 80 نبضة/دقيقة، أقيس إيقاعها وأعيد تقريب المدد عليه تلقائياً.</li>
+</ul></div>
+
+<h2>٥. البيانات التجريبية</h2>
+<div class="card"><ul class="inv"><li><span><b>المركبة:</b> «سيارة العائلة»: Toyota Camry 2019، رقم هيكل مختلَق بصيغة صالحة 4T1B11HK5KU123456، عداد 103,513 كم.</span></li><li><span><b>الجهاز:</b> Freematics ONE+ (جهاز افتراضي في بيئة الالتقاط يرد بنفس صيغ الجهاز الحقيقي)، بروتوكول CAN 11-bit بسرعة 500 kbps.</span></li><li><span><b>الأعطال:</b> مؤكدة: P0301 (احتراق الأسطوانة 1)، P0420 (المحفز)، P0700 (ناقل الحركة)، C0035 (حساس سرعة العجلة)، B0001 (الوسادة الهوائية، حرج). معلّقة: P0171. دائمة: P0301.</span></li><li><span><b>القيم الحية:</b> دوران 780 ثم 3,100 rpm، حرارة 89°م ترتفع إلى 122°م لعرض التنبيه، جهد 14.1 فولت، وقود 38%.</span></li><li><span><b>السجل:</b> 3 جلسات فحص سابقة (قبل 124 و61 و18 يوماً) تكرر فيها P0301، و3 رحلات، و4 سجلات صيانة، ودرجة صحة 68/100.</span></li><li><span><b>المساعد:</b> محادثات سابقة بعناوين عربية: «لماذا ارتفعت حرارة المحرك؟» و«متى أغيّر زيت المحرك؟»، والسؤال المعروض: «لماذا يتكرر عطل P0301؟».</span></li><li><span><b>الصور:</b> رسم عام لسيارة سيدان، لا صورة لطراز حقيقي ولا لوحة أرقام.</span></li><li><span><b>البيانات الشخصية:</b> لا أسماء أشخاص ولا أرقام هواتف ولا حسابات. التطبيق نفسه لا يطلب حساباً.</span></li></ul></div>
+
+<h2>٦. ما لا يظهر في الفيديو ولماذا</h2>
+<table class="excl"><tbody><tr><td>تسجيل الدخول، إنشاء حساب، استعادة كلمة المرور</td><td>غير موجودة في التطبيق: يعمل دون حساب. يذكر المشهد S02 ذلك صراحة.</td></tr><tr><td>شاشات التعريف (Onboarding)</td><td>غير موجودة: بعد الشاشة الافتتاحية تظهر الرئيسية مباشرة، وبطاقة الترحيب تقوم بدور الإرشاد.</td></tr><tr><td>الملف الشخصي للمستخدم</td><td>غير موجود. أقرب ما يقابله «ملف المركبة»: بطاقتها وصورتها وعدادها (S09–S12).</td></tr><tr><td>تغيير اللغة</td><td>غير موجود: لغة التطبيق العربية ثابتة في الكود.</td></tr><tr><td>إعداد الخصوصية</td><td>لا يوجد قسم خصوصية في الإعدادات. خيار الخصوصية الوحيد هو إخفاء رقم الهيكل في التقرير، ويظهر في S38.</td></tr><tr><td>«سجل تشخيص المركبة» و«تفاصيل التقرير التشخيصي»</td><td>تعرضان وسوماً وأسماء حقول إنجليزية خام (dtcScan • completed، vehicleSnapshot، dtcCodes…) لا تناسب فيديو تعريفياً. يُعرض بدلاً منهما «سجل صحة المركبة» (S31) والتحليل متعدد الجلسات (S32–S33).</td></tr><tr><td>«تحليل السجل بالذكاء الاصطناعي» لجلسة واحدة</td><td>ينتهي دائماً برسالة «غير متاح حالياً؛ يلزم ربط خدمة الخلفية أولاً». يُعرض التحليل متعدد الجلسات بدلاً منه.</td></tr><tr><td>ورقة رسم المساعد البياني، والتقييم بـ«غير مفيد»، وإرفاق السياق</td><td>موجودة وتعمل، لكنها تفاصيل داخل المحادثة. يُرى زر الإرفاق في S34 دون فتحه، حفاظاً على المدة.</td></tr><tr><td>الرسم البياني التفصيلي في ورقة الحساس</td><td>تسميات محاوره تُرسم دون تحديد خط (TextPainter في lib/widgets/live_gauge.dart)، وبيئة الالتقاط ترسم هذه الحالة مربعات. يعرض المشهد S25 بطاقة الحالة والإحصاءات والنطاق المتوقع دون الرسم، والرسوم المصغّرة في «كل القراءات» (S23). إضافة fontFamily لتسميات المحاور في التطبيق تكفي لإظهاره.</td></tr><tr><td>المنفذ اليدوي ELM327 وسجل BLE الفني</td><td>يظهران في S41 عند فتح «الأدوات المتقدمة» دون إرسال أوامر: أدوات للمختصين.</td></tr></tbody></table>
+
+<h2>٧. طريقة الإنتاج</h2>
+<div class="card"><ul>
+  <li>الشاشات من <b>التطبيق الحقيقي</b> نفسه: تُبنى ويدجتات التطبيق في بيئة <code>flutter_test</code> مع جهاز Freematics افتراضي وخادم تجريبي، وتُلتقط إطاراً بإطار بدقة الهاتف ×3، مع تسجيل موضع كل لمسة. هذه الأدوات موجودة من الفيديو السابق في <code>video_production/capture/</code> وسأوسّعها للمشاهد الجديدة.</li>
+  <li>لقطات جديدة مطلوبة: الجمع التلقائي وحالة الحساسات وسجل الحالة غير الطبيعية، والرسم البياني للحساس، والإعدادات بالوضع الفاتح، والشاشات الفارغة ورسائل الخطأ، وتصفية التنبيهات وحذفها، وتسجيل الصيانة، والرحلات والمزامنة.</li>
+  <li>المونتاج بقالب HTML جديد للتخطيط أعلاه (لوحة نص عربية وخطوات)، يُصوَّر بـ Chrome ويُرمَّز بـ ffmpeg إلى MP4 (H.264، AAC 48 kHz).</li>
+  <li>قبل التصيير الكامل أرسل لك إطاراً من كل قسم للمراجعة.</li>
+  <li>نسخة 4K ممكنة لأن اللقطات بدقة ×3، وتضاعف وقت التصيير.</li>
+</ul></div>
+</main></body></html>

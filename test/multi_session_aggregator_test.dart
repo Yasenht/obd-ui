@@ -84,7 +84,11 @@ void main() {
               },
             ],
             'freezeFrames': <Object>[
-              <String, dynamic>{'frame': 0, 'ecuId': '7E8', 'values': <Object>[]}
+              <String, dynamic>{
+                'frame': 0,
+                'ecuId': '7E8',
+                'values': <Object>[]
+              }
             ],
             'systems': <Object>[
               <String, dynamic>{'system': 'abs', 'state': 'unsupported'}
@@ -189,8 +193,8 @@ void main() {
     expect(entry['reappearancesWithinSelection'], 1);
     expect((entry['presence'] as List).map((p) => p['sessionId']),
         <String>['a', 'c', 'd', 'e']);
-    final live = (payload['sessions'] as List)
-        .firstWhere((s) => s['id'] == 'b') as Map;
+    final live =
+        (payload['sessions'] as List).firstWhere((s) => s['id'] == 'b') as Map;
     expect(live['codesObserved'], isFalse);
   });
 
@@ -237,7 +241,10 @@ void main() {
         session('c', t3, stored: <String>['P0420']),
       ],
       maintenance: <MaintenanceRecord>[repair, outside],
-      dtcHistory: <DtcRecord>[record('P0420', reappearance: 1), record('P0101')],
+      dtcHistory: <DtcRecord>[
+        record('P0420', reappearance: 1),
+        record('P0101')
+      ],
     );
 
     final maintenance = payload['maintenance'] as List;
@@ -318,8 +325,8 @@ void main() {
             session('b', t2, vehicleId: 'vehicle:other'),
           ],
         ),
-        throwsA(isA<ArgumentError>().having(
-            (e) => e.message, 'message', contains('المركبة نفسها'))),
+        throwsA(isA<ArgumentError>()
+            .having((e) => e.message, 'message', contains('المركبة نفسها'))),
       );
       expect(
         () => buildMultiSessionPayload(

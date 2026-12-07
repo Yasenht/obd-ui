@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../controllers/app_scope.dart';
 import '../models/maintenance_plan.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_health.dart';
@@ -8,6 +9,7 @@ import '../services/maintenance_center_controller.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import 'diagnostic_common.dart';
 
 /// مركز الصيانة: العداد، البنود المستحقة/القريبة، الجدول الكامل،
 /// وسجل الصيانة الموحّد ([history] = سجلات `MaintenanceRecord` الحالية).
@@ -390,17 +392,40 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
   }
 
   Future<void> _openOdometerDialog() async {
-    final km = await showDialog<double>(
+    // القراءة من السيارة متاحة فقط داخل التطبيق (AppScope)؛ الشاشة تعمل
+    // بدونها أيضاً (إدخال يدوي فقط).
+    final app = AppScope.maybeOf(context);
+    final result = await showDialog<(double, OdometerSource)>(
       context: context,
-      builder: (_) => _OdometerDialog(current: _c.currentOdometer),
+      builder: (_) => _OdometerDialog(
+        current: _c.currentOdometer,
+        onReadFromVehicle: app == null
+            ? null
+            : () async {
+                final km = await app.readOdometerFromVehicle();
+                return (
+                  km: km,
+                  error: km == null
+                      ? vehicleReadFailureMessage(
+                          app.lastVehicleReadError, VehicleReadTarget.odometer)
+                      : null,
+                );
+              },
+      ),
     );
-    if (km == null) return;
+    if (result == null) return;
+    final (km, source) = result;
     final ok = await _c.recordOdometer(OdometerReading(
       km: km,
-      source: OdometerSource.manual,
+      source: source,
       recordedAt: _c.now().toUtc(),
+      note: source == OdometerSource.ecu ? 'PID 01A6' : '',
     ));
-    if (ok) _snack('حُفظت قراءة العداد كإدخال يدوي.');
+    if (ok) {
+      _snack(source == OdometerSource.ecu
+          ? 'حُفظت قراءة العداد كما أبلغ بها كمبيوتر السيارة.'
+          : 'حُفظت قراءة العداد كإدخال يدوي.');
+    }
   }
 
   Future<void> _confirmRemove(MaintenancePlanItem item) async {
@@ -677,27 +702,9 @@ IconData _categoryIcon(MaintenanceCategory category) {
 }
 
 /// يقبل الأرقام العربية-الهندية والفواصل العربية.
-double? _parseNumber(String input) {
-  final buffer = StringBuffer();
-  for (final rune in input.trim().runes) {
-    if (rune >= 0x0660 && rune <= 0x0669) {
-      buffer.writeCharCode(0x30 + rune - 0x0660);
-    } else if (rune >= 0x06F0 && rune <= 0x06F9) {
-      buffer.writeCharCode(0x30 + rune - 0x06F0);
-    } else if (rune == 0x066B) {
-      buffer.write('.');
-    } else if (rune == 0x066C || rune == 0x2C || rune == 0x20) {
-      continue;
-    } else {
-      buffer.writeCharCode(rune);
-    }
-  }
-  final text = buffer.toString();
-  if (text.isEmpty) return null;
-  final value = double.tryParse(text);
-  if (value == null || !value.isFinite) return null;
-  return value;
-}
+/// يُبقي الاسم المحلي المستخدم في هذه الشاشة؛ التنفيذ مشترك في
+/// [parseLocalizedNumber] (models/odometer.dart) ليستعمله نموذج إضافة المركبة.
+double? _parseNumber(String input) => parseLocalizedNumber(input);
 
 String _numberText(num? value) {
   if (value == null) return '';
@@ -1966,9 +1973,12 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
 }
 
 class _OdometerDialog extends StatefulWidget {
-  const _OdometerDialog({this.current});
+  const _OdometerDialog({this.current, this.onReadFromVehicle});
 
   final OdometerReading? current;
+
+  /// قراءة العداد من السيارة (PID 01A6)؛ null = غير متاحة هنا.
+  final Future<({double? km, String? error})> Function()? onReadFromVehicle;
 
   @override
   State<_OdometerDialog> createState() => _OdometerDialogState();
@@ -1978,10 +1988,35 @@ class _OdometerDialogState extends State<_OdometerDialog> {
   final TextEditingController _km = TextEditingController();
   String? _error;
 
+  /// النص كما عبّأته القراءة من السيارة؛ أي تعديل بعده يجعل المصدر يدوياً.
+  String? _vehicleText;
+  bool _reading = false;
+
   @override
   void dispose() {
     _km.dispose();
     super.dispose();
+  }
+
+  Future<void> _readFromVehicle() async {
+    final read = widget.onReadFromVehicle;
+    if (read == null || _reading) return;
+    setState(() {
+      _reading = true;
+      _error = null;
+    });
+    final result = await read();
+    if (!mounted) return;
+    final km = result.km;
+    setState(() {
+      _reading = false;
+      if (km != null) {
+        _km.text = km.toStringAsFixed(km == km.roundToDouble() ? 0 : 1);
+        _vehicleText = _km.text;
+      } else {
+        _error = result.error;
+      }
+    });
   }
 
   void _save() {
@@ -1990,7 +2025,10 @@ class _OdometerDialogState extends State<_OdometerDialog> {
       setState(() => _error = 'أدخل قراءة عداد صحيحة غير سالبة.');
       return;
     }
-    Navigator.pop(context, value);
+    final source = _vehicleText != null && _km.text == _vehicleText
+        ? OdometerSource.ecu
+        : OdometerSource.manual;
+    Navigator.pop(context, (value, source));
   }
 
   @override
@@ -1998,7 +2036,9 @@ class _OdometerDialogState extends State<_OdometerDialog> {
     final palette = Palette.of(context);
     final current = widget.current;
     return AlertDialog(
-      title: const Text('تحديث العداد يدوياً'),
+      title: Text(widget.onReadFromVehicle == null
+          ? 'تحديث العداد يدوياً'
+          : 'تحديث العداد'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2016,10 +2056,26 @@ class _OdometerDialogState extends State<_OdometerDialog> {
               ),
               onSubmitted: (_) => _save(),
             ),
+            if (widget.onReadFromVehicle != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('odometer-read-from-vehicle'),
+                onPressed: _reading ? null : _readFromVehicle,
+                icon: _reading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.speed_rounded, size: 18),
+                label: Text(_reading
+                    ? 'جارٍ قراءة العداد...'
+                    : 'قراءة العداد من السيارة'),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
-              'أدخل القيمة كما تظهر على لوحة العدادات. تُحفظ كإدخال يدوي '
-              'بتاريخ اليوم.',
+              'أدخل القيمة كما تظهر على لوحة العدادات، أو اقرأها من السيارة '
+              'إن كانت تدعم ذلك. تُحفظ بتاريخ اليوم مع مصدرها.',
               style: TextStyle(
                   fontSize: AppFontSize.micro,
                   height: 1.45,

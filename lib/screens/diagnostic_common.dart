@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../obd_protocol.dart';
+
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
@@ -485,4 +487,54 @@ String formatDiagAgo(DateTime time, {DateTime? now}) {
   }
   if (diff.inMinutes < 60) return 'قبل ${diff.inMinutes} د';
   return formatRecordTime(time.toLocal());
+}
+
+/// ما الذي حاول المستخدم قراءته من المركبة في قراءة مفردة.
+enum VehicleReadTarget { vin, odometer }
+
+/// رسالة مفهومة لفشل قراءة رقم الهيكل أو العداد من المركبة، تشرح السبب
+/// والخطوة التالية (ومنها الإدخال اليدوي) بدل "تعذرت القراءة" العامة.
+String vehicleReadFailureMessage(ObdErrorKind? kind, VehicleReadTarget target) {
+  final isVin = target == VehicleReadTarget.vin;
+  final manual =
+      isVin ? 'أو أدخل رقم الهيكل يدوياً.' : 'أو أدخل قراءة العداد يدوياً.';
+  switch (kind) {
+    case ObdErrorKind.bluetoothUnavailable:
+    case ObdErrorKind.bluetoothPermission:
+    case ObdErrorKind.bluetoothConnection:
+      return 'الهاتف غير متصل بجهاز التشخيص عبر البلوتوث. اتصل بالجهاز أولاً، '
+          '$manual';
+    case ObdErrorKind.busy:
+      return 'الجهاز مشغول بعملية أخرى (فحص أو بيانات حية). انتظر انتهاءها '
+          'ثم أعد المحاولة.';
+    case ObdErrorKind.obdConnection:
+    case ObdErrorKind.ecuCommunication:
+      return 'الجهاز غير متصل بكمبيوتر السيارة الآن. شغّل مفتاح السيارة وانتظر '
+          'حتى تظهر «متصل بالمركبة» في إدارة الجهاز، ثم أعد المحاولة — $manual';
+    case ObdErrorKind.unsupportedPid:
+    case ObdErrorKind.unsupportedCommand:
+      return isVin
+          ? 'سيارتك لا توفر رقم الهيكل عبر منفذ OBD (شائع في السيارات الأقدم). '
+              'أدخله يدوياً: تجده في استمارة السيارة أو أسفل الزجاج الأمامي.'
+          : 'سيارتك لا توفر قراءة العداد عبر منفذ OBD (تدعمها غالباً السيارات '
+              'الحديثة فقط). أدخل القراءة يدوياً كما تظهر في لوحة العدادات.';
+    case ObdErrorKind.timeout:
+      return 'انتهت مهلة القراءة دون رد. تأكد أن مفتاح السيارة مشغّل ثم أعد '
+          'المحاولة، $manual';
+    case ObdErrorKind.firmwareCompatibility:
+      return isVin
+          ? 'فيرموير الجهاز لا يدعم طلب رقم الهيكل من السيارة مباشرة. '
+              'أدخله يدوياً.'
+          : 'قراءة العداد تتطلب فيرموير أحدث على الجهاز. أدخل القراءة يدوياً.';
+    case ObdErrorKind.invalidResponse:
+      return isVin
+          ? 'وصل رد غير صالح لرقم الهيكل. أعد المحاولة $manual'
+          : 'وصل رد غير صالح لقراءة العداد. أعد المحاولة $manual';
+    case null:
+      return isVin
+          ? 'تعذرت قراءة رقم الهيكل تلقائياً. أعد المحاولة $manual'
+          : 'تعذرت قراءة العداد تلقائياً. أعد المحاولة $manual';
+    default:
+      return '${kind.userMessage} $manual';
+  }
 }

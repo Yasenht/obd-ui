@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
+import '../models/monitoring.dart';
 import '../obd_protocol.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import 'monitoring_settings_screen.dart';
 
 /// شاشة الإعدادات: المظهر، أدوات الاتصال الفنية (المنفذ اليدوي
 /// وسجل BLE)، وأدوات الصيانة.
@@ -56,6 +58,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: AppSpace.sm + 2),
             _buildMotionCard(context, controller, palette),
+            const SizedBox(height: AppSpace.xl),
+            SectionHeader(
+              title: 'المراقبة والتنبيهات',
+              subtitle: 'الفحص التلقائي كل 60 ثانية، الأصوات، والحدود',
+              icon: Icons.radar_rounded,
+            ),
+            const SizedBox(height: AppSpace.sm + 2),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.notifications_active_rounded),
+                title: const Text('إعدادات المراقبة والتنبيهات'),
+                subtitle: Text(controller.monitoringStatus.status.label),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const MonitoringSettingsScreen())),
+              ),
+            ),
             const SizedBox(height: AppSpace.xl),
             SectionHeader(
               title: 'أدوات فنية',

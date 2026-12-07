@@ -6,6 +6,11 @@
 /// - حدّ المعدّل: 5 تنبيهات غير حرجة كحد أقصى لكل مركبة خلال 10 دقائق
 ///   متحركة؛ الحرجة تتجاوز حدّ المعدّل لكن لا تتجاوز منع التكرار.
 /// - تفضيلات المستخدم: الأنواع المعطّلة لا تُنشر.
+/// - تنبيهات "الحالة" ([VehicleNotification.conditionKey]): لا يتكرر تنبيه
+///   حالة قائمة غير محلولة إلا إن تصاعدت خطورتها؛ وبعد تعافٍ مؤكد
+///   ([resolveCondition]) يُسمح بتنبيه جديد إن عادت الحالة.
+/// - التنبيهات الحرجة تبقى "نشطة" حتى تُحل أو يُقرّ بها المستخدم
+///   ([acknowledge]).
 ///
 /// التخزين في SharedPreferences بمفاتيح ذات إصدار. أي JSON تالف لا يُمسح
 /// بصمت: تُحفظ نسخته الخام في مفتاح احتياطي (`*.corrupt_backup`) ويُبلَّغ
@@ -46,7 +51,10 @@ class NotificationCenter extends ChangeNotifier {
       case VehicleNotificationType.newFault:
       case VehicleNotificationType.recurringFault:
       case VehicleNotificationType.criticalFault:
+      case VehicleNotificationType.faultStatusChanged:
         return const Duration(hours: 6);
+      case VehicleNotificationType.lowFuel:
+      case VehicleNotificationType.highOilTemp:
       case VehicleNotificationType.highCoolantTemp:
       case VehicleNotificationType.lowBatteryVoltage:
       case VehicleNotificationType.highBatteryVoltage:
@@ -101,6 +109,19 @@ class NotificationCenter extends ChangeNotifier {
   /// معرّفات تنبيهات الخادم التي حذفها المستخدم — حتى لا تعود في المزامنة.
   final List<String> _dismissedBackendIds = <String>[];
 
+  final StreamController<VehicleNotification> _postedController =
+      StreamController<VehicleNotification>.broadcast();
+  final StreamController<List<VehicleNotification>> _changedController =
+      StreamController<List<VehicleNotification>>.broadcast();
+
+  /// كل تنبيه محلي قُبل فعلاً (بعد منع التكرار) — لقناة التسليم (إشعار
+  /// النظام/الصوت/الاهتزاز) ولرفع السجل إلى الخادم.
+  Stream<VehicleNotification> get posted => _postedController.stream;
+
+  /// تنبيهات تغيّرت حالتها (قراءة، إقرار، حل) — لإلغاء إشعار النظام
+  /// المقابل ولمزامنة الحالة مع الخادم.
+  Stream<List<VehicleNotification>> get changed => _changedController.stream;
+
   DateTime _now() => _clock().toUtc();
 
   // ============================================================
@@ -135,6 +156,26 @@ class NotificationCenter extends ChangeNotifier {
 
   static bool _matchesVehicle(VehicleNotification n, String? vehicleId) =>
       vehicleId == null || n.vehicleId == null || n.vehicleId == vehicleId;
+
+  VehicleNotification? byId(String id) {
+    for (final n in _items) {
+      if (n.id == id) return n;
+    }
+    return null;
+  }
+
+  /// التنبيهات الحرجة النشطة (غير محلولة وغير مُقرّ بها)، الأحدث أولاً.
+  /// مع [vehicleId] تُقصر على تلك المركبة ومستوى الجهاز.
+  List<VehicleNotification> activeCritical({String? vehicleId}) =>
+      List<VehicleNotification>.unmodifiable(_items
+          .where((n) => n.isActiveCritical && _matchesVehicle(n, vehicleId)));
+
+  /// تنبيهات مرتفعة/حرجة لم تُحل ولم يُقر بها — لتذكير التصعيد.
+  List<VehicleNotification> get unresolvedHighPriority =>
+      List<VehicleNotification>.unmodifiable(_items.where((n) =>
+          n.severity.rank >= NotificationSeverity.high.rank &&
+          !n.isResolved &&
+          !n.isAcknowledged));
 
   /// حالة التفعيل لكل الأنواع (الافتراضي مفعّل).
   Map<VehicleNotificationType, bool> get enabled =>
@@ -338,6 +379,28 @@ class NotificationCenter extends ChangeNotifier {
   String? _suppressionReason(VehicleNotification n, DateTime now) {
     if (!isEnabled(n.type)) return 'disabled';
     if (_items.any((item) => item.id == n.id)) return 'duplicate-id';
+    final condition = n.conditionKey;
+    if (condition != null &&
+        _items.any((item) =>
+            item.conditionKey == condition &&
+            item.vehicleId == n.vehicleId &&
+            !item.isResolved &&
+            item.severity.rank >= n.severity.rank)) {
+      // الحالة نفسها ما زالت قائمة بالخطورة نفسها أو أعلى: لا تكرار.
+      return 'condition-active';
+    }
+    // حدث واحد بوصفين (كود عطل وشذوذ حساس للحالة نفسها): الثاني لا يُكرر
+    // التنبيه ما دام الأول قائماً بخطورة مساوية أو أعلى.
+    if (_items.any((item) =>
+        item.vehicleId == n.vehicleId &&
+        !item.isResolved &&
+        item.severity.rank >= n.severity.rank &&
+        ((item.conditionKey != null &&
+                n.relatedConditionKeys.contains(item.conditionKey)) ||
+            (condition != null &&
+                item.relatedConditionKeys.contains(condition))))) {
+      return 'related-condition-active';
+    }
     final last = _lastPosted[_ledgerKey(n)];
     if (last != null && now.difference(last) < cooldownFor(n.type)) {
       return 'cooldown';
@@ -359,6 +422,7 @@ class NotificationCenter extends ChangeNotifier {
     final accepted = _accept(notification);
     if (!accepted) return false;
     _notify();
+    _emitPosted(notification);
     await _persist();
     return true;
   }
@@ -369,15 +433,26 @@ class NotificationCenter extends ChangeNotifier {
     if (list.isEmpty) return 0;
     await _ensureLoaded();
     if (_disposed) return 0;
-    var count = 0;
+    final accepted = <VehicleNotification>[];
     for (final item in list) {
-      if (_accept(item)) count++;
+      if (_accept(item)) accepted.add(item);
     }
-    if (count > 0) {
+    if (accepted.isNotEmpty) {
       _notify();
+      accepted.forEach(_emitPosted);
       await _persist();
     }
-    return count;
+    return accepted.length;
+  }
+
+  void _emitPosted(VehicleNotification n) {
+    if (!_postedController.isClosed) _postedController.add(n);
+  }
+
+  void _emitChanged(List<VehicleNotification> items) {
+    if (items.isNotEmpty && !_changedController.isClosed) {
+      _changedController.add(List<VehicleNotification>.unmodifiable(items));
+    }
   }
 
   /// فحص وقبول متزامن (لا `await` بين الفحص والإدراج — لا سباقات).
@@ -454,34 +529,95 @@ class NotificationCenter extends ChangeNotifier {
 
   Future<void> markRead(String id) async {
     await _ensureLoaded();
-    if (!_markRead((n) => n.id == id) || _disposed) return;
+    final changed = _markRead((n) => n.id == id);
+    if (changed.isEmpty || _disposed) return;
     _notify();
+    _emitChanged(changed);
     await _persist();
   }
 
   /// تعليم الكل كمقروء؛ مع [vehicleId] يشمل تنبيهات المركبة ومستوى الجهاز.
   Future<void> markAllRead({String? vehicleId}) async {
     await _ensureLoaded();
-    if (!_markRead((n) => _matchesVehicle(n, vehicleId)) || _disposed) {
-      return;
-    }
+    final changed = _markRead((n) => _matchesVehicle(n, vehicleId));
+    if (changed.isEmpty || _disposed) return;
     _notify();
+    _emitChanged(changed);
     await _persist();
   }
 
-  /// يعلّم المطابق غير المقروء كمقروء. يعيد `true` إن تغيّر شيء.
-  bool _markRead(bool Function(VehicleNotification n) test) {
-    var changed = false;
+  /// يعلّم المطابق غير المقروء كمقروء. يعيد ما تغيّر.
+  List<VehicleNotification> _markRead(
+      bool Function(VehicleNotification n) test) {
+    return _transform(
+        (n) => !n.read && test(n) ? n.copyWith(read: true) : null);
+  }
+
+  /// يطبّق [update] على كل عنصر؛ `null` = بلا تغيير. يعيد العناصر المحدّثة.
+  List<VehicleNotification> _transform(
+      VehicleNotification? Function(VehicleNotification n) update) {
+    final changed = <VehicleNotification>[];
     final next = <VehicleNotification>[];
     for (final n in _items) {
-      if (!n.read && test(n)) {
-        changed = true;
-        next.add(n.copyWith(read: true));
-      } else {
+      final updated = update(n);
+      if (updated == null) {
         next.add(n);
+      } else {
+        changed.add(updated);
+        next.add(updated);
       }
     }
-    if (changed) _items = next;
+    if (changed.isNotEmpty) _items = next;
+    return changed;
+  }
+
+  /// إقرار المستخدم بتنبيه (يُعلَّم مقروءاً أيضاً). التنبيه الحرج المُقرّ
+  /// به لا يبقى ثابتاً في الواجهة، لكنه يبقى في السجل.
+  Future<void> acknowledge(String id) async {
+    await _ensureLoaded();
+    if (_disposed) return;
+    final now = _now();
+    final changed = _transform((n) => n.id == id && !n.isAcknowledged
+        ? n.copyWith(read: true, acknowledgedAt: now)
+        : null);
+    if (changed.isEmpty) return;
+    _notify();
+    _emitChanged(changed);
+    await _persist();
+  }
+
+  /// تعافٍ مؤكد لحالة: يُعلَّم كل تنبيه غير محلول للمركبة يطابق
+  /// [conditionKey] أو [dedupeKey] كمحلول، ويُفرَّغ سجل التهدئة لمفاتيحه
+  /// حتى يُنبَّه من جديد إن عادت الحالة (الحماية من التذبذب مسؤولية
+  /// المُقيِّم عبر العتبات المتباعدة وعدد القراءات). يعيد ما حُلّ.
+  Future<List<VehicleNotification>> resolveCondition(
+    String? vehicleId, {
+    String? conditionKey,
+    String? dedupeKey,
+    String? note,
+  }) async {
+    if (conditionKey == null && dedupeKey == null) {
+      return const <VehicleNotification>[];
+    }
+    await _ensureLoaded();
+    if (_disposed) return const <VehicleNotification>[];
+    final now = _now();
+    final changed = _transform((n) {
+      if (n.isResolved || n.vehicleId != vehicleId) return null;
+      final matches =
+          (conditionKey != null && n.conditionKey == conditionKey) ||
+              (dedupeKey != null && n.dedupeKey == dedupeKey);
+      return matches ? n.copyWith(resolvedAt: now, resolutionNote: note) : null;
+    });
+    final bucket = _vehicleBucket(vehicleId);
+    if (dedupeKey != null) _lastPosted.remove('$bucket|$dedupeKey');
+    for (final n in changed) {
+      _lastPosted.remove('$bucket|${n.dedupeKey}');
+    }
+    if (changed.isEmpty && dedupeKey == null) return changed;
+    _notify();
+    _emitChanged(changed);
+    await _persist();
     return changed;
   }
 
@@ -529,6 +665,8 @@ class NotificationCenter extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_postedController.close());
+    unawaited(_changedController.close());
     super.dispose();
   }
 }

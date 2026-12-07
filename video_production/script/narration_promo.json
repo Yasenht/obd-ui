@@ -1,0 +1,10 @@
+[
+  {"id": "p00", "scene": "hook", "ar": "سيارتك تتكلم… هل تفهمها؟", "tts": "سيارتُك تتكلّم… هل تفهمُها؟", "en": "Your car is talking. Do you understand it?"},
+  {"id": "p01", "scene": "brand", "ar": "درايف سكوب. سيارتك، مفهومة.", "tts": "درايف سكوب. سيارتُك، مفهومة.", "en": "driveScop. Your car, understood."},
+  {"id": "p02", "scene": "connect", "ar": "اتصل بجهاز التشخيص بلمسة.", "tts": "اتّصل بجهازِ التشخيصِ بلمسة.", "en": "Connect your diagnostic device in one tap."},
+  {"id": "p03", "scene": "scan", "ar": "افحص كل الأنظمة، واكتشف الأعطال الحرجة فوراً.", "tts": "افحص كلَّ الأنظمة، واكتشف الأعطالَ الحرجةَ فوراً.", "en": "Scan every system and catch critical faults instantly."},
+  {"id": "p04", "scene": "live", "ar": "راقب الحساسات لحظياً مع تنبيهات ذكية.", "tts": "راقب الحساساتِ لحظياً، معَ تنبيهاتٍ ذكية.", "en": "Watch live sensors with smart alerts."},
+  {"id": "p05", "scene": "assistant", "ar": "اسأل مساعدك الذكي، واحصل على إجابة مبنية على بيانات سيارتك.", "tts": "اسأل مساعدَك الذكي، واحصل على إجابةٍ مبنيّةٍ على بياناتِ سيارتِك.", "en": "Ask your AI assistant and get answers built on your car's data."},
+  {"id": "p06", "scene": "health", "ar": "صيانة في وقتها، ودرجة صحة واضحة، وتقارير PDF.", "tts": "صيانةٌ في وقتِها، ودرجةُ صحّةٍ واضحة، وتقاريرُ بي دي إف.", "en": "Timely maintenance, a clear health score and PDF reports."},
+  {"id": "p07", "scene": "end", "ar": "شخّص. راقب. افهم. وقُد بثقة.", "tts": "شخِّص. راقِب. افهَم. وقُد بثقة.", "en": "Diagnose. Monitor. Understand. Drive with confidence."}
+]

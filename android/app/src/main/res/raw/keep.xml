@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- يمنع R8 من حذف موارد تُشار إليها بالاسم فقط من Dart (أصوات وأيقونة
+     الإشعارات) في إصدارات release. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/drivescope_critical,@raw/drivescope_warning,@drawable/ic_stat_drivescope" />

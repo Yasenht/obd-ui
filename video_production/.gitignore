@@ -1,0 +1,4 @@
+# ملفات الإنتاج الكبيرة/المؤقتة (يعاد توليدها بالأوامر في DRIVESCOP_VIDEO_PRODUCTION.md)
+out/
+compositor/node_modules/
+deliverables/*.mp4

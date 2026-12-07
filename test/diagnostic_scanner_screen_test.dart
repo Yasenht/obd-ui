@@ -128,25 +128,16 @@ ElevatedButton _elevatedWithLabel(WidgetTester tester, String label) {
 ComprehensiveScanResult _richResult() {
   const dtcs = <ScannedDtc>[
     ScannedDtc(
-        code: 'P0128',
-        state: DtcState.stored,
-        sourceMode: '03',
-        ecuId: '7E8'),
+        code: 'P0128', state: DtcState.stored, sourceMode: '03', ecuId: '7E8'),
     ScannedDtc(
         code: 'P0128',
         state: DtcState.permanent,
         sourceMode: '0A',
         ecuId: '7E8'),
     ScannedDtc(
-        code: 'P0420',
-        state: DtcState.stored,
-        sourceMode: '03',
-        ecuId: '7E8'),
+        code: 'P0420', state: DtcState.stored, sourceMode: '03', ecuId: '7E8'),
     ScannedDtc(
-        code: 'P0171',
-        state: DtcState.pending,
-        sourceMode: '07',
-        ecuId: '7E8'),
+        code: 'P0171', state: DtcState.pending, sourceMode: '07', ecuId: '7E8'),
     ScannedDtc(
         code: 'U0100',
         state: DtcState.confirmed,
@@ -291,7 +282,8 @@ void main() {
     testWidgets('حالة عدم الاتصال تُعرض بلا فيض عند عرض 360', (tester) async {
       _setPhoneSize(tester);
       final controller = AppController(bleService: _FakeBle());
-      await tester.pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -321,7 +313,8 @@ void main() {
       });
       expect(controller.connected, isTrue);
 
-      await tester.pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -345,7 +338,8 @@ void main() {
       _setPhoneSize(tester, height: 12000);
       final controller =
           _ResultController(result: _richResult(), vehicle: _vehicle());
-      await tester.pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -456,15 +450,15 @@ void main() {
         expect(tagColor(VehicleSystemId.engine), green);
 
         for (final status in systems.skip(1)) {
-          final tag = find.byKey(ValueKey('system-state-${status.system.name}'));
+          final tag =
+              find.byKey(ValueKey('system-state-${status.system.name}'));
           expect(
             find.descendant(of: tag, matching: find.text(status.state.label)),
             findsOneWidget,
           );
           expect(
             find.descendant(
-                of: tag,
-                matching: find.text(SystemScanState.noFaults.label)),
+                of: tag, matching: find.text(SystemScanState.noFaults.label)),
             findsNothing,
           );
           expect(isGreen(tagColor(status.system)), isFalse);

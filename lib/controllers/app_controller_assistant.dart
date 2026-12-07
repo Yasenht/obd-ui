@@ -9,6 +9,7 @@ import '../ble_obd_service.dart';
 import '../models/backend_analysis.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/vehicle_health.dart';
+import '../models/vehicle_specs.dart';
 import '../services/assistant_context_builder.dart';
 import 'app_controller.dart';
 
@@ -20,6 +21,7 @@ class AssistantVehicleOverview {
     this.make,
     this.model,
     this.year,
+    this.specs,
     this.healthScore,
     this.healthScoreFromServer = false,
     this.activeFaults,
@@ -34,6 +36,9 @@ class AssistantVehicleOverview {
   final String? make;
   final String? model;
   final int? year;
+
+  /// المواصفات المسجّلة (المحرك، الوقود، ناقل الحركة...) إن وُجدت.
+  final VehicleSpecs? specs;
 
   /// null = لم تُحسب درجة بعد (لا تُفترض قيمة).
   final double? healthScore;
@@ -72,6 +77,7 @@ extension AppControllerAssistant on AppController {
       make: details.make ?? vehicleMake,
       model: details.model ?? vehicleModel,
       year: details.year ?? vehicleYear,
+      specs: details.specs,
       healthScore: remote?.overallScore ?? localScore,
       healthScoreFromServer: remote?.overallScore != null,
       activeFaults: hasReadDtc ? dtcCodes.length : null,

@@ -21,6 +21,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -28,6 +29,7 @@ import '../data/remote_health_repository.dart';
 import '../models/backend_analysis.dart';
 import '../models/baseline.dart';
 import '../models/odometer.dart';
+import '../models/vehicle_image.dart';
 
 /// تصنيف أخطاء الخادم لتعرضها الواجهة وتقرر طابور الإرسال المؤجل.
 enum HealthApiErrorKind {
@@ -448,6 +450,326 @@ class HealthBackendApi {
       body: const <String, dynamic>{'read': true},
       idempotent: true,
     );
+  }
+
+  /// `POST health/vehicles/{v}/notifications` — حفظ تنبيه اكتُشف محلياً في
+  /// سجل إشعارات المركبة على الخادم. مفتاح التكرار = معرّف التنبيه، فإعادة
+  /// الإرسال آمنة.
+  Future<Map<String, dynamic>?> submitNotification(
+    String vehicleId,
+    Map<String, dynamic> payload,
+  ) async {
+    _requirePayloadVehicle(payload, vehicleId);
+    final id = _requireKey(payload['id'], 'id');
+    final data = await _send(
+      'POST',
+      _vehiclePath(vehicleId, 'notifications'),
+      body: payload,
+      idempotencyKey: 'notification:$id',
+    );
+    return _optionalMap(data);
+  }
+
+  /// `PATCH health/vehicles/{v}/notifications/{id}` بحالة القراءة/الإقرار/
+  /// الحل. الحقول الغائبة لا تُرسل (لا تُمسح على الخادم).
+  Future<void> updateNotificationState(
+    String vehicleId,
+    String notificationId, {
+    bool? read,
+    DateTime? acknowledgedAt,
+    DateTime? resolvedAt,
+  }) async {
+    final id = _requireKey(notificationId, 'notificationId');
+    final body = <String, dynamic>{
+      if (read != null) 'read': read,
+      if (acknowledgedAt != null)
+        'acknowledgedAt': acknowledgedAt.toUtc().toIso8601String(),
+      if (resolvedAt != null)
+        'resolvedAt': resolvedAt.toUtc().toIso8601String(),
+    };
+    if (body.isEmpty) return;
+    await _send(
+      'PATCH',
+      _vehiclePath(vehicleId, 'notifications/${Uri.encodeComponent(id)}'),
+      body: body,
+      idempotent: true,
+    );
+  }
+
+  /// `PATCH health/vehicles/{v}/notifications` — تحديث حالة عدة تنبيهات
+  /// بطلب واحد (تعليم الكل كمقروء مثلاً). كل عنصر: `id` + حقول اختيارية
+  /// `read`/`acknowledgedAt`/`resolvedAt`. الحد 200 عنصر للطلب.
+  Future<void> updateNotificationStates(
+    String vehicleId,
+    List<Map<String, dynamic>> updates,
+  ) async {
+    final valid = <Map<String, dynamic>>[
+      for (final update in updates)
+        if ('${update['id'] ?? ''}'.trim().isNotEmpty) update,
+    ];
+    if (valid.isEmpty) return;
+    for (var i = 0; i < valid.length; i += 200) {
+      await _send(
+        'PATCH',
+        _vehiclePath(vehicleId, 'notifications'),
+        body: <String, dynamic>{
+          'updates': valid.sublist(i, (i + 200).clamp(0, valid.length)),
+        },
+        idempotent: true,
+      );
+    }
+  }
+
+  /// `GET health/vehicles/{v}/notification-preferences` (null = لا شيء محفوظ).
+  Future<Map<String, dynamic>?> getNotificationPreferences(
+      String vehicleId) async {
+    final data =
+        await _send('GET', _vehiclePath(vehicleId, 'notification-preferences'));
+    return _optionalMap(data);
+  }
+
+  /// `PUT health/vehicles/{v}/notification-preferences`.
+  Future<Map<String, dynamic>?> putNotificationPreferences(
+    String vehicleId,
+    Map<String, dynamic> payload,
+  ) async {
+    _requirePayloadVehicle(payload, vehicleId);
+    final data = await _send(
+      'PUT',
+      _vehiclePath(vehicleId, 'notification-preferences'),
+      body: payload,
+    );
+    return _optionalMap(data);
+  }
+
+  /// `GET health/vehicles/{v}/alert-thresholds` — حدود خاصة بالمركبة
+  /// (مواصفات الشركة المصنّعة أو ما حفظه المستخدم). null = لا شيء.
+  Future<Map<String, dynamic>?> getAlertThresholds(String vehicleId) async {
+    final data =
+        await _send('GET', _vehiclePath(vehicleId, 'alert-thresholds'));
+    return _optionalMap(data);
+  }
+
+  /// `PUT health/vehicles/{v}/alert-thresholds` — حدود ضبطها المستخدم.
+  Future<Map<String, dynamic>?> putAlertThresholds(
+    String vehicleId,
+    Map<String, dynamic> payload,
+  ) async {
+    _requirePayloadVehicle(payload, vehicleId);
+    final data = await _send(
+      'PUT',
+      _vehiclePath(vehicleId, 'alert-thresholds'),
+      body: payload,
+    );
+    return _optionalMap(data);
+  }
+
+  // ==================================================================
+  // شذوذ الحساسات (حلقات لا قراءات) والنطاقات المرجعية
+  // ==================================================================
+
+  /// `PUT health/vehicles/{v}/sensor-anomalies/{anomalyId}` — إنشاء أو تحديث
+  /// حلقة شذوذ (upsert). المعرّف في المسار هو مفتاح التكرار.
+  Future<Map<String, dynamic>?> upsertSensorAnomaly(
+    String vehicleId,
+    Map<String, dynamic> record,
+  ) async {
+    _requirePayloadVehicle(record, vehicleId);
+    final id = _requireKey(record['id'], 'id');
+    final data = await _send(
+      'PUT',
+      _vehiclePath(vehicleId, 'sensor-anomalies/${Uri.encodeComponent(id)}'),
+      body: record,
+    );
+    return _optionalMap(data);
+  }
+
+  /// `GET health/vehicles/{v}/sensor-anomalies?since=&status=&limit=` —
+  /// سجل الشذوذ (من أجهزة أخرى أيضاً) للمساعد والتحليل التاريخي.
+  Future<List<Map<String, dynamic>>> getSensorAnomalies(
+    String vehicleId, {
+    DateTime? since,
+    String? status,
+    int limit = 100,
+  }) async {
+    _requirePaging(limit, 0);
+    final data = await _send(
+      'GET',
+      _vehiclePath(vehicleId, 'sensor-anomalies'),
+      query: <String, String>{
+        if (since != null) 'since': since.toUtc().toIso8601String(),
+        if (status != null) 'status': status,
+        'limit': '$limit',
+      },
+    );
+    return _listOf(data);
+  }
+
+  /// `POST health/vehicles/{v}/sensor-reference/suggest` — نطاقات مرجعية
+  /// وحدود مقترحة يولّدها الخادم (Gemini على الخادم، لا في التطبيق) لهذه
+  /// المركبة. null = لا اقتراح. القيم تُتحقق وتُقيَّد على الجهاز قبل أي
+  /// استخدام (`AlertThresholds.fromAiSuggestion`).
+  Future<Map<String, dynamic>?> suggestSensorReference(
+    String vehicleId,
+    Map<String, dynamic> payload,
+  ) async {
+    _requirePayloadVehicle(payload, vehicleId);
+    final data = await _send(
+      'POST',
+      _vehiclePath(vehicleId, 'sensor-reference/suggest'),
+      body: payload,
+      idempotencyKey: 'sensor-reference:$vehicleId',
+      timeout: analysisTimeout,
+    );
+    final map = _optionalMap(data);
+    if (map == null) return null;
+    final reported = map['vehicleId'] ?? map['vehicle_id'];
+    if (reported != null && '$reported' != vehicleId) {
+      throw const HealthApiException(
+        'اقتراح النطاقات يخص مركبة أخرى.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    return map;
+  }
+
+  // ==================================================================
+  // صورة المركبة المخصصة
+  // ==================================================================
+
+  /// أقصى حجم صورة يُرسل (الخادم يفرض الحد نفسه).
+  static const int maxVehicleImageBytes = 2 * 1024 * 1024;
+
+  /// `GET health/vehicles/{v}/image` — null إن لم تكن هناك صورة مخصصة.
+  Future<RemoteVehicleImage?> getVehicleImage(String vehicleId) async {
+    try {
+      final data = await _send('GET', _vehiclePath(vehicleId, 'image'));
+      if (data == null) return null;
+      final image = RemoteVehicleImage.fromJson(data, vehicle: vehicleId);
+      if (image == null) {
+        throw const HealthApiException(
+          'بيانات صورة المركبة من الخادم غير صالحة.',
+          kind: HealthApiErrorKind.invalidResponse,
+        );
+      }
+      return image;
+    } on HealthApiException catch (error) {
+      if (error.isResourceNotFound) return null;
+      rethrow;
+    }
+  }
+
+  /// `PUT health/vehicles/{v}/image` (multipart: الحقل `image` JPEG +
+  /// `sha256`). PUT يستبدل الصورة المخصصة الحالية؛ مفتاح التكرار = البصمة.
+  Future<RemoteVehicleImage> uploadVehicleImage(
+    String vehicleId,
+    Uint8List jpeg, {
+    required String sha256,
+  }) async {
+    final path = _vehiclePath(vehicleId, 'image');
+    if (jpeg.isEmpty || jpeg.length > maxVehicleImageBytes) {
+      throw const HealthApiException(
+        'حجم الصورة خارج الحد المسموح.',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
+    final uri = _uri(path, null);
+    final key = 'vehicle-image:$vehicleId:$sha256';
+    final result = await _withRetry(
+      () async {
+        final http.Response response;
+        try {
+          final request = http.MultipartRequest('PUT', uri)
+            ..headers.addAll(_headers(idempotencyKey: key))
+            ..fields['sha256'] = sha256
+            ..files.add(http.MultipartFile.fromBytes(
+              'image',
+              jpeg,
+              filename: 'vehicle.jpg',
+              contentType: http.MediaType('image', 'jpeg'),
+            ));
+          response = await _client
+              .send(request)
+              .then(http.Response.fromStream)
+              .timeout(timeout);
+        } on TimeoutException {
+          throw const _RetryableFailure(HealthApiException(
+            'انتهت مهلة رفع الصورة. أعد المحاولة لاحقاً.',
+            kind: HealthApiErrorKind.timeout,
+            retryable: true,
+          ));
+        } on Exception catch (error) {
+          throw _RetryableFailure(HealthApiException(
+            'تعذّر الاتصال بالخادم لرفع الصورة. ($error)',
+            kind: HealthApiErrorKind.network,
+            retryable: true,
+          ));
+        }
+        return _interpret(response);
+      },
+      canRetry: true,
+    );
+    final image = RemoteVehicleImage.fromJson(result.data, vehicle: vehicleId);
+    if (image == null || (image.sha256 != null && image.sha256 != sha256)) {
+      throw const HealthApiException(
+        'لم يؤكد الخادم حفظ الصورة نفسها.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    return image;
+  }
+
+  /// `DELETE health/vehicles/{v}/image` — استعادة الصورة الافتراضية.
+  Future<void> deleteVehicleImage(String vehicleId) async {
+    try {
+      await _send('DELETE', _vehiclePath(vehicleId, 'image'));
+    } on HealthApiException catch (error) {
+      // لا صورة مخصصة أصلاً: الهدف متحقق.
+      if (error.isResourceNotFound) return;
+      rethrow;
+    }
+  }
+
+  /// تنزيل صورة مخصصة. ترويسة التفويض تُرسل فقط لنفس مضيف الخادم؛ الروابط
+  /// الموقّعة على مضيف آخر (تخزين سحابي) تُطلب بلا رمز. HTTPS فقط، وحجم
+  /// محدود، ونوع محتوى صورة.
+  Future<Uint8List> downloadVehicleImage(Uri url) async {
+    if (url.scheme != 'https') {
+      throw const HealthApiException(
+        'رابط الصورة غير آمن.',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
+    final sameHost = Uri.tryParse(baseUrl)?.host == url.host;
+    final headers = <String, String>{
+      'Accept': 'image/jpeg,image/png,image/webp',
+      if (sameHost && (bearerToken?.trim().isNotEmpty ?? false))
+        'Authorization': 'Bearer ${bearerToken!.trim()}',
+    };
+    final http.Response response;
+    try {
+      response = await _client.get(url, headers: headers).timeout(timeout);
+    } on TimeoutException {
+      throw const HealthApiException('انتهت مهلة تنزيل الصورة.',
+          kind: HealthApiErrorKind.timeout, retryable: true);
+    } on Exception catch (error) {
+      throw HealthApiException('تعذّر تنزيل الصورة. ($error)',
+          kind: HealthApiErrorKind.network, retryable: true);
+    }
+    final type = response.headers['content-type'] ?? '';
+    if (response.statusCode != 200 ||
+        !type.startsWith('image/') ||
+        response.bodyBytes.isEmpty ||
+        response.bodyBytes.length > maxVehicleImageBytes * 2) {
+      throw HealthApiException(
+        'تعذّر تنزيل صورة المركبة (HTTP ${response.statusCode}).',
+        kind: response.statusCode == 401 || response.statusCode == 403
+            ? HealthApiErrorKind.unauthorized
+            : HealthApiErrorKind.invalidResponse,
+        statusCode: response.statusCode,
+      );
+    }
+    return response.bodyBytes;
   }
 
   // ==================================================================

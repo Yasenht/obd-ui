@@ -1,0 +1,2025 @@
+# driveScop offline vehicle catalog - United States brands
+# Format: see tool/vehicle_catalog/README.md
+
+make Chevrolet | country=US | ar=شيفروليه | logo=chevrolet | regions=ly,mena,gcc,na,latam,global | years=1911- | rank=6 | aliases=Chevy,شيفروليه,شفروليه,شيفرولية,شفرولية,شيفي
+  model Tahoe | body=suv | years=1995- | aliases=تاهو,تاهوو
+    gen GMT400 | years=1995-1999 | label=1st generation
+      eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.5 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen GMT800 | years=2000-2006 | label=2nd generation | trims=LS,LT,Z71
+      eng 4.8 | fuel=petrol | code=LR4 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LM7 | cyl=8 | trans=AT | drive=RWD,4WD
+    gen GMT900 | years=2007-2014 | label=3rd generation | trims=LS,LT,LTZ
+      eng 4.8 | fuel=petrol | code=LY2 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LMG | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=hybrid | code=LFA | cyl=8 | trans=AT | drive=RWD,4WD
+    gen K2XX | years=2015-2020 | label=4th generation | trims=LS,LT,Premier,RST
+      eng 5.3 | fuel=petrol | code=L83 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L86 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+    gen T1XX | years=2021- | label=5th generation | trims=LS,LT,RST,Z71,Premier,High Country
+      eng 5.3 | fuel=petrol | code=L84 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L87 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=LM2 | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD | markets=na
+  model Suburban | body=suv | years=1935- | aliases=سوبربان,سبربن,سوبربن
+    gen GMT400 | years=1992-1999 | label=8th generation
+      eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 7.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.5 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen GMT800 | years=2000-2006 | label=9th generation | trims=LS,LT,Z71
+      eng 5.3 | fuel=petrol | code=LM7 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=petrol | code=LQ4 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 8.1 | fuel=petrol | code=L18 | cyl=8 | trans=AT | drive=RWD,4WD
+    gen GMT900 | years=2007-2014 | label=10th generation | trims=LS,LT,LTZ
+      eng 5.3 | fuel=petrol | code=LMG | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=petrol | code=L96 | cyl=8 | trans=AT | drive=RWD,4WD
+    gen K2XX | years=2015-2020 | label=11th generation | trims=LS,LT,Premier
+      eng 5.3 | fuel=petrol | code=L83 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L86 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+    gen T1XX | years=2021- | label=12th generation | trims=LS,LT,RST,Z71,Premier,High Country
+      eng 5.3 | fuel=petrol | code=L84 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L87 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=LM2 | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD | markets=na
+  model Silverado | body=pickup | years=1999- | aliases=سلفرادو,سيلفرادو,سلفرادوا,Silverado 1500,Silverado HD,Silverado 2500HD,Silverado 3500HD
+    gen GMT800 | years=1999-2006 | label=1st generation | trims=LS,LT,Z71
+      eng 4.3 | fuel=petrol | code=LU3 | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.8 | fuel=petrol | code=LR4 | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LM7 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=petrol | code=LQ4 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=diesel | code=Duramax | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen GMT900 | years=2007-2013 | label=2nd generation | trims=LS,LT,LTZ,Z71
+      eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.8 | fuel=petrol | code=LY2 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LMG | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L9H | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=diesel | code=Duramax | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen K2XX | years=2014-2018 | label=3rd generation | trims=WT,LS,LT,LTZ,High Country
+      eng 4.3 | fuel=petrol | code=LV3 | cyl=6 | hp=285 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=L83 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L86 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=diesel | code=Duramax | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen T1XX | years=2019- | label=4th generation | trims=WT,Custom,LT,RST,LTZ,Trail Boss,ZR2,High Country
+      eng 2.7 | fuel=petrol | code=L3B | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=L84 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L87 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=LM2 | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=petrol | code=L8T | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=diesel | code=L5P | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Silverado EV | body=pickup | years=2024- | aliases=سلفرادو الكهربائية
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Camaro | body=coupe,convertible | years=1967-2024 | aliases=كامارو,كمارو
+    gen Gen 3 | years=1982-1992 | label=3rd generation | trims=Sport Coupe,Berlinetta,Z28,IROC-Z,RS
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    gen Gen 4 | years=1993-2002 | label=4th generation | trims=Base,RS,Z28,SS
+      eng 3.4 | fuel=petrol | code=L32 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.8 | fuel=petrol | code=L36 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LT1 | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LS1 | cyl=8 | trans=MT,AT | drive=RWD
+    gen Gen 5 | years=2010-2015 | label=5th generation | trims=LS,LT,SS,ZL1,Z/28
+      eng 3.6 | fuel=petrol | code=LLT | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=LFX | cyl=6 | hp=323 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LS3 | cyl=8 | hp=426 | trans=MT | drive=RWD
+      eng 6.2 | fuel=petrol | code=L99 | cyl=8 | hp=400 | trans=AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LSA | cyl=8 | hp=580 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 7.0 | fuel=petrol | code=LS7 | cyl=8 | hp=505 | trans=MT | drive=RWD
+    gen Gen 6 | years=2016-2024 | label=6th generation | trims=LS,LT,RS,SS,ZL1
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | hp=275 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=LGX | cyl=6 | hp=335 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LT1 | cyl=8 | hp=455 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LT4 | cyl=8 | hp=650 | turbo=1 | trans=MT,AT | drive=RWD
+  model Corvette | body=coupe,convertible | years=1953- | aliases=كورفيت,كورفت
+    gen C4 | years=1984-1996 | label=4th generation | trims=Coupe,Convertible,ZR-1,Grand Sport
+      eng 5.7 | fuel=petrol | code=L98 | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LT1 | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LT4 | cyl=8 | trans=MT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LT5 | cyl=8 | trans=MT | drive=RWD
+    gen C5 | years=1997-2004 | label=5th generation | trims=Coupe,Convertible,Z06
+      eng 5.7 | fuel=petrol | code=LS1 | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LS6 | cyl=8 | trans=MT | drive=RWD
+    gen C6 | years=2005-2013 | label=6th generation | trims=Coupe,Convertible,Grand Sport,Z06,ZR1
+      eng 6.0 | fuel=petrol | code=LS2 | cyl=8 | hp=400 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LS3 | cyl=8 | hp=430 | trans=MT,AT | drive=RWD
+      eng 7.0 | fuel=petrol | code=LS7 | cyl=8 | hp=505 | trans=MT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LS9 | cyl=8 | hp=638 | turbo=1 | trans=MT | drive=RWD
+    gen C7 | years=2014-2019 | label=7th generation | trims=Stingray,Grand Sport,Z06,ZR1
+      eng 6.2 | fuel=petrol | code=LT1 | cyl=8 | hp=455 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LT4 | cyl=8 | hp=650 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LT5 | cyl=8 | hp=755 | turbo=1 | trans=MT,AT | drive=RWD
+    gen C8 | years=2020- | label=8th generation, mid-engine | trims=Stingray 1LT,2LT,3LT,Z06,E-Ray,ZR1
+      eng 6.2 | fuel=petrol | code=LT2 | cyl=8 | hp=490 | trans=DCT | drive=RWD
+      eng 5.5 | fuel=petrol | code=LT6 | cyl=8 | hp=670 | trans=DCT | drive=RWD
+      eng 6.2 | fuel=hybrid | code=LT2 | cyl=8 | trans=DCT | drive=AWD
+      eng 5.5 | fuel=petrol | code=LT7 | cyl=8 | turbo=1 | trans=DCT | drive=RWD
+  model Malibu | body=sedan | years=1964-2025 | aliases=ماليبو,ماليبوا,Malibu Maxx
+    gen Gen 5 | years=1997-2003 | label=5th generation (N-body) | trims=Base,LS
+      eng 2.4 | fuel=petrol | code=LD9 | cyl=4 | trans=AT | drive=FWD
+      eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 6 | years=2004-2007 | label=6th generation (Epsilon) | body=sedan,hatchback | trims=LS,LT,LTZ,SS
+      eng 2.2 | fuel=petrol | code=L61 | cyl=4 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=LX9 | cyl=6 | trans=AT | drive=FWD
+      eng 3.9 | fuel=petrol | code=LZ4 | cyl=6 | trans=AT | drive=FWD
+    gen Gen 7 | years=2008-2012 | label=7th generation (Epsilon) | trims=LS,LT,LTZ
+      eng 2.4 | fuel=petrol | code=LE5 | cyl=4 | trans=AT | drive=FWD
+      eng 2.4 | fuel=mhev | cyl=4 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 8 | years=2013-2015 | label=8th generation (Epsilon II) | trims=LS,LT,LTZ
+      eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.4 | fuel=mhev | cyl=4 | trans=AT | drive=FWD
+    gen Gen 9 | years=2016-2025 | label=9th generation | trims=L,LS,LT,RS,Premier
+      eng 1.5 | fuel=petrol | code=LFV | cyl=4 | hp=160 | turbo=1 | trans=AT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=FWD
+      eng 1.8 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+  model Cruze | body=sedan,hatchback,wagon | years=2009-2019 | aliases=كروز,كروزه,Lacetti Premiere
+    gen J300 | years=2009-2016 | label=1st generation | trims=LS,LT,LTZ,Eco
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=LUJ | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen J400 | years=2016-2019 | label=2nd generation | trims=L,LS,LT,Premier
+      eng 1.4 | fuel=petrol | code=LE2 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=LH7 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Equinox | body=crossover | years=2005- | aliases=اكوينوكس,إكوينوكس,ايكوينوكس
+    gen Gen 1 | years=2005-2009 | label=1st generation | trims=LS,LT,LTZ,Sport
+      eng 3.4 | fuel=petrol | code=LNJ | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=LY7 | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2010-2017 | label=2nd generation | trims=LS,LT,LTZ
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=LF1 | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=LFX | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 3 | years=2018-2024 | label=3rd generation | trims=L,LS,LT,RS,Premier
+      eng 1.5 | fuel=petrol | code=LYX | cyl=4 | hp=170 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | hp=252 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 1.6 | fuel=diesel | code=LH7 | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    gen Gen 4 | years=2025- | label=4th generation | trims=LT,RS,ACTIV
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD,AWD
+  model Equinox EV | body=crossover | years=2024- | aliases=اكوينوكس الكهربائية
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+  model Traverse | body=suv | years=2009- | aliases=ترافيرس,ترافرس,ترافيرسي
+    gen Gen 1 | years=2009-2017 | label=1st generation (Lambda) | trims=LS,LT,LTZ
+      eng 3.6 | fuel=petrol | code=LLT | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2018-2023 | label=2nd generation | trims=L,LS,LT,RS,Premier,High Country
+      eng 3.6 | fuel=petrol | code=LFY | cyl=6 | hp=310 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 3 | years=2024- | label=3rd generation | trims=LS,LT,Z71,RS
+      eng 2.5 | fuel=petrol | cyl=4 | hp=328 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Impala | body=sedan | years=1958-2020 | aliases=امبالا,إمبالا,امبلا,Impala Limited
+    gen Gen 7 | years=1994-1996 | label=Impala SS (B-body) | trims=SS
+      eng 5.7 | fuel=petrol | code=LT1 | cyl=8 | trans=AT | drive=RWD
+    gen Gen 8 | years=2000-2005 | label=8th generation (W-body) | trims=Base,LS,SS
+      eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=L36 | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=L67 | cyl=6 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 9 | years=2006-2013 | label=9th generation (W-body) | trims=LS,LT,LTZ,SS
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 5.3 | fuel=petrol | code=LS4 | cyl=8 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | code=LFX | cyl=6 | trans=AT | drive=FWD
+    gen Limited | years=2014-2016 | label=9th generation carried over as Impala Limited (fleet) | markets=na | trims=LS,LT,LTZ
+      eng 3.6 | fuel=petrol | code=LFX | cyl=6 | trans=AT | drive=FWD
+    gen Gen 10 | years=2014-2020 | label=10th generation | trims=LS,LT,LTZ,Premier
+      eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | cyl=6 | hp=305 | trans=AT | drive=FWD
+  model Caprice | body=sedan,wagon | years=1965-2017 | aliases=كابريس,كابرس,كابريز,Caprice Classic,Caprice PPV
+    gen Gen 4 | years=1991-1996 | label=4th generation (B-body) | trims=Caprice,Caprice Classic,Impala SS
+      eng 4.3 | fuel=petrol | code=L99 | cyl=8 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LT1 | cyl=8 | trans=AT | drive=RWD
+    gen WH-WL | years=1999-2006 | label=Holden Statesman-based | markets=gcc,mena | trims=LS,LTZ,SS
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=LY7 | cyl=6 | trans=AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LS1 | cyl=8 | trans=AT | drive=RWD
+    gen WM | years=2007-2013 | label=Holden WM-based | markets=gcc,mena,na | trims=LS,LTZ,SS,Royale,PPV
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 6.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    gen WN | years=2014-2017 | label=Holden WN-based | markets=gcc,mena,na | trims=LS,LTZ,SS,Royale,PPV
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 6.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LS3 | cyl=8 | trans=AT | drive=RWD
+  model Lumina | body=sedan,coupe | years=1990-2011 | aliases=لومينا,لومنا
+    gen Gen 1 | years=1990-1994 | label=1st generation (W-body) | markets=na | trims=Base,Euro,Z34
+      eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.4 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=1995-2001 | label=2nd generation (W-body) | markets=na | trims=Base,LS,LTZ
+      eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=L36 | cyl=6 | trans=AT | drive=FWD
+    gen VT-VZ | years=1998-2006 | label=Holden Commodore-based | markets=gcc,mena | trims=LS,LTZ,SS
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=LY7 | cyl=6 | trans=AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LS1 | cyl=8 | trans=MT,AT | drive=RWD
+    gen VE | years=2007-2011 | label=Holden Commodore VE-based | markets=gcc,mena | trims=LS,LTZ,SS
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 6.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+  model SS | body=sedan | years=2014-2017 | markets=na | aliases=Chevrolet SS
+    eng 6.2 | fuel=petrol | code=LS3 | cyl=8 | hp=415 | trans=MT,AT | drive=RWD
+  model Epica | body=sedan | years=2006-2011 | markets=gcc,mena,kr,eu,ru | aliases=ابيكا,إبيكا,Tosca
+    eng 2.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Optra | body=sedan,hatchback,wagon | years=2004-2013 | markets=gcc,mena,latam,asean,in | aliases=اوبترا,أوبترا,Lacetti,لاسيتي
+    gen J200 | years=2004-2013 | label=Daewoo Lacetti-based | trims=LS,LT
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Aveo | body=sedan,hatchback | years=2002- | aliases=افيو,أفيو,افيوا,Kalos,Sonic
+    gen T200 | years=2002-2006 | label=1st generation | trims=LS,LT
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen T250 | years=2007-2011 | label=1st generation facelift | trims=LS,LT
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen T300 | years=2012-2020 | label=2nd generation (Sonic in North America) | trims=LS,LT,LTZ,RS
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=LUV | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD | markets=na
+  model Spark | body=hatchback | years=2005-2022 | aliases=سبارك,Matiz,Beat
+    gen M200 | years=2005-2010 | label=1st generation (Matiz-based)
+      eng 0.8 | fuel=petrol | cyl=3 | trans=MT,AT | drive=FWD
+      eng 1.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen M300 | years=2010-2015 | label=2nd generation | trims=LS,LT
+      eng 1.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD | markets=na
+    gen M400 | years=2016-2022 | label=3rd generation | trims=LS,LT,ACTIV
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+  model Sail | body=sedan,hatchback | years=2010-2022 | markets=cn,in,latam,gcc,mena | aliases=سيل,سايل
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Groove | body=crossover | years=2021- | markets=gcc,mena,latam | aliases=جروف,غروف
+    eng 1.5 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+  model Captiva | body=crossover | years=2006- | aliases=كابتيفا,كابتفا,Winstorm
+    gen C100 | years=2006-2010 | label=1st generation | trims=LS,LT,LTZ
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen C140 | years=2011-2018 | label=1st generation facelift | trims=LS,LT,LTZ
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=AWD
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen Gen 2 | years=2019- | label=2nd generation (Baojun 530-based) | markets=gcc,mena,latam,asean | trims=LS,LT,Premier
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+  model Trailblazer | body=suv,crossover | years=2002- | aliases=تريل بليزر,تريلبليزر,TrailBlazer EXT
+    gen GMT360 | years=2002-2009 | label=1st generation | body=suv | markets=na,gcc,mena | trims=LS,LT,LTZ,SS
+      eng 4.2 | fuel=petrol | code=LL8 | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=petrol | code=LS2 | cyl=8 | trans=AT | drive=RWD,AWD
+    gen RG | years=2012-2020 | label=2nd generation (Colorado-based) | body=suv | markets=gcc,mena,asean,au,latam,in,af | trims=LS,LT,LTZ
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 3 | years=2021- | label=compact crossover | body=crossover | markets=na,kr,cn,latam | trims=LS,LT,ACTIV,RS
+      eng 1.2 | fuel=petrol | cyl=3 | turbo=1 | trans=CVT | drive=FWD
+      eng 1.3 | fuel=petrol | cyl=3 | turbo=1 | trans=CVT,AT | drive=FWD,AWD
+  model Blazer | body=suv,crossover | years=1983- | aliases=بليزر,بلازر,S-10 Blazer
+    gen S-10 Blazer | years=1983-1994 | label=1st generation compact | body=suv | markets=na
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen GMT330 | years=1995-2005 | label=2nd generation | body=suv | trims=LS,LT,Xtreme,TrailBlazer
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen C1XX | years=2019- | label=3rd generation midsize crossover | body=crossover | trims=L,LT,RS,Premier
+      eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=LGX | cyl=6 | hp=308 | trans=AT | drive=FWD,AWD
+  model Blazer EV | body=crossover | years=2024- | aliases=بليزر الكهربائية
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,RWD,AWD
+  model Avalanche | body=pickup | years=2002-2013 | aliases=افلانش,أفلانش,افالانش
+    gen GMT800 | years=2002-2006 | label=1st generation | trims=LS,LT,Z71
+      eng 5.3 | fuel=petrol | code=LM7 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 8.1 | fuel=petrol | code=L18 | cyl=8 | trans=AT | drive=RWD,4WD
+    gen GMT900 | years=2007-2013 | label=2nd generation | trims=LS,LT,LTZ
+      eng 5.3 | fuel=flex | cyl=8 | trans=AT | drive=RWD,4WD
+  model Colorado | body=pickup | years=2004- | aliases=كولورادو,كلورادو
+    gen GMT355 | years=2004-2012 | label=1st generation | trims=WT,LS,LT,Z71
+      eng 2.8 | fuel=petrol | code=LK5 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=L52 | cyl=5 | trans=MT,AT | drive=RWD,4WD
+      eng 2.9 | fuel=petrol | code=LLV | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.7 | fuel=petrol | code=LLR | cyl=5 | trans=MT,AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LH8 | cyl=8 | trans=AT | drive=RWD,4WD
+    gen RG | years=2012-2022 | label=2nd generation | trims=WT,LT,Z71,ZR2,LTZ
+      eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.6 | fuel=petrol | cyl=6 | hp=308 | trans=AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD | markets=asean,au,latam
+    gen Gen 3 | years=2023- | label=3rd generation | trims=WT,LT,Trail Boss,Z71,ZR2
+      eng 2.7 | fuel=petrol | code=L3B | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Express | body=van | years=1996- | aliases=اكسبرس,إكسبرس,Express Van
+    eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+    eng 4.8 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+    eng 6.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 6.6 | fuel=petrol | code=L8T | cyl=8 | trans=AT | drive=RWD
+    eng 6.6 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD
+    eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=RWD
+  model Trax | body=crossover | years=2013- | aliases=تراكس
+    gen Gen 1 | years=2013-2022 | label=1st generation | trims=LS,LT,Premier
+      eng 1.4 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.7 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD | markets=eu
+    gen Gen 2 | years=2024- | label=2nd generation | trims=LS,1RS,LT,2RS,ACTIV
+      eng 1.2 | fuel=petrol | cyl=3 | hp=137 | turbo=1 | trans=AT | drive=FWD
+  model Tracker | body=suv,crossover | years=1999- | aliases=تراكر
+    gen Gen 2 | years=1999-2004 | label=Suzuki Vitara-based | body=suv | markets=na | trims=Base,LT,ZR2
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+    gen Gen 3 | years=2020- | label=global compact crossover | body=crossover | markets=latam,cn,ru
+      eng 1.0 | fuel=petrol | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | cyl=3 | turbo=1 | trans=AT | drive=FWD
+  model Astro | body=van,minivan | years=1985-2005 | aliases=استرو
+    gen Gen 1 | years=1985-1994 | label=1st generation
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,AWD
+    gen Gen 2 | years=1995-2005 | label=2nd generation | trims=Base,LS,LT
+      eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+  model Lumina APV | body=minivan | years=1990-1996 | aliases=Lumina Minivan
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Venture | body=minivan | years=1997-2005 | aliases=فنتشر
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Uplander | body=minivan | years=2005-2008 | markets=na
+    eng 3.5 | fuel=petrol | code=LX9 | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.9 | fuel=petrol | code=LZ9 | cyl=6 | trans=AT | drive=FWD
+  model Cavalier | body=sedan,coupe,convertible,wagon | years=1982-2005 | markets=na,latam | aliases=كافالير
+    gen Gen 1 | years=1982-1987 | label=1st generation (J-body)
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=1988-1994 | label=2nd generation (J-body) | trims=VL,RS,Z24
+      eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.1 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    gen Gen 3 | years=1995-2005 | label=3rd generation (J-body) | trims=Base,LS,Z24
+      eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=LD9 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=petrol | code=L61 | cyl=4 | trans=MT,AT | drive=FWD
+  model Cobalt | body=sedan,coupe | years=2005-2010 | markets=na | aliases=كوبالت
+    eng 2.2 | fuel=petrol | code=L61 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | code=LE5 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=LSJ | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=LNF | cyl=4 | turbo=1 | trans=MT | drive=FWD
+  model HHR | body=wagon,van | years=2006-2011 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | code=LE5 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=LNF | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Beretta | body=coupe | years=1987-1996 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Corsica | body=sedan,hatchback | years=1987-1996 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Celebrity | body=sedan,wagon,coupe | years=1982-1990 | markets=na,mena
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Chevette | body=hatchback,sedan | years=1976-1987 | markets=na,latam
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+  model Nova | body=sedan,hatchback | years=1962-1988 | markets=na
+    gen NUMMI | years=1985-1988 | label=Toyota Corolla-based
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Monte Carlo | body=coupe | years=1970-2007 | markets=na,mena | aliases=مونت كارلو,مونتي كارلو
+    gen Gen 4 | years=1981-1988 | label=4th generation (G-body) | trims=Base,SS
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    gen Gen 5 | years=1995-1999 | label=5th generation (W-body) | trims=LS,Z34
+      eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 6 | years=2000-2005 | label=6th generation (W-body) | trims=LS,SS
+      eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=L36 | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | code=L67 | cyl=6 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 7 | years=2006-2007 | label=7th generation (W-body) | trims=LS,LT,LTZ,SS
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 5.3 | fuel=petrol | code=LS4 | cyl=8 | trans=AT | drive=FWD
+  model S-10 | body=pickup | years=1982-2004 | markets=na,latam | aliases=S10
+    gen Gen 1 | years=1982-1993 | label=1st generation
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=1994-2004 | label=2nd generation | trims=Base,LS,ZR2,Xtreme
+      eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+  model C/K | body=pickup | years=1960-2002 | aliases=C1500,K1500,C2500,K2500,C3500,K3500,Cheyenne,شايان
+    gen GMT400 | years=1988-2000 | label=4th generation | trims=Cheyenne,Scottsdale,Silverado
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 7.4 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 6.5 | fuel=diesel | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+  model Prizm | body=sedan | years=1998-2002 | markets=na
+    eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT,AT | drive=FWD
+  model Metro | body=hatchback,sedan | years=1998-2001 | markets=na
+    eng 1.0 | fuel=petrol | cyl=3 | trans=MT,AT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model SSR | body=pickup,convertible | years=2003-2006 | markets=na
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 6.0 | fuel=petrol | code=LS2 | cyl=8 | trans=MT,AT | drive=RWD
+  model City Express | body=van | years=2015-2018 | markets=na
+    eng 2.0 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+  model Orlando | body=minivan | years=2011-2018 | markets=kr,eu,ru,gcc,mena | aliases=اورلاندو,أورلاندو
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Volt | body=hatchback | years=2011-2019 | markets=na | aliases=فولت
+    gen Gen 1 | years=2011-2015 | label=1st generation
+      eng 1.4 | fuel=erev | cyl=4 | trans=SINGLE | drive=FWD
+    gen Gen 2 | years=2016-2019 | label=2nd generation | trims=LT,Premier
+      eng 1.5 | fuel=erev | cyl=4 | trans=SINGLE | drive=FWD
+  model Bolt EV | body=hatchback | years=2017- | aliases=Bolt,بولت
+    gen Gen 1 | years=2017-2023 | label=1st generation | trims=LT,Premier,1LT,2LT
+      eng ev | fuel=ev | kw=150 | trans=SINGLE | drive=FWD
+    gen Gen 2 | years=2027- | label=2nd generation
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Bolt EUV | body=crossover | years=2022-2023 | markets=na | aliases=بولت EUV
+    eng ev | fuel=ev | kw=150 | trans=SINGLE | drive=FWD
+
+make GMC | country=US | ar=جي ام سي | logo=gmc | regions=ly,mena,gcc,na | years=1912- | rank=26 | aliases=جي ام سي,جمس,جي إم سي,General Motors Truck
+  model Yukon | body=suv | years=1992- | aliases=يوكن,يوكون,Yukon XL,Yukon Denali,يوكن دينالي,يوكن اكس ال
+    gen GMT400 | years=1992-1999 | label=1st generation | trims=SLE,SLT,Denali
+      eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.5 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen GMT800 | years=2000-2006 | label=2nd generation | trims=SLE,SLT,Denali
+      eng 4.8 | fuel=petrol | code=LR4 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LM7 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=petrol | code=LQ9 | cyl=8 | trans=AT | drive=AWD
+    gen GMT900 | years=2007-2014 | label=3rd generation | trims=SLE,SLT,Denali
+      eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L92 | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 6.0 | fuel=hybrid | code=LFA | cyl=8 | trans=AT | drive=RWD,4WD
+    gen K2XX | years=2015-2020 | label=4th generation | trims=SLE,SLT,AT4,Denali
+      eng 5.3 | fuel=petrol | code=L83 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L86 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+    gen T1XX | years=2021- | label=5th generation | trims=SLE,SLT,AT4,Denali,Denali Ultimate
+      eng 5.3 | fuel=petrol | code=L84 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L87 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD | markets=na
+  model Sierra | body=pickup | years=1988- | aliases=سييرا,سيرا,سييرا دينالي,Sierra 1500,Sierra HD,Sierra 2500HD,Sierra 3500HD
+    gen GMT400 | years=1988-1998 | label=1st generation | trims=SL,SLE,SLX
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 7.4 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 6.5 | fuel=diesel | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen GMT800 | years=1999-2006 | label=2nd generation | trims=SL,SLE,SLT,Denali
+      eng 4.8 | fuel=petrol | code=LR4 | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LM7 | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD,AWD
+      eng 6.6 | fuel=diesel | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen GMT900 | years=2007-2013 | label=3rd generation | trims=SLE,SLT,Denali
+      eng 4.8 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD,4WD
+      eng 6.6 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen K2XX | years=2014-2018 | label=4th generation | trims=SLE,SLT,All Terrain,Denali
+      eng 4.3 | fuel=petrol | code=LV3 | cyl=6 | hp=285 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=L83 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L86 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=diesel | code=Duramax | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen T1XX | years=2019- | label=5th generation | trims=Pro,SLE,Elevation,SLT,AT4,AT4X,Denali,Denali Ultimate
+      eng 2.7 | fuel=petrol | code=L3B | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=L84 | cyl=8 | hp=355 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=L87 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=petrol | code=L8T | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.6 | fuel=diesel | code=L5P | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Sierra EV | body=pickup | years=2024- | aliases=سييرا الكهربائية
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Acadia | body=suv | years=2007- | aliases=اكاديا,أكاديا
+    gen Gen 1 | years=2007-2016 | label=1st generation (Lambda) | trims=SLE,SLT,Denali
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2017-2023 | label=2nd generation | trims=SL,SLE,SLT,AT4,Denali
+      eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=LGX | cyl=6 | hp=310 | trans=AT | drive=FWD,AWD
+    gen Gen 3 | years=2024- | label=3rd generation | trims=Elevation,AT4,Denali
+      eng 2.5 | fuel=petrol | cyl=4 | hp=328 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Terrain | body=crossover | years=2010- | aliases=تيرين,تيرين جي ام سي
+    gen Gen 1 | years=2010-2017 | label=1st generation | trims=SLE,SLT,Denali
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=LF1 | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=LFX | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2018-2024 | label=2nd generation | trims=SLE,SLT,AT4,Denali
+      eng 1.5 | fuel=petrol | code=LYX | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 1.6 | fuel=diesel | code=LH7 | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    gen Gen 3 | years=2025- | label=3rd generation | trims=Elevation,AT4,Denali
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD,AWD
+  model Envoy | body=suv | years=1998-2009 | aliases=انفوي,إنفوي,Envoy XL,Envoy XUV,Envoy Denali
+    gen GMT330 | years=1998-2000 | label=1st generation
+      eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=4WD
+    gen GMT360 | years=2002-2009 | label=2nd generation | trims=SLE,SLT,Denali
+      eng 4.2 | fuel=petrol | code=LL8 | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+  model Jimmy | body=suv | years=1983-2005 | aliases=جيمي,S-15 Jimmy
+    gen S-15 Jimmy | years=1983-1994 | label=1st generation compact
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen GMT330 | years=1995-2005 | label=2nd generation | trims=SLS,SLE,SLT,Diamond Edition
+      eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+  model Savana | body=van | years=1996- | aliases=سافانا,Savana Van
+    eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+    eng 4.8 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+    eng 6.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 6.6 | fuel=petrol | code=L8T | cyl=8 | trans=AT | drive=RWD
+    eng 6.6 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=RWD
+    eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=RWD
+  model Canyon | body=pickup | years=2004- | aliases=كانيون
+    gen GMT355 | years=2004-2012 | label=1st generation | trims=SL,SLE,SLT
+      eng 2.8 | fuel=petrol | code=LK5 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=L52 | cyl=5 | trans=MT,AT | drive=RWD,4WD
+      eng 2.9 | fuel=petrol | code=LLV | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.7 | fuel=petrol | code=LLR | cyl=5 | trans=MT,AT | drive=RWD,4WD
+      eng 5.3 | fuel=petrol | code=LH8 | cyl=8 | trans=AT | drive=RWD,4WD
+    gen Gen 2 | years=2015-2022 | label=2nd generation | trims=SL,SLE,SLT,AT4,Denali
+      eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.6 | fuel=petrol | cyl=6 | hp=308 | trans=AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen Gen 3 | years=2023- | label=3rd generation | trims=Elevation,AT4,AT4X,Denali
+      eng 2.7 | fuel=petrol | code=L3B | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Safari | body=van,minivan | years=1985-2005 | markets=na | aliases=سفاري جي ام سي
+    eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+  model Sonoma | body=pickup | years=1991-2004 | markets=na | aliases=S-15
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    eng 4.3 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+  model Hummer EV | body=pickup,suv | years=2022- | aliases=هامر الكهربائية,Hummer EV Pickup,Hummer EV SUV
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Syclone | body=pickup | years=1991 | markets=na
+    eng 4.3 | fuel=petrol | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model Typhoon | body=suv | years=1992-1993 | markets=na
+    eng 4.3 | fuel=petrol | cyl=6 | turbo=1 | trans=AT | drive=AWD
+
+make Ford | country=US | ar=فورد | logo=ford | regions=ly,mena,gcc,na,eu,latam,au,global | years=1903- | rank=9 | aliases=فورد,Ford Motor
+  model F-150 | body=pickup | years=1975- | aliases=اف 150,إف 150,اف150,فورد 150,F-Series,Raptor,رابتر
+    gen 8th gen | years=1987-1991 | label=8th generation F-Series | trims=Custom,XL,XLT Lariat
+      eng 4.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.8 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+    gen 9th gen | years=1992-1996 | label=9th generation F-Series | trims=S,Custom,XL,XLT,Eddie Bauer
+      eng 4.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.8 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+    gen 10th gen | years=1997-2004 | label=10th generation | trims=XL,XLT,Lariat,King Ranch,SVT Lightning
+      eng 4.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.6 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.4 | fuel=petrol | cyl=8 | hp=380 | turbo=1 | trans=AT | drive=RWD
+    gen P221 | years=2004-2008 | label=11th generation | trims=XL,STX,XLT,FX4,Lariat,King Ranch
+      eng 4.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen P415 | years=2009-2014 | label=12th generation | trims=XL,STX,XLT,FX4,Lariat,King Ranch,Platinum,SVT Raptor
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.4 | fuel=flex | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.7 | fuel=petrol | cyl=6 | hp=302 | trans=AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | code=Coyote | cyl=8 | hp=360 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | hp=365 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=Boss | cyl=8 | hp=411 | trans=AT | drive=RWD,4WD
+    gen P552 | years=2015-2020 | label=13th generation, aluminium body | trims=XL,XLT,Lariat,King Ranch,Platinum,Limited,Raptor
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | code=Coyote | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=Power Stroke | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen P702 | years=2021- | label=14th generation | trims=XL,STX,XLT,Lariat,King Ranch,Platinum,Limited,Tremor,Raptor,Raptor R
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 5.0 | fuel=petrol | code=Coyote | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=hybrid | code=PowerBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | hp=720 | turbo=1 | trans=AT | drive=4WD
+  model F-150 Lightning | body=pickup | years=2022- | markets=na | aliases=لايتنينج,F-150 EV
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Super Duty | body=pickup,truck | years=1999- | aliases=F-250,F-350,F-450,F250,F350,سوبر ديوتي
+    gen Gen 1 | years=1999-2007 | label=1st generation | trims=XL,XLT,Lariat,King Ranch,Harley-Davidson
+      eng 5.4 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 6.8 | fuel=petrol | cyl=10 | trans=MT,AT | drive=RWD,4WD
+      eng 7.3 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 6.0 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=2008-2010 | label=2nd generation | trims=XL,XLT,FX4,Lariat,King Ranch
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.8 | fuel=petrol | cyl=10 | trans=AT | drive=RWD,4WD
+      eng 6.4 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 3 | years=2011-2016 | label=3rd generation | trims=XL,XLT,Lariat,King Ranch,Platinum
+      eng 6.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen Gen 4 | years=2017-2022 | label=4th generation, aluminium body | trims=XL,XLT,Lariat,King Ranch,Platinum,Limited,Tremor
+      eng 6.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 7.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen Gen 5 | years=2023- | label=5th generation | trims=XL,XLT,Lariat,King Ranch,Platinum,Limited,Tremor
+      eng 6.8 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 7.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Ranger | body=pickup | years=1983- | aliases=رينجر,رانجر فورد,رنجر,Ranger Raptor
+    gen Gen 1 | years=1983-1992 | label=1st generation (North America) | markets=na
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=1993-1997 | label=2nd generation (North America) | markets=na | trims=XL,XLT,Splash,STX
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 3 | years=1998-2012 | label=3rd generation (North America) | markets=na | trims=XL,XLT,Edge,FX4,Sport
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen T6 | years=2011-2023 | label=global T6 (North America 2019-2023) | trims=XL,XLT,Wildtrak,Raptor,Lariat
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.2 | fuel=diesel | cyl=5 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | hp=270 | turbo=1 | trans=AT | drive=RWD,4WD | markets=na
+    gen P703 | years=2022- | label=next-generation Ranger | trims=XL,XLT,Sport,Wildtrak,Lariat,Raptor,Platinum
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=4WD | markets=na
+      eng 3.0 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=4WD
+  model Explorer | body=suv | years=1991- | aliases=اكسبلورر,إكسبلورر,اكسبلور,اكسبلوره
+    gen UN46 | years=1991-1994 | label=1st generation | trims=XL,Sport,XLT,Eddie Bauer,Limited
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    gen UN105 | years=1995-2001 | label=2nd generation | trims=XL,Sport,XLT,Eddie Bauer,Limited
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD,AWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+    gen U152 | years=2002-2005 | label=3rd generation | trims=XLS,XLT,Eddie Bauer,Limited
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen U251 | years=2006-2010 | label=4th generation | trims=XLT,Eddie Bauer,Limited
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen U502 | years=2011-2019 | label=5th generation | trims=XLT,Limited,Sport,Platinum
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+    gen U625 | years=2020- | label=6th generation | trims=XLT,Limited,ST,ST-Line,Timberline,King Ranch,Platinum,Active
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 3.3 | fuel=hybrid | cyl=6 | trans=AT | drive=RWD,4WD
+  model Explorer Sport Trac | body=pickup | years=2001-2010 | markets=na | aliases=Sport Trac
+    eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+  model Expedition | body=suv | years=1997- | aliases=اكسبدشن,إكسبديشن,اكسبديشن,اكسبدشن ماكس,Expedition EL,Expedition MAX
+    gen UN93 | years=1997-2002 | label=1st generation | trims=XLT,Eddie Bauer
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen U222 | years=2003-2006 | label=2nd generation | trims=XLS,XLT,Eddie Bauer,King Ranch
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen U324 | years=2007-2017 | label=3rd generation | trims=XL,XLT,Eddie Bauer,Limited,King Ranch,Platinum
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen U553 | years=2018-2024 | label=4th generation | trims=XL,XLT,Limited,King Ranch,Platinum,Timberline
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen Gen 5 | years=2025- | label=5th generation | trims=Active,Platinum,Tremor,King Ranch
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Escape | body=crossover | years=2001- | aliases=اسكيب,إسكيب,ايسكيب,Kuga,كوجا
+    gen Gen 1 | years=2001-2007 | label=1st generation | trims=XLS,XLT,Limited
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.3 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+    gen Gen 2 | years=2008-2012 | label=2nd generation | trims=XLS,XLT,Limited
+      eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+    gen C520 | years=2013-2019 | label=3rd generation | trims=S,SE,Titanium
+      eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    gen C482 | years=2020- | label=4th generation | trims=S,SE,ST-Line,Titanium,Platinum
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=AWD
+      eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=phev | cyl=4 | trans=CVT | drive=FWD
+  model Edge | body=crossover | years=2007- | aliases=ايدج,إيدج,Edge L
+    gen CD3 | years=2007-2014 | label=1st generation | trims=SE,SEL,Limited,Sport
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    gen CD4 | years=2015-2024 | label=2nd generation | trims=SE,SEL,Titanium,Sport,ST
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Edge L | years=2023- | label=3rd generation (China-built, sold in GCC) | markets=cn,gcc,mena
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Focus | body=sedan,hatchback,wagon | years=1999-2025 | aliases=فوكس,فوكاس,Focus ST,Focus RS
+    gen Mk1 | years=1999-2007 | label=1st generation | trims=LX,SE,ZX3,ZX4,ZX5,SVT
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+    gen Mk2 | years=2008-2011 | label=2nd generation | trims=S,SE,SES
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen Mk3 | years=2012-2018 | label=3rd generation | trims=S,SE,Titanium,ST,RS
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,DCT | drive=FWD
+      eng 1.0 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | hp=252 | turbo=1 | trans=MT | drive=FWD
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | hp=350 | turbo=1 | trans=MT | drive=AWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD | markets=na,eu
+    gen Mk4 | years=2019-2025 | label=4th generation | markets=eu,cn,au,uk | trims=Trend,Titanium,ST-Line,Active,ST
+      eng 1.0 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Fusion | body=sedan | years=2006-2020 | markets=na,latam,mena,gcc | aliases=فيوجن,فيوشن,فيوجين
+    gen CD338 | years=2006-2012 | label=1st generation | trims=S,SE,SEL,Sport
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+    gen CD4 | years=2013-2020 | label=2nd generation | trims=S,SE,Titanium,Sport,Platinum
+      eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+      eng 2.0 | fuel=phev | cyl=4 | trans=CVT | drive=FWD
+  model Mondeo | body=sedan,liftback,wagon | years=1993-2022 | markets=eu,uk,mena,cn,au | aliases=مونديو
+    gen Mk1 | years=1993-2000 | label=1st generation
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    gen Mk3 | years=2001-2007 | label=2nd generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Mk4 | years=2007-2014 | label=3rd generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.3 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Mk5 | years=2014-2022 | label=4th generation (Fusion twin)
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+  model Mustang | body=coupe,convertible | years=1965- | aliases=موستنج,موستانج,موستنغ,Shelby GT500,Shelby GT350
+    gen Fox | years=1979-1993 | label=3rd generation (Fox body) | trims=LX,GT,SVO,Cobra
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+    gen SN95 | years=1994-2004 | label=4th generation | trims=Base,GT,Mach 1,SVT Cobra,Bullitt
+      eng 3.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+      eng 4.6 | fuel=petrol | code=Modular | cyl=8 | trans=MT,AT | drive=RWD
+    gen S197 | years=2005-2014 | label=5th generation | trims=V6,GT,Premium,Boss 302,Shelby GT500
+      eng 4.0 | fuel=petrol | cyl=6 | hp=210 | trans=MT,AT | drive=RWD
+      eng 3.7 | fuel=petrol | cyl=6 | hp=305 | trans=MT,AT | drive=RWD
+      eng 4.6 | fuel=petrol | code=Modular | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=Coyote | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.4 | fuel=petrol | cyl=8 | turbo=1 | trans=MT | drive=RWD
+      eng 5.8 | fuel=petrol | cyl=8 | hp=662 | turbo=1 | trans=MT | drive=RWD
+    gen S550 | years=2015-2023 | label=6th generation | trims=EcoBoost,V6,GT,Bullitt,Mach 1,Shelby GT350,Shelby GT500
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=Coyote | cyl=8 | trans=MT,AT | drive=RWD
+      eng 5.2 | fuel=petrol | code=Voodoo | cyl=8 | hp=526 | trans=MT | drive=RWD
+      eng 5.2 | fuel=petrol | code=Predator | cyl=8 | hp=760 | turbo=1 | trans=DCT | drive=RWD
+    gen S650 | years=2024- | label=7th generation | trims=EcoBoost,GT,Dark Horse
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=Coyote | cyl=8 | trans=MT,AT | drive=RWD
+  model Mustang Mach-E | body=crossover | years=2021- | aliases=Mach-E,ماك اي,موستنج الكهربائية
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Transit | body=van,bus | years=1965- | aliases=ترانزيت,ترانسيت,E-Transit,Transit Custom
+    gen Mk6 | years=2000-2013 | label=Transit Mk6/Mk7 | markets=eu,uk,mena,gcc,af,au,asean
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD,RWD
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD,RWD
+      eng 2.4 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD
+    gen Mk8 | years=2014- | label=current full-size Transit (North America from 2015)
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.2 | fuel=diesel | code=Power Stroke | cyl=5 | turbo=1 | trans=AT | drive=RWD
+      eng 2.0 | fuel=diesel | code=EcoBlue | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,RWD
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD
+  model Transit Connect | body=van | years=2002-2023 | aliases=ترانزيت كونكت
+    eng 2.0 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 1.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+  model Crown Victoria | body=sedan | years=1992-2012 | aliases=كراون فيكتوريا,كراون فكتوريا,كراون,Crown Vic,Police Interceptor
+    gen EN53 | years=1992-1997 | label=1st generation (Panther) | trims=Standard,LX
+      eng 4.6 | fuel=petrol | code=Modular | cyl=8 | trans=AT | drive=RWD
+    gen EN114 | years=1998-2012 | label=2nd generation (Panther) | trims=Standard,LX,LX Sport,Police Interceptor
+      eng 4.6 | fuel=petrol | code=Modular | cyl=8 | trans=AT | drive=RWD
+  model Taurus | body=sedan,wagon | years=1986- | aliases=تورس,توروس,Taurus SHO
+    gen Gen 1 | years=1986-1991 | label=1st generation | markets=na
+      eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 2 | years=1992-1995 | label=2nd generation | markets=na | trims=GL,LX,SHO
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 3 | years=1996-1999 | label=3rd generation | markets=na | trims=G,GL,LX,SE,SHO
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.4 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    gen Gen 4 | years=2000-2007 | label=4th generation | markets=na | trims=LX,SE,SES,SEL
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 5 | years=2008-2009 | label=5th generation (ex Five Hundred) | markets=na | trims=SE,SEL,Limited
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 6 | years=2010-2019 | label=6th generation | markets=na,gcc,mena | trims=SE,SEL,Limited,SHO
+      eng 3.5 | fuel=petrol | cyl=6 | hp=288 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | hp=365 | turbo=1 | trans=AT | drive=AWD
+    gen Gen 7 | years=2016-2023 | label=China-built Taurus | markets=cn,gcc,mena | trims=Ambiente,Trend,Titanium,Limited
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 8 | years=2023- | label=Mondeo-based, Middle East | markets=gcc,mena
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model Figo | body=hatchback,sedan | years=2010-2021 | markets=in,gcc,mena,latam,af | aliases=فيجو,فيغو,Figo Aspire,Aspire
+    gen Gen 1 | years=2010-2015 | label=1st generation
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2015-2021 | label=2nd generation (Figo/Aspire) | trims=Ambiente,Trend,Titanium
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+  model Fiesta | body=hatchback,sedan | years=1976-2023 | aliases=فييستا,فيستا,Fiesta ST
+    gen Mk4 | years=1996-2002 | label=4th generation | markets=eu,uk,latam
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    gen Mk5 | years=2002-2008 | label=5th generation | markets=eu,uk,latam,mena
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    gen Mk6 | years=2009-2019 | label=6th generation (North America 2011-2019) | trims=S,SE,Titanium,ST
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,DCT | drive=FWD
+      eng 1.0 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Mk7 | years=2017-2023 | label=7th generation | markets=eu,uk,au | trims=Trend,Titanium,ST-Line,Active,ST
+      eng 1.0 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT | drive=FWD
+  model EcoSport | body=crossover | years=2003-2022 | aliases=ايكوسبورت,إيكوسبورت,اكوسبورت
+    gen Gen 1 | years=2003-2012 | label=1st generation | markets=latam
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    gen Gen 2 | years=2013-2022 | label=2nd generation (North America 2018-2022) | trims=S,SE,Titanium,SES
+      eng 1.5 | fuel=petrol | trans=MT,AT | drive=FWD
+      eng 1.0 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=AT | drive=AWD
+  model Everest | body=suv | years=2003- | markets=asean,au,in,gcc,mena,af | aliases=افرست,إيفرست,ايفرست,Endeavour
+    gen Gen 1 | years=2003-2014 | label=1st generation (Ranger-based)
+      eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen U375 | years=2015-2022 | label=2nd generation | trims=Ambiente,Trend,Titanium
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 3.2 | fuel=diesel | cyl=5 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen Gen 3 | years=2022- | label=3rd generation | trims=Ambiente,Trend,Sport,Titanium,Platinum
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=4WD
+  model Territory | body=crossover,suv | years=2004- | aliases=تيريتوري,تريتوري
+    gen SX-SZ | years=2004-2016 | label=Australian Territory | body=suv | markets=au
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 2.7 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+    gen Gen 2 | years=2019-2022 | label=China-built crossover | body=crossover | markets=cn
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+    gen Gen 3 | years=2023- | label=China-built crossover, global | body=crossover | markets=cn,gcc,mena,asean,latam,au
+      eng 1.5 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Bronco | body=suv | years=1966- | aliases=برونكو,برونكوا,Bronco Raptor
+    gen Gen 4 | years=1987-1991 | label=4th generation full-size | markets=na | trims=Custom,XLT,Eddie Bauer
+      eng 4.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=4WD
+      eng 5.8 | fuel=petrol | cyl=8 | trans=MT,AT | drive=4WD
+    gen Gen 5 | years=1992-1996 | label=5th generation full-size | markets=na | trims=XL,XLT,Eddie Bauer
+      eng 4.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=MT,AT | drive=4WD
+      eng 5.8 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    gen U725 | years=2021- | label=6th generation | trims=Base,Big Bend,Black Diamond,Outer Banks,Badlands,Wildtrak,Everglades,Heritage,Raptor
+      eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=4WD
+  model Bronco Sport | body=crossover | years=2021- | aliases=برونكو سبورت
+    eng 1.5 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=AT | drive=AWD
+    eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=AWD
+  model Bronco II | body=suv | years=1984-1990 | markets=na
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    eng 2.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+  model Maverick | body=pickup | years=2022- | aliases=مافريك,مافيريك
+    eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+    eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model E-Series | body=van,bus | years=1961- | aliases=Econoline,E-150,E-250,E-350,ايكونولاين
+    eng 4.2 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 6.8 | fuel=petrol | cyl=10 | trans=AT | drive=RWD
+    eng 7.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 7.3 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD
+    eng 6.0 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD
+  model Excursion | body=suv | years=2000-2005 | markets=na,mena | aliases=اكسكيرجن
+    eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    eng 6.8 | fuel=petrol | cyl=10 | trans=AT | drive=RWD,4WD
+    eng 7.3 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+    eng 6.0 | fuel=diesel | code=Power Stroke | cyl=8 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Flex | body=suv | years=2009-2019 | markets=na,gcc | aliases=فلكس
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model Freestyle | body=wagon,crossover | years=2005-2009 | markets=na | aliases=Taurus X
+    eng 3.0 | fuel=petrol | cyl=6 | trans=CVT | drive=FWD,AWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Five Hundred | body=sedan | years=2005-2007 | markets=na | aliases=500
+    eng 3.0 | fuel=petrol | cyl=6 | trans=CVT,AT | drive=FWD,AWD
+  model Escort | body=hatchback,sedan,wagon,coupe | years=1981-2003 | markets=na | aliases=اسكورت,ZX2
+    gen Gen 2 | years=1991-1996 | label=2nd generation North America | trims=LX,GT
+      eng 1.9 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen Gen 3 | years=1997-2003 | label=3rd generation North America | trims=LX,SE,ZX2
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Probe | body=coupe,liftback | years=1989-1997 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Thunderbird | body=coupe,convertible | years=1955-2005 | markets=na,mena | aliases=ثندربيرد,T-Bird
+    gen Gen 10 | years=1989-1997 | label=10th generation | trims=Base,LX,Super Coupe
+      eng 3.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    gen Gen 11 | years=2002-2005 | label=11th generation roadster
+      eng 3.9 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Contour | body=sedan | years=1995-2000 | markets=na
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Tempo | body=sedan,coupe | years=1984-1994 | markets=na
+    eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Windstar | body=minivan | years=1995-2003 | markets=na | aliases=ويندستار
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Freestar | body=minivan | years=2004-2007 | markets=na
+    eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 4.2 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Aerostar | body=minivan,van | years=1986-1997 | markets=na
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+  model GT | body=coupe | years=2005-2022 | markets=na,eu,gcc | aliases=Ford GT,فورد جي تي
+    gen Gen 1 | years=2005-2006 | label=1st generation
+      eng 5.4 | fuel=petrol | cyl=8 | hp=550 | turbo=1 | trans=MT | drive=RWD
+    gen Gen 2 | years=2017-2022 | label=2nd generation
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=DCT | drive=RWD
+  model Puma | body=crossover | years=2019- | markets=eu,uk,au | aliases=بوما
+    eng 1.0 | fuel=mhev | code=EcoBoost | cyl=3 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 1.5 | fuel=petrol | code=EcoBoost | cyl=3 | turbo=1 | trans=MT | drive=FWD
+
+make Jeep | country=US | ar=جيب | logo=jeep | regions=ly,mena,gcc,na,eu,latam,global | years=1941- | rank=27 | aliases=جيب,جييب
+  model Wrangler | body=suv,convertible | years=1987- | aliases=رانجلر,رانغلر,رانقلر,Wrangler Unlimited,Wrangler 4xe,رانجلر 4xe
+    gen YJ | years=1987-1995 | label=1st generation | trims=Base,S,Sahara,Laredo,Renegade
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=4WD
+      eng 4.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+    gen TJ | years=1997-2006 | label=2nd generation | trims=SE,Sport,Sahara,Rubicon,Unlimited
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+    gen JK | years=2007-2018 | label=3rd generation | trims=Sport,Sahara,Rubicon,Unlimited
+      eng 3.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=285 | trans=MT,AT | drive=4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD | markets=eu,au,mena
+    gen JL | years=2018- | label=4th generation | trims=Sport,Sport S,Willys,Sahara,Rubicon,High Altitude,Rubicon 392
+      eng 2.0 | fuel=petrol | cyl=4 | hp=270 | turbo=1 | trans=AT | drive=4WD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=285 | trans=MT,AT | drive=4WD
+      eng 3.6 | fuel=mhev | code=Pentastar | cyl=6 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=EcoDiesel | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 6.4 | fuel=petrol | code=HEMI 392 | cyl=8 | hp=470 | trans=AT | drive=4WD
+  model Grand Cherokee | body=suv | years=1993- | aliases=جراند شيروكي,جراند شيروكى,قراند شيروكي,غراند شيروكي,Grand Cherokee L,Grand Cherokee 4xe,Trackhawk
+    gen ZJ | years=1993-1998 | label=1st generation | trims=Base,Laredo,Limited,Orvis,5.9 Limited
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.9 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    gen WJ | years=1999-2004 | label=2nd generation | trims=Laredo,Limited,Overland
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 2.7 | fuel=diesel | cyl=5 | turbo=1 | trans=AT | drive=4WD | markets=eu
+    gen WK | years=2005-2010 | label=3rd generation | trims=Laredo,Limited,Overland,SRT8
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.1 | fuel=petrol | code=HEMI | cyl=8 | hp=420 | trans=AT | drive=AWD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=4WD
+    gen WK2 | years=2011-2021 | label=4th generation | trims=Laredo,Limited,Trailhawk,Overland,Summit,SRT,Trackhawk
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=290 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=360 | trans=AT | drive=RWD,4WD
+      eng 6.4 | fuel=petrol | code=HEMI | cyl=8 | hp=475 | trans=AT | drive=AWD
+      eng 6.2 | fuel=petrol | code=Hellcat | cyl=8 | hp=707 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=diesel | code=EcoDiesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen WL | years=2022- | label=5th generation (WL74 two-row, WL75 three-row L) | trims=Laredo,Altitude,Limited,Overland,Summit,Summit Reserve,Trailhawk
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=293 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 2.0 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model Cherokee | body=suv | years=1974- | aliases=شيروكي,شيروكى,شروكي,Cherokee XJ
+    gen XJ | years=1984-2001 | label=Cherokee XJ | trims=Base,Sport,Classic,Limited,Laredo,Country
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 2.1 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=4WD
+    gen KL | years=2014-2023 | label=Cherokee KL | trims=Sport,Latitude,Latitude Plus,Altitude,Limited,Trailhawk,Overland
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=AT | drive=FWD,4WD
+      eng 3.2 | fuel=petrol | code=Pentastar | cyl=6 | hp=271 | trans=AT | drive=FWD,4WD
+      eng 2.0 | fuel=petrol | cyl=4 | hp=270 | turbo=1 | trans=AT | drive=FWD,4WD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=FWD,4WD | markets=eu
+  model Liberty | body=suv | years=2002-2012 | aliases=ليبرتي,ليبيرتي,Cherokee KJ,Cherokee KK
+    gen KJ | years=2002-2007 | label=1st generation (Cherokee outside North America) | trims=Sport,Limited,Renegade
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT | drive=RWD,4WD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen KK | years=2008-2012 | label=2nd generation (Cherokee outside North America) | trims=Sport,Limited
+      eng 3.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+  model Compass | body=crossover | years=2007- | aliases=كومباس,كمباس,كومبس
+    gen MK49 | years=2007-2017 | label=1st generation | trims=Sport,Latitude,Limited,North
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,CVT,AT | drive=FWD,4WD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD,4WD | markets=eu
+    gen MP | years=2017- | label=2nd generation | trims=Sport,Latitude,Altitude,Limited,Trailhawk
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=MT,AT | drive=FWD,4WD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 1.3 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT,AT | drive=FWD,4WD
+      eng 1.4 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,4WD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,4WD
+      eng 1.3 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=AWD | markets=eu
+  model Patriot | body=crossover | years=2007-2017 | aliases=باتريوت,بتريوت
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,CVT,AT | drive=FWD,4WD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD,4WD | markets=eu
+  model Renegade | body=crossover | years=2015- | aliases=رينيجيد,رينجيد,رنجيد
+    gen BU | years=2015- | label=1st generation | trims=Sport,Latitude,Limited,Trailhawk
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=AT | drive=FWD,4WD
+      eng 1.3 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT,AT | drive=FWD,4WD
+      eng 1.6 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 1.3 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=AWD | markets=eu
+  model Commander | body=suv | years=2006- | aliases=كوماندر,كماندر,Meridian
+    gen XK | years=2006-2010 | label=1st generation | trims=Sport,Limited,Overland
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=4WD | markets=eu
+    gen Gen 2 | years=2022- | label=Compass-based three-row (Meridian in India) | markets=latam,in
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,4WD
+      eng 1.3 | fuel=flex | cyl=4 | turbo=1 | trans=AT | drive=FWD | markets=latam
+  model Gladiator | body=pickup | years=2020- | aliases=جلادياتور,غلادياتور,قلادياتور
+    gen JT | years=2020- | label=Wrangler-based pickup | trims=Sport,Willys,Overland,Rubicon,Mojave,High Altitude
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=285 | trans=MT,AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=EcoDiesel | cyl=6 | turbo=1 | trans=AT | drive=4WD
+  model Grand Wagoneer | body=suv | years=1984- | aliases=جراند واجونير,جراند واغونير,Grand Wagoneer L
+    gen SJ | years=1984-1991 | label=full-size SJ | markets=na
+      eng 5.9 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    gen WS | years=2022- | label=modern full-size | trims=Series I,Series II,Series III,Obsidian
+      eng 6.4 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=Hurricane | cyl=6 | turbo=1 | trans=AT | drive=4WD
+  model Wagoneer | body=suv | years=1963- | aliases=واجونير,واغونير,Wagoneer L
+    gen SJ | years=1963-1983 | label=original Wagoneer | markets=na
+      eng 4.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=4WD
+      eng 5.9 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    gen WS | years=2022- | label=modern full-size | trims=Series I,Series II,Series III,Carbide
+      eng 5.7 | fuel=mhev | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=petrol | code=Hurricane | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+  model Wagoneer S | body=crossover | years=2024- | aliases=واجونير اس
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Comanche | body=pickup | years=1986-1992 | markets=na
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+    eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+  model Avenger | body=crossover | years=2023- | markets=eu | aliases=افنجر جيب
+    eng 1.2 | fuel=petrol | cyl=3 | turbo=1 | trans=MT | drive=FWD
+    eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+make Dodge | country=US | ar=دودج | logo=dodge | regions=ly,mena,gcc,na,latam | years=1914- | rank=28 | aliases=دودج,دوج,دودچ
+  model Charger | body=sedan,coupe | years=1966- | aliases=تشارجر,شارجر,تشارجير,جارجر,Charger Daytona
+    gen LX | years=2006-2010 | label=6th generation | trims=SE,SXT,R/T,Daytona R/T,SRT8
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 6.1 | fuel=petrol | code=HEMI | cyl=8 | hp=425 | trans=AT | drive=RWD
+    gen LD | years=2011-2023 | label=7th generation | trims=SE,SXT,GT,R/T,Scat Pack,SRT 392,SRT Hellcat,SRT Hellcat Redeye,Daytona,Pursuit
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=292 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=370 | trans=AT | drive=RWD,AWD
+      eng 6.4 | fuel=petrol | code=HEMI 392 | cyl=8 | hp=485 | trans=AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=Hellcat | cyl=8 | hp=717 | turbo=1 | trans=AT | drive=RWD
+    gen LB | years=2024- | label=8th generation | trims=Daytona R/T,Daytona Scat Pack,Sixpack S/T,Sixpack R/T
+      eng ev | fuel=ev | trans=SINGLE | drive=AWD
+      eng 3.0 | fuel=petrol | code=Hurricane | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model Challenger | body=coupe | years=1970-2023 | aliases=تشالنجر,شالنجر,تشالينجر,جالنجر
+    gen LC | years=2008-2023 | label=3rd generation | trims=SE,SXT,GT,R/T,R/T Scat Pack,SRT 392,SRT Hellcat,SRT Hellcat Redeye,SRT Demon,T/A
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=303 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=375 | trans=MT,AT | drive=RWD
+      eng 6.1 | fuel=petrol | code=HEMI | cyl=8 | hp=425 | trans=MT,AT | drive=RWD
+      eng 6.4 | fuel=petrol | code=HEMI 392 | cyl=8 | hp=485 | trans=MT,AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=Hellcat | cyl=8 | hp=717 | turbo=1 | trans=MT,AT | drive=RWD
+  model Durango | body=suv | years=1998- | aliases=دورانجو,دورانغو,دورنجو,دورانقو
+    gen DN | years=1998-2003 | label=1st generation | trims=SLT,SLT Plus,R/T
+      eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.9 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen HB | years=2004-2009 | label=2nd generation | trims=SXT,SLT,Limited,Adventurer
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=hybrid | code=HEMI | cyl=8 | trans=AT | drive=4WD
+    gen WD | years=2011- | label=3rd generation | trims=SXT,GT,R/T,Citadel,SRT 392,SRT Hellcat
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=295 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=360 | trans=AT | drive=RWD,AWD
+      eng 6.4 | fuel=petrol | code=HEMI 392 | cyl=8 | hp=475 | trans=AT | drive=AWD
+      eng 6.2 | fuel=petrol | code=Hellcat | cyl=8 | hp=710 | turbo=1 | trans=AT | drive=AWD
+  model Hornet | body=crossover | years=2023- | aliases=هورنت,هورنيت
+    gen GG | years=2023- | label=1st generation (Alfa Romeo Tonale-based) | trims=GT,GT Plus,R/T,R/T Plus
+      eng 2.0 | fuel=petrol | cyl=4 | hp=268 | turbo=1 | trans=AT | drive=AWD
+      eng 1.3 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=AWD
+  model Journey | body=crossover | years=2009- | aliases=جيرني,جورني,جرني
+    gen JC | years=2009-2020 | label=1st generation | trims=SE,SXT,R/T,Crossroad,GT
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=283 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD | markets=eu
+    gen Gen 2 | years=2021- | label=GAC GS5-based | markets=gcc,mena,latam | trims=SE,SXT,GT
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model Grand Caravan | body=minivan | years=1987-2020 | aliases=جراند كارافان,كرافان,كارافان,Caravan
+    gen AS | years=1987-1990 | label=1st generation (extended wheelbase)
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen ES | years=1991-1995 | label=2nd generation | trims=Base,SE,LE,ES
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen NS | years=1996-2000 | label=3rd generation | trims=Base,SE,LE,ES
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen RS | years=2001-2007 | label=4th generation | trims=SE,SXT,ES
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen RT | years=2008-2020 | label=5th generation | trims=SE,SXT,Crew,R/T,GT
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=283 | trans=AT | drive=FWD
+  model Dart | body=sedan | years=1960-2016 | aliases=دارت
+    gen PF | years=2013-2016 | label=Fiat-based compact | trims=SE,SXT,Aero,GT,Limited
+      eng 2.0 | fuel=petrol | code=Tigershark | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+  model Avenger | body=sedan,coupe | years=1995-2014 | aliases=افنجر,أفنجر,افينجر
+    gen Gen 1 | years=1995-2000 | label=1st generation coupe | body=coupe | markets=na
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen JS | years=2008-2014 | label=2nd generation sedan | body=sedan | trims=SE,SXT,R/T
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=FWD
+  model Nitro | body=suv | years=2007-2012 | aliases=نيترو,نايترو
+    gen KA | years=2007-2012 | label=1st generation | trims=SE,SXT,SLT,R/T,Detonator
+      eng 3.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD | markets=eu
+  model Neon | body=sedan,coupe | years=1995-2020 | aliases=نيون,Neon SRT-4
+    gen PL | years=1995-1999 | label=1st generation | markets=na,mena
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen PG | years=2000-2005 | label=2nd generation | markets=na,mena | trims=SE,ES,SXT,R/T,SRT-4
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 3 | years=2016-2020 | label=Fiat Tipo-based sedan | markets=gcc,mena,latam | trims=SE,SXT
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=AT | drive=FWD | markets=latam
+  model Caliber | body=hatchback | years=2007-2012 | aliases=كاليبر,كاليبير
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+    eng 2.4 | fuel=petrol | cyl=4 | hp=285 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+  model Stratus | body=sedan,coupe | years=1995-2006 | aliases=ستراتوس
+    gen JA | years=1995-2000 | label=1st generation | body=sedan
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen JR | years=2001-2006 | label=2nd generation (coupe Mitsubishi-built) | trims=SE,SXT,ES,R/T
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Intrepid | body=sedan | years=1993-2004 | aliases=انتربيد
+    gen Gen 1 | years=1993-1997 | label=1st generation (LH) | trims=Base,ES
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 2 | years=1998-2004 | label=2nd generation (LH) | trims=SE,ES,R/T,SXT
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Magnum | body=wagon | years=2005-2008 | markets=na,mena | aliases=ماغنوم,ماجنوم
+    gen LX | years=2005-2008 | label=1st generation | trims=SE,SXT,R/T,SRT8
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 6.1 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD
+  model Viper | body=roadster,coupe | years=1992-2017 | aliases=فايبر,SRT Viper
+    gen SR I | years=1992-1995 | label=1st generation | body=roadster
+      eng 8.0 | fuel=petrol | cyl=10 | trans=MT | drive=RWD
+    gen SR II | years=1996-2002 | label=2nd generation | trims=RT/10,GTS,ACR
+      eng 8.0 | fuel=petrol | cyl=10 | trans=MT | drive=RWD
+    gen ZB I | years=2003-2006 | label=3rd generation | trims=SRT-10
+      eng 8.3 | fuel=petrol | cyl=10 | trans=MT | drive=RWD
+    gen ZB II | years=2008-2010 | label=4th generation | trims=SRT-10,ACR
+      eng 8.4 | fuel=petrol | cyl=10 | trans=MT | drive=RWD
+    gen VX | years=2013-2017 | label=5th generation | body=coupe | trims=SRT,GTS,ACR
+      eng 8.4 | fuel=petrol | cyl=10 | hp=645 | trans=MT | drive=RWD
+  model Dakota | body=pickup | years=1987-2011 | aliases=داكوتا
+    gen AN | years=1987-1996 | label=1st generation
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+      eng 3.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 2 | years=1997-2004 | label=2nd generation | trims=Base,Sport,SLT,R/T
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 3.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.9 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen ND | years=2005-2011 | label=3rd generation | trims=ST,SXT,SLT,Laramie
+      eng 3.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+  model Ram Pickup | body=pickup | years=1981-2010 | aliases=Dodge Ram,رام دودج,دودج رام,Dodge Ram 1500
+    gen D-Series | years=1981-1993 | label=1st generation Ram
+      eng 3.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.9 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.9 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen BR/BE | years=1994-2001 | label=2nd generation | trims=WS,ST,SLT,Laramie SLT,Sport
+      eng 3.9 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 5.2 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.9 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 8.0 | fuel=petrol | cyl=10 | trans=MT,AT | drive=RWD,4WD
+      eng 5.9 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen DR/DH | years=2002-2008 | label=3rd generation | trims=ST,SLT,Laramie,Sport,SRT-10
+      eng 3.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 8.3 | fuel=petrol | cyl=10 | trans=MT,AT | drive=RWD
+      eng 5.9 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen DS | years=2009-2010 | label=4th generation (RAM brand from 2011) | trims=ST,SLT,Sport,Laramie
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+  model Ramcharger | body=suv | years=1974-1993 | markets=na,latam
+    eng 5.2 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+    eng 5.9 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD,4WD
+  model Spirit | body=sedan | years=1989-1995 | markets=na
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Shadow | body=hatchback,convertible | years=1987-1994 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Dynasty | body=sedan | years=1988-1993 | markets=na
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Daytona | body=liftback | years=1984-1993 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Omni | body=hatchback | years=1978-1990 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Aries | body=sedan,coupe,wagon | years=1981-1989 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Lancer | body=liftback | years=1985-1989 | markets=na | aliases=Dodge Lancer
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Stealth | body=coupe | years=1991-1996 | markets=na
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | hp=300 | turbo=1 | trans=MT | drive=AWD
+  model Sprinter | body=van | years=2003-2009 | markets=na | aliases=Dodge Sprinter
+    eng 2.7 | fuel=diesel | cyl=5 | turbo=1 | trans=AT | drive=RWD
+    eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD
+
+make RAM | country=US | ar=رام | logo=ram | regions=mena,gcc,na,latam | years=2010- | aliases=Ram Trucks,رام,Ram Truck
+  model 1500 | body=pickup | years=2011- | aliases=Ram 1500,رام 1500,1500 Classic,Ram 1500 TRX
+    gen DS | years=2011-2018 | label=4th generation Ram (first under RAM brand) | trims=Tradesman,ST,SLT,Big Horn,Lone Star,Sport,Rebel,Laramie,Laramie Longhorn,Limited
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=305 | trans=AT | drive=RWD,4WD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=395 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=EcoDiesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen DS Classic | years=2019-2024 | label=previous generation sold alongside DT | markets=na,mena,gcc | trims=Tradesman,Express,Warlock,SLT
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+    gen DT | years=2019- | label=5th generation | trims=Tradesman,Big Horn,Lone Star,Laramie,Rebel,Limited,Longhorn,Tungsten,TRX,RHO
+      eng 3.6 | fuel=mhev | code=Pentastar | cyl=6 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=395 | trans=AT | drive=RWD,4WD
+      eng 5.7 | fuel=mhev | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | code=EcoDiesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+      eng 6.2 | fuel=petrol | code=Hellcat | cyl=8 | hp=702 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=Hurricane | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+  model 2500 | body=pickup | years=2010- | aliases=Ram 2500,رام 2500,2500 HD,Power Wagon,باور واجن
+    gen Gen 4 | years=2010-2018 | label=4th generation Heavy Duty | trims=Tradesman,SLT,Big Horn,Laramie,Power Wagon,Longhorn,Limited
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.4 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 5 | years=2019- | label=5th generation Heavy Duty | trims=Tradesman,Big Horn,Laramie,Power Wagon,Rebel,Limited,Longhorn
+      eng 6.4 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+  model 3500 | body=pickup,truck | years=2010- | aliases=Ram 3500,رام 3500,3500 HD
+    gen Gen 4 | years=2010-2018 | label=4th generation Heavy Duty | trims=Tradesman,SLT,Big Horn,Laramie,Longhorn,Limited
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.4 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    gen Gen 5 | years=2019- | label=5th generation Heavy Duty | trims=Tradesman,Big Horn,Laramie,Limited,Longhorn
+      eng 6.4 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 6.7 | fuel=diesel | code=Cummins | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+  model ProMaster | body=van | years=2014- | aliases=برو ماستر,بروماستر,ProMaster EV
+    eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=FWD
+    eng 3.0 | fuel=diesel | code=EcoDiesel | cyl=4 | turbo=1 | trans=AMT | drive=FWD
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model ProMaster City | body=van | years=2015-2022 | markets=na | aliases=برو ماستر سيتي
+    eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=AT | drive=FWD
+
+make Chrysler | country=US | ar=كرايسلر | logo=chrysler | regions=ly,mena,gcc,na,eu | years=1925- | rank=48 | aliases=كرايسلر,كرايزلر,كريسلر
+  model 300 | body=sedan,wagon | years=2005-2023 | aliases=300C,300 C,300S,300 SRT8,كرايسلر 300
+    gen LX | years=2005-2010 | label=1st generation | trims=Base,Touring,Limited,300C,SRT8
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=340 | trans=AT | drive=RWD,AWD
+      eng 6.1 | fuel=petrol | code=HEMI | cyl=8 | hp=425 | trans=AT | drive=RWD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD | markets=eu
+    gen LD | years=2011-2023 | label=2nd generation | trims=Touring,Limited,300S,300C,SRT8,Platinum
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=292 | trans=AT | drive=RWD,AWD
+      eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | hp=363 | trans=AT | drive=RWD,AWD
+      eng 6.4 | fuel=petrol | code=HEMI 392 | cyl=8 | hp=470 | trans=AT | drive=RWD
+  model 300M | body=sedan | years=1999-2004 | aliases=300 M
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD | markets=eu
+  model 200 | body=sedan,convertible | years=2011-2017 | aliases=كرايسلر 200
+    gen JS | years=2011-2014 | label=1st generation | trims=LX,Touring,Limited,S
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=FWD
+    gen UF | years=2015-2017 | label=2nd generation | body=sedan | trims=LX,Limited,S,C
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=295 | trans=AT | drive=FWD,AWD
+  model Pacifica | body=minivan,crossover | years=2004- | aliases=باسيفيكا,باسفيكا,Pacifica Hybrid,باسيفيكا هايبرد
+    gen CS | years=2004-2008 | label=1st generation crossover | body=crossover | trims=Base,Touring,Limited
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen RU | years=2017- | label=minivan | body=minivan | trims=LX,Touring,Touring L,Limited,Pinnacle,Hybrid
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=287 | trans=AT | drive=FWD,AWD
+      eng 3.6 | fuel=phev | code=Pentastar | cyl=6 | trans=CVT | drive=FWD
+  model Voyager | body=minivan | years=1988- | aliases=فوياجر,فوايجر,Grand Voyager,جراند فوياجر
+    gen NS | years=1996-2000 | label=3rd generation (export) | markets=eu,mena
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen RS | years=2001-2007 | label=4th generation | trims=LX,SE,LE
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=FWD | markets=eu
+    gen RT | years=2008-2016 | label=5th generation (Grand Voyager export) | markets=eu,mena,gcc
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=FWD | markets=eu
+    gen RU | years=2020- | label=Pacifica-based | markets=na,gcc,mena | trims=LX
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=FWD
+  model Town & Country | body=minivan | years=1990-2016 | aliases=تاون اند كنتري,تاون آند كانتري,Town and Country
+    gen ES | years=1991-1995 | label=2nd generation | trims=Base,LX
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen NS | years=1996-2000 | label=3rd generation | trims=SX,LX,LXi,Limited
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen RS | years=2001-2007 | label=4th generation | trims=LX,Touring,Limited
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen RT | years=2008-2016 | label=5th generation | trims=LX,Touring,Touring-L,Limited,S
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | hp=283 | trans=AT | drive=FWD
+  model Sebring | body=sedan,coupe,convertible | years=1995-2010 | aliases=سيبرنج,سبرنج
+    gen Gen 1 | years=1995-2000 | label=1st generation (coupe/convertible)
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen JR | years=2001-2006 | label=2nd generation | trims=LX,LXi,Limited,Touring
+      eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    gen JS | years=2007-2010 | label=3rd generation | trims=Base,Touring,Limited
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Concorde | body=sedan | years=1993-2004 | markets=na,mena | aliases=كونكورد
+    gen Gen 1 | years=1993-1997 | label=1st generation (LH)
+      eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 2 | years=1998-2004 | label=2nd generation (LH) | trims=LX,LXi,Limited
+      eng 2.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model LHS | body=sedan | years=1994-2001 | markets=na
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Cirrus | body=sedan | years=1995-2000 | markets=na
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Crossfire | body=coupe,roadster | years=2004-2008 | aliases=كروسفاير
+    eng 3.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 3.2 | fuel=petrol | cyl=6 | hp=330 | turbo=1 | trans=AT | drive=RWD
+  model PT Cruiser | body=hatchback,convertible | years=2001-2010 | aliases=بي تي كروزر,PT
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD | markets=eu
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | hp=215 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=eu
+  model Aspen | body=suv | years=2007-2009 | markets=na
+    eng 4.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    eng 5.7 | fuel=petrol | code=HEMI | cyl=8 | trans=AT | drive=RWD,4WD
+    eng 5.7 | fuel=hybrid | code=HEMI | cyl=8 | trans=AT | drive=4WD
+  model LeBaron | body=coupe,convertible,sedan | years=1977-1995 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model New Yorker | body=sedan | years=1940-1996 | markets=na
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Imperial | body=sedan | years=1990-1993 | markets=na
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Fifth Avenue | body=sedan | years=1982-1993 | markets=na
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Prowler | body=roadster | years=2001-2002 | markets=na
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+
+make Cadillac | country=US | ar=كاديلاك | logo=cadillac | regions=ly,mena,gcc,na,cn | years=1902- | rank=47 | aliases=كاديلاك,كاديلك,كادلاك
+  model Escalade | body=suv,pickup | years=1999- | aliases=اسكاليد,إسكاليد,اسكاليد ESV,Escalade ESV,Escalade EXT,Escalade-V,اسكليد
+    gen GMT400 | years=1999-2000 | label=1st generation
+      eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    gen GMT800 | years=2002-2006 | label=2nd generation
+      eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+      eng 6.0 | fuel=petrol | code=LQ9 | cyl=8 | trans=AT | drive=AWD
+    gen GMT900 | years=2007-2014 | label=3rd generation | trims=Base,Luxury,Premium,Platinum,Hybrid
+      eng 6.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+      eng 6.0 | fuel=hybrid | code=LFA | cyl=8 | trans=AT | drive=RWD,AWD
+    gen K2XX | years=2015-2020 | label=4th generation | trims=Standard,Luxury,Premium Luxury,Platinum
+      eng 6.2 | fuel=petrol | code=L86 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+    gen T1XX | years=2021- | label=5th generation | trims=Luxury,Premium Luxury,Sport,Premium Luxury Platinum,Sport Platinum,V
+      eng 6.2 | fuel=petrol | code=L87 | cyl=8 | hp=420 | trans=AT | drive=RWD,4WD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD | markets=na
+      eng 6.2 | fuel=petrol | code=LT4 | cyl=8 | hp=682 | turbo=1 | trans=AT | drive=4WD
+  model Escalade IQ | body=suv | years=2025- | aliases=اسكاليد الكهربائية,Escalade IQL
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model XT4 | body=crossover | years=2019-2025 | aliases=اكس تي 4
+    eng 2.0 | fuel=petrol | cyl=4 | hp=237 | turbo=1 | trans=AT | drive=FWD,AWD
+  model XT5 | body=crossover | years=2017- | aliases=اكس تي 5
+    eng 3.6 | fuel=petrol | code=LGX | cyl=6 | hp=310 | trans=AT | drive=FWD,AWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model XT6 | body=suv | years=2020- | aliases=اكس تي 6
+    eng 3.6 | fuel=petrol | code=LGX | cyl=6 | hp=310 | trans=AT | drive=FWD,AWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model CT4 | body=sedan | years=2020- | aliases=سي تي 4,CT4-V
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+    eng 2.7 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+    eng 3.6 | fuel=petrol | code=LF4 | cyl=6 | hp=472 | turbo=1 | trans=MT,AT | drive=RWD
+  model CT5 | body=sedan | years=2020- | aliases=سي تي 5,CT5-V
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+    eng 3.0 | fuel=petrol | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+    eng 6.2 | fuel=petrol | code=LT4 | cyl=8 | hp=668 | turbo=1 | trans=MT,AT | drive=RWD
+  model CTS | body=sedan,coupe,wagon | years=2003-2019 | aliases=سي تي اس,CTS-V
+    gen Gen 1 | years=2003-2007 | label=1st generation | body=sedan | trims=Base,Luxury,CTS-V
+      eng 3.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.6 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 5.7 | fuel=petrol | code=LS6 | cyl=8 | trans=MT | drive=RWD
+      eng 6.0 | fuel=petrol | code=LS2 | cyl=8 | trans=MT | drive=RWD
+    gen Gen 2 | years=2008-2014 | label=2nd generation | trims=Base,Luxury,Performance,Premium,CTS-V
+      eng 3.0 | fuel=petrol | code=LF1 | cyl=6 | trans=MT,AT | drive=RWD,AWD
+      eng 3.6 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD,AWD
+      eng 6.2 | fuel=petrol | code=LSA | cyl=8 | hp=556 | turbo=1 | trans=MT,AT | drive=RWD
+    gen Gen 3 | years=2014-2019 | label=3rd generation | body=sedan | trims=Luxury,Premium Luxury,Vsport,CTS-V
+      eng 2.0 | fuel=petrol | code=LTG | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 3.6 | fuel=petrol | code=LF3 | cyl=6 | hp=420 | turbo=1 | trans=AT | drive=RWD
+      eng 6.2 | fuel=petrol | code=LT4 | cyl=8 | hp=640 | turbo=1 | trans=AT | drive=RWD
+  model SRX | body=crossover | years=2004-2016 | aliases=اس ار اكس
+    gen Gen 1 | years=2004-2009 | label=1st generation
+      eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+      eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=RWD,AWD
+    gen Gen 2 | years=2010-2016 | label=2nd generation | trims=Base,Luxury,Performance,Premium
+      eng 3.0 | fuel=petrol | code=LF1 | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.8 | fuel=petrol | cyl=6 | turbo=1 | trans=AT | drive=AWD
+      eng 3.6 | fuel=petrol | code=LFX | cyl=6 | trans=AT | drive=FWD,AWD
+  model ATS | body=sedan,coupe | years=2013-2019 | aliases=اي تي اس,ATS-V
+    eng 2.5 | fuel=petrol | code=LCV | cyl=4 | trans=AT | drive=RWD
+    eng 2.0 | fuel=petrol | code=LTG | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,AWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+    eng 3.6 | fuel=petrol | code=LF4 | cyl=6 | hp=464 | turbo=1 | trans=MT,AT | drive=RWD
+  model XTS | body=sedan | years=2013-2019 | aliases=اكس تي اس
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.6 | fuel=petrol | code=LF3 | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model CT6 | body=sedan | years=2016-2020 | aliases=سي تي 6,CT6-V
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=AWD
+    eng 3.0 | fuel=petrol | cyl=6 | turbo=1 | trans=AT | drive=AWD
+    eng 4.2 | fuel=petrol | cyl=8 | turbo=1 | trans=AT | drive=AWD
+    eng 2.0 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=RWD
+  model DTS | body=sedan | years=2006-2011 | aliases=دي تي اس
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model STS | body=sedan | years=2005-2011 | aliases=اس تي اس,STS-V
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=RWD,AWD
+    eng 4.4 | fuel=petrol | cyl=8 | turbo=1 | trans=AT | drive=RWD
+  model Seville | body=sedan | years=1975-2004 | aliases=سيفيل
+    eng 4.5 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.9 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model DeVille | body=sedan,coupe | years=1959-2005 | aliases=ديفيل,Sedan DeVille,Coupe DeVille
+    eng 4.5 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.9 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model Eldorado | body=coupe | years=1953-2002 | aliases=الدورادو
+    eng 4.5 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.9 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model Fleetwood | body=sedan | years=1985-1996 | aliases=فليتوود
+    eng 5.7 | fuel=petrol | code=LT1 | cyl=8 | trans=AT | drive=RWD
+  model Brougham | body=sedan | years=1987-1992 | markets=na | aliases=بروهام
+    eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Catera | body=sedan | years=1997-2001 | markets=na
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+  model Allante | body=convertible | years=1987-1993 | markets=na | aliases=Allanté
+    eng 4.1 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.5 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model XLR | body=convertible | years=2004-2009 | markets=na,mena
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=RWD
+    eng 4.4 | fuel=petrol | cyl=8 | turbo=1 | trans=AT | drive=RWD
+  model ELR | body=coupe | years=2014-2016 | markets=na
+    eng 1.4 | fuel=erev | cyl=4 | trans=SINGLE | drive=FWD
+  model BLS | body=sedan,wagon | years=2006-2010 | markets=eu
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Lyriq | body=crossover | years=2023- | aliases=ليريك,Lyriq-V
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Optiq | body=crossover | years=2025- | aliases=اوبتيك
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Vistiq | body=suv | years=2026- | aliases=فيستيك
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Celestiq | body=sedan | years=2024- | markets=na
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+make Lincoln | country=US | ar=لينكون | logo=lincoln | regions=ly,mena,gcc,na,cn | years=1917- | aliases=لينكون,لنكولن,لينكولن
+  model Navigator | body=suv | years=1998- | aliases=نافيجيتور,نافيقيتور,نافيجتور,Navigator L
+    gen UN173 | years=1998-2002 | label=1st generation
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen U228 | years=2003-2006 | label=2nd generation | trims=Luxury,Ultimate
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+    gen U326 | years=2007-2017 | label=3rd generation | trims=Base,Ultimate,L
+      eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen U554 | years=2018-2024 | label=4th generation | trims=Standard,Select,Reserve,Black Label
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | hp=450 | turbo=1 | trans=AT | drive=RWD,4WD
+    gen Gen 5 | years=2025- | label=5th generation | trims=Premiere,Reserve,Black Label
+      eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=4WD
+  model Aviator | body=suv | years=2003- | aliases=افياتور,أفياتور,Aviator Grand Touring
+    gen UN152 | years=2003-2005 | label=1st generation | trims=Luxury,Ultimate
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+    gen U611 | years=2020- | label=2nd generation | trims=Standard,Reserve,Black Label,Grand Touring
+      eng 3.0 | fuel=petrol | code=EcoBoost | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=phev | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model Nautilus | body=crossover | years=2019- | aliases=نوتيلوس,ناوتيلوس
+    gen U540 | years=2019-2023 | label=1st generation (MKX successor) | trims=Standard,Reserve,Black Label
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2024- | label=2nd generation | trims=Premiere,Reserve,Black Label
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=hybrid | cyl=4 | turbo=1 | trans=AT | drive=AWD
+  model Corsair | body=crossover | years=2020- | aliases=كورسير,كورساير
+    eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=AWD
+    eng 2.5 | fuel=phev | cyl=4 | trans=CVT | drive=AWD
+  model Continental | body=sedan | years=1939-2020 | aliases=كونتيننتال,كونتننتال
+    gen Gen 8 | years=1988-1994 | label=8th generation (FWD) | markets=na
+      eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen Gen 9 | years=1995-2002 | label=9th generation | markets=na
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    gen Gen 10 | years=2017-2020 | label=10th generation | trims=Premiere,Select,Reserve,Black Label
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=EcoBoost | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=AWD
+  model MKZ | body=sedan | years=2006-2020 | aliases=ام كي زد,Zephyr,MKZ Hybrid
+    gen Gen 1 | years=2006-2012 | label=1st generation (Zephyr in 2006)
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+    gen Gen 2 | years=2013-2020 | label=2nd generation | trims=Premiere,Select,Reserve,Black Label
+      eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.0 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+  model MKX | body=crossover | years=2007-2018 | aliases=ام كي اكس
+    gen Gen 1 | years=2007-2015 | label=1st generation
+      eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2016-2018 | label=2nd generation | trims=Premiere,Select,Reserve,Black Label
+      eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+      eng 2.7 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=FWD,AWD
+  model MKC | body=crossover | years=2015-2019 | aliases=ام كي سي
+    eng 2.0 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    eng 2.3 | fuel=petrol | code=EcoBoost | cyl=4 | turbo=1 | trans=AT | drive=AWD
+  model MKS | body=sedan | years=2009-2016 | aliases=ام كي اس
+    eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model MKT | body=suv | years=2010-2019 | aliases=ام كي تي
+    eng 3.7 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.5 | fuel=petrol | code=EcoBoost | cyl=6 | turbo=1 | trans=AT | drive=AWD
+  model Town Car | body=sedan | years=1981-2011 | aliases=تاون كار,تاونكار
+    gen Gen 2 | years=1990-1997 | label=2nd generation (Panther) | trims=Executive,Signature,Cartier
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    gen Gen 3 | years=1998-2011 | label=3rd generation (Panther) | trims=Executive,Signature,Signature Limited,Cartier
+      eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model LS | body=sedan | years=2000-2006 | aliases=لينكون ال اس
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 3.9 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Mark VIII | body=coupe | years=1993-1998 | markets=na | aliases=Mark 8
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Mark LT | body=pickup | years=2006-2008 | markets=na,latam
+    eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,4WD
+  model Blackwood | body=pickup | years=2002 | markets=na
+    eng 5.4 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+
+make Buick | country=US | ar=بيوك | logo=buick | regions=na,cn,mena,gcc | years=1903- | aliases=بيوك,بويك
+  model Enclave | body=suv | years=2008- | aliases=انكليف,إنكليف,انكلاف
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 2.5 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Encore | body=crossover | years=2013-2022 | aliases=انكور,إنكور
+    eng 1.4 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Encore GX | body=crossover | years=2020- | aliases=انكور جي اكس
+    eng 1.2 | fuel=petrol | cyl=3 | turbo=1 | trans=CVT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=3 | turbo=1 | trans=CVT,AT | drive=FWD,AWD
+  model Envision | body=crossover | years=2016- | aliases=انفيجن,إنفيجن
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Envista | body=crossover | years=2024- | aliases=انفيستا
+    eng 1.2 | fuel=petrol | cyl=3 | turbo=1 | trans=AT | drive=FWD
+  model Regal | body=sedan,coupe,liftback,wagon | years=1973- | aliases=ريجال,ريغال,Regal GS,Regal TourX
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=AWD
+  model LaCrosse | body=sedan | years=2005- | aliases=لاكروس,Allure
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 2.4 | fuel=mhev | cyl=4 | trans=AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+  model Lucerne | body=sedan | years=2006-2011 | aliases=لوسيرن
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model Century | body=sedan,wagon | years=1973-2005 | markets=na,cn
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model LeSabre | body=sedan | years=1959-2005 | markets=na | aliases=لوسابر
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Park Avenue | body=sedan | years=1991-2005 | markets=na,mena | aliases=بارك افينيو
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | hp=240 | turbo=1 | trans=AT | drive=FWD | markets=na
+  model Rendezvous | body=crossover | years=2002-2007 | markets=na
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Rainier | body=suv | years=2004-2007 | markets=na
+    eng 4.2 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+  model Terraza | body=minivan | years=2005-2007 | markets=na
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Verano | body=sedan | years=2012-2017 | markets=na,cn
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+  model Cascada | body=convertible | years=2016-2019 | markets=na
+    eng 1.6 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model Riviera | body=coupe | years=1963-1999 | markets=na
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Roadmaster | body=sedan,wagon | years=1991-1996 | markets=na
+    eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Skylark | body=sedan,coupe | years=1953-1998 | markets=na
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Reatta | body=coupe,convertible | years=1988-1991 | markets=na
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model GL8 | body=minivan | years=1999- | markets=cn
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+
+make Tesla | country=US | ar=تسلا | logo=tesla | regions=na,eu,cn,gcc,mena,global | years=2008- | aliases=تسلا,تيسلا
+  model Model S | body=liftback | years=2012-2026 | aliases=موديل اس,تسلا اس,Model S Plaid
+    gen Gen 1 | years=2012-2016 | label=original front fascia | trims=60,70,75,85,P85,P85D,90D,P90D
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    gen 2016 facelift | years=2016-2020 | label=facelift | trims=75D,100D,P100D,Long Range,Performance
+      eng ev | fuel=ev | trans=SINGLE | drive=AWD
+    gen 2021 refresh | years=2021-2026 | label=Palladium refresh | trims=Long Range,Plaid
+      eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Model X | body=suv | years=2016-2026 | aliases=موديل اكس,تسلا اكس,Model X Plaid
+    gen Gen 1 | years=2016-2020 | label=original | trims=75D,90D,P90D,100D,P100D,Long Range,Performance
+      eng ev | fuel=ev | trans=SINGLE | drive=AWD
+    gen 2021 refresh | years=2021-2026 | label=Palladium refresh | trims=Long Range,Plaid
+      eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Model 3 | body=sedan | years=2017- | aliases=موديل 3,موديل ثري,تسلا 3
+    gen Gen 1 | years=2017-2023 | label=original | trims=Standard Range Plus,Long Range,Performance
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    gen Highland | years=2024- | label=refresh | trims=Standard,RWD,Long Range,Performance
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Model Y | body=crossover | years=2020- | aliases=موديل واي,تسلا واي
+    gen Gen 1 | years=2020-2025 | label=original | trims=Standard Range,Long Range,Performance
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    gen Juniper | years=2025- | label=refresh | trims=Standard,Long Range,Performance
+      eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Cybertruck | body=pickup | years=2024- | aliases=سايبرتراك,سايبر تراك
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Roadster | body=roadster | years=2008-2012 | aliases=تسلا رودستر
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+make Hummer | country=US | ar=هامر | logo=hummer | regions=ly,mena,gcc,na | years=1992-2010 | aliases=هامر,همر,هومر
+  model H1 | body=suv,pickup | years=1992-2006 | aliases=هامر H1,هامر اتش 1
+    eng 5.7 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    eng 6.5 | fuel=diesel | cyl=8 | turbo=1 | trans=AT | drive=4WD
+    eng 6.6 | fuel=diesel | code=Duramax | cyl=8 | turbo=1 | trans=AT | drive=4WD
+  model H2 | body=suv,pickup | years=2003-2009 | aliases=هامر H2,هامر اتش 2,H2 SUT
+    eng 6.0 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+    eng 6.2 | fuel=petrol | code=L92 | cyl=8 | trans=AT | drive=4WD
+  model H3 | body=suv | years=2006-2010 | aliases=هامر H3,هامر اتش 3,H3 Alpha
+    eng 3.5 | fuel=petrol | cyl=5 | trans=MT,AT | drive=4WD
+    eng 3.7 | fuel=petrol | cyl=5 | trans=MT,AT | drive=4WD
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+  model H3T | body=pickup | years=2009-2010 | aliases=هامر H3T
+    eng 3.7 | fuel=petrol | cyl=5 | trans=MT,AT | drive=4WD
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=4WD
+
+make Pontiac | country=US | ar=بونتياك | logo=pontiac | regions=na,mena | years=1926-2010 | aliases=بونتياك,بونتيك
+  model Firebird | body=coupe,convertible | years=1967-2002 | aliases=فايربيرد,Trans Am,ترانس ام
+    eng 3.4 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 5.7 | fuel=petrol | code=LT1 | cyl=8 | trans=MT,AT | drive=RWD
+    eng 5.7 | fuel=petrol | code=LS1 | cyl=8 | trans=MT,AT | drive=RWD
+  model Grand Am | body=sedan,coupe | years=1973-2005 | aliases=جراند ام
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Grand Prix | body=sedan,coupe | years=1962-2008 | aliases=جراند بري,جراند برى
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | hp=260 | turbo=1 | trans=AT | drive=FWD
+    eng 5.3 | fuel=petrol | code=LS4 | cyl=8 | trans=AT | drive=FWD
+  model Bonneville | body=sedan | years=1957-2005 | aliases=بونفيل
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 4.6 | fuel=petrol | code=Northstar | cyl=8 | trans=AT | drive=FWD
+  model Sunfire | body=sedan,coupe,convertible | years=1995-2005 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Sunbird | body=sedan,coupe,convertible | years=1976-1994 | markets=na
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model 6000 | body=sedan,wagon | years=1982-1991 | markets=na
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD,AWD
+  model LeMans | body=hatchback,sedan | years=1988-1993 | markets=na
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Fiero | body=coupe | years=1984-1988 | markets=na
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+  model Trans Sport | body=minivan | years=1990-1998 | markets=na,eu
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Montana | body=minivan | years=1999-2009 | markets=na,latam
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Aztek | body=crossover | years=2001-2005 | markets=na
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Vibe | body=hatchback | years=2003-2010 | markets=na
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+  model G5 | body=coupe,sedan | years=2007-2009 | markets=na
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model G6 | body=sedan,coupe,convertible | years=2005-2010 | markets=na,mena | aliases=جي 6
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model G8 | body=sedan | years=2008-2009 | markets=na | aliases=جي 8
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+    eng 6.0 | fuel=petrol | code=L76 | cyl=8 | trans=AT | drive=RWD
+    eng 6.2 | fuel=petrol | code=LS3 | cyl=8 | trans=MT,AT | drive=RWD
+  model GTO | body=coupe | years=2004-2006 | markets=na | aliases=جي تي او
+    eng 5.7 | fuel=petrol | code=LS1 | cyl=8 | trans=MT,AT | drive=RWD
+    eng 6.0 | fuel=petrol | code=LS2 | cyl=8 | trans=MT,AT | drive=RWD
+  model Solstice | body=roadster,coupe | years=2006-2009 | markets=na
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    eng 2.0 | fuel=petrol | code=LNF | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+  model Torrent | body=crossover | years=2006-2009 | markets=na
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+
+make Mercury | country=US | ar=ميركوري | logo=mercury | regions=na,mena,gcc | years=1938-2011 | aliases=ميركوري,مركري,ميركري
+  model Grand Marquis | body=sedan | years=1975-2011 | aliases=جراند ماركيز,ماركيز,جراند مركيز,Marquis
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Sable | body=sedan,wagon | years=1986-2009 | aliases=سيبل,سابل
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Mountaineer | body=suv | years=1997-2010 | aliases=ماونتنير
+    eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+    eng 5.0 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD,AWD
+  model Mariner | body=crossover | years=2005-2011 | markets=na
+    eng 2.3 | fuel=petrol | cyl=4 | trans=AT | drive=FWD,AWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD,AWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD,AWD
+  model Milan | body=sedan | years=2006-2011 | markets=na,mena | aliases=ميلان
+    eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 2.5 | fuel=hybrid | cyl=4 | trans=CVT | drive=FWD
+  model Montego | body=sedan | years=2005-2007 | markets=na
+    eng 3.0 | fuel=petrol | cyl=6 | trans=CVT,AT | drive=FWD,AWD
+  model Monterey | body=minivan | years=2004-2007 | markets=na
+    eng 4.2 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Cougar | body=coupe | years=1967-2002 | markets=na,eu | aliases=كوجر
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Mystique | body=sedan | years=1995-2000 | markets=na
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+  model Tracer | body=sedan,wagon,hatchback | years=1988-1999 | markets=na
+    eng 1.9 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Topaz | body=sedan,coupe | years=1984-1994 | markets=na
+    eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Villager | body=minivan | years=1993-2002 | markets=na
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Capri | body=convertible | years=1991-1994 | markets=na
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Marauder | body=sedan | years=2003-2004 | markets=na
+    eng 4.6 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+
+make Saturn | country=US | ar=ساتورن | logo=saturn | regions=na | years=1985-2010 | aliases=ساتورن,ساترن
+  model S-Series | body=sedan,coupe,wagon | years=1991-2002 | aliases=SL,SL1,SL2,SC,SC1,SC2,SW
+    eng 1.9 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model L-Series | body=sedan,wagon | years=2000-2005 | aliases=L100,L200,L300,LS,LW
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Ion | body=sedan,coupe | years=2003-2007
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=LSJ | cyl=4 | turbo=1 | trans=MT | drive=FWD
+  model Vue | body=crossover | years=2002-2010
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 2.4 | fuel=mhev | cyl=4 | trans=AT | drive=FWD
+  model Relay | body=minivan | years=2005-2007
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.9 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Sky | body=roadster | years=2007-2010
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    eng 2.0 | fuel=petrol | code=LNF | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+  model Aura | body=sedan | years=2007-2009
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 2.4 | fuel=mhev | cyl=4 | trans=AT | drive=FWD
+  model Outlook | body=suv | years=2007-2010
+    eng 3.6 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Astra | body=hatchback | years=2008-2009
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+
+make Plymouth | country=US | ar=بليموث | logo=plymouth | regions=na | years=1928-2001 | aliases=بليموث,بلايموث
+  model Voyager | body=minivan | years=1984-2000 | aliases=Plymouth Voyager
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Grand Voyager | body=minivan | years=1987-2000
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD,AWD
+  model Neon | body=sedan,coupe | years=1995-2001
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Breeze | body=sedan | years=1996-2000
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+  model Acclaim | body=sedan | years=1989-1995
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Sundance | body=hatchback | years=1987-1994
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Horizon | body=hatchback | years=1978-1990
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Reliant | body=sedan,coupe,wagon | years=1981-1989
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Caravelle | body=sedan | years=1985-1988
+    eng 2.2 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+  model Gran Fury | body=sedan | years=1975-1989
+    eng 5.2 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+  model Laser | body=liftback | years=1990-1994
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+  model Prowler | body=roadster | years=1997-2001
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=RWD
+
+make Oldsmobile | country=US | ar=اولدزموبيل | logo=oldsmobile | regions=na,mena | years=1897-2004 | aliases=اولدزموبيل,أولدزموبيل,Olds
+  model Cutlass | body=sedan,coupe | years=1961-1999 | aliases=كتلاس,كاتلاس
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Cutlass Supreme | body=sedan,coupe,convertible | years=1966-1997 | aliases=كتلاس سوبريم,كاتلاس سوبريم
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Cutlass Ciera | body=sedan,wagon,coupe | years=1982-1996 | aliases=Ciera
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Eighty-Eight | body=sedan | years=1949-1999 | aliases=88,Delta 88,LSS
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Ninety-Eight | body=sedan | years=1941-1996 | aliases=98
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Aurora | body=sedan | years=1995-2003 | aliases=اورورا
+    eng 4.0 | fuel=petrol | cyl=8 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Alero | body=sedan,coupe | years=1999-2004 | aliases=اليرو
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Intrigue | body=sedan | years=1998-2002 | aliases=انتريج
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Bravada | body=suv | years=1991-2004 | aliases=برافادا
+    eng 4.3 | fuel=petrol | cyl=6 | trans=AT | drive=AWD
+    eng 4.2 | fuel=petrol | cyl=6 | trans=AT | drive=RWD,AWD
+  model Silhouette | body=minivan | years=1990-2004
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.4 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Achieva | body=sedan,coupe | years=1992-1998
+    eng 2.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.1 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Toronado | body=coupe | years=1966-1992
+    eng 3.8 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+
+make Rivian | country=US | ar=ريفيان | logo=rivian | regions=na | years=2021- | aliases=ريفيان,ريفيين
+  model R1T | body=pickup | years=2022- | aliases=ار 1 تي,آر1تي
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model R1S | body=suv | years=2022- | aliases=ار 1 اس,آر1اس
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model R2 | body=crossover | years=2026- | aliases=ار 2
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model EDV | body=van | years=2022- | aliases=Commercial Van,Electric Delivery Van
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+make Lucid | country=US | ar=لوسيد | logo=lucid | regions=na,gcc,eu | years=2021- | aliases=لوسيد,Lucid Motors
+  model Air | body=sedan | years=2022- | aliases=اير,لوسيد اير,Air Pure,Air Touring,Air Grand Touring,Air Sapphire
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Gravity | body=suv | years=2025- | aliases=جرافيتي,غرافيتي
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+make Geo | country=US | ar=جيو | logo=geo | regions=na | years=1989-1997 | aliases=جيو
+  model Metro | body=hatchback,sedan,convertible | years=1989-1997
+    eng 1.0 | fuel=petrol | cyl=3 | trans=MT,AT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Prizm | body=sedan | years=1990-1997
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Tracker | body=suv,convertible | years=1989-1997
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD,4WD
+  model Storm | body=coupe,hatchback | years=1990-1993
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+
+make Eagle | country=US | ar=ايجل | logo=eagle | regions=na | years=1988-1998 | aliases=ايجل,إيجل
+  model Talon | body=liftback | years=1990-1998
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=4G63T | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+  model Vision | body=sedan | years=1993-1997
+    eng 3.3 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.5 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+  model Summit | body=sedan,coupe,wagon | years=1989-1996
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model Premier | body=sedan | years=1988-1992
+    eng 2.5 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD

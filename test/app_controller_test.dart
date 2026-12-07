@@ -16,14 +16,21 @@ import 'package:http/testing.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('remote save preserves the scan id and is confirmed only by server data', () async {
+  test('remote save preserves the scan id and is confirmed only by server data',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final local = LocalHealthRecordRepository();
     final now = DateTime.utc(2026, 1, 1);
-    await local.saveScan(DiagnosticScanSession(id: 'scan-1', vehicleId: 'vehicle:veh_a',
-      mode: ScanMode.dtcScan, startedAt: now, status: ScanStatus.completed, readOnly: true));
+    await local.saveScan(DiagnosticScanSession(
+        id: 'scan-1',
+        vehicleId: 'vehicle:veh_a',
+        mode: ScanMode.dtcScan,
+        startedAt: now,
+        status: ScanStatus.completed,
+        readOnly: true));
     var writes = 0;
-    final remote = RemoteHealthRecordRepository(client: MockClient((request) async {
+    final remote =
+        RemoteHealthRecordRepository(client: MockClient((request) async {
       if (request.method == 'GET') return http.Response('', 404);
       writes++;
       final data = jsonDecode(request.body) as Map<String, dynamic>;
@@ -32,8 +39,14 @@ void main() {
       expect(data['vin'], '1HGCM82633A004352');
       return http.Response(jsonEncode({'status': true, 'data': data}), 201);
     }));
-    final controller = AppController(healthRepository: local, remoteHealthRepository: remote);
-    controller.selectVehicle(Vehicle(id: 'veh_a', vin: '1HGCM82633A004352', vehicleName: 'A', createdAt: now, updatedAt: now));
+    final controller =
+        AppController(healthRepository: local, remoteHealthRepository: remote);
+    controller.selectVehicle(Vehicle(
+        id: 'veh_a',
+        vin: '1HGCM82633A004352',
+        vehicleName: 'A',
+        createdAt: now,
+        updatedAt: now));
     await controller.loadHealthData();
     expect(await controller.saveLatestHealthScanToServer(), isTrue);
     expect(await controller.saveLatestHealthScanToServer(), isTrue);

@@ -25,7 +25,10 @@ void main() {
             'note': 'ارتفاع تدريجي',
           },
         ],
-        'recommendations': ['فحص منظم الحرارة', {'text': 'فحص المروحة'}],
+        'recommendations': [
+          'فحص منظم الحرارة',
+          {'text': 'فحص المروحة'}
+        ],
         'repairComparison': {
           'maintenanceId': 'm1',
           'repairedAt': '2026-11-20T08:00:00Z',
@@ -59,8 +62,7 @@ void main() {
           OperatingCondition.idle);
     });
 
-    test('keeps missing or invalid numbers null instead of inventing them',
-        () {
+    test('keeps missing or invalid numbers null instead of inventing them', () {
       final result = BaselineComparison.fromJson(<String, dynamic>{
         'status': 'insufficient_data',
         'completeness': 72, // خارج 0..1 → null (لا تحويل تخميني من %)

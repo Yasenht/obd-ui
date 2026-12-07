@@ -168,7 +168,8 @@ void main() {
     expect(scans.last.id, 'scan-1');
 
     // إعادة حفظ نفس المعرّف تستبدل ولا تكرّر.
-    await repo.saveScan(scan(vehicle, 'scan-2', at: base.add(const Duration(hours: 5))));
+    await repo.saveScan(
+        scan(vehicle, 'scan-2', at: base.add(const Duration(hours: 5))));
     final latest = await repo.getScans(vehicle);
     expect(latest.where((item) => item.id == 'scan-2').length, 1);
   });

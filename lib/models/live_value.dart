@@ -30,7 +30,8 @@ class LiveValue {
     _history.add(LivePoint(at, value));
   }
 
-  static const int historyLimit = 150;
+  /// سجل محدود (≈ 10 دقائق بفترة 2 ث) — ذاكرة ثابتة مهما طالت الجلسة.
+  static const int historyLimit = 300;
 
   final String key;
   final String label;
@@ -38,7 +39,8 @@ class LiveValue {
   final PidCategory? category;
   final int? pid;
 
-  /// 'ecu' (PID من وحدة التحكم) أو 'adapter' (مقاس بجهاز Freematics).
+  /// 'ecu' (PID من وحدة التحكم)، 'adapter' (مقاس بجهاز Freematics)، أو
+  /// 'calculated' (محسوب من قيم مقاسة).
   final String source;
   final int decimals;
 

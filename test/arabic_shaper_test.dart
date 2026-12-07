@@ -39,7 +39,8 @@ void main() {
     test('سطر مختلط: الكلمات العربية تُعكس والمقاطع اللاتينية تبقى', () {
       // قراءة RTL: كود (يمين) P0301 الشدة 85% (يسار).
       final out = shapeArabic('كود P0301 الشدة 85%');
-      expect(out, '85% \u0629\uFEAA\uFEB8\uFEDF\u0627 P0301 \u062F\uFEEE\uFEDB');
+      expect(
+          out, '85% \u0629\uFEAA\uFEB8\uFEDF\u0627 P0301 \u062F\uFEEE\uFEDB');
     });
 
     test('سطر يبدأ بكلمة لاتينية: تبقى في مكانها والعربي يُعكس داخلياً', () {
@@ -68,8 +69,7 @@ void main() {
       final out = shapeArabic('العطل: P0128، P0301');
       // النقطتان تلحقان بنهاية الكلمة (يسارها) بعد العكس —
       // وهذا موضعها الصحيح في العرض.
-      expect(out,
-          'P0301 \u060C' 'P0128 :\uFEDE\uFEC4\uFECC\uFEDF\u0627');
+      expect(out, 'P0301 \u060C' 'P0128 :\uFEDE\uFEC4\uFECC\uFEDF\u0627');
     });
 
     test('أرقام بين كلمات عربية تُعكس مواضعها مع الجملة', () {

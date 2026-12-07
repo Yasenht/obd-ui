@@ -67,10 +67,9 @@ void main() {
         stats.add(values[i], base.add(Duration(seconds: i)), 's');
       }
       final mean = values.reduce((a, b) => a + b) / values.length;
-      final variance = values
-              .map((v) => (v - mean) * (v - mean))
-              .reduce((a, b) => a + b) /
-          (values.length - 1);
+      final variance =
+          values.map((v) => (v - mean) * (v - mean)).reduce((a, b) => a + b) /
+              (values.length - 1);
 
       expect(stats.count, values.length);
       expect(stats.mean, closeTo(mean, 1e-6));
@@ -178,12 +177,12 @@ void main() {
       expect(bad.ineligibleCondition, isTrue);
       expect(c.excludedInvalidCount, 3);
       expect(c.excludedIneligibleConditionCount, 1);
-      expect(find(c.aggregates, HealthSensorKeys.coolant,
-          OperatingCondition.idle), isNull);
+      expect(
+          find(c.aggregates, HealthSensorKeys.coolant, OperatingCondition.idle),
+          isNull);
     });
 
-    test('readings during active faults stay out of the healthy reference',
-        () {
+    test('readings during active faults stay out of the healthy reference', () {
       final c = BaselineCollector(vehicleId: 'v', windowStartedAt: base);
       expect(c.setActiveFaultContext([' p0171 ', 'P0171', 'P0300']), isTrue);
       expect(c.activeFaultCodes, ['P0171', 'P0300']);
@@ -229,8 +228,8 @@ void main() {
       c.addSample(idle(base.add(const Duration(minutes: 2)), coolant: 30));
       // تسارع: ظرف غير مؤهل.
       final a0 = cruise(base.add(const Duration(minutes: 3)), speed: 40);
-      final a1 = cruise(base.add(const Duration(minutes: 3, seconds: 1)),
-          speed: 60);
+      final a1 =
+          cruise(base.add(const Duration(minutes: 3, seconds: 1)), speed: 60);
       c.addSample(a0);
       final accel = c.addSample(a1, previous: a0);
       expect(accel.condition, OperatingCondition.acceleration);
@@ -257,8 +256,8 @@ void main() {
           find(c.aggregates, HealthSensorKeys.rpm, OperatingCondition.cruise),
           isNull);
       expect(
-          find(c.aggregates, HealthSensorKeys.rpm,
-              OperatingCondition.coldStart),
+          find(
+              c.aggregates, HealthSensorKeys.rpm, OperatingCondition.coldStart),
           isNull);
     });
 
@@ -374,8 +373,7 @@ void main() {
       expect(c.acceptedSampleCount, 14);
       expect(c.collectionId, originalId);
       expect(
-          find(c.aggregates, HealthSensorKeys.coolant,
-                  OperatingCondition.idle)!
+          find(c.aggregates, HealthSensorKeys.coolant, OperatingCondition.idle)!
               .count,
           14);
       expect(c.lastSubmittedAt, isNull);
@@ -394,7 +392,8 @@ void main() {
     });
 
     test('batch JSON exposes the documented fields', () {
-      final c = BaselineCollector(vehicleId: 'vehicle:1', windowStartedAt: base);
+      final c =
+          BaselineCollector(vehicleId: 'vehicle:1', windowStartedAt: base);
       addIdle(c, base, 3, battery: 14.1);
       final json = c.snapshot(now: base, appVersion: '0.1.0+1').toJson();
       expect(
@@ -438,8 +437,7 @@ void main() {
       c.beginSubmission(now: base.add(const Duration(minutes: 2)));
       addIdle(c, base.add(const Duration(minutes: 3)), 1);
 
-      final restore =
-          BaselineCollector.fromJson(c.toJson(), vehicleId: 'v')!;
+      final restore = BaselineCollector.fromJson(c.toJson(), vehicleId: 'v')!;
       final r = restore.collector;
       expect(restore.droppedEntries, 0);
       expect(r.hasPendingSubmission, isFalse);
@@ -448,8 +446,8 @@ void main() {
       expect(r.activeFaultCodes, ['P0420']);
       expect(r.windowStartedAt, base);
 
-      expect(BaselineCollector.fromJson(c.toJson(), vehicleId: 'other'),
-          isNull);
+      expect(
+          BaselineCollector.fromJson(c.toJson(), vehicleId: 'other'), isNull);
       expect(BaselineCollector.fromJson('garbage', vehicleId: 'v'), isNull);
     });
   });
