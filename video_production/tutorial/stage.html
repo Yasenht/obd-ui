@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>DriveScope tutorial stage</title>
+<style>
+  @font-face { font-family: 'Tajawal'; src: url('../../assets/fonts/Tajawal-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: 'Tajawal'; src: url('../../assets/fonts/Tajawal-Bold.ttf'); font-weight: 700 900; }
+  @font-face { font-family: 'Inter'; src: url('../../assets/fonts/Inter-Variable.ttf'); font-weight: 100 900; }
+  @font-face { font-family: 'MaterialIcons'; src: url('../compositor/MaterialIcons-Regular.otf'); }
+  :root {
+    --navy-0: #0B131C; --navy-1: #172432; --navy-2: #27374D; --slate: #526D82;
+    --mist: #9DB2BF; --ice: #DDE6ED; --white: #F5F7FA; --teal: #3E8E9E; --teal-hi: #7FCAD6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #000; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--navy-1);
+    font-family: 'Tajawal', 'Inter', sans-serif; color: var(--white); }
+
+  /* ---------- خلفية هادئة ---------- */
+  #bg { position: absolute; inset: 0; background: linear-gradient(160deg, #0E1823 0%, #172432 48%, #1C2C3D 100%); }
+  .glow { position: absolute; border-radius: 50%; filter: blur(90px); }
+  #glowA { width: 900px; height: 900px; background: radial-gradient(circle, rgba(82,109,130,.42), transparent 70%); }
+  #glowB { width: 760px; height: 760px; background: radial-gradient(circle, rgba(62,142,158,.20), transparent 70%); }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,.45) 100%); pointer-events: none; }
+
+  /* ---------- الهاتف ---------- */
+  .phone { position: absolute; left: 0; top: 0; width: 432px; height: 905px; transform-origin: 50% 50%; will-change: transform; }
+  .phone .body { position: absolute; inset: 0; border-radius: 64px; background: linear-gradient(145deg, #2B3644, #0C1118 60%, #1C2430);
+    box-shadow: 0 60px 120px -20px rgba(0,0,0,.6), 0 20px 50px rgba(0,0,0,.32), inset 0 0 0 1.5px rgba(221,230,237,.18), inset 0 0 0 8px #070A0E; }
+  .phone .btn { position: absolute; width: 5px; border-radius: 3px; background: linear-gradient(90deg, #1a222c, #3a4655); }
+  .phone .screen { position: absolute; left: 14px; top: 15px; width: 404px; height: 875px; border-radius: 51px; overflow: hidden; background: #172432; }
+  .phone .screen img.layer { position: absolute; left: 0; top: 0; width: 404px; height: 875px; display: block; transform-origin: 0 0; }
+  .phone .zoomwrap { position: absolute; inset: 0; transform-origin: 0 0; }
+  .phone .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 50px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 34px 0 34px; font: 600 17px 'Inter'; color: #F5F7FA; direction: ltr; z-index: 5; }
+  .phone .statusbar.light { color: #27374D; }
+  .phone .sb-icons { display: flex; gap: 7px; align-items: center; }
+  .phone .cam { position: absolute; top: 15px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 40%, #2a3a52 0 25%, #05070a 30%); box-shadow: 0 0 0 2px #0b0f14; z-index: 6; }
+  .phone .glass { position: absolute; inset: 0; border-radius: 51px; pointer-events: none;
+    background: linear-gradient(125deg, rgba(255,255,255,.06) 0%, transparent 28%, transparent 70%, rgba(255,255,255,.03) 100%); z-index: 7; }
+  .phone .homebar { position: absolute; bottom: 8px; left: 50%; width: 132px; height: 5px; margin-left: -66px; border-radius: 3px; background: rgba(245,247,250,.75); z-index: 6; }
+  .phone .label { position: absolute; top: 930px; left: 0; right: 0; text-align: center; font: 700 30px 'Tajawal'; color: var(--ice); }
+  .phone .label i { font-style: normal; display: inline-block; padding: 4px 20px; border-radius: 999px; background: rgba(62,142,158,.18); border: 1.5px solid rgba(127,202,214,.45); }
+
+  /* أثر اللمس: دائرة شفافة بحلقة فيروزية تنبض */
+  .tap { position: absolute; width: 0; height: 0; z-index: 8; pointer-events: none; }
+  .tap .dot { position: absolute; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(245,247,250,.50);
+    box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 6px 18px rgba(0,0,0,.35); }
+  .tap .ring { position: absolute; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; border: 3px solid rgba(127,202,214,.95); }
+  /* إطار مضيء حول عنصر مهم */
+  .hl { position: absolute; z-index: 8; border-radius: 16px; border: 3px solid var(--teal-hi); pointer-events: none; }
+
+  /* ---------- لوحة النص ---------- */
+  #panel { position: absolute; top: 0; height: 1080px; right: 150px; width: 860px; display: flex; flex-direction: column; justify-content: center; }
+  #panel .kicker { font: 700 30px 'Tajawal'; color: var(--teal-hi); letter-spacing: .2px; }
+  #panel .step { align-self: flex-start; margin-top: 18px; font: 700 27px/1 'Tajawal'; color: #0E1823; background: var(--teal-hi);
+    border-radius: 999px; padding: 11px 24px 9px; }
+  #panel h1 { margin: 18px 0 0; font: 800 76px/1.18 'Tajawal'; color: var(--white); text-wrap: balance; }
+  #panel p { margin: 28px 0 0; font: 400 39px/1.62 'Tajawal'; color: var(--ice); text-wrap: pretty; }
+  #panel .rule { width: 84px; height: 5px; border-radius: 3px; margin-top: 30px; background: linear-gradient(90deg, var(--teal), var(--teal-hi)); }
+
+  /* ---------- شريط الأقسام والتقدم ---------- */
+  #parts { position: absolute; bottom: 42px; right: 150px; display: flex; gap: 8px; direction: rtl; }
+  #parts i { width: 30px; height: 5px; border-radius: 3px; background: rgba(221,230,237,.20); }
+  #parts i.done { background: rgba(127,202,214,.55); }
+  #parts i.cur { background: var(--teal-hi); width: 52px; }
+  #partname { position: absolute; bottom: 60px; right: 150px; font: 500 22px 'Tajawal'; color: var(--mist); }
+  #progress { position: absolute; bottom: 0; right: 0; height: 4px; background: linear-gradient(270deg, var(--teal), var(--teal-hi)); }
+  #badge { position: absolute; top: 40px; left: 52px; display: flex; align-items: center; gap: 10px; padding: 9px 18px; border-radius: 999px;
+    background: rgba(157,178,191,.10); border: 1.5px solid rgba(157,178,191,.35); color: var(--mist); font: 700 20px 'Tajawal'; }
+  #brandmark { position: absolute; top: 36px; right: 52px; display: flex; align-items: center; gap: 14px; direction: ltr; font: 800 28px 'Inter'; color: var(--white); }
+  #brandmark .logo { width: 46px; height: 46px; border-radius: 13px; background: rgba(255,255,255,.08); border: 1.5px solid rgba(221,230,237,.3);
+    display: flex; align-items: center; justify-content: center; font-family: 'MaterialIcons'; font-size: 26px; color: var(--ice); }
+
+  /* ---------- الافتتاح والختام ---------- */
+  #brand { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #brand .mark { width: 176px; height: 176px; border-radius: 46px; background: rgba(255,255,255,.08); border: 2px solid rgba(221,230,237,.32);
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 30px 80px rgba(0,0,0,.45), 0 0 120px rgba(62,142,158,.35);
+    font-family: 'MaterialIcons'; font-size: 92px; color: var(--ice); }
+  #brand .name { margin-top: 40px; font: 800 116px 'Inter'; letter-spacing: 2px; direction: ltr; color: var(--white); }
+  #brand .name b { color: var(--teal-hi); font-weight: 800; }
+  #brand .line { margin-top: 26px; font: 500 44px/1.55 'Tajawal'; color: var(--ice); max-width: 1300px; }
+  #brand .line.big { font: 800 64px 'Tajawal'; color: var(--white); }
+  #brand .words { margin-top: 30px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 1500px; }
+  #brand .words span { font: 700 36px 'Tajawal'; color: var(--white); padding: 10px 26px; border-radius: 999px; background: rgba(62,142,158,.16); border: 1.5px solid rgba(127,202,214,.40); }
+  #brand .stores { margin-top: 44px; display: flex; gap: 22px; direction: ltr; }
+  #brand .stores span { display: flex; align-items: center; gap: 14px; padding: 16px 30px; border-radius: 18px; background: rgba(255,255,255,.06);
+    border: 1.5px solid rgba(221,230,237,.35); font: 700 32px 'Inter'; color: var(--white); }
+  #brand .soon { margin-top: 26px; font: 500 34px 'Tajawal'; color: var(--mist); }
+  #toptitle { position: absolute; top: 70px; left: 0; right: 0; text-align: center; z-index: 30; display: none; }
+  #toptitle h2 { margin: 0; font: 800 62px 'Tajawal'; color: var(--white); }
+  #toptitle p { margin: 16px auto 0; max-width: 1400px; font: 400 36px/1.5 'Tajawal'; color: var(--ice); }
+  #fade { position: absolute; inset: 0; background: #05080c; pointer-events: none; z-index: 100; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="glowA" class="glow"></div>
+  <div id="glowB" class="glow"></div>
+  <div id="phones"></div>
+  <div id="panel"></div>
+  <div id="toptitle"></div>
+  <div id="brand" class="hidden"></div>
+  <div id="vignette"></div>
+  <div id="badge" class="hidden">بيانات توضيحية</div>
+  <div id="brandmark" class="hidden"><span>DriveScope</span><span class="logo">&#xf6b2;</span></div>
+  <div id="partname"></div>
+  <div id="parts"></div>
+  <div id="progress"></div>
+  <div id="fade"></div>
+</div>
+<script src="engine.js"></script>
+</body>
+</html>

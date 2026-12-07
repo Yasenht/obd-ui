@@ -261,6 +261,12 @@ class _OverviewCard extends StatelessWidget {
           const SizedBox(height: 10),
           if (model.isNotEmpty)
             DiagInfoRow(label: s.en ? 'Model' : 'الطراز', value: model),
+          if (overview.specs != null &&
+              overview.specs!.summary(english: s.en).isNotEmpty)
+            DiagInfoRow(
+              label: s.en ? 'Specs' : 'المواصفات',
+              value: overview.specs!.summary(english: s.en),
+            ),
           DiagInfoRow(
             label: s.healthScore,
             value: overview.healthScore == null

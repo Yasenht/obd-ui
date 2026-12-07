@@ -21,6 +21,7 @@ class VehicleImageCard extends StatefulWidget {
     this.make,
     this.model,
     this.year,
+    this.generation,
     this.height = 180,
     this.onEdit,
     this.repository,
@@ -31,6 +32,9 @@ class VehicleImageCard extends StatefulWidget {
   final String? make;
   final String? model;
   final int? year;
+
+  /// الجيل المسجّل (يحسّن مطابقة الصورة الافتراضية للطراز).
+  final String? generation;
   final double height;
 
   /// عند تمريره يظهر زر "تعديل صورة المركبة".
@@ -86,7 +90,8 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
     if (oldWidget.vehicleId != widget.vehicleId ||
         oldWidget.make != widget.make ||
         oldWidget.model != widget.model ||
-        oldWidget.year != widget.year) {
+        oldWidget.year != widget.year ||
+        oldWidget.generation != widget.generation) {
       _load();
     }
   }
@@ -106,7 +111,11 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
             model == null ||
             year == null
         ? null
-        : _service.find(make: make, model: model, year: year);
+        : _service.find(
+            make: make,
+            model: model,
+            year: year,
+            generation: widget.generation);
   }
 
   @override
@@ -212,8 +221,8 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
 
   Widget _defaultImage(BuildContext context, Widget placeholder) {
     return FutureBuilder<VehicleImage?>(
-      key: ValueKey(
-          '${widget.vehicleId}|${widget.make}|${widget.model}|${widget.year}'),
+      key: ValueKey('${widget.vehicleId}|${widget.make}|${widget.model}|'
+          '${widget.year}|${widget.generation}'),
       future: _image,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -234,6 +243,17 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
                 return MotionEntrance(child: child);
               },
               errorBuilder: (_, __, ___) => placeholder),
+          // الصورة تطابق الشركة والموديل؛ بلا تأكيد للسنة/الجيل تُعلَّم
+          // «توضيحية» حتى لا تُعرض كأنها صورة هذا الإصدار بالضبط.
+          if (!image.exactMatch)
+            const PositionedDirectional(
+              start: 8,
+              bottom: 8,
+              child: _Badge(
+                icon: Icons.image_search_rounded,
+                label: 'صورة توضيحية للطراز',
+              ),
+            ),
           PositionedDirectional(
               end: 4,
               bottom: 4,
@@ -246,6 +266,7 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
                           title: const Text('مصدر الصورة وترخيصها'),
                           content: SingleChildScrollView(
                               child: SelectableText(
+                                  '${image.exactMatch ? '' : 'صورة توضيحية للطراز — قد تختلف عن سنة/جيل مركبتك.\n\n'}'
                                   '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
                           actions: [
                             TextButton(

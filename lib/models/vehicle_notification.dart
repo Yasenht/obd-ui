@@ -9,6 +9,8 @@
 /// ([NotificationOrigin.backend]) — انظر [VehicleNotificationTypeX.detection].
 library;
 
+import 'sensor_anomaly.dart';
+
 /// مستويات الخطورة (مواصفة §6.2) من الأشد إلى الأخف.
 enum NotificationSeverity { critical, high, medium, low, info }
 
@@ -396,6 +398,8 @@ class VehicleNotification {
     this.acknowledgedAt,
     this.resolvedAt,
     this.resolutionNote,
+    this.anomaly,
+    this.relatedConditionKeys = const <String>[],
   });
 
   final String id;
@@ -446,6 +450,13 @@ class VehicleNotification {
   final DateTime? resolvedAt;
   final String? resolutionNote;
 
+  /// تفاصيل شذوذ الحساس (لتنبيهات القراءات الحية فقط).
+  final SensorAnomalyDetails? anomaly;
+
+  /// حالات أخرى تصف الحدث نفسه (مثل كود P0217 وحرارة التبريد الحرجة):
+  /// لا يُنبَّه للثانية ما دامت الأولى قائمة بخطورة مساوية أو أعلى.
+  final List<String> relatedConditionKeys;
+
   bool get isResolved => resolvedAt != null;
   bool get isAcknowledged => acknowledgedAt != null;
 
@@ -462,6 +473,8 @@ class VehicleNotification {
     DateTime? acknowledgedAt,
     DateTime? resolvedAt,
     String? resolutionNote,
+    SensorAnomalyDetails? anomaly,
+    List<String>? relatedConditionKeys,
   }) {
     return VehicleNotification(
       id: id,
@@ -485,6 +498,8 @@ class VehicleNotification {
       acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
       resolvedAt: resolvedAt ?? this.resolvedAt,
       resolutionNote: resolutionNote ?? this.resolutionNote,
+      anomaly: anomaly ?? this.anomaly,
+      relatedConditionKeys: relatedConditionKeys ?? this.relatedConditionKeys,
     );
   }
 
@@ -512,6 +527,9 @@ class VehicleNotification {
         if (resolvedAt != null)
           'resolvedAt': resolvedAt!.toUtc().toIso8601String(),
         if (resolutionNote != null) 'resolutionNote': resolutionNote,
+        if (anomaly != null) 'anomaly': anomaly!.toJson(),
+        if (relatedConditionKeys.isNotEmpty)
+          'relatedConditionKeys': relatedConditionKeys,
       };
 
   /// تحليل متسامح يُستخدم للتخزين المحلي ولحمولات الخادم المستقبلية.
@@ -590,6 +608,9 @@ class VehicleNotification {
       resolvedAt: _parseTime(_first(raw, const ['resolvedAt', 'resolved_at'])),
       resolutionNote:
           _string(_first(raw, const ['resolutionNote', 'resolution_note'])),
+      anomaly: SensorAnomalyDetails.fromJson(raw['anomaly']),
+      relatedConditionKeys: _stringList(_first(
+          raw, const ['relatedConditionKeys', 'related_condition_keys'])),
     );
   }
 
@@ -628,6 +649,10 @@ String? _string(Object? raw) {
   final value = '$raw'.trim();
   return value.isEmpty ? null : value;
 }
+
+List<String> _stringList(Object? raw) => raw is List
+    ? raw.whereType<String>().where((s) => s.isNotEmpty).toList(growable: false)
+    : const <String>[];
 
 DateTime? _parseTime(Object? raw) {
   if (raw == null) return null;

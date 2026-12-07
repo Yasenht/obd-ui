@@ -14,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakePort implements VehicleMonitorPort {
   String? vehicle = 'vehicle:1';
   bool exclusive = false;
-  bool live = false;
   Duration readDelay = Duration.zero;
   List<ScannedDtc> dtcs = const <ScannedDtc>[];
   bool readOk = true;
@@ -31,8 +30,6 @@ class _FakePort implements VehicleMonitorPort {
   String? get monitorableVehicle => vehicle;
   @override
   bool get exclusiveOperationActive => exclusive;
-  @override
-  bool get livePollingActive => live;
 
   @override
   Future<MonitorDtcRead> readDtcs() async {
@@ -214,7 +211,7 @@ void main() {
     });
   });
 
-  test('sensor sampling runs on its own faster cadence', () {
+  test('sensor collection runs on its own faster cadence', () {
     fakeAsync((async) {
       final (monitor, port, _) = build(async,
           prefs: const MonitoringPreferences(autoDtcScan: false));
@@ -222,12 +219,59 @@ void main() {
       async.elapse(const Duration(seconds: 30));
       expect(port.samples, 6);
       expect(port.reads, 0);
-      // شاشة البيانات الحية تستطلع أصلاً: لا قراءة مكررة.
-      port.live = true;
-      async.elapse(const Duration(seconds: 30));
-      expect(port.samples, 6);
       expect(monitor.lastSensorAt, isNotNull);
       monitor.dispose();
+    });
+  });
+
+  test('adaptive interval and immediate collection without a second timer',
+      () {
+    fakeAsync((async) {
+      final settings = MonitoringSettings();
+      unawaited(settings.load());
+      async.flushMicrotasks();
+      final port = _FakePort();
+      var interval = const Duration(seconds: 2);
+      final monitor = VehicleMonitor(
+        port: port,
+        settings: settings,
+        sensorIntervalOf: () => interval,
+        clock: () => DateTime.utc(2026, 12, 1).add(async.elapsed),
+      );
+      monitor.refresh();
+      monitor.collectNow(); // بدء فوري بعد التواصل مع ECU
+      async.flushMicrotasks();
+      expect(port.samples, 1);
+      async.elapse(const Duration(seconds: 10));
+      expect(port.samples, 6); // كل 2 ث
+      interval = const Duration(seconds: 5); // التطبيق في الخلفية مثلاً
+      async.elapse(const Duration(seconds: 2)); // يكمل الجدول السابق
+      async.elapse(const Duration(seconds: 10));
+      expect(port.samples, 9);
+      monitor.collectNow();
+      monitor.collectNow(); // لا دورتان متزامنتان
+      async.flushMicrotasks();
+      expect(port.samples, 10);
+      monitor.dispose();
+      expect(async.pendingTimers.where((t) => t.isActive), isEmpty);
+    });
+  });
+
+  test('a direct tick while a timer is pending leaves no orphan timer', () {
+    fakeAsync((async) {
+      final (monitor, port, _) = build(async);
+      monitor.refresh(); // يجدول دورتي الأعطال والحساسات
+      unawaited(monitor.sensorTick());
+      unawaited(monitor.dtcTick());
+      async.flushMicrotasks();
+      expect(port.samples, 1);
+      expect(port.reads, 1);
+      // مؤقت واحد فعّال لكل دورة، لا سلسلتان متوازيتان.
+      expect(async.pendingTimers.where((t) => t.isActive), hasLength(2));
+      async.elapse(const Duration(seconds: 5));
+      expect(port.samples, 2);
+      monitor.dispose();
+      expect(async.pendingTimers.where((t) => t.isActive), isEmpty);
     });
   });
 

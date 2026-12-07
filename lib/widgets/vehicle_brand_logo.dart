@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../services/vehicle_catalog.dart';
 import '../services/vehicle_logo_service.dart';
 import '../theme/app_colors.dart';
 import 'app_motion.dart';
@@ -17,10 +18,14 @@ class VehicleBrandLogo extends StatefulWidget {
     required this.make,
     this.size = 48,
     this.service,
+    this.slug,
   });
 
   final String? make;
   final double size;
+
+  /// معرّف الشعار من الكتالوج إن عُرف (وإلا يُستنتج من [make]).
+  final String? slug;
 
   /// للاختبارات؛ الافتراضي [VehicleLogoService.shared].
   final VehicleLogoService? service;
@@ -45,7 +50,9 @@ class _VehicleBrandLogoState extends State<VehicleBrandLogo> {
   @override
   void didUpdateWidget(covariant VehicleBrandLogo oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.make != widget.make || oldWidget.service != widget.service) {
+    if (oldWidget.make != widget.make ||
+        oldWidget.slug != widget.slug ||
+        oldWidget.service != widget.service) {
       _load();
     }
   }
@@ -56,14 +63,22 @@ class _VehicleBrandLogoState extends State<VehicleBrandLogo> {
     super.dispose();
   }
 
+  /// الشعار: معرّف الكتالوج (أسماء بديلة وعلامات فرعية) ثم الاستنتاج من
+  /// الاسم كما كان سابقاً.
+  String? get _slug =>
+      widget.slug ??
+      VehicleCatalog.shared.logoSlugFor(widget.make) ??
+      VehicleLogoService.slugFor(widget.make);
+
   void _load() {
     final generation = ++_generation;
+    final slug = _slug;
     // متاح في ذاكرة الجلسة: يظهر فوراً بلا وميض الأيقونة البديلة.
-    _bytes = _service.cached(widget.make);
-    if (_bytes != null || VehicleLogoService.slugFor(widget.make) == null) {
+    _bytes = _service.cachedSlug(slug);
+    if (_bytes != null || slug == null) {
       return;
     }
-    _service.logoFor(widget.make).then((bytes) {
+    _service.logoForSlug(slug).then((bytes) {
       if (!mounted || generation != _generation || bytes == null) return;
       setState(() => _bytes = bytes);
     });

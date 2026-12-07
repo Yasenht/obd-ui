@@ -35,13 +35,10 @@ class _ControllerMonitorPort implements VehicleMonitorPort {
       _c._detectionActionBusy;
 
   @override
-  bool get livePollingActive => _c._liveEnabled;
-
-  @override
   Future<MonitorDtcRead> readDtcs() => _c._monitorReadDtcs();
 
   @override
-  Future<bool> sampleSensors() => _c._monitorSampleSensors();
+  Future<bool> sampleSensors() => _c._liveTick();
 
   @override
   Future<void> onDtcChange(
@@ -54,11 +51,6 @@ class _ControllerMonitorPort implements VehicleMonitorPort {
       _c._onMonitorDtcChange(vehicleKey, previous, current, changes, read);
 }
 
-/// PIDs الحساسات الحرجة للمراقبة خارج شاشة البيانات الحية (تُقرأ فقط إن
-/// أعلنت المركبة دعمها).
-const List<int> _monitorFastPids = <int>[0x05, 0x0C, 0x0D, 0x42, 0x5C];
-const List<int> _monitorSlowPids = <int>[0x2F, 0x0A, 0x23];
-
 extension AppControllerMonitoring on AppController {
   // ==========================================================================
   // الواجهة العامة
@@ -67,7 +59,7 @@ extension AppControllerMonitoring on AppController {
   /// حالة المراقبة كما تُعرض (مشتقة من وقائع فعلية فقط).
   MonitoringStatusResult get monitoringStatus {
     final link = vehicleLink;
-    final live = _liveEnabled ? _liveLastUpdate?.toUtc() : null;
+    final live = _liveLastUpdate?.toUtc();
     final activity = monitor.lastActivityAt;
     return deriveMonitoringStatus(MonitoringInputs(
       enabled: monitoringSettings.preferences.anyMonitoring,
@@ -76,8 +68,11 @@ extension AppControllerMonitoring on AppController {
       hasRegisteredVehicle: _hasRegisteredVehicle,
       vehicleSupported: !vehicleUnsupported,
       vinMatches: !vinMismatch,
+      // البلوتوث وحده لا يكفي: الجهاز يُبلغ عن ECU، أو دورات الجمع لا تعيد
+      // أي قيمة من ECU.
       ecuResponding: link != VehicleLinkState.noResponse &&
-          link != VehicleLinkState.standby,
+          link != VehicleLinkState.standby &&
+          _ecuCommunicating != false,
       appInBackground: _appInBackground,
       backgroundCapable: backgroundHost.running,
       now: DateTime.now().toUtc(),
@@ -101,6 +96,77 @@ extension AppControllerMonitoring on AppController {
     final id = _pendingNotificationOpen;
     _pendingNotificationOpen = null;
     return id;
+  }
+
+  /// الجمع التلقائي للبيانات الحية مفعّل (تفضيل محفوظ؛ الافتراضي نعم).
+  bool get autoLiveCollection =>
+      monitoringSettings.preferences.sensorMonitoring;
+
+  /// تشغيل/إيقاف الجمع التلقائي دون اشتراط الاتصال الآن (تفضيل يسري عند
+  /// الاتصال التالي).
+  Future<void> setAutoLiveCollection(bool enabled) async {
+    final prefs = monitoringSettings.preferences;
+    if (prefs.sensorMonitoring != enabled) {
+      await monitoringSettings
+          .update(prefs.copyWith(sensorMonitoring: enabled));
+    }
+    _refreshMonitoring();
+  }
+
+  /// حالة حساس للعرض: طبيعي، قيد المراقبة، شذوذ…، قديمة، غير متاح.
+  SensorStatus sensorStatus(String key, DateTime now) {
+    final pid = PidCatalog.byKey(key)?.pid;
+    final supported =
+        pid == null || !firmwareV2 || liveSupportedPids.contains(pid);
+    return anomalyTracker.statusFor(
+      _activeVehicleKey,
+      key,
+      value: liveValue(key),
+      now: now,
+      staleAfter: AppController.liveStaleAfter,
+      supported: supported,
+    );
+  }
+
+  /// حلقات الشذوذ لحساس في المركبة النشطة (الأحدث أولاً).
+  List<SensorAnomalyRecord> sensorAnomalies(String key) {
+    final vehicleKey = _activeVehicleKey;
+    return vehicleKey == null
+        ? const <SensorAnomalyRecord>[]
+        : anomalyTracker.forSensor(vehicleKey, key);
+  }
+
+  /// كل "النطاقات المتوقعة" المتاحة لحساس مع مصادرها.
+  List<SensorReferenceRange> sensorReferenceRanges(String key) {
+    final vehicleKey = _activeVehicleKey;
+    final (thresholds, source) = monitoringSettings.thresholdsFor(vehicleKey);
+    PreliminaryComparisonItem? item;
+    if (vehicleKey != null && baseline.vehicleId == vehicleKey) {
+      for (final candidate in baseline.preliminary) {
+        if (candidate.sensorKey == key) item = candidate;
+      }
+    }
+    return referenceRangesFor(
+      sensorKey: key,
+      thresholds: thresholds,
+      thresholdSource: source,
+      aiRanges: vehicleKey == null
+          ? const <SensorReferenceRange>[]
+          : monitoringSettings.aiReferenceRanges(vehicleKey),
+      baseline: item,
+    );
+  }
+
+  /// الإشعار المرتبط بحلقة شذوذ (إن نُشر ولم يُحذف).
+  VehicleNotification? notificationForAnomaly(SensorAnomalyRecord record) {
+    for (final id in record.notificationIds.reversed) {
+      final n = notificationCenter.byId(id);
+      if (n != null) return n;
+    }
+    for (final n in notificationCenter.notifications) {
+      if (n.anomaly?.anomalyId == record.id) return n;
+    }
+    return null;
   }
 
   /// مفتاح المركبة النشطة (`vehicle:<id>`) أو null.
@@ -222,6 +288,7 @@ extension AppControllerMonitoring on AppController {
     unawaited(backgroundHost.stop());
     systemNotifier.dispose();
     vehicleImages.dispose();
+    anomalyTracker.dispose();
     monitoringSettings.dispose();
     unawaited(_inAppAlerts.close());
     unawaited(_notificationOpenRequests.close());
@@ -231,11 +298,80 @@ extension AppControllerMonitoring on AppController {
   void _refreshMonitoring() {
     if (_disposed) return;
     monitor.refresh();
+    _syncLiveCollection();
     unawaited(_syncBackground());
   }
 
+  /// الجمع الحي يتبع دورة حياة المراقبة لا الشاشة: يبدأ تلقائياً حين تصبح
+  /// المركبة قابلة للتشخيص (اتصال + مركبة مسجّلة + ECU لا يُبلَّغ عنه صامتاً)
+  /// والتفضيل مفعّل، ويتوقف عند الانقطاع ويُستأنف بعد إعادة الاتصال.
+  void _syncLiveCollection() {
+    if (_disposed) return;
+    final key = _activeVehicleKey;
+    final should = key != null &&
+        monitor.running &&
+        monitor.vehicleKey == key &&
+        monitoringSettings.preferences.sensorMonitoring &&
+        canDiagnose &&
+        !vehicleUnsupported;
+    if (should == _liveEnabled) return;
+    if (!should) {
+      _liveEnabled = false;
+      notifyListeners();
+      return;
+    }
+    _liveEnabled = true;
+    _liveSessionStartedAt = DateTime.now();
+    _liveTickCount = 0;
+    _liveEmptyTicks = 0;
+    _ecuCommunicating = null;
+    _pidMisses.clear();
+    _pidRetryAt.clear();
+    _liveDiscoveryRetryAt = null;
+    // إعادة التحقق بعد إعادة الاتصال: الحالات غير المحلولة تُتابَع حتى يثبت
+    // تعافيها بقراءات جديدة (لا تبقى معلّقة، ولا تُعلن متعافية بلا دليل).
+    _liveAlerts.markActive(key, <String>{
+      for (final n in notificationCenter.notifications)
+        if (n.vehicleId == key && !n.isResolved && n.conditionKey != null)
+          n.dedupeKey,
+      for (final record in anomalyTracker.openFor(key))
+        if (record.dedupeKey != null) record.dedupeKey!,
+    });
+    anomalyTracker.resetPotential(key);
+    notifyListeners();
+    monitor.collectNow();
+  }
+
+  /// فحص التغيّر التدريجي عن خط الأساس كل 5 دقائق من الجمع (لا كل لقطة).
+  void _maybeCheckBaselineDrift(String vehicleId, DateTime at) {
+    final last = _lastDriftCheck;
+    if (last != null && at.difference(last) < const Duration(minutes: 5)) {
+      return;
+    }
+    _lastDriftCheck = at;
+    if (baseline.vehicleId != vehicleId) return;
+    final result = detectBaselineDrift(
+      vehicleId: vehicleId,
+      current: baseline.aggregates,
+      reference: baseline.lastSubmittedReference,
+      at: at,
+    );
+    final candidates = anomalyTracker.ingestDrift(vehicleId, result,
+        at: at, activeDtcs: _dtcCodes);
+    for (final condition
+        in anomalyTracker.recoveredDriftConditions(vehicleId, at.toUtc())) {
+      unawaited(notificationCenter.resolveCondition(vehicleId,
+          conditionKey: condition,
+          note: 'عاد المتوسط قريباً من المرجع المحفوظ.'));
+    }
+    if (candidates.isNotEmpty) {
+      unawaited(notificationCenter.postAll(candidates));
+    }
+  }
+
   void _onMonitoredVehicleChanged(String vehicleKey, String name) {
-    _monitorSampleCount = 0;
+    unawaited(anomalyTracker.load(vehicleKey));
+    unawaited(_fetchRemoteAnomalies(vehicleKey));
     unawaited(monitoringSettings.rememberVehicle(vehicleKey, name));
     unawaited(vehicleImages.refreshFromServer(vehicleKey));
     unawaited(_fetchServerThresholds(vehicleKey));
@@ -255,6 +391,7 @@ extension AppControllerMonitoring on AppController {
         '${monitor.consecutiveFailures}|${monitor.lastChangeAt}';
     if (signature == _lastMonitorSignature) return;
     _lastMonitorSignature = signature;
+    _syncLiveCollection();
     notifyListeners();
     unawaited(_syncBackground());
   }
@@ -307,68 +444,6 @@ extension AppControllerMonitoring on AppController {
       }
     }
     return MonitorDtcRead.failed(lastError ?? 'رد غير صالح على طلب الأكواد.');
-  }
-
-  /// قراءة الحساسات الحرجة مرة وتمريرها لمسار البيانات الحية المشترك.
-  Future<bool> _monitorSampleSensors() async {
-    if (!canDiagnose ||
-        _liveEnabled ||
-        _busy ||
-        _comprehensiveScanning ||
-        _healthScanning ||
-        _monitorSampling ||
-        vehicleUnsupported) {
-      return false;
-    }
-    // الفيرموير القديم يقرأ كل قيمة بطلب منفصل: نصف التواتر.
-    if (!firmwareV2 && (_monitorSampleCount++).isOdd) return false;
-    _monitorSampling = true;
-    final activeId = _vehicleDetails!.id;
-    try {
-      final values = firmwareV2
-          ? await _readMonitorValuesV2()
-          : await _readLiveValuesLegacy();
-      if (!canDiagnose ||
-          _liveEnabled ||
-          _vehicleDetails?.id != activeId ||
-          values.isEmpty) {
-        return false;
-      }
-      _ingestLiveValues(values, DateTime.now());
-      notifyListeners();
-      return true;
-    } finally {
-      _monitorSampling = false;
-    }
-  }
-
-  Future<Map<String, num>> _readMonitorValuesV2() async {
-    if (_liveSupportedPids == null) {
-      final caps = await scanService.probeLiveCapabilities();
-      _liveSupportedPids = caps.supportedPids;
-      _liveIsCan = caps.isCan;
-    }
-    final supported = _liveSupportedPids!;
-    final tick = _monitorSampleCount++;
-    final pids = <int>[
-      ..._monitorFastPids,
-      if (tick % 3 == 0) ..._monitorSlowPids,
-      // العداد مرة في بداية المراقبة (لتسجيله مع الأعطال المكتشفة).
-      if (tick == 0) 0xA6,
-    ].where(supported.contains).toList(growable: false);
-    final values = pids.isEmpty
-        ? <String, num>{}
-        : await scanService.readLiveValues(pids,
-            canProtocol: _liveIsCan, priority: CommandPriority.low);
-    if (tick % 3 == 0) {
-      final battery = await _readLiveMetric<double>(
-        label: 'BATT',
-        command: ObdCommands.battery,
-        parse: (response) => double.tryParse(response.trim()),
-      );
-      if (battery != null) values[HealthSensorKeys.battery] = battery;
-    }
-    return values;
   }
 
   // ==========================================================================
@@ -642,6 +717,14 @@ extension AppControllerMonitoring on AppController {
           data['thresholds'];
       await monitoringSettings.setServerThresholds(vehicleKey,
           manufacturer is Map ? Map<String, dynamic>.from(manufacturer) : null);
+      // الخادم قد يرفق مقترحاً محفوظاً مسبقاً؛ وإلا يُطلب إن لم توجد مواصفات.
+      final ai = data['aiSuggested'] ?? data['ai_suggested'];
+      if (ai is Map) {
+        await monitoringSettings.setAiReference(
+            vehicleKey, Map<String, dynamic>.from(ai));
+      } else if (manufacturer is! Map) {
+        unawaited(_maybeFetchAiReference(vehicleKey));
+      }
       final user = data['userThresholds'] ?? data['user_thresholds'];
       if (user is Map &&
           monitoringSettings.userThresholds(vehicleKey) == null) {
@@ -657,6 +740,69 @@ extension AppControllerMonitoring on AppController {
     } catch (error) {
       _thresholdsFetched.remove(vehicleKey);
       this.log('MONITOR: thresholds: $error');
+    }
+  }
+
+  /// حلقة شذوذ تُرسل كحدث (إنشاء/تصاعد/استمرار/تعافٍ أو ملخص كل دقيقة
+  /// كحد أقصى) — لا قراءة لكل لقطة. المعرّف نفسه يستبدل الحمولة المعلّقة.
+  void _enqueueAnomalySync(SensorAnomalyRecord record) {
+    if (!record.vehicleId.startsWith('vehicle:')) return;
+    unawaited(_enqueueSubmission(
+      id: 'sensor-anomaly:${record.id}',
+      kind: PendingSubmissionKind.sensorAnomaly,
+      vehicleId: record.vehicleId,
+      payload: record.toJson(),
+    ));
+  }
+
+  /// سجل الشذوذ من الخادم (أجهزة أخرى) — مرة لكل مركبة في الجلسة.
+  Future<void> _fetchRemoteAnomalies(String vehicleKey) async {
+    if (!_anomaliesFetched.add(vehicleKey)) return;
+    try {
+      final items = await healthBackend.getSensorAnomalies(vehicleKey);
+      await anomalyTracker.mergeRemote(vehicleKey, items);
+    } on HealthApiException catch (error) {
+      if (!error.isEndpointUnavailable) {
+        _anomaliesFetched.remove(vehicleKey);
+        this.log('MONITOR: anomalies: ${error.message}');
+      }
+    } catch (error) {
+      _anomaliesFetched.remove(vehicleKey);
+      this.log('MONITOR: anomalies: $error');
+    }
+  }
+
+  /// نطاقات مرجعية وحدود مقترحة بالذكاء الاصطناعي **على الخادم** (Gemini
+  /// لا يُستدعى من التطبيق). تُطلب فقط حين لا تتوفر مواصفات الشركة
+  /// المصنّعة، ومرة كل 30 يوماً كحد أقصى لكل مركبة.
+  Future<void> _maybeFetchAiReference(String vehicleKey) async {
+    final fetched = monitoringSettings.aiReferenceFetchedAt(vehicleKey);
+    if (fetched != null &&
+        DateTime.now().toUtc().difference(fetched) < const Duration(days: 30)) {
+      return;
+    }
+    try {
+      final suggestion = await healthBackend.suggestSensorReference(
+        vehicleKey,
+        <String, dynamic>{
+          'vehicleId': vehicleKey,
+          'supportedSensors': <String>[
+            for (final pid in _liveSupportedPids ?? const <int>{})
+              if (PidCatalog.of(pid)?.key case final key?) key,
+          ]..sort(),
+          'protocol': _liveIsCan ? 'can' : null,
+        },
+      );
+      if (suggestion != null) {
+        await monitoringSettings.setAiReference(vehicleKey, suggestion);
+        _liveAlerts.reset(vehicleKey);
+      }
+    } on HealthApiException catch (error) {
+      if (!error.isEndpointUnavailable) {
+        this.log('MONITOR: ai reference: ${error.message}');
+      }
+    } catch (error) {
+      this.log('MONITOR: ai reference: $error');
     }
   }
 
@@ -687,6 +833,9 @@ extension AppControllerMonitoring on AppController {
         return;
       case PendingSubmissionKind.alertThresholds:
         await healthBackend.putAlertThresholds(item.vehicleId, item.payload);
+        return;
+      case PendingSubmissionKind.sensorAnomaly:
+        await healthBackend.upsertSensorAnomaly(item.vehicleId, item.payload);
         return;
       case PendingSubmissionKind.vehicleImage:
         final request = VehicleImageSyncRequest.fromJson(item.payload);

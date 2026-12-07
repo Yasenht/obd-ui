@@ -49,3 +49,5 @@ flutter:
   assets:
     - assets/fonts/
     - assets/sounds/
+    # كتالوج المركبات بلا إنترنت (يولَّد عبر tool/vehicle_catalog/build_catalog.dart)
+    - assets/vehicle_catalog/

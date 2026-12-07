@@ -22,6 +22,7 @@ import '../services/dtc_analysis_service.dart';
 import '../services/health_analysis_engine.dart';
 import '../services/report_service.dart';
 import '../services/vehicle_catalog.dart';
+import '../services/vin_decoder.dart';
 import '../services/vehicle_management_api.dart';
 import '../vehicle_details_repository.dart';
 import '../data/baseline_store.dart';
@@ -48,14 +49,19 @@ import '../services/notification_center.dart';
 import '../services/trip_log_controller.dart';
 import '../services/vehicle_assistant_controller.dart';
 import '../data/vehicle_image_store.dart';
+import '../data/vehicle_spec_store.dart';
+import '../models/vehicle_specs.dart';
 import '../models/monitoring.dart';
 import '../models/vehicle_image.dart';
 import '../models/vehicle_notification.dart';
+import '../models/sensor_anomaly.dart';
 import '../services/alert_dispatcher.dart';
 import '../services/background_monitor_host.dart';
 import '../services/dtc_change_detector.dart';
 import '../services/dtc_classifier.dart';
 import '../services/monitoring_settings.dart';
+import '../services/sensor_anomaly_tracker.dart';
+import '../services/sensor_reference.dart';
 import '../services/system_notifier.dart';
 import '../services/vehicle_image_processing.dart';
 import '../services/vehicle_image_repository.dart';
@@ -80,13 +86,19 @@ class AppController extends ChangeNotifier {
     BackgroundMonitorHost? backgroundHost,
     MonitoringSettings? monitoringSettings,
     VehicleImageFileStore? vehicleImageFiles,
+    VehicleSpecStore? vehicleSpecStore,
+    VehicleCatalog? vehicleCatalog,
+    VinDecoder? vinDecoder,
     this.monitorDtcInterval = const Duration(seconds: 60),
-    this.monitorSensorInterval = const Duration(seconds: 5),
+    this.monitorSensorInterval,
   })  : _healthBackendOverride = healthBackendApi,
         systemNotifier = systemNotifier ?? LocalSystemNotifier(),
         backgroundHost = backgroundHost ?? ForegroundServiceMonitorHost(),
         monitoringSettings = monitoringSettings ?? MonitoringSettings(),
         _vehicleImageFiles = vehicleImageFiles,
+        vehicleSpecStore = vehicleSpecStore ?? VehicleSpecStore(),
+        vehicleCatalog = vehicleCatalog ?? VehicleCatalog.shared,
+        vinDecoder = vinDecoder ?? VinDecoder.shared,
         vehicleDetailsRepository =
             vehicleDetailsRepository ?? VehicleDetailsRepository(),
         healthRepository = healthRepository ?? LocalHealthRecordRepository(),
@@ -98,6 +110,15 @@ class AppController extends ChangeNotifier {
   final HistoryRepository historyRepository = HistoryRepository();
   final DtcAnalysisService dtcAnalysisService = DtcAnalysisService();
   final VehicleDetailsRepository vehicleDetailsRepository;
+
+  /// مواصفات المركبات المسجّلة (الجيل، المحرك، الوقود...) — محلية أولاً.
+  final VehicleSpecStore vehicleSpecStore;
+
+  /// كتالوج المركبات (الافتراضي المشترك؛ قابل للاستبدال في الاختبارات).
+  final VehicleCatalog vehicleCatalog;
+
+  /// فك ترميز VIN (محلي + NHTSA مع التخزين المؤقت).
+  final VinDecoder vinDecoder;
   final HealthRecordRepository healthRepository;
   final RemoteHealthRecordRepository remoteHealthRepository;
   final HealthAnalysisEngine healthEngine = const HealthAnalysisEngine();
@@ -110,21 +131,32 @@ class AppController extends ChangeNotifier {
 
   /// الحدود الفعّالة لكل مركبة (ما ضبطه المستخدم ← الخادم ← العامة).
   late final LiveAlertEvaluator _liveAlerts = LiveAlertEvaluator(
-      thresholdsFor: (vehicleId) =>
-          monitoringSettings.thresholdsFor(vehicleId).$1);
+    thresholdsFor: (vehicleId) =>
+        monitoringSettings.thresholdsFor(vehicleId).$1,
+    thresholdSourceFor: (vehicleId) =>
+        monitoringSettings.thresholdsFor(vehicleId).$2.rangeSource,
+  );
 
   // ---- المراقبة التلقائية والتنبيهات الذكية (انظر app_controller_monitoring) ----
   final SystemNotifier systemNotifier;
   final BackgroundMonitorHost backgroundHost;
   final MonitoringSettings monitoringSettings;
   final Duration monitorDtcInterval;
-  final Duration monitorSensorInterval;
+
+  /// فترة جمع ثابتة (للاختبارات)؛ null = متكيّفة ([liveRefreshInterval]).
+  final Duration? monitorSensorInterval;
   late final VehicleMonitor monitor = VehicleMonitor(
     port: _ControllerMonitorPort(this),
     settings: monitoringSettings,
     dtcInterval: monitorDtcInterval,
-    sensorInterval: monitorSensorInterval,
+    sensorInterval: monitorSensorInterval ?? const Duration(seconds: 5),
+    sensorIntervalOf:
+        monitorSensorInterval == null ? () => liveRefreshInterval : null,
   );
+
+  /// سجل شذوذ الحساسات ودورة حياته (يستهلك ناتج [_liveAlerts]).
+  late final SensorAnomalyTracker anomalyTracker =
+      SensorAnomalyTracker(onSync: _enqueueAnomalySync);
   late final AlertDispatcher alertDispatcher = AlertDispatcher(
     center: notificationCenter,
     settings: monitoringSettings,
@@ -147,13 +179,22 @@ class AppController extends ChangeNotifier {
   final List<StreamSubscription<Object?>> _monitoringSubscriptions =
       <StreamSubscription<Object?>>[];
   bool _appInBackground = false;
-  bool _monitorSampling = false;
-  int _monitorSampleCount = 0;
+
+  /// دورات جمع متتالية بلا أي قيمة من ECU (لكشف انقطاع التواصل).
+  int _liveEmptyTicks = 0;
+  bool? _ecuCommunicating;
+
+  /// PIDs أعلنتها المركبة لكنها لا ترد: تُؤجَّل بدل طلبها مع كل دورة.
+  final Map<int, int> _pidMisses = <int, int>{};
+  final Map<int, DateTime> _pidRetryAt = <int, DateTime>{};
+  DateTime? _liveDiscoveryRetryAt;
+  DateTime? _lastDriftCheck;
   String? _pendingNotificationOpen;
   String? _backgroundText;
   DateTime? _backgroundDisconnectedSince;
   bool _notificationPermissionAsked = false;
   final Set<String> _thresholdsFetched = <String>{};
+  final Set<String> _anomaliesFetched = <String>{};
   Timer? _preferencesSyncDebounce;
   String? _lastSyncedPreferences;
   String? _lastMonitorSignature;
@@ -353,6 +394,8 @@ class AppController extends ChangeNotifier {
       make: vehicle.make,
       model: vehicle.model,
       year: vehicle.year,
+      // المحفوظة محلياً (قد تكون أحدث تصحيح للمستخدم) ثم ما يعيده الخادم.
+      specs: vehicleSpecStore.specsFor(vehicle.id) ?? vehicle.specs,
     );
     _vehicleDetailsError = null;
     notifyListeners();
@@ -378,6 +421,7 @@ class AppController extends ChangeNotifier {
     String? make,
     String? model,
     int? year,
+    VehicleSpecs? specs,
     bool selectAfterSave = true,
   }) async {
     final trimmedName = name.trim();
@@ -399,7 +443,7 @@ class AppController extends ChangeNotifier {
     _vehicleDetailsError = null;
     notifyListeners();
     try {
-      final record = await vehicleDetailsRepository.register(
+      var record = await vehicleDetailsRepository.register(
         name: trimmedName,
         vin: trimmedVin,
         vinSource: vinSource == 'device' ? 'device' : 'manual',
@@ -407,6 +451,14 @@ class AppController extends ChangeNotifier {
         model: model,
         year: year,
       );
+      // المواصفات الموسّعة: محلياً أولاً ثم مزامنة مؤجلة. فشلها لا يُفشل
+      // التسجيل الذي اكتمل على الخادم.
+      if (specs != null && record.id.trim().isNotEmpty) {
+        final stamped = specs.copyWith(updatedAt: DateTime.now().toUtc());
+        await vehicleSpecStore.save(record.id, stamped);
+        record = record.withSpecs(stamped);
+        _enqueueVehicleSpecsSync(record.id, stamped);
+      }
       if (selectAfterSave) {
         _stopLive();
         _switchRegisteredHealthIdentity(record.id);
@@ -440,7 +492,69 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// تعديل مواصفات المركبة النشطة (الجيل، المحرك، الوقود...) بعد تسجيلها.
+  ///
+  /// الماركة/الموديل/السنة واسم المركبة وVIN تبقى كما سجّلها الخادم؛ تُحفظ
+  /// المواصفات محلياً فوراً وتُرسل للخادم عبر صندوق الإرسال المؤجل.
+  Future<bool> updateVehicleSpecs(VehicleSpecs specs) async {
+    final details = _vehicleDetails;
+    if (details == null || details.id.trim().isEmpty) return false;
+    final stamped = specs.copyWith(updatedAt: DateTime.now().toUtc());
+    final saved = await vehicleSpecStore.save(details.id, stamped);
+    if (_vehicleDetails?.id != details.id) return saved;
+    _vehicleDetails = details.withSpecs(stamped);
+    notifyListeners();
+    unawaited(_persistSelectedVehicle(_vehicleDetails!));
+    _enqueueVehicleSpecsSync(details.id, stamped);
+    log('VEHICLE SPECS: حُدّثت مواصفات "${details.name}"');
+    return saved;
+  }
+
+  void _enqueueVehicleSpecsSync(String vehicleId, VehicleSpecs specs) {
+    final id = vehicleId.trim();
+    if (id.isEmpty) return;
+    unawaited(_enqueueSubmission(
+      id: 'vehicle-specs:$id',
+      kind: PendingSubmissionKind.vehicleSpecs,
+      vehicleId: 'vehicle:$id',
+      payload: specs.toJson(),
+    ));
+  }
+
+  /// إرسال المواصفات عبر خدمة إدارة المركبات مع تحويل أخطائها إلى تصنيف
+  /// صندوق الإرسال (404/405/501 = نقطة نهاية غير منشورة ← تأجيل لا حذف).
+  Future<void> _sendVehicleSpecs(PendingSubmission item) async {
+    try {
+      await vehicleDetailsRepository.pushSpecs(item.vehicleId, item.payload);
+    } on VehicleApiException catch (error) {
+      final status = error.statusCode;
+      final HealthApiErrorKind kind;
+      if (status == 404 || status == 405 || status == 501) {
+        kind = HealthApiErrorKind.endpointUnavailable;
+      } else if (status == 400 || status == 409 || status == 422) {
+        kind = HealthApiErrorKind.validation;
+      } else if (status == null) {
+        kind = HealthApiErrorKind.network;
+      } else {
+        kind = HealthApiErrorKind.server;
+      }
+      throw HealthApiException(error.message, kind: kind, statusCode: status);
+    }
+  }
+
+  /// بعد تحميل المواصفات المحلية: إرفاقها بالمركبة النشطة إن غابت.
+  Future<void> _loadVehicleSpecs() async {
+    await vehicleSpecStore.load();
+    final details = _vehicleDetails;
+    if (details == null || details.specs != null) return;
+    final specs = vehicleSpecStore.specsFor(details.id);
+    if (specs == null) return;
+    _vehicleDetails = details.withSpecs(specs);
+    notifyListeners();
+  }
+
   Future<void> loadPreferences() async {
+    unawaited(_loadVehicleSpecs());
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_themekey);
     if (saved == 'light') {
@@ -627,9 +741,9 @@ class AppController extends ChangeNotifier {
   PidReading? _lastPidReading;
   PidReading? get lastPidReading => _lastPidReading;
 
-  // ---- البيانات الحية عبر BLE (RPM/السرعة/حرارة التبريد/الجهد — كل 5 ثوانٍ) ----
-  static const Duration _liveRefreshInterval = Duration(seconds: 5);
-  Timer? _liveTimer;
+  // ---- البيانات الحية: مجمّع مركزي واحد يبدأ تلقائياً بعد التواصل مع ECU ----
+  // الجدولة يتولاها [monitor] (لا مؤقت خاص بالشاشة)؛ [_liveEnabled] = الجمع
+  // نشط الآن.
   bool _liveEnabled = false;
   bool get liveEnabled => _liveEnabled;
   bool _liveFetching = false;
@@ -793,7 +907,6 @@ class AppController extends ChangeNotifier {
     _statusSubscription?.cancel();
     _debugLogSubscription?.cancel();
     _debugNotifyTimer?.cancel();
-    _liveTimer?.cancel();
     _infoSubscription?.cancel();
     _outboxTimer?.cancel();
     _maintenancePlanDebounce?.cancel();
@@ -1013,7 +1126,9 @@ class AppController extends ChangeNotifier {
       _vehicleReadError = ObdErrorKind.bluetoothConnection;
       return null;
     }
-    if (_busy || _healthScanning || _liveFetching) {
+    // الجمع الحي المستمر لا يجعل القراءة "مشغولة": طابور BLE يسلسل الأوامر
+    // ويقدّم أوامر المستخدم على طلبات الجمع منخفضة الأولوية.
+    if (_busy || _healthScanning) {
       _vehicleReadError = ObdErrorKind.busy;
       return null;
     }
@@ -1469,6 +1584,7 @@ class AppController extends ChangeNotifier {
       scannedDtcs: _scannedDtcs,
       freezeFrames: _freezeFrames,
       scanCompletenessLabel: _lastScanResult?.completeness.label,
+      extraSections: _vehicleSpecsReportSections(_vehicleDetails!),
       healthScoreLine: _healthAssessment?.overallScore == null
           ? null
           : '${_healthAssessment!.overallScore!.round()}/100 (تقييم محلي '
@@ -1480,6 +1596,8 @@ class AppController extends ChangeNotifier {
           'model': _vehicleDetails!.model,
           'year': _vehicleDetails!.year,
           'name': _vehicleDetails!.name,
+          if (_vehicleDetails!.specs != null)
+            'specs': _vehicleDetails!.specs!.toJson(),
         },
         if (_healthAssessment != null &&
             _healthAssessment!.vehicleId == _healthVehicleId &&
@@ -1497,6 +1615,26 @@ class AppController extends ChangeNotifier {
         },
       },
     );
+  }
+
+  /// قسم «مواصفات المركبة» في التقرير — وصفي فقط؛ لا يعني دعم الأنظمة.
+  List<ReportSection> _vehicleSpecsReportSections(
+      VehicleDetailsRecord vehicle) {
+    final rows = vehicle.specs?.rows() ?? const <(String, String)>[];
+    if (rows.isEmpty) return const <ReportSection>[];
+    return <ReportSection>[
+      ReportSection(
+        title: 'مواصفات المركبة',
+        paragraphs: const <String>[
+          'مواصفات مسجّلة من المستخدم/الكتالوج للتعريف بالمركبة؛ الأنظمة '
+              'المدعومة في الفحص تُكتشف من السيارة عبر الجهاز.',
+        ],
+        headers: const <String>['البند', 'القيمة'],
+        rows: <List<String>>[
+          for (final row in rows) <String>[row.$1, row.$2],
+        ],
+      ),
+    ];
   }
 
   /// توليد تقرير التشخيص PDF من آخر فحص فعلي وإقسامه.
@@ -2037,9 +2175,9 @@ class AppController extends ChangeNotifier {
       id: vehicleId,
       displayName: _healthDisplayName(),
       vin: _vehicleDetails?.vin ?? _vin,
-      make: _vehicleMake,
-      model: _vehicleModel,
-      year: _vehicleYear,
+      make: _vehicleDetails?.make ?? _vehicleMake,
+      model: _vehicleDetails?.model ?? _vehicleModel,
+      year: _vehicleDetails?.year ?? _vehicleYear,
       createdAt: _healthProfile?.createdAt ?? now,
       updatedAt: now,
     );
@@ -2329,9 +2467,9 @@ class AppController extends ChangeNotifier {
     final updated = profile.copyWith(
       displayName: _healthDisplayName(),
       vin: _vin ?? profile.vin,
-      make: _vehicleMake ?? profile.make,
-      model: _vehicleModel ?? profile.model,
-      year: _vehicleYear ?? profile.year,
+      make: _vehicleDetails?.make ?? _vehicleMake ?? profile.make,
+      model: _vehicleDetails?.model ?? _vehicleModel ?? profile.model,
+      year: _vehicleDetails?.year ?? _vehicleYear ?? profile.year,
       updatedAt: now,
       firstScanAt: profile.firstScanAt ?? scanAt,
       lastScanAt: scanAt ?? profile.lastScanAt,
@@ -2979,6 +3117,9 @@ class AppController extends ChangeNotifier {
     return executeCommand('أمر يدوي: $normalized', command);
   }
 
+  /// تشغيل/إيقاف الجمع التلقائي للبيانات الحية (تفضيل محفوظ). الجمع يبدأ
+  /// تلقائياً بعد الاتصال بالمركبة ولا يتطلب هذا الاستدعاء؛ الإيقاف هنا
+  /// اختيار صريح من المستخدم ويبقى حتى يعيد تشغيله.
   void toggleLive(bool enabled) {
     if (enabled && !_guardDiagnostics()) return;
     // المركبات غير المدعومة (≤ 2005) لا تُقرأ منها بيانات حية.
@@ -2988,31 +3129,25 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _liveEnabled = enabled;
-    if (enabled) _liveSessionStartedAt = DateTime.now();
-    notifyListeners();
-    if (enabled) {
-      unawaited(_liveTick());
-      _liveTimer?.cancel();
-      _liveTimer = Timer.periodic(
-        firmwareV2 ? _liveRefreshIntervalV2 : _liveRefreshInterval,
-        (_) => unawaited(_liveTick()),
-      );
-    } else {
-      _liveTimer?.cancel();
-      _liveTimer = null;
+    final prefs = monitoringSettings.preferences;
+    if (prefs.sensorMonitoring != enabled) {
+      unawaited(
+          monitoringSettings.update(prefs.copyWith(sensorMonitoring: enabled)));
     }
+    _refreshMonitoring();
+    if (enabled && _liveEnabled) monitor.collectNow();
   }
 
+  /// يوقف الجمع مؤقتاً لهذه الهوية (انقطاع، تغيير مركبة، VIN مختلف). القيم
+  /// السابقة تبقى معروضة "قديمة"؛ يُستأنف الجمع تلقائياً حين تعود الشروط.
   void _stopLive() {
-    _liveTimer?.cancel();
-    _liveTimer = null;
     _liveRpm = null;
     _liveSpeed = null;
     _liveCoolant = null;
     _liveBattery = null;
     _liveLastUpdate = null;
     _liveAlerts.reset();
+    anomalyTracker.resetPotential();
     _liveSupportedPids = null;
     _liveTickCount = 0;
     if (_liveRecording) unawaited(stopLiveRecording());
@@ -3024,27 +3159,38 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> _liveTick() async {
+  /// دورة جمع واحدة (يستدعيها [monitor] حسب الفترة المتكيّفة). يعيد true
+  /// إن قُرئت أي قيمة.
+  Future<bool> _liveTick() async {
     if (!canDiagnose ||
         !_liveEnabled ||
         _busy ||
         _liveFetching ||
         _comprehensiveScanning ||
+        _healthScanning ||
         vehicleUnsupported) {
-      return;
+      return false;
     }
     _liveFetching = true;
     final activeId = _vehicleDetails!.id;
-    notifyListeners();
     try {
       final values = firmwareV2
           ? await _readLiveValuesV2()
           : await _readLiveValuesLegacy();
       if (!canDiagnose || !_liveEnabled || _vehicleDetails?.id != activeId) {
-        return;
+        return false;
+      }
+      // التواصل مع ECU يُستدل عليه من قيم ECU فعلاً (جهد المحوّل لا يكفي).
+      final fromEcu = values.keys.any((k) => k != HealthSensorKeys.battery);
+      if (fromEcu) {
+        _liveEmptyTicks = 0;
+        _ecuCommunicating = true;
+      } else if (++_liveEmptyTicks >= 3) {
+        _ecuCommunicating = false;
       }
       // لا نعرض إلا قيماً ردّ بها الجهاز فعلاً — لا بيانات مصطنعة.
       _ingestLiveValues(values, DateTime.now());
+      return values.isNotEmpty;
     } finally {
       _liveFetching = false;
       notifyListeners();
@@ -3056,12 +3202,14 @@ class AppController extends ChangeNotifier {
     required String command,
     required T? Function(String response) parse,
     Duration timeout = const Duration(seconds: 3),
+    CommandPriority priority = CommandPriority.normal,
   }) async {
     if (!canDiagnose) return null;
     try {
       final response = await bleService.sendCommand(
         command,
         timeout: timeout,
+        priority: priority,
       );
       final value = parse(response);
       if (value != null) log('LIVE: $label = $value');
@@ -3436,6 +3584,7 @@ class AppController extends ChangeNotifier {
   /// استعادة آخر مركبة مسجّلة اختارها المستخدم (بيانات من الخادم سابقاً).
   Future<void> _restoreLastVehicle() async {
     if (_vehicleDetails != null) return;
+    await vehicleSpecStore.load();
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_selectedVehicleKey);
@@ -3449,7 +3598,9 @@ class AppController extends ChangeNotifier {
   }
 
   void _applyRestoredVehicle(VehicleDetailsRecord record, String reason) {
-    _vehicleDetails = record;
+    _vehicleDetails = record.specs != null
+        ? record
+        : record.withSpecs(vehicleSpecStore.specsFor(record.id));
     _vehicleDetailsError = null;
     log('VEHICLE: استُعيدت المركبة "${record.name}" ($reason)');
     notifyListeners();
@@ -4263,11 +4414,15 @@ class AppController extends ChangeNotifier {
             item.vehicleId, item.payload);
         return;
       case PendingSubmissionKind.notification:
+      case PendingSubmissionKind.sensorAnomaly:
       case PendingSubmissionKind.notificationState:
       case PendingSubmissionKind.notificationPreferences:
       case PendingSubmissionKind.alertThresholds:
       case PendingSubmissionKind.vehicleImage:
         await _sendMonitoringSubmission(item);
+        return;
+      case PendingSubmissionKind.vehicleSpecs:
+        await _sendVehicleSpecs(item);
         return;
       case PendingSubmissionKind.scan:
         final scanJson = item.payload['scan'];
@@ -4671,7 +4826,6 @@ class AppController extends ChangeNotifier {
   // البيانات الحية الموسّعة (v2): PIDs مدعومة فعلاً + استطلاع متدرّج
   // ============================================================
 
-  static const Duration _liveRefreshIntervalV2 = Duration(seconds: 2);
   static const Duration liveStaleAfter = Duration(seconds: 12);
   static const String _liveFavoritesKey = 'live_favorites_v1';
   static const Duration _healthReadingMinGap = Duration(seconds: 30);
@@ -4682,9 +4836,24 @@ class AppController extends ChangeNotifier {
   /// بداية جلسة القراءة الحية الحالية (لفصل القراءات الحالية عن التاريخية).
   DateTime? get liveSessionStartedAt => _liveSessionStartedAt;
 
-  /// فترة الاستطلاع الفعلية حسب الفيرموير.
-  Duration get liveRefreshInterval =>
-      firmwareV2 ? _liveRefreshIntervalV2 : _liveRefreshInterval;
+  /// فترة الجمع المتكيّفة: الفيرموير (v2 يجمّع الطلبات)، البروتوكول (CAN
+  /// سريع؛ K-Line/J1850 بطيئة)، وحالة التطبيق (أبطأ في الخلفية توفيراً
+  /// للبطارية). القيم الحرجة تُقرأ في كل دورة بغض النظر عن الفترة.
+  Duration get liveRefreshInterval {
+    final background = _appInBackground;
+    if (!firmwareV2) {
+      return Duration(seconds: background ? 10 : 5);
+    }
+    if (!_liveIsCan) return Duration(seconds: background ? 8 : 4);
+    return Duration(seconds: background ? 5 : 2);
+  }
+
+  /// ECU يرد فعلاً في دورات الجمع الأخيرة (null = لم يُعرف بعد). اتصال
+  /// البلوتوث وحده لا يُعدّ تواصلاً مع المركبة.
+  bool? get ecuCommunicating => _ecuCommunicating;
+
+  /// PIDs مؤجلة لأنها لا ترد رغم إعلان دعمها.
+  Set<int> get livePausedPids => _pidRetryAt.keys.toSet();
   Set<int>? _liveSupportedPids;
   bool _liveIsCan = false;
   int _liveTickCount = 0;
@@ -4732,45 +4901,97 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// قيم حرجة للسلامة تُقرأ في كل دورة (دوران، سرعة، حمل، حرارة التبريد
+  /// والزيت، جهد وحدة التحكم) — لا تنتظر تدرّج الكتالوج.
+  static const Set<int> _safetyPids = <int>{0x04, 0x05, 0x0C, 0x0D, 0x42, 0x5C};
+
+  /// بطيئة في الكتالوج لكنها تلزم قواعد الشذوذ (الوقود، ضغط الوقود،
+  /// البارومتر للضغط النسبي، الحرارة الخارجية): تُرفع إلى "متوسطة".
+  static const Set<int> _promotedPids = <int>{0x2F, 0x0A, 0x23, 0x33, 0x46};
+
   Future<Map<String, num>> _readLiveValuesV2() async {
-    if (_liveSupportedPids == null) {
+    final now = DateTime.now();
+    final retry = _liveDiscoveryRetryAt;
+    if (_liveSupportedPids == null ||
+        (_liveSupportedPids!.isEmpty &&
+            (retry == null || now.isAfter(retry)))) {
+      // اكتشاف PIDs المدعومة = التحقق من التواصل مع ECU؛ يُعاد كل 15 ث إن
+      // فشل (المفتاح أُدير بعد الاتصال مثلاً) بدل البقاء فارغاً حتى الانقطاع.
       final caps = await scanService.probeLiveCapabilities();
       _liveSupportedPids = caps.supportedPids;
       _liveIsCan = caps.isCan;
-      _liveError = caps.supportedPids.isEmpty
-          ? 'لم تُعلن المركبة عن PIDs مدعومة (أو لا تواصل مع ECU الآن).'
-          : null;
+      if (caps.supportedPids.isEmpty) {
+        _liveError =
+            'لم تُعلن المركبة عن PIDs مدعومة (أو لا تواصل مع ECU الآن) — '
+            'ستُعاد المحاولة تلقائياً.';
+        _liveDiscoveryRetryAt = now.add(const Duration(seconds: 15));
+        _ecuCommunicating = false;
+      } else {
+        _liveError = null;
+        _liveDiscoveryRetryAt = null;
+      }
     }
     final supported = _liveSupportedPids!;
     final tick = _liveTickCount++;
     final pids = <int>[];
     for (final definition in PidCatalog.all) {
-      if (!supported.contains(definition.pid)) continue;
-      final due = switch (definition.tier) {
+      final pid = definition.pid;
+      if (!supported.contains(pid)) continue;
+      final retryAt = _pidRetryAt[pid];
+      if (retryAt != null && now.isBefore(retryAt)) continue;
+      final tier = _safetyPids.contains(pid)
+          ? PidTier.fast
+          : _promotedPids.contains(pid) && definition.tier == PidTier.slow
+              ? PidTier.medium
+              : definition.tier;
+      final due = switch (tier) {
         PidTier.fast => true,
         PidTier.medium => tick % 3 == 0,
         PidTier.slow => tick % 10 == 0,
         PidTier.once => tick == 0,
       };
       final favorite = _favoriteLiveKeys.contains(definition.seriesKey);
-      if (due || (favorite && tick.isEven)) pids.add(definition.pid);
+      if (due || (favorite && tick.isEven)) pids.add(pid);
     }
-    final values = supported.isEmpty
+    final values = supported.isEmpty || pids.isEmpty
         ? <String, num>{}
         : await scanService.readLiveValues(
             pids,
             canProtocol: _liveIsCan,
             priority: CommandPriority.low,
           );
-    if (tick % 5 == 0) {
+    _trackPidResponses(pids, values, now);
+    if (tick.isEven) {
       final battery = await _readLiveMetric<double>(
         label: 'BATT',
         command: ObdCommands.battery,
         parse: (response) => double.tryParse(response.trim()),
+        priority: CommandPriority.low,
       );
       if (battery != null) values[HealthSensorKeys.battery] = battery;
     }
     return values;
+  }
+
+  /// PID أعلنت المركبة دعمه ولا يرد 5 مرات متتالية: يُؤجَّل 5 د ثم 10 ثم
+  /// حتى 30 د — لا يُطلب باستمرار بلا فائدة. أي رد يعيده فوراً.
+  void _trackPidResponses(
+      List<int> requested, Map<String, num> values, DateTime now) {
+    for (final pid in requested) {
+      final key = PidCatalog.of(pid)?.seriesKey;
+      if (key == null) continue;
+      if (values.containsKey(key)) {
+        _pidMisses.remove(pid);
+        _pidRetryAt.remove(pid);
+        continue;
+      }
+      final misses = (_pidMisses[pid] ?? 0) + 1;
+      _pidMisses[pid] = misses;
+      if (misses % 5 == 0) {
+        final minutes = min(30, 5 * (misses ~/ 5));
+        _pidRetryAt[pid] = now.add(Duration(minutes: minutes));
+      }
+    }
   }
 
   Future<Map<String, num>> _readLiveValuesLegacy() async {
@@ -4780,6 +5001,7 @@ class AppController extends ChangeNotifier {
       command: '010C\r',
       parse: (response) =>
           ObdParser.parsePid(pid: 0x0C, response: response).value,
+      priority: CommandPriority.low,
     );
     if (rpm != null) values[HealthSensorKeys.rpm] = rpm;
     final speed = await _readLiveMetric<num>(
@@ -4787,6 +5009,7 @@ class AppController extends ChangeNotifier {
       command: '010D\r',
       parse: (response) =>
           ObdParser.parsePid(pid: 0x0D, response: response).value,
+      priority: CommandPriority.low,
     );
     if (speed != null) values[HealthSensorKeys.speed] = speed;
     final coolant = await _readLiveMetric<num>(
@@ -4794,6 +5017,7 @@ class AppController extends ChangeNotifier {
       command: ObdCommands.readCoolantTemperature,
       parse: (response) =>
           ObdParser.parsePid(pid: 0x05, response: response).value,
+      priority: CommandPriority.low,
     );
     if (coolant != null) values[HealthSensorKeys.coolant] = coolant;
     final battery = await _readLiveMetric<double>(
@@ -4801,6 +5025,7 @@ class AppController extends ChangeNotifier {
       command: ObdCommands.battery,
       parse: (response) =>
           double.tryParse(response.trim().replaceAll(RegExp(r'[^0-9.\-]'), '')),
+      priority: CommandPriority.low,
     );
     if (battery != null) values[HealthSensorKeys.battery] = battery;
     return values;
@@ -4831,6 +5056,8 @@ class AppController extends ChangeNotifier {
         );
       }
     }
+
+    _deriveCalculatedValues(values, now);
 
     _liveRpm = _fresh(HealthSensorKeys.rpm, now);
     _liveSpeed = _fresh(HealthSensorKeys.speed, now);
@@ -4878,6 +5105,40 @@ class AppController extends ChangeNotifier {
     _onLiveSample(sample);
   }
 
+  /// مفتاح القيمة المحسوبة: الضغط النسبي للمشعب (شحن التوربو إن موجب).
+  static const String boostKey = 'boost_kpa';
+
+  /// قيم محسوبة من قيم مقاسة في الدورة نفسها — تُعلَّم "محسوبة" ولا تدخل
+  /// قواعد التنبيه ولا خط الأساس. لا قيم تقديرية بلا أساس (لا تقدير
+  /// للاستهلاك من MAF لأن نوع الوقود غير معروف).
+  void _deriveCalculatedValues(Map<String, num> values, DateTime now) {
+    final map = values[HealthSensorKeys.map];
+    final baro = values[HealthSensorKeys.barometric] ??
+        _fresh(HealthSensorKeys.barometric, now) ??
+        (_liveValues[HealthSensorKeys.barometric]
+                    ?.isStaleAt(now, const Duration(minutes: 10)) ==
+                false
+            ? _liveValues[HealthSensorKeys.barometric]!.value
+            : null);
+    if (map == null || baro == null) return;
+    final boost = map - baro;
+    final existing = _liveValues[boostKey];
+    if (existing != null) {
+      existing.update(boost, now);
+    } else {
+      _liveValues[boostKey] = LiveValue(
+        key: boostKey,
+        label: 'الضغط النسبي للمشعب (محسوب)',
+        unit: 'kPa',
+        value: boost,
+        at: now,
+        category: PidCatalog.byKey(HealthSensorKeys.map)?.category,
+        source: 'calculated',
+        decimals: 0,
+      );
+    }
+  }
+
   void _onLiveSample(LiveSample sample) {
     final vehicleId = _healthVehicleId;
     tripLog.onLiveSample(sample);
@@ -4894,9 +5155,19 @@ class AppController extends ChangeNotifier {
             dedupeKey: recovered.dedupeKey,
             note: recovered.note.isEmpty ? null : recovered.note));
       }
-      if (evaluation.candidates.isNotEmpty) {
-        unawaited(notificationCenter.postAll(evaluation.candidates));
+      // الحلقة (محتمل/مؤكد/مستمر/متصاعد/متعافٍ) ثم النشر عبر المركز الوحيد.
+      final candidates = anomalyTracker.ingest(
+        vehicleId,
+        evaluation,
+        values: sample.values,
+        at: sample.at,
+        activeDtcs: _dtcCodes,
+        scanId: lastScanSessionId,
+      );
+      if (candidates.isNotEmpty) {
+        unawaited(notificationCenter.postAll(candidates));
       }
+      _maybeCheckBaselineDrift(vehicleId, sample.at);
     }
     final odometer = sample[HealthSensorKeys.odometer];
     if (odometer != null) {

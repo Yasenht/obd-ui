@@ -1,0 +1,1620 @@
+# driveScop offline vehicle catalog: French brands (plus Dacia, RO).
+# Format: tool/vehicle_catalog/README.md
+# Brands: Peugeot, Renault, Citroën, DS Automobiles, Dacia, Alpine, Bugatti.
+# Years are production years as sold in Europe / North Africa unless noted.
+# Power figures are the marketed values (hp = metric/ch as advertised in Europe).
+# Values are omitted where they could not be stated with confidence.
+
+# ---------------------------------------------------------------------------
+# PEUGEOT
+# ---------------------------------------------------------------------------
+make Peugeot | country=FR | ar=بيجو | logo=peugeot | regions=ly,mena,gcc,eu,af,latam,cn,global | years=1889- | rank=10 | aliases=بيجو
+
+  model 104 | body=hatchback | years=1972-1988 | aliases=بيجو 104
+    eng 1.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 106 | body=hatchback | years=1991-2003 | aliases=بيجو 106
+    gen Phase 1 | years=1991-1996 | label=1st series
+      eng 1.0 | fuel=petrol | code=TU9 | cyl=4 | trans=MT | drive=FWD
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=diesel | code=TUD3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=TUD5 | cyl=4 | trans=MT | drive=FWD
+    gen Phase 2 | years=1996-2003 | label=facelift | trims=XN,XR,XS,Rallye,GTi
+      eng 1.0 | fuel=petrol | code=TU9 | cyl=4 | trans=MT | drive=FWD
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5J4 | cyl=4 | hp=120 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=TUD5 | cyl=4 | trans=MT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model 205 | body=hatchback,convertible | years=1983-1998 | aliases=بيجو 205
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=XU5J | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=petrol | code=XU9J | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=diesel | code=XUD7 | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+
+  model 206 | body=hatchback,wagon,convertible,sedan | years=1998-2012 | aliases=بيجو 206
+    gen T1 | years=1998-2012 | label=1st generation (SW, CC and sedan variants) | trims=XR,XT,XS,XSi,GTi,RC
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | hp=60 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | hp=75 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=ET3J4 | cyl=4 | hp=90 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP | cyl=4 | hp=90 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | hp=110 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10J4 | cyl=4 | hp=136 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10J4S | cyl=4 | hp=177 | trans=MT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=68 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=DW8 | cyl=4 | hp=70 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+
+  model 206 Plus | body=hatchback | years=2009-2013
+    eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 207 | body=hatchback,wagon,convertible | years=2006-2014 | aliases=بيجو 207
+    gen A7 | years=2006-2014 | label=1st generation (SW and CC variants) | trims=Trendy,XS,Premium,GT,RC
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=ET3J4 | cyl=4 | hp=90 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=EP3 | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | hp=110 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6DT | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6DTS | cyl=4 | hp=175 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=68 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT | drive=FWD
+
+  model 208 | body=hatchback | years=2012- | aliases=بيجو 208,e-208
+    gen A9 | years=2012-2019 | label=1st generation | trims=Access,Active,Allure,GT Line,GTi
+      eng 1.0 | fuel=petrol | code=EB0 | cyl=3 | hp=68 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2DT | cyl=3 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=200 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=68 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=92 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+    gen P21 | years=2019- | label=2nd generation (e-208 electric) | trims=Active,Allure,GT Line,GT
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=75 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model 301 | body=sedan | years=2012-2023 | aliases=بيجو 301
+    gen Phase 1 | years=2012-2016 | label=launch version | trims=Access,Active,Allure
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=72 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=115 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=92 | turbo=1 | trans=MT | drive=FWD
+    gen Phase 2 | years=2017-2023 | label=facelift | trims=Access,Active,Allure
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=115 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+
+  model 305 | body=sedan,wagon | years=1977-1989 | aliases=بيجو 305
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+
+  model 306 | body=hatchback,sedan,wagon,convertible | years=1993-2002 | aliases=بيجو 306
+    gen Phase 1 | years=1993-1997 | label=1st series | trims=XN,XR,XT,XS,XSi,S16
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=XU7 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10J4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Phase 2 | years=1997-2002 | label=1997 facelift (incl. 1999 update) | trims=XN,XR,XT,XS,XSi,GTi
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 307 | body=hatchback,wagon,convertible | years=2001-2008 | aliases=بيجو 307
+    gen T5 | years=2001-2008 | label=1st generation (SW and CC variants) | trims=XR,XT,XS
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=ET3J4 | cyl=4 | hp=90 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | hp=110 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10J4 | cyl=4 | hp=138 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10J4S | cyl=4 | hp=177 | trans=MT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=68 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=136 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model 308 | body=hatchback,wagon,convertible | years=2007- | aliases=بيجو 308,e-308
+    gen T7 | years=2007-2014 | label=1st generation (SW and CC variants) | trims=Active,Allure,Premium,Feline
+      eng 1.4 | fuel=petrol | code=EP3 | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6DT | cyl=4 | hp=150 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=136 | turbo=1 | trans=MT,AT | drive=FWD
+    gen T9 | years=2013-2021 | label=2nd generation | body=hatchback,wagon | trims=Access,Active,Allure,GT Line,GT,GTi
+      eng 1.2 | fuel=petrol | code=EB2DT | cyl=3 | hp=110 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2DTS | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=270 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=120 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    gen P5 | years=2021- | label=3rd generation (e-308 electric) | body=hatchback,wagon | trims=Active,Allure,GT
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model 309 | body=hatchback | years=1985-1993 | aliases=بيجو 309
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.9 | fuel=petrol | code=XU9J | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+
+  model 405 | body=sedan,wagon | years=1987-1997 | aliases=بيجو 405
+    gen Phase 1 | years=1987-1992 | label=1st series | trims=GL,GR,SR,GRD,SRi,Mi16
+      eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=petrol | code=XU9 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.9 | fuel=petrol | code=XU9J4 | cyl=4 | trans=MT | drive=FWD,AWD
+      eng 1.8 | fuel=diesel | code=XUD7 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+    gen Phase 2 | years=1992-1997 | label=facelift | trims=GL,GLX,GR,SR
+      eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=XU7 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10J4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 406 | body=sedan,wagon,coupe | years=1995-2004 | aliases=بيجو 406
+    gen Phase 1 | years=1995-1999 | label=1st series | trims=SL,SR,ST,SV
+      eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=XU7 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10J4 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10J4TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=MT,AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.1 | fuel=diesel | code=XUD11 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Phase 2 | years=1999-2004 | label=facelift | trims=SL,SR,ST,SV
+      eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=petrol | code=EW12 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 407 | body=sedan,wagon,coupe | years=2004-2011 | aliases=بيجو 407
+    eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | hp=125 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | hp=140 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=petrol | code=EW12 | cyl=4 | hp=160 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | hp=210 | trans=AT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=136 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | hp=170 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.7 | fuel=diesel | code=DT17 | cyl=6 | hp=204 | turbo=1 | trans=AT | drive=FWD
+    eng 3.0 | fuel=diesel | code=DT20 | cyl=6 | hp=240 | turbo=1 | trans=AT | drive=FWD
+
+  model 408 | body=sedan,liftback,crossover | years=2010- | aliases=بيجو 408,e-408
+    gen T7 | years=2010-2021 | label=sedan (China, South America, Russia, Malaysia) | body=sedan | markets=cn,latam,ru,asean
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen P54 | years=2022- | label=fastback crossover | body=liftback,crossover | trims=Allure,GT
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=157 | trans=SINGLE | drive=FWD
+
+  model 504 | body=sedan,wagon,pickup,coupe,convertible | years=1968-2006 | aliases=بيجو 504
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    eng 2.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 2.3 | fuel=diesel | code=XD2 | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=RWD
+
+  model 505 | body=sedan,wagon | years=1979-1992 | aliases=بيجو 505
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 2.3 | fuel=diesel | code=XD2 | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model 508 | body=sedan,liftback,wagon | years=2010- | aliases=بيجو 508
+    gen W2 | years=2010-2018 | label=1st generation (SW and RXH variants) | body=sedan,wagon | trims=Access,Active,Allure,GT
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=165 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=112 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=163 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | hp=204 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=hybrid | code=DW10 | cyl=4 | turbo=1 | trans=AMT | drive=AWD
+    gen R8 | years=2018- | label=2nd generation fastback and SW | body=liftback,wagon | trims=Active,Allure,GT Line,GT,PSE
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=160 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=360 | turbo=1 | trans=AT | drive=AWD
+
+  model 604 | body=sedan | years=1975-1985
+    eng 2.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 2.3 | fuel=diesel | code=XD2S | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model 605 | body=sedan | years=1989-1999
+    eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=XU10J2TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=XUD11 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model 607 | body=sedan | years=1999-2010
+    eng 2.2 | fuel=petrol | code=EW12 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.7 | fuel=diesel | code=DT17 | cyl=6 | hp=204 | turbo=1 | trans=AT | drive=FWD
+
+  model 806 | body=minivan | years=1994-2002
+    eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=XU10J2TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.1 | fuel=diesel | code=XUD11 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 807 | body=minivan | years=2002-2014
+    eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=petrol | code=EW12 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model 107 | body=hatchback | years=2005-2014
+    eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | hp=68 | trans=MT,AMT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=54 | turbo=1 | trans=MT | drive=FWD
+
+  model 108 | body=hatchback | years=2014-2021
+    eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT,AMT | drive=FWD
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT | drive=FWD
+
+  model 1007 | body=minivan | years=2005-2009
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.4 | fuel=petrol | code=ET3J4 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+
+  model 2008 | body=crossover | years=2013- | aliases=بيجو 2008,e-2008
+    gen A94 | years=2013-2019 | label=1st generation | trims=Access,Active,Allure,GT Line
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2DT | cyl=3 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2DTS | cyl=3 | hp=130 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=68 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=92 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+    gen P24 | years=2019- | label=2nd generation (e-2008 electric) | trims=Active,Allure,GT Line,GT
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=155 | turbo=1 | trans=AT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=110 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model 3008 | body=crossover,suv | years=2009- | aliases=بيجو 3008,e-3008
+    gen T84 | years=2009-2016 | label=1st generation | body=crossover
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6DT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=163 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=hybrid | code=DW10 | cyl=4 | turbo=1 | trans=AMT | drive=AWD
+    gen P84 | years=2016-2023 | label=2nd generation | body=suv | trims=Active,Allure,GT Line,GT
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=165 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=120 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+    gen Gen 3 | years=2024- | label=3rd generation (e-3008 electric) | body=suv | trims=Allure,GT
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=195 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=157 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=240 | trans=SINGLE | drive=AWD
+
+  model 4007 | body=suv | years=2007-2012
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | hp=156 | turbo=1 | trans=MT,DCT | drive=AWD
+    eng 2.4 | fuel=petrol | cyl=4 | hp=170 | trans=CVT | drive=AWD
+
+  model 4008 | body=suv | years=2012-2017
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=115 | turbo=1 | trans=MT | drive=FWD,AWD
+    eng 1.8 | fuel=diesel | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=AWD
+
+  model 5008 | body=minivan,suv | years=2009- | aliases=بيجو 5008,e-5008
+    gen T87 | years=2009-2017 | label=1st generation (MPV) | body=minivan
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6DT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=163 | turbo=1 | trans=AT | drive=FWD
+    gen P87 | years=2017-2024 | label=2nd generation (7-seat SUV) | body=suv | trims=Active,Allure,GT Line,GT
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=165 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=120 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 3 | years=2024- | label=3rd generation (e-5008 electric) | body=suv
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=195 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=157 | trans=SINGLE | drive=FWD
+
+  model RCZ | body=coupe | years=2010-2015
+    eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=200 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | hp=270 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=163 | turbo=1 | trans=MT | drive=FWD
+
+  model iOn | body=hatchback | years=2010-2020
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+  model Partner | body=van,minivan | years=1996- | aliases=Partner Tepee,بارتنر,بيجو بارتنر,e-Partner
+    gen M49 | years=1996-2008 | label=1st generation
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=DW8 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen B9 | years=2008-2018 | label=2nd generation (Partner Tepee)
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+    gen K9 | years=2018- | label=3rd generation (passenger version sold as Rifter) | body=van
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Rifter | body=minivan | years=2018- | aliases=ريفتر,e-Rifter
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT | drive=FWD
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+    eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Expert | body=van,minivan | years=1995- | aliases=Expert Tepee,اكسبرت,e-Expert
+    gen Gen 1 | years=1995-2006 | label=1st generation
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2007-2016 | label=2nd generation
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen K0 | years=2016- | label=3rd generation
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Traveller | body=minivan | years=2016- | aliases=e-Traveller,ترافلر
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Boxer | body=van | years=1994- | aliases=بوكسر,e-Boxer
+    gen Gen 1 | years=1994-2006 | label=1st generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2006- | label=2nd generation (facelift 2014)
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 3.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model Bipper | body=van,minivan | years=2008-2017 | aliases=Bipper Tepee,بيبر
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.3 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Landtrek | body=pickup | years=2020- | markets=mena,af,latam | aliases=لاند تريك,لاندتريك
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+    eng 2.4 | fuel=petrol | cyl=4 | turbo=1 | drive=RWD,4WD
+
+  model J5 | body=van | years=1981-1993
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+
+# ---------------------------------------------------------------------------
+# RENAULT
+# ---------------------------------------------------------------------------
+make Renault | country=FR | ar=رينو | logo=renault | regions=ly,mena,gcc,eu,ru,latam,af,in,global | years=1899- | rank=14 | aliases=رينو
+
+  model 4 | body=hatchback,van | years=1961-1994 | aliases=4L,R4,رينو 4
+    eng 0.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 4 E-Tech | body=crossover | years=2025- | aliases=R4 E-Tech,4 E-Tech Electric
+    eng ev | fuel=ev | kw=90 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=110 | trans=SINGLE | drive=FWD
+
+  model 5 | body=hatchback | years=1972-1996 | aliases=R5,Super 5,Supercinq,رينو 5
+    gen Gen 1 | years=1972-1985 | label=original Renault 5
+      eng 1.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    gen Supercinq | years=1984-1996 | label=Super 5
+      eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=C1J | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=F8M | cyl=4 | trans=MT | drive=FWD
+
+  model 5 E-Tech | body=hatchback | years=2024- | aliases=R5 E-Tech,5 E-Tech Electric
+    eng ev | fuel=ev | kw=70 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=90 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=110 | trans=SINGLE | drive=FWD
+
+  model 9 | body=sedan | years=1981-2000 | aliases=R9
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.7 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=F8M | cyl=4 | trans=MT | drive=FWD
+
+  model 11 | body=hatchback | years=1981-1989 | aliases=R11
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.7 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=F8M | cyl=4 | trans=MT | drive=FWD
+
+  model 12 | body=sedan,wagon | years=1969-2000 | aliases=R12,Toros
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 14 | body=hatchback | years=1976-1983 | aliases=R14
+    eng 1.2 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 18 | body=sedan,wagon | years=1978-1986 | aliases=R18
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=J8S | cyl=4 | trans=MT | drive=FWD
+
+  model 19 | body=hatchback,sedan,convertible | years=1988-2000 | aliases=R19,Chamade,رينو 19
+    gen Phase 1 | years=1988-1992 | label=1st series
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.7 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F7P | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+    gen Phase 2 | years=1992-2000 | label=facelift
+      eng 1.4 | fuel=petrol | code=E7J | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F3P | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F7P | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 20 | body=hatchback | years=1975-1984 | aliases=R20
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=J8S | cyl=4 | trans=MT | drive=FWD
+
+  model 21 | body=sedan,wagon,hatchback | years=1986-1995 | aliases=R21,Nevada,Savanna
+    eng 1.7 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=J7R | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    eng 2.1 | fuel=diesel | code=J8S | cyl=4 | trans=MT | drive=FWD
+    eng 2.1 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 25 | body=liftback | years=1984-1992 | aliases=R25
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=petrol | code=J7T | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=J8S | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 30 | body=hatchback | years=1975-1984 | aliases=R30
+    eng 2.7 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=J8S | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Fuego | body=coupe | years=1980-1992 | aliases=فويغو
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=J8S | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Clio | body=hatchback,wagon | years=1990- | aliases=كليو,Clio RS
+    gen Clio I | years=1990-1998 | label=1st generation (X57) | body=hatchback | trims=RL,RN,RT,Baccara,16S,Williams
+      eng 1.2 | fuel=petrol | code=D7F | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=E7J | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F3P | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F7P | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F7R | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+    gen Clio II | years=1998-2005 | label=2nd generation (X65) | body=hatchback | trims=RN,RT,RXE,Expression,Dynamique,Privilège,RS
+      eng 1.2 | fuel=petrol | code=D7F | cyl=4 | hp=58 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=E7J | cyl=4 | hp=75 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K4J | cyl=4 | hp=95 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | hp=90 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | hp=110 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | hp=172 | trans=MT | drive=FWD
+      eng 3.0 | fuel=petrol | code=L7X | cyl=6 | trans=MT | drive=RWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Clio Campus | years=2006-2012 | label=Clio II sold alongside Clio III | body=hatchback | markets=eu
+      eng 1.2 | fuel=petrol | code=D7F | cyl=4 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Clio III | years=2005-2012 | label=3rd generation (X85, Grandtour estate) | trims=Authentique,Expression,Dynamique,Privilège,Initiale,RS
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4FT | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K4J | cyl=4 | hp=98 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | hp=110 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | hp=200 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=86 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=106 | turbo=1 | trans=MT | drive=FWD
+    gen Clio IV | years=2012-2019 | label=4th generation (X98, Estate) | trims=Life,Zen,Intens,GT Line,RS
+      eng 0.9 | fuel=petrol | code=H4Bt | cyl=3 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=120 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=M5Mt | cyl=4 | hp=200 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=110 | turbo=1 | trans=MT | drive=FWD
+    gen Clio V | years=2019-2025 | label=5th generation | body=hatchback | trims=Life,Zen,Intens,RS Line,Techno,Esprit Alpine
+      eng 1.0 | fuel=petrol | code=B4D | cyl=3 | hp=65 | trans=MT | drive=FWD
+      eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | hp=90 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=lpg | code=H4Dt | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | hp=130 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=85 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=115 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=hybrid | cyl=4 | hp=145 | drive=FWD
+    gen Clio VI | years=2026- | label=6th generation | body=hatchback
+      eng 1.2 | fuel=petrol | cyl=3 | hp=115 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.2 | fuel=lpg | cyl=3 | hp=120 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.8 | fuel=hybrid | cyl=4 | hp=160 | drive=FWD
+
+  model Symbol | body=sedan | years=1999-2020 | aliases=Thalia,Clio Symbol,Clio Classic,سيمبول,ثاليا
+    gen Gen 1 | years=1999-2008 | label=Clio II-based sedan
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K4J | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2008-2013 | label=restyled sedan built in Turkey
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K7J | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 3 | years=2013-2020 | label=Dacia Logan II-based (built in Romania and Algeria)
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Logan | body=sedan,wagon | years=2004-2022 | markets=ru,latam,mena,in | aliases=لوجان,لوغان
+    gen Logan I | years=2004-2012 | label=L90 (Renault-badged markets)
+      eng 1.4 | fuel=petrol | code=K7J | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Logan II | years=2013-2022 | label=L52 (Renault-badged in Russia and South America)
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+
+  model Sandero | body=hatchback | years=2007-2022 | markets=latam,ru,mena,af | aliases=ساندرو,Sandero Stepway,Stepway
+    gen Sandero I | years=2007-2014 | label=B90 (Renault-badged markets)
+      eng 1.4 | fuel=petrol | code=K7J | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+    gen Sandero II | years=2014-2022 | label=B52 (Renault-badged markets)
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=H4M | cyl=4 | trans=MT,CVT | drive=FWD
+
+  model Duster | body=suv | years=2011- | aliases=داستر,دستر
+    gen Duster I | years=2011-2017 | label=H79 (Renault-badged markets)
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    gen Duster II | years=2017-2024 | label=2nd generation
+      eng 1.6 | fuel=petrol | code=H4M | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | hp=150 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    gen Duster III | years=2024- | label=3rd generation
+      eng 1.0 | fuel=lpg | cyl=3 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.6 | fuel=hybrid | cyl=4 | drive=FWD
+
+  model Mégane | body=hatchback,sedan,wagon,coupe,convertible | years=1995- | aliases=Megane,ميجان,ميغان,Megane Sedan
+    gen Mégane I | years=1995-2002 | label=1st generation (X64)
+      eng 1.4 | fuel=petrol | code=E7J | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K4J | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F3R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F7R | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Mégane II | years=2002-2009 | label=2nd generation (X84) | trims=Authentique,Expression,Dynamique,Privilège,GT,RS
+      eng 1.4 | fuel=petrol | code=K4J | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | hp=225 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Mégane III | years=2008-2016 | label=3rd generation (X95) | trims=Expression,Dynamique,Privilège,GT Line,GT,RS
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | hp=110 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=M4R | cyl=4 | hp=140 | trans=CVT | drive=FWD
+      eng 1.4 | fuel=petrol | code=H4Jt | cyl=4 | hp=130 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | hp=250 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=110 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | hp=130 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | hp=130 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Mégane IV | years=2016- | label=4th generation (hatch and estate ended 2024, sedan continues in Turkey) | trims=Life,Zen,Intens,GT Line,GT,RS
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=130 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=H4M | cyl=4 | hp=115 | trans=MT,CVT | drive=FWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | hp=140 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=M5Mt | cyl=4 | hp=205 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.8 | fuel=petrol | code=M5Pt | cyl=4 | hp=280 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=110 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | hp=130 | turbo=1 | trans=MT | drive=FWD
+      eng 1.7 | fuel=diesel | code=R9N | cyl=4 | hp=150 | turbo=1 | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=160 | drive=FWD
+
+  model Mégane E-Tech | body=crossover | years=2022- | aliases=Megane E-Tech,Megane E-Tech Electric,ميجان الكهربائية
+    eng ev | fuel=ev | kw=96 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=160 | trans=SINGLE | drive=FWD
+
+  model Scénic | body=minivan | years=1996-2022 | aliases=Scenic,Grand Scénic,Grand Scenic,Megane Scenic,سينيك
+    gen Scénic I | years=1996-2003 | label=1st generation (Mégane Scénic, RX4)
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    gen Scénic II | years=2003-2009 | label=2nd generation (Grand Scénic 7-seat)
+      eng 1.4 | fuel=petrol | code=K4J | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Scénic III | years=2009-2016 | label=3rd generation
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=M4R | cyl=4 | trans=CVT | drive=FWD
+      eng 1.4 | fuel=petrol | code=H4Jt | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Scénic IV | years=2016-2022 | label=4th generation
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.7 | fuel=diesel | code=R9N | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+
+  model Scénic E-Tech | body=crossover | years=2024- | aliases=Scenic E-Tech,Scenic E-Tech Electric
+    eng ev | fuel=ev | kw=125 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=160 | trans=SINGLE | drive=FWD
+
+  model Fluence | body=sedan | years=2009-2016 | aliases=فلوانس,فلونس,Fluence Z.E.
+    eng 1.6 | fuel=petrol | code=K4M | cyl=4 | hp=110 | trans=MT,AT,CVT | drive=FWD
+    eng 2.0 | fuel=petrol | code=M4R | cyl=4 | hp=140 | trans=MT,CVT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng ev | fuel=ev | kw=70 | trans=SINGLE | drive=FWD
+
+  model Laguna | body=liftback,wagon,coupe | years=1994-2015 | aliases=لاجونا,لاغونا
+    gen Laguna I | years=1994-2001 | label=1st generation (X56) | body=liftback,wagon
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F3P | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F3R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=G8T | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Laguna II | years=2001-2007 | label=2nd generation (X74) | body=liftback,wagon
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=F4P | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=L7X | cyl=6 | trans=AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=G9T | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Laguna III | years=2007-2015 | label=3rd generation (X91, Coupé)
+      eng 2.0 | fuel=petrol | code=M4R | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=V4Y | cyl=6 | trans=AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=diesel | code=V9X | cyl=6 | turbo=1 | trans=AT | drive=FWD
+
+  model Safrane | body=liftback,sedan | years=1992-2011 | aliases=سافران
+    gen Gen 1 | years=1992-2000 | label=1st generation | body=liftback
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD,AWD
+      eng 2.2 | fuel=diesel | code=G8T | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.1 | fuel=diesel | code=J8S | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2009-2011 | label=rebadged Renault Samsung SM5 | body=sedan | markets=gcc,mena,latam
+
+  model Latitude | body=sedan | years=2010-2015 | aliases=لاتيتيود
+    eng 2.0 | fuel=petrol | code=M4R | cyl=4 | trans=CVT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=CVT | drive=FWD | markets=gcc,mena
+    eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD | markets=eu
+    eng 3.0 | fuel=diesel | code=V9X | cyl=6 | turbo=1 | trans=AT | drive=FWD | markets=eu
+
+  model Talisman | body=sedan,wagon | years=2015-2022 | aliases=تاليسمان
+    eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | hp=160 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.6 | fuel=petrol | code=M5Mt | cyl=4 | hp=150 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.6 | fuel=petrol | code=M5Mt | cyl=4 | hp=200 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.8 | fuel=petrol | code=M5Pt | cyl=4 | hp=225 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=110 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 1.7 | fuel=diesel | code=R9N | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+
+  model Vel Satis | body=liftback | years=2002-2009
+    eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 3.5 | fuel=petrol | code=V4Y | cyl=6 | trans=AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=G9T | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=diesel | code=P9X | cyl=6 | turbo=1 | trans=AT | drive=FWD
+
+  model Avantime | body=minivan,coupe | years=2001-2003
+    eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 3.0 | fuel=petrol | code=L7X | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=G9T | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Espace | body=minivan,suv | years=1984- | aliases=إسباس,اسباس,Grand Espace
+    gen Espace I | years=1984-1991 | label=1st generation (J11) | body=minivan
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.2 | fuel=petrol | code=J7T | cyl=4 | trans=MT | drive=FWD
+      eng 2.1 | fuel=diesel | code=J8S | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Espace II | years=1991-1996 | label=2nd generation (J63) | body=minivan
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.2 | fuel=petrol | code=J7T | cyl=4 | trans=MT | drive=FWD
+      eng 2.1 | fuel=diesel | code=J8S | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Espace III | years=1997-2002 | label=3rd generation | body=minivan
+      eng 2.0 | fuel=petrol | code=F3R | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=L7X | cyl=6 | trans=AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=G8T | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=G9T | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Espace IV | years=2002-2014 | label=4th generation (Grand Espace) | body=minivan
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=F4Rt | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 3.5 | fuel=petrol | code=V4Y | cyl=6 | trans=AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=G9T | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=diesel | code=P9X | cyl=6 | turbo=1 | trans=AT | drive=FWD
+    gen Espace V | years=2015-2023 | label=5th generation | body=minivan
+      eng 1.6 | fuel=petrol | code=M5Mt | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.8 | fuel=petrol | code=M5Pt | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+    gen Espace VI | years=2023- | label=6th generation (SUV based on Austral) | body=suv
+      eng 1.2 | fuel=hybrid | cyl=3 | hp=200 | turbo=1 | drive=FWD
+
+  model Twingo | body=hatchback | years=1993- | aliases=توينجو,توينغو,Twingo E-Tech
+    gen Twingo I | years=1993-2007 | label=1st generation
+      eng 1.2 | fuel=petrol | code=C3G | cyl=4 | hp=55 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D7F | cyl=4 | hp=60 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT,AMT | drive=FWD
+    gen Twingo II | years=2007-2014 | label=2nd generation
+      eng 1.2 | fuel=petrol | code=D7F | cyl=4 | hp=60 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4FT | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | hp=133 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Twingo III | years=2014-2024 | label=3rd generation (rear-engined) | trims=Life,Zen,Intens
+      eng 1.0 | fuel=petrol | code=H4D | cyl=3 | trans=MT | drive=RWD
+      eng 0.9 | fuel=petrol | code=H4Bt | cyl=3 | hp=90 | turbo=1 | trans=MT,DCT | drive=RWD
+      eng ev | fuel=ev | kw=60 | trans=SINGLE | drive=RWD
+    gen Twingo IV | years=2026- | label=Twingo E-Tech Electric
+      eng ev | fuel=ev | kw=60 | trans=SINGLE | drive=FWD
+
+  model Zoe | body=hatchback | years=2012-2024 | aliases=Zoé,ZOE,زوي
+    gen Zoe I | years=2012-2019 | label=1st series
+      eng ev | fuel=ev | kw=65 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=80 | trans=SINGLE | drive=FWD
+    gen Zoe II | years=2019-2024 | label=2nd series
+      eng ev | fuel=ev | kw=80 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Kangoo | body=van,minivan | years=1997- | aliases=كانجو,كانغو,Kangoo Express,Kangoo E-Tech
+    gen Kangoo I | years=1997-2008 | label=1st generation (X76)
+      eng 1.2 | fuel=petrol | code=D7F | cyl=4 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD,AWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Kangoo II | years=2008-2021 | label=2nd generation (X61)
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng ev | fuel=ev | kw=44 | trans=SINGLE | drive=FWD
+    gen Kangoo III | years=2021- | label=3rd generation
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng ev | fuel=ev | kw=90 | trans=SINGLE | drive=FWD
+
+  model Express | body=van | years=1985- | aliases=Rapid,Extra,Express Van,اكسبريس,إكسبريس
+    gen Gen 1 | years=1985-2000 | label=Super 5-based van
+      eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=F8M | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+    gen Gen 2 | years=2021- | label=2nd generation
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Trafic | body=van,minivan | years=1980- | aliases=ترافيك
+    gen Trafic I | years=1980-2001 | label=1st generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.1 | fuel=diesel | code=J8S | cyl=4 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen Trafic II | years=2001-2014 | label=2nd generation (X83)
+      eng 2.0 | fuel=petrol | code=F4R | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.5 | fuel=diesel | code=G9U | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen Trafic III | years=2014- | label=3rd generation (X82)
+      eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng ev | fuel=ev | kw=90 | trans=SINGLE | drive=FWD
+
+  model Master | body=van | years=1980- | aliases=ماستر
+    gen Master I | years=1980-1997 | label=1st generation
+      eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen Master II | years=1997-2010 | label=2nd generation (X70)
+      eng 1.9 | fuel=diesel | code=F9Q | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=G9T | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | code=G9U | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 3.0 | fuel=diesel | code=ZD30 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen Master III | years=2010-2024 | label=3rd generation (X62)
+      eng 2.3 | fuel=diesel | code=M9T | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD,RWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+    gen Master IV | years=2024- | label=4th generation
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1
+      eng ev | fuel=ev | trans=SINGLE
+
+  model Koleos | body=suv | years=2008- | aliases=كوليوس,Grand Koleos
+    gen Koleos I | years=2008-2016 | label=1st generation
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen Koleos II | years=2016-2025 | label=2nd generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.5 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=M9R | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+    gen Koleos III | years=2024- | label=Grand Koleos (sold as Koleos in the Middle East)
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+
+  model Kadjar | body=crossover | years=2015-2022 | aliases=كادجار
+    eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=130 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    eng 1.6 | fuel=diesel | code=R9M | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD,AWD
+
+  model Captur | body=crossover | years=2013- | aliases=كابتشر,كابتور,Captur E-Tech
+    gen Captur I | years=2013-2019 | label=1st generation
+      eng 0.9 | fuel=petrol | code=H4Bt | cyl=3 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=120 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    gen Captur II | years=2019- | label=2nd generation (facelift 2024)
+      eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | turbo=1 | trans=MT | drive=FWD
+      eng 1.0 | fuel=lpg | code=H4Dt | cyl=3 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=hybrid | cyl=4 | hp=145 | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=160 | drive=FWD
+
+  model Arkana | body=crossover | years=2019- | aliases=أركانا,اركانا
+    gen Russia | years=2019-2022 | label=Russian-market model | markets=ru
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=CVT | drive=FWD,AWD
+      eng 1.6 | fuel=petrol | code=H4M | cyl=4 | trans=MT,CVT | drive=FWD
+    gen CMF-B | years=2021- | label=global model
+      eng 1.3 | fuel=mhev | code=H5Ht | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=hybrid | cyl=4 | hp=145 | drive=FWD
+
+  model Austral | body=suv | years=2022- | aliases=أوسترال,اوسترال
+    eng 1.2 | fuel=mhev | cyl=3 | hp=130 | turbo=1 | trans=MT | drive=FWD
+    eng 1.3 | fuel=mhev | code=H5Ht | cyl=4 | hp=160 | turbo=1 | trans=CVT | drive=FWD
+    eng 1.2 | fuel=hybrid | cyl=3 | hp=200 | turbo=1 | drive=FWD
+
+  model Symbioz | body=crossover | years=2024-
+    eng 1.6 | fuel=hybrid | cyl=4 | hp=145 | drive=FWD
+
+  model Rafale | body=suv | years=2024- | aliases=رافال
+    eng 1.2 | fuel=hybrid | cyl=3 | hp=200 | turbo=1 | drive=FWD
+    eng 1.2 | fuel=phev | cyl=3 | hp=300 | turbo=1 | drive=AWD
+
+  model Taliant | body=sedan | years=2021-
+    eng 1.0 | fuel=petrol | code=B4D | cyl=3 | trans=MT | drive=FWD
+    eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | turbo=1 | trans=MT,CVT | drive=FWD
+
+  model Scala | body=sedan | years=2012-2017 | markets=in,mena | aliases=سكالا
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Modus | body=minivan | years=2004-2012 | aliases=Grand Modus
+    eng 1.2 | fuel=petrol | code=D4F | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.2 | fuel=petrol | code=D4FT | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=K4J | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Wind | body=roadster | years=2010-2013
+    eng 1.2 | fuel=petrol | code=D4FT | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=K4M | cyl=4 | hp=133 | trans=MT | drive=FWD
+
+  model Spider | body=roadster | years=1996-1999 | aliases=Sport Spider,Renault Sport Spider
+    eng 2.0 | fuel=petrol | code=F7R | cyl=4 | trans=MT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# CITROËN
+# ---------------------------------------------------------------------------
+make Citroën | country=FR | ar=سيتروين | logo=citroen | regions=ly,mena,gcc,eu,af,latam,cn,global | years=1919- | rank=36 | aliases=Citroen,ستروين,سيتروين
+
+  model 2CV | body=sedan,van | years=1948-1990 | aliases=Deux Chevaux,دو شوفو
+    eng 0.6 | fuel=petrol | cyl=2 | trans=MT | drive=FWD
+
+  model Dyane | body=hatchback | years=1967-1983
+    eng 0.6 | fuel=petrol | cyl=2 | trans=MT | drive=FWD
+
+  model Méhari | body=convertible | years=1968-1987 | aliases=Mehari
+    eng 0.6 | fuel=petrol | cyl=2 | trans=MT | drive=FWD,AWD
+
+  model GS | body=sedan,hatchback,wagon | years=1970-1986 | aliases=GSA
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model CX | body=sedan,wagon | years=1974-1991
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+
+  model Visa | body=hatchback | years=1978-1988
+    eng 0.7 | fuel=petrol | cyl=2 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=diesel | code=XUD7 | cyl=4 | trans=MT | drive=FWD
+
+  model C15 | body=van | years=1984-2005 | aliases=سي 15
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=diesel | code=XUD7 | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+
+  model C25 | body=van | years=1981-1994
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+
+  model BX | body=hatchback,wagon | years=1982-1994
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.9 | fuel=petrol | code=XU9 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+    eng 1.8 | fuel=diesel | code=XUD7 | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+
+  model AX | body=hatchback | years=1986-1998
+    eng 1.0 | fuel=petrol | code=TU9 | cyl=4 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.4 | fuel=diesel | code=TUD3 | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=diesel | code=TUD5 | cyl=4 | trans=MT | drive=FWD
+
+  model ZX | body=hatchback,wagon | years=1991-1998
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | code=XU7 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.9 | fuel=petrol | code=XU9 | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Xantia | body=liftback,wagon | years=1993-2001 | aliases=زانتيا,اكزانتيا
+    gen X1 | years=1993-1997 | label=Phase 1
+      eng 1.6 | fuel=petrol | code=XU5 | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=XU7 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10J2TE | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.1 | fuel=diesel | code=XUD11 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen X2 | years=1998-2001 | label=Phase 2
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model XM | body=liftback,wagon | years=1989-2000
+    eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=XU10J2TE | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.1 | fuel=diesel | code=XUD11 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Evasion | body=minivan | years=1994-2002 | aliases=Synergie
+    eng 2.0 | fuel=petrol | code=XU10 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=XU10J2TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.1 | fuel=diesel | code=XUD11 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Saxo | body=hatchback | years=1996-2004 | aliases=ساكسو
+    eng 1.0 | fuel=petrol | code=TU9 | cyl=4 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=TU5 | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=TU5J4 | cyl=4 | hp=120 | trans=MT | drive=FWD
+    eng 1.5 | fuel=diesel | code=TUD5 | cyl=4 | trans=MT | drive=FWD
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model Xsara | body=hatchback,coupe,wagon | years=1997-2006 | aliases=كزارا,اكسارا
+    gen Phase 1 | years=1997-2000 | label=1st series
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=XU7 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=XU10J4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=TUD5 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=XUD9TE | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Phase 2 | years=2000-2006 | label=facelift
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=DW8 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Xsara Picasso | body=minivan | years=1999-2012 | aliases=Picasso,بيكاسو
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=AT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model C1 | body=hatchback | years=2005-2022
+    gen Gen 1 | years=2005-2014 | label=1st generation
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | hp=68 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | hp=54 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2014-2022 | label=2nd generation
+      eng 1.0 | fuel=petrol | code=1KR-FE | cyl=3 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT | drive=FWD
+
+  model C2 | body=hatchback | years=2003-2009
+    eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model C3 | body=hatchback | years=2002- | aliases=سي 3,ë-C3,e-C3
+    gen Gen 1 | years=2002-2009 | label=1st generation
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | hp=60 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | hp=75 | trans=MT,AT | drive=FWD
+      eng 1.4 | fuel=petrol | code=ET3J4 | cyl=4 | hp=90 | trans=MT,AMT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | hp=110 | trans=MT,AT,AMT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2009-2016 | label=2nd generation
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=EP3 | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.0 | fuel=petrol | code=EB0 | cyl=3 | hp=68 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen Gen 3 | years=2016-2024 | label=3rd generation | trims=Live,Feel,Shine
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=68 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 4 | years=2024- | label=4th generation (ë-C3 electric)
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng ev | fuel=ev | kw=83 | trans=SINGLE | drive=FWD
+
+  model C3 Pluriel | body=convertible | years=2003-2010
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model C3 Picasso | body=minivan | years=2009-2017
+    eng 1.4 | fuel=petrol | code=EP3 | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+
+  model C3 Aircross | body=crossover,suv | years=2017- | aliases=ë-C3 Aircross
+    gen Gen 1 | years=2017-2024 | label=1st generation | body=crossover | trims=Live,Feel,Shine
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=2024- | label=2nd generation (ë-C3 Aircross electric) | body=suv
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng ev | fuel=ev | kw=83 | trans=SINGLE | drive=FWD
+
+  model C4 | body=hatchback,coupe,crossover | years=2004- | aliases=سي 4,ë-C4,e-C4
+    gen Gen 1 | years=2004-2010 | label=1st generation (also Coupé) | body=hatchback,coupe
+      eng 1.4 | fuel=petrol | code=ET3J4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=2010-2018 | label=2nd generation | body=hatchback
+      eng 1.4 | fuel=petrol | code=EP3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Gen 3 | years=2020- | label=3rd generation (ë-C4 electric) | body=hatchback,crossover
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model C4 Cactus | body=crossover,hatchback | years=2014-2020 | aliases=Cactus,كاكتوس
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT,AMT | drive=FWD
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model C4 Picasso | body=minivan | years=2006-2022 | aliases=Grand C4 Picasso,C4 SpaceTourer,Grand C4 SpaceTourer
+    gen Gen 1 | years=2006-2013 | label=1st generation
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6DT | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=AMT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT,AMT | drive=FWD
+    gen Gen 2 | years=2013-2022 | label=2nd generation (renamed C4 SpaceTourer in 2018)
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AT,AMT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model C4 Aircross | body=suv | years=2012-2017
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    eng 1.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=AWD
+
+  model C4 X | body=liftback | years=2022- | aliases=ë-C4 X
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+    eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model C5 | body=liftback,sedan,wagon | years=2001-2017 | aliases=سي 5
+    gen Gen 1 | years=2001-2008 | label=1st generation (facelift 2004) | body=liftback,wagon
+      eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen X7 | years=2008-2017 | label=2nd generation (Tourer estate) | body=sedan,wagon
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=EW7 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.7 | fuel=diesel | code=DT17 | cyl=6 | turbo=1 | trans=AT | drive=FWD
+      eng 3.0 | fuel=diesel | code=DT20 | cyl=6 | turbo=1 | trans=AT | drive=FWD
+
+  model C5 Aircross | body=suv | years=2018- | aliases=ë-C5 Aircross
+    gen Gen 1 | years=2018-2025 | label=1st generation | trims=Live,Feel,Shine
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 2 | years=2025- | label=2nd generation (ë-C5 Aircross electric)
+      eng 1.2 | fuel=mhev | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model C5 X | body=liftback,crossover | years=2021-
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+
+  model C6 | body=liftback | years=2005-2012
+    eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    eng 2.7 | fuel=diesel | code=DT17 | cyl=6 | turbo=1 | trans=AT | drive=FWD
+    eng 3.0 | fuel=diesel | code=DT20 | cyl=6 | turbo=1 | trans=AT | drive=FWD
+
+  model C8 | body=minivan | years=2002-2014
+    eng 2.0 | fuel=petrol | code=EW10 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=petrol | code=EW12 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | code=ES9 | cyl=6 | trans=AT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model C-Crosser | body=suv | years=2007-2012
+    eng 2.4 | fuel=petrol | cyl=4 | hp=170 | trans=CVT | drive=AWD
+    eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | hp=156 | turbo=1 | trans=MT,DCT | drive=AWD
+
+  model C-Zero | body=hatchback | years=2010-2020
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+  model C-Elysée | body=sedan | years=2012-2023 | aliases=C-Elysee,C Elysee,Elysee,سي إليزيه,سي اليزيه
+    gen Phase 1 | years=2012-2016 | label=launch version
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=72 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=115 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=92 | turbo=1 | trans=MT | drive=FWD
+    gen Phase 2 | years=2017-2023 | label=facelift
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=115 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+
+  model DS3 | body=hatchback,convertible | years=2009-2015 | aliases=DS 3,Citroën DS3
+    eng 1.4 | fuel=petrol | code=EP3 | cyl=4 | hp=95 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT | drive=FWD
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT,AMT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model DS4 | body=hatchback | years=2011-2015 | aliases=DS 4,Citroën DS4
+    eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | hp=120 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=156 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | hp=200 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model DS5 | body=hatchback | years=2011-2015 | aliases=DS 5,Citroën DS5
+    eng 1.6 | fuel=petrol | code=EP6CDT | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=hybrid | code=DW10 | cyl=4 | turbo=1 | trans=AMT | drive=AWD
+
+  model Berlingo | body=van,minivan | years=1996- | aliases=بيرلنجو,برلنجو,ë-Berlingo
+    gen M49 | years=1996-2008 | label=1st generation
+      eng 1.1 | fuel=petrol | code=TU1 | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=DW8 | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen B9 | years=2008-2018 | label=2nd generation (Multispace)
+      eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6 | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=110 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+    gen K9 | years=2018- | label=3rd generation (ë-Berlingo electric)
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Jumpy | body=van,minivan | years=1995- | aliases=Dispatch,جامبي,ë-Jumpy
+    gen Gen 1 | years=1995-2006 | label=1st generation
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2007-2016 | label=2nd generation
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen K0 | years=2016- | label=3rd generation
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model SpaceTourer | body=minivan | years=2016- | aliases=Space Tourer,ë-SpaceTourer
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Jumper | body=van | years=1994- | aliases=Relay,جمبر,جامبر,ë-Jumper
+    gen Gen 1 | years=1994-2006 | label=1st generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2006- | label=2nd generation (facelift 2014)
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 3.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | code=DW12 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model Nemo | body=van,minivan | years=2008-2017 | aliases=Nemo Multispace,نيمو
+    eng 1.4 | fuel=petrol | code=TU3 | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=diesel | code=DV4 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.3 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+# ---------------------------------------------------------------------------
+# DS AUTOMOBILES (stand-alone brand since 2014; earlier DS3/DS4/DS5 are listed under Citroën)
+# ---------------------------------------------------------------------------
+make DS Automobiles | country=FR | ar=دي إس | logo=ds | regions=eu,mena,gcc,cn | years=2014- | aliases=DS,دي اس
+
+  model DS 3 | body=hatchback,convertible,crossover | years=2016- | aliases=DS3,DS 3 Crossback,DS 3 E-Tense,دي اس 3
+    gen Gen 1 | years=2016-2019 | label=hatchback and cabrio (ex-Citroën DS3) | body=hatchback,convertible
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=82 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=110 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=165 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=208 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen Gen 2 | years=2019- | label=DS 3 Crossback (later renamed DS 3) | body=crossover
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=155 | turbo=1 | trans=AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model DS 4 | body=hatchback | years=2015- | aliases=DS4,DS 4 Crossback,N°4,DS N°4,دي اس 4
+    gen Gen 1 | years=2015-2018 | label=ex-Citroën DS4 (also DS 4 Crossback)
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=165 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | hp=210 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=120 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen Gen 2 | years=2021- | label=2nd generation (renamed N°4 with the 2025 facelift)
+      eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model DS 5 | body=hatchback | years=2015-2018 | aliases=DS5,دي اس 5
+    eng 1.6 | fuel=petrol | cyl=4 | hp=165 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | hp=210 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=diesel | code=DV6 | cyl=4 | hp=120 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.0 | fuel=hybrid | code=DW10 | cyl=4 | turbo=1 | trans=AMT | drive=AWD
+
+  model DS 7 | body=suv | years=2017- | aliases=DS7,DS 7 Crossback,دي اس 7
+    eng 1.2 | fuel=petrol | code=EB2 | cyl=3 | hp=130 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+    eng 1.5 | fuel=diesel | code=DV5 | cyl=4 | hp=130 | turbo=1 | trans=AT | drive=FWD
+    eng 2.0 | fuel=diesel | code=DW10 | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=phev | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+    eng 1.6 | fuel=phev | cyl=4 | hp=360 | turbo=1 | trans=AT | drive=AWD
+
+  model DS 9 | body=sedan | years=2020- | aliases=DS9,دي اس 9
+    eng 1.6 | fuel=petrol | code=EP6FDT | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=phev | cyl=4 | hp=225 | turbo=1 | trans=AT | drive=FWD
+    eng 1.6 | fuel=phev | cyl=4 | hp=360 | turbo=1 | trans=AT | drive=AWD
+
+  model N°8 | body=crossover,liftback | years=2025- | aliases=N8,DS N°8
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+
+# ---------------------------------------------------------------------------
+# DACIA (Romania, Renault group)
+# ---------------------------------------------------------------------------
+make Dacia | country=RO | ar=داسيا | logo=dacia | regions=ly,mena,eu,af | years=1966- | rank=37 | aliases=داسيا
+
+  model 1300 | body=sedan,wagon | years=1969-1979 | aliases=داسيا 1300
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 1310 | body=sedan,wagon | years=1979-2004 | aliases=1410,داسيا 1310
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model Pick-Up | body=pickup | years=1975-2006 | aliases=Pickup,Dacia Papuc
+
+  model Nova | body=hatchback | years=1995-2000
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model SuperNova | body=hatchback | years=2000-2003 | aliases=Super Nova
+    eng 1.4 | fuel=petrol | code=E7J | cyl=4 | trans=MT | drive=FWD
+
+  model Solenza | body=hatchback | years=2003-2005
+    eng 1.4 | fuel=petrol | code=E7J | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=F8Q | cyl=4 | trans=MT | drive=FWD
+
+  model Logan | body=sedan,wagon,van,pickup | years=2004- | aliases=لوجان,لوغان,Logan MCV,MCV
+    gen Logan I | years=2004-2012 | label=1st generation (L90; MCV, Van and Pick-up) | trims=Ambiance,Laureate,Prestige
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K7J | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=70 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+    gen Logan II | years=2012-2020 | label=2nd generation (L52; MCV estate) | trims=Access,Ambiance,Laureate,Prestige
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 0.9 | fuel=petrol | code=H4Bt | cyl=3 | hp=90 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.0 | fuel=petrol | code=B4D | cyl=3 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen Logan III | years=2020- | label=3rd generation | trims=Essential,Comfort,Expression,Journey
+      eng 1.0 | fuel=petrol | code=B4D | cyl=3 | hp=65 | trans=MT | drive=FWD
+      eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | hp=90 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=lpg | code=H4Dt | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=mena
+
+  model Sandero | body=hatchback | years=2008- | aliases=ساندرو,Sandero Stepway,Stepway,ساندرو ستيب واي
+    gen Sandero I | years=2008-2012 | label=1st generation (B90; Stepway from 2009) | trims=Ambiance,Laureate,Stepway
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=K7J | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=70 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+    gen Sandero II | years=2012-2020 | label=2nd generation (B52) | trims=Access,Ambiance,Laureate,Stepway
+      eng 1.2 | fuel=petrol | code=D4F | cyl=4 | hp=75 | trans=MT | drive=FWD
+      eng 0.9 | fuel=petrol | code=H4Bt | cyl=3 | hp=90 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.0 | fuel=petrol | code=B4D | cyl=3 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen Sandero III | years=2020- | label=3rd generation | trims=Essential,Comfort,Expression,Journey,Stepway
+      eng 1.0 | fuel=petrol | code=B4D | cyl=3 | hp=65 | trans=MT | drive=FWD
+      eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | hp=90 | turbo=1 | trans=MT,CVT | drive=FWD
+      eng 1.0 | fuel=lpg | code=H4Dt | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=mena
+
+  model Duster | body=suv | years=2010- | aliases=داستر,دستر
+    gen Duster I | years=2010-2017 | label=1st generation (H79) | trims=Access,Ambiance,Laureate,Prestige
+      eng 1.6 | fuel=petrol | code=K4M | cyl=4 | trans=MT | drive=FWD,AWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=125 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=110 | turbo=1 | trans=MT,DCT | drive=FWD,AWD
+    gen Duster II | years=2018-2024 | label=2nd generation | trims=Access,Essential,Comfort,Prestige,Journey,Extreme
+      eng 1.6 | fuel=petrol | code=H4M | cyl=4 | hp=115 | trans=MT | drive=FWD,AWD
+      eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.0 | fuel=lpg | code=H4Dt | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=125 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | hp=130 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | hp=150 | turbo=1 | trans=MT,DCT | drive=FWD,AWD
+      eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=115 | turbo=1 | trans=MT,DCT | drive=FWD,AWD
+    gen Duster III | years=2024- | label=3rd generation | trims=Essential,Expression,Journey,Extreme
+      eng 1.0 | fuel=lpg | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | hp=130 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.6 | fuel=hybrid | cyl=4 | hp=140 | drive=FWD
+
+  model Lodgy | body=minivan | years=2012-2022 | aliases=لودجي
+    eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+    eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | hp=115 | turbo=1 | trans=MT | drive=FWD
+    eng 1.3 | fuel=petrol | code=H5Ht | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=90 | turbo=1 | trans=MT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | hp=110 | turbo=1 | trans=MT | drive=FWD
+
+  model Dokker | body=van,minivan | years=2012-2021 | aliases=دوكر,Dokker Van
+    eng 1.6 | fuel=petrol | code=K7M | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=H4M | cyl=4 | trans=MT | drive=FWD
+    eng 1.2 | fuel=petrol | code=H5Ft | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 1.5 | fuel=diesel | code=K9K | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Spring | body=hatchback,crossover | years=2021- | aliases=Spring Electric,سبرينغ,سبرينج
+    eng ev | fuel=ev | kw=33 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=48 | trans=SINGLE | drive=FWD
+
+  model Jogger | body=wagon,minivan | years=2021- | aliases=جوجر,جوغر
+    eng 1.0 | fuel=petrol | code=H4Dt | cyl=3 | hp=110 | turbo=1 | trans=MT | drive=FWD
+    eng 1.0 | fuel=lpg | code=H4Dt | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+    eng 1.6 | fuel=hybrid | cyl=4 | hp=140 | drive=FWD
+
+  model Bigster | body=suv | years=2025- | aliases=بيغستر,بيجستر
+    eng 1.2 | fuel=mhev | cyl=3 | hp=140 | turbo=1 | trans=MT | drive=FWD
+    eng 1.2 | fuel=mhev | cyl=3 | hp=130 | turbo=1 | trans=MT | drive=AWD
+    eng 1.2 | fuel=lpg | cyl=3 | hp=140 | turbo=1 | trans=MT | drive=FWD
+    eng 1.8 | fuel=hybrid | cyl=4 | hp=155 | drive=FWD
+
+# ---------------------------------------------------------------------------
+# ALPINE (Renault group sports-car brand)
+# ---------------------------------------------------------------------------
+make Alpine | country=FR | ar=ألبين | logo=alpine | regions=eu,jp,au | years=1955- | aliases=البين,Alpine Renault
+
+  model A110 | body=coupe | years=1961-
+    gen Berlinette | years=1961-1977 | label=original A110 Berlinette
+    gen Gen 2 | years=2017- | label=modern A110 (2017 revival) | trims=Pure,Légende,GT,S,R
+      eng 1.8 | fuel=petrol | code=M5Pt | cyl=4 | hp=252 | turbo=1 | trans=DCT | drive=RWD
+      eng 1.8 | fuel=petrol | code=M5Pt | cyl=4 | hp=300 | turbo=1 | trans=DCT | drive=RWD
+
+  model A310 | body=coupe | years=1971-1985
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.7 | fuel=petrol | cyl=6 | trans=MT | drive=RWD
+
+  model GTA | body=coupe,convertible | years=1985-1991 | aliases=V6 GT,V6 Turbo
+    eng 2.8 | fuel=petrol | cyl=6 | trans=MT | drive=RWD
+    eng 2.5 | fuel=petrol | cyl=6 | turbo=1 | trans=MT | drive=RWD
+
+  model A610 | body=coupe | years=1991-1995
+    eng 3.0 | fuel=petrol | cyl=6 | hp=250 | turbo=1 | trans=MT | drive=RWD
+
+  model A290 | body=hatchback | years=2024-
+    eng ev | fuel=ev | kw=130 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=160 | trans=SINGLE | drive=FWD
+
+  model A390 | body=crossover | years=2025-
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+# ---------------------------------------------------------------------------
+# BUGATTI (Molsheim, France; EB110 built by Bugatti Automobili in Italy)
+# ---------------------------------------------------------------------------
+make Bugatti | country=FR | ar=بوغاتي | logo=bugatti | regions=eu,na,gcc,global | years=1909- | aliases=بوغاتي,بوجاتي
+
+  model EB110 | body=coupe | years=1991-1995 | aliases=EB 110
+    eng 3.5 | fuel=petrol | cyl=12 | turbo=1 | trans=MT | drive=AWD
+
+  model Veyron | body=coupe,roadster | years=2005-2015 | aliases=Veyron 16.4,فيرون
+    eng 8.0 | fuel=petrol | cyl=16 | kw=736 | turbo=1 | trans=DCT | drive=AWD
+    eng 8.0 | fuel=petrol | cyl=16 | kw=882 | turbo=1 | trans=DCT | drive=AWD
+
+  model Chiron | body=coupe | years=2016-2024 | aliases=شيرون
+    eng 8.0 | fuel=petrol | cyl=16 | kw=1103 | turbo=1 | trans=DCT | drive=AWD
+    eng 8.0 | fuel=petrol | cyl=16 | kw=1177 | turbo=1 | trans=DCT | drive=AWD
+
+  model Divo | body=coupe | years=2019-2021
+    eng 8.0 | fuel=petrol | cyl=16 | kw=1103 | turbo=1 | trans=DCT | drive=AWD
+
+  model Tourbillon | body=coupe | years=2026- | aliases=توربيون
+    eng 8.3 | fuel=phev | cyl=16 | trans=DCT | drive=AWD

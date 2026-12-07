@@ -59,14 +59,12 @@ abstract interface class VehicleMonitorPort {
   /// عملية حصرية يقودها المستخدم جارية — تُؤجَّل الدورة.
   bool get exclusiveOperationActive;
 
-  /// شاشة البيانات الحية تستطلع الحساسات أصلاً (قراءة إضافية بلا داعٍ).
-  bool get livePollingActive;
-
   /// قراءة الأكواد بهدوء (أولوية منخفضة في طابور BLE).
   Future<MonitorDtcRead> readDtcs();
 
-  /// قراءة الحساسات الحرجة مرة وتمريرها لمسار البيانات الحية المشترك
-  /// (تنبيهات، رحلات، خط أساس). يعيد true إن قُرئت أي قيمة.
+  /// دورة جمع بيانات حية واحدة عبر المجمّع المركزي الوحيد (كل PIDs
+  /// المدعومة بتدرّج الأولوية) وتمريرها لمسار البيانات المشترك (لوحة،
+  /// تنبيهات، رحلات، خط أساس). يعيد true إن قُرئت أي قيمة.
   Future<bool> sampleSensors();
 
   /// تغيّرت الأكواد عن آخر لقطة للمركبة نفسها.
@@ -87,8 +85,15 @@ class VehicleMonitor extends ChangeNotifier {
     this.sensorInterval = const Duration(seconds: 5),
     this.busyRetry = const Duration(seconds: 5),
     this.initialDelay = const Duration(seconds: 15),
+    this.sensorIntervalOf,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
+
+  /// فترة جمع متكيّفة (حسب البروتوكول والفيرموير وحالة التطبيق)؛ null =
+  /// [sensorInterval] الثابتة.
+  final Duration Function()? sensorIntervalOf;
+
+  Duration get _sensorPeriod => sensorIntervalOf?.call() ?? sensorInterval;
 
   final VehicleMonitorPort port;
   final MonitoringSettings settings;
@@ -172,7 +177,7 @@ class VehicleMonitor extends ChangeNotifier {
     }
     if (prefs.sensorMonitoring) {
       if (_sensorTimer == null && !_sensorInFlight) {
-        _scheduleSensor(sensorInterval);
+        _scheduleSensor(_sensorPeriod);
       }
     } else {
       _sensorTimer?.cancel();
@@ -217,6 +222,9 @@ class VehicleMonitor extends ChangeNotifier {
   /// دورة فحص أعطال واحدة (عامة للاختبار).
   @visibleForTesting
   Future<void> dtcTick() async {
+    // إلغاء لا إسقاط: نداء مباشر أثناء انتظار مؤقت لا يترك مؤقتاً يتيماً
+    // يطلق دورة موازية بعد الإيقاف.
+    _dtcTimer?.cancel();
     _dtcTimer = null;
     final key = _vehicleKey;
     if (_disposed || key == null) return;
@@ -274,17 +282,12 @@ class VehicleMonitor extends ChangeNotifier {
   /// دورة قراءة حساسات واحدة (عامة للاختبار).
   @visibleForTesting
   Future<void> sensorTick() async {
+    _sensorTimer?.cancel();
     _sensorTimer = null;
     final key = _vehicleKey;
     if (_disposed || key == null) return;
     if (!_stillMonitoring(key) || !settings.preferences.sensorMonitoring) {
       refresh();
-      return;
-    }
-    if (port.livePollingActive) {
-      // شاشة البيانات الحية تغذي المسار نفسه بفترة أقصر — لا قراءة مكررة.
-      _lastSensorAt = _now();
-      _scheduleSensor(sensorInterval);
       return;
     }
     if (_sensorInFlight || port.exclusiveOperationActive) {
@@ -300,10 +303,20 @@ class VehicleMonitor extends ChangeNotifier {
     } finally {
       _sensorInFlight = false;
       if (_stillMonitoring(key) && settings.preferences.sensorMonitoring) {
-        _scheduleSensor(sensorInterval);
+        _scheduleSensor(_sensorPeriod);
       }
       _notify();
     }
+  }
+
+  /// جمع فوري (بدء الجمع التلقائي بعد الاتصال، أو طلب المستخدم) ثم يستمر
+  /// الجدول المعتاد. لا يُنشئ دورة ثانية إن كانت واحدة جارية.
+  void collectNow() {
+    if (_disposed || _vehicleKey == null || _sensorInFlight) return;
+    if (!settings.preferences.sensorMonitoring) return;
+    _sensorTimer?.cancel();
+    _sensorTimer = null;
+    unawaited(sensorTick());
   }
 
   void _notify() {

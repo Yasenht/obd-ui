@@ -51,8 +51,19 @@ class _FakeDevice extends BleObdService {
     final normalized = command.replaceAll('\r', '').trim();
     sent.add(normalized);
     priorities[normalized] = priority;
-    return responses[normalized] ?? 'NO DATA';
+    final known = responses[normalized];
+    if (known != null) return known;
+    // ECU يرد (فيرموير v2): اكتشاف PIDs المدعومة (04، 05، 0C، 0D) وقيم
+    // Mode 01 صالحة — حتى يتحقق "التواصل مع المركبة" لا البلوتوث وحده.
+    if (ecuResponds && firmware != null) {
+      if (normalized == 'OBD 0100') return '41 00 18 18 00 00';
+      if (normalized.startsWith('OBD 01')) return '41 0C 0B B8 0D 00 05 5A 04 32';
+    }
+    return 'NO DATA';
   }
+
+  /// المركبة ترد على طلبات البيانات الحية.
+  bool ecuResponds = true;
 
   @override
   Future<void> dispose() => states.close();
@@ -217,8 +228,9 @@ void main() {
       'BATT': '12.6',
     });
     final controller = await connected(device);
-    expect(controller.liveEnabled, isFalse);
-    for (var i = 0; i < 4; i++) {
+    // الجمع بدأ تلقائياً بعد الاتصال — بلا فتح شاشة البيانات الحية.
+    expect(controller.liveEnabled, isTrue);
+    for (var i = 0; i < 2; i++) {
       await controller.monitor.sensorTick();
     }
     await settle();

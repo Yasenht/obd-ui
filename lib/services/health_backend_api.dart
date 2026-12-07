@@ -565,6 +565,75 @@ class HealthBackendApi {
   }
 
   // ==================================================================
+  // شذوذ الحساسات (حلقات لا قراءات) والنطاقات المرجعية
+  // ==================================================================
+
+  /// `PUT health/vehicles/{v}/sensor-anomalies/{anomalyId}` — إنشاء أو تحديث
+  /// حلقة شذوذ (upsert). المعرّف في المسار هو مفتاح التكرار.
+  Future<Map<String, dynamic>?> upsertSensorAnomaly(
+    String vehicleId,
+    Map<String, dynamic> record,
+  ) async {
+    _requirePayloadVehicle(record, vehicleId);
+    final id = _requireKey(record['id'], 'id');
+    final data = await _send(
+      'PUT',
+      _vehiclePath(vehicleId, 'sensor-anomalies/${Uri.encodeComponent(id)}'),
+      body: record,
+    );
+    return _optionalMap(data);
+  }
+
+  /// `GET health/vehicles/{v}/sensor-anomalies?since=&status=&limit=` —
+  /// سجل الشذوذ (من أجهزة أخرى أيضاً) للمساعد والتحليل التاريخي.
+  Future<List<Map<String, dynamic>>> getSensorAnomalies(
+    String vehicleId, {
+    DateTime? since,
+    String? status,
+    int limit = 100,
+  }) async {
+    _requirePaging(limit, 0);
+    final data = await _send(
+      'GET',
+      _vehiclePath(vehicleId, 'sensor-anomalies'),
+      query: <String, String>{
+        if (since != null) 'since': since.toUtc().toIso8601String(),
+        if (status != null) 'status': status,
+        'limit': '$limit',
+      },
+    );
+    return _listOf(data);
+  }
+
+  /// `POST health/vehicles/{v}/sensor-reference/suggest` — نطاقات مرجعية
+  /// وحدود مقترحة يولّدها الخادم (Gemini على الخادم، لا في التطبيق) لهذه
+  /// المركبة. null = لا اقتراح. القيم تُتحقق وتُقيَّد على الجهاز قبل أي
+  /// استخدام (`AlertThresholds.fromAiSuggestion`).
+  Future<Map<String, dynamic>?> suggestSensorReference(
+    String vehicleId,
+    Map<String, dynamic> payload,
+  ) async {
+    _requirePayloadVehicle(payload, vehicleId);
+    final data = await _send(
+      'POST',
+      _vehiclePath(vehicleId, 'sensor-reference/suggest'),
+      body: payload,
+      idempotencyKey: 'sensor-reference:$vehicleId',
+      timeout: analysisTimeout,
+    );
+    final map = _optionalMap(data);
+    if (map == null) return null;
+    final reported = map['vehicleId'] ?? map['vehicle_id'];
+    if (reported != null && '$reported' != vehicleId) {
+      throw const HealthApiException(
+        'اقتراح النطاقات يخص مركبة أخرى.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    return map;
+  }
+
+  // ==================================================================
   // صورة المركبة المخصصة
   // ==================================================================
 

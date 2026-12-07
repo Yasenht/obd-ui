@@ -172,13 +172,23 @@ const List<Duration?> kReminderOptions = <Duration?>[
 ];
 
 /// مصدر الحدود الفعّالة لمركبة.
-enum ThresholdSource { defaults, server, user }
+enum ThresholdSource { defaults, ai, server, user }
 
 extension ThresholdSourceX on ThresholdSource {
+  /// اسم المصدر في تفاصيل الشذوذ (`rangeSource`).
+  String get rangeSource => switch (this) {
+        ThresholdSource.defaults => 'generic',
+        ThresholdSource.ai => 'ai',
+        ThresholdSource.server => 'manufacturer',
+        ThresholdSource.user => 'user',
+      };
+
   String get label {
     switch (this) {
       case ThresholdSource.defaults:
         return 'حدود أمان عامة';
+      case ThresholdSource.ai:
+        return 'حدود مقترحة بالذكاء الاصطناعي لمركبتك (ليست مواصفات المصنّع)';
       case ThresholdSource.server:
         return 'حدود خاصة بالمركبة من الخادم';
       case ThresholdSource.user:
@@ -306,11 +316,15 @@ class MonitoringPreferences {
   /// الحدود الفعّالة لمركبة: ما ضبطه المستخدم ← ما وفره الخادم ← العامة.
   static (AlertThresholds, ThresholdSource) effectiveThresholds(
     Map<String, dynamic>? user,
-    Map<String, dynamic>? server,
-  ) {
-    final fromServer = server == null
+    Map<String, dynamic>? server, {
+    Map<String, dynamic>? ai,
+  }) {
+    final fromAi = ai == null || ai.isEmpty
         ? const AlertThresholds()
-        : AlertThresholds.fromJson(server);
+        : AlertThresholds.fromAiSuggestion(ai);
+    final fromServer = server == null
+        ? fromAi
+        : AlertThresholds.fromJson(server, base: fromAi);
     if (user != null && user.isNotEmpty) {
       return (
         AlertThresholds.fromJson(user, base: fromServer),
@@ -320,6 +334,7 @@ class MonitoringPreferences {
     if (server != null && server.isNotEmpty) {
       return (fromServer, ThresholdSource.server);
     }
+    if (ai != null && ai.isNotEmpty) return (fromAi, ThresholdSource.ai);
     return (const AlertThresholds(), ThresholdSource.defaults);
   }
 }

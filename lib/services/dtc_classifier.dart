@@ -54,6 +54,54 @@ bool isCoolingDtc(String code) => _coolingCodes.contains(code.toUpperCase());
 /// P03xx: أكواد الاشتعال الخاطئ (Misfire).
 bool isMisfireDtc(String code) => _misfirePattern.hasMatch(code.toUpperCase());
 
+/// أكواد تصف الحالة نفسها التي ترصدها قاعدة حساس (مفتاح الحالة
+/// `conditionKey` في `LiveAlertEvaluator`). يُستخدم في الاتجاهين:
+/// - منع التنبيه المكرر حين يصف الكود وشذوذ الحساس الحدث نفسه؛
+/// - إرفاق الأكواد ذات الصلة بسجل الشذوذ وإشعاره.
+/// يُقتصر على علاقات مباشرة موثّقة في تعريفات SAE للأكواد.
+const Map<String, Set<String>> kDtcSensorConditions = <String, Set<String>>{
+  'P0217': {'coolant', 'coolant_rise'},
+  'P0116': {'coolant_sensor'},
+  'P0117': {'coolant_sensor'},
+  'P0118': {'coolant_sensor'},
+  'P0128': {'thermostat'},
+  'P0562': {'charging_low', 'battery_resting'},
+  'P0563': {'voltage_high'},
+  'P0171': {'fuel_trim_lean'},
+  'P0174': {'fuel_trim_lean'},
+  'P0172': {'fuel_trim_rich'},
+  'P0175': {'fuel_trim_rich'},
+  'P0100': {'maf_relation', 'frozen:maf_gps'},
+  'P0101': {'maf_relation', 'frozen:maf_gps'},
+  'P0102': {'maf_relation', 'frozen:maf_gps'},
+  'P0103': {'maf_relation', 'frozen:maf_gps'},
+  'P0105': {'map_relation', 'frozen:map_kpa'},
+  'P0106': {'map_relation', 'frozen:map_kpa'},
+  'P0107': {'map_relation', 'frozen:map_kpa'},
+  'P0108': {'map_relation', 'frozen:map_kpa'},
+  'P0087': {'fuel_pressure', 'fuel_pressure_unstable'},
+  'P0088': {'fuel_pressure_unstable'},
+  'P0507': {'idle_high'},
+  'P0300': {'idle_unstable'},
+};
+
+/// مفاتيح حالات الأكواد ذات الصلة بحالة حساس (`dtc:<code>`).
+List<String> dtcConditionKeysFor(String sensorConditionKey) => <String>[
+      for (final entry in kDtcSensorConditions.entries)
+        if (entry.value.contains(sensorConditionKey)) 'dtc:${entry.key}',
+    ];
+
+/// أكواد نشطة من [activeCodes] تصف حالة الحساس [sensorConditionKey].
+List<String> relatedDtcsFor(
+        String sensorConditionKey, Iterable<String> activeCodes) =>
+    <String>[
+      for (final code in activeCodes)
+        if (kDtcSensorConditions[code.toUpperCase()]
+                ?.contains(sensorConditionKey) ??
+            false)
+          code.toUpperCase(),
+    ];
+
 /// تقييم محلي لكود واحد لأغراض التنبيه.
 class LocalDtcAssessment {
   const LocalDtcAssessment({

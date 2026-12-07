@@ -1,5 +1,124 @@
 # Changelog
 
+## [Unreleased] — Vehicle catalog expansion, VIN decoding and new Add Vehicle flow (2026-12-07)
+
+Scope: `VEHICLE_CATALOG_EXPANSION_REQUIREMENTS.md`. Details:
+- `VEHICLE_CATALOG_IMPLEMENTATION.md`
+- Backend contract: `VEHICLE_CATALOG_BACKEND_REQUIREMENTS.md`
+- Tests: `TEST_REPORT.md` Part 8 (§43–§48)
+
+Validation level:
+- `flutter analyze lib test tool` clean. The 8 findings of a whole-project `flutter analyze` are all in the untracked `video_production/` folder from earlier work and were left untouched;
+- `flutter test` **764 passed, 0 failed** (691 before, plus 73 new; 1 existing test adjusted, see TEST_REPORT §45);
+- catalog build: 0 errors, 0 warnings.
+
+Device, ECU, NHTSA, Commons and backend are **simulated** in the tests. **Not tested on a phone, a car or the deployed backend, and no APK/iOS build was produced.** The catalog content was written with AI assistance and validated structurally only (see Coverage limitations). No firmware change. No new package dependency.
+
+### Added
+- **Offline vehicle catalog** (`assets/vehicle_catalog/catalog.json`), generated from human-readable sources in `tool/vehicle_catalog/source/*.vdsl` by `tool/vehicle_catalog/build_catalog.dart`. The build validates codes, years, duplicate names and aliases, and logo slugs.
+  - Content: 157 manufacturers, 1,938 models, 2,015 generations, 8,790 engine options, 628 generations with trims, 280 VIN WMI codes. The JSON is 1.6 MB (about 200 KB compressed) and parses in about 50–90 ms on the development Mac.
+  - Covers German, Japanese, Korean, American, French, Italian, British, Chinese and other manufacturers, focused on what is sold in Libya, North Africa and the GCC.
+  - Includes petrol, diesel, hybrid, plug-in hybrid, range-extender and electric powertrains.
+  - Arabic names and aliases for brands and popular models.
+- **VIN decoding** (`VinDecoder`):
+  - offline: WMI table (280 codes), plant country, ISO 3779 check digit, model year (North-American rule);
+  - NHTSA vPIC: automatic for North-American VINs, on request otherwise. Only the VIN is sent, and results are cached for 180 days.
+  - Results are suggestions: they fill empty fields only, "تطبيق على الحقول" (apply to fields) overwrites deliberately, and a failed decode never blocks registration.
+- **New Add Vehicle workflow**, steps 1–9: manufacturer → model → year → generation/trim → engine → fuel → transmission (plus body, drive and market) → VIN → confirm.
+  - Searchable manufacturer list with logos and three sections: frequently selected, popular in Libya, and A–Z.
+  - Model lists filtered by manufacturer; years filtered by model.
+  - Manual entry at every step, normalised and matched to the catalog first. "vw" becomes Volkswagen, so no duplicate brands are created.
+  - NHTSA model lookup for US imports.
+  - Confirmation notices: diagnostic support is detected from the car, never assumed from the model.
+- **Vehicle specifications** (`VehicleSpecs`) stored per vehicle (`VehicleSpecStore`), shown on the vehicle card, editable afterwards ("المواصفات" tile), and included in the PDF report and the AI assistant header.
+  - Synced through the outbox (kind `vehicleSpecs`) to the proposed `PUT /api/vehicles/:id/specs/`. Until that endpoint exists the specs stay local and are retried every 24 h.
+- `VehicleCatalog`:
+  - loading with an isolate parse and a seed fallback;
+  - alias, Arabic and make-prefixed name resolution;
+  - `popular()` and frequently-selected tracking;
+  - `onlineModels()` (NHTSA, cached 30 days);
+  - `logoSlugFor()`.
+
+### Changed
+- `VehicleCatalog` is the extended data service. Its static lists (`makes`, `modelsByMake`, `modelsFor`, `years`) and the OBD year rule are **kept** and merged into the full catalog, so no existing make or model is lost.
+- Registration no longer rejects a make or model that is missing from the lists. The vehicle name defaults to "Make Model" when left empty. The `POST /api/vehicles/` payload is **unchanged**.
+- `VehicleImageService`:
+  - a Commons result must name the same make and model in its title, otherwise nothing is shown rather than an unrelated car;
+  - `exactMatch` is set only when the title names the year (±1) or the generation, and other images are labelled "صورة توضيحية للطراز" (illustrative image of the model);
+  - lookups use the generation when it is known;
+  - lookups are cached for 30 days. Custom images are untouched.
+- `VehicleLogoService`: slug-based lookup (`logoForSlug`, `cachedSlug`) so catalog brands use verified logos (GAC, BAIC, Range Rover). At most 48 logos are persisted (was 24).
+- `VehicleBrandLogo` resolves the slug in this order: explicit slug → catalog → name rule.
+- `VehicleImageCard` takes a `generation`.
+- The health profile's make, model and year now come from the registered vehicle when one is selected (previously only from the legacy local selection).
+- Optional `specs` fields:
+  - `Vehicle` and `VehicleDetailsRecord` gained an optional `specs`, and old JSON loads unchanged;
+  - `AppController` gained `vehicleSpecStore`, `vehicleCatalog`, `vinDecoder` (injectable) and `updateVehicleSpecs()`;
+  - `saveVehicleDetails` gained an optional `specs` argument.
+- `VehiclePickerField` and `VehicleYearPickerField` gained an optional `leading`, `onTap`, `badge` and `subtitle`. `showVehicleItemPickerSheet` adds the rich sectioned picker, and the string API is unchanged.
+
+### Fixed (found by the new tests before release)
+- A self-awaiting future in the VIN lookup de-duplication (`whenComplete(() => map.remove(...))` returned the future itself), so every online decode hung.
+- Double URL encoding of multi-word makes in the NHTSA model lookup (`Land%2520Rover`).
+- Picker section headers overflowed on narrow screens.
+- The manual-entry dialogs disposed their text controllers while still animating out.
+
+## [Unreleased] — Automatic live data collection and sensor anomaly detection (2026-12-07)
+
+Scope: `AUTOMATIC_LIVE_DATA_AND_ANOMALY_DETECTION.md`. Details:
+- `AUTOMATIC_LIVE_DATA_COLLECTION_IMPLEMENTATION.md`
+- `SENSOR_ANOMALY_DETECTION.md`
+- Backend contract: `LIVE_DATA_MONITORING_BACKEND_REQUIREMENTS.md`
+
+Validation level:
+- `flutter analyze` clean;
+- `flutter test` **691 passed, 0 failed** (658 before, plus 33 new; 3 existing test files adjusted to the new automatic behaviour, see TEST_REPORT §39).
+
+The device, ECU and backend are **simulated** in the tests. **Not tested on a phone, the device, a car or the backend, and no APK/iOS build was produced.** No firmware change. Gemini is not called by the app.
+
+### Fixed
+- **Live data only flowed while the Live Data screen (or its Start button) had turned it on.** Alerts used a second, smaller sensor reader with a different PID list.
+  - **Cause:** `_liveEnabled` was only set by `toggleLive`, the live poller was a separate `Timer.periodic`, and the monitor had its own duplicate sampler.
+  - **Fix:** one collector (`VehicleMonitor.sensorTick → AppController._liveTick`) that starts automatically with the monitoring lifecycle after real ECU communication. The screen is now a view only.
+- `VehicleMonitor.sensorTick`/`dtcTick` dropped a pending timer reference without cancelling it when called while a timer was pending (an orphan timer that `dispose()` could not reach). Both now cancel it first.
+
+### Added
+- **Automatic live data collection:**
+  - starts after BLE plus **ECU** communication (adapter voltage alone does not count); no Start button;
+  - PID discovery is retried every 15 s;
+  - adaptive period: v2 CAN 2 s / non-CAN 4 s / legacy 5 s, doubled in the background;
+  - safety PIDs (load, coolant, rpm, speed, module voltage, oil temperature) every tick; fuel level, fuel / rail pressure, barometric and ambient promoted to medium;
+  - unsupported PIDs never requested; declared-but-silent PIDs paused 5 → 30 min;
+  - low BLE priority, so user commands and the 60 s DTC scan go first.
+- **Calculated values** are labelled "محسوب" (calculated): manifold relative pressure (`boost_kpa` = MAP − barometric). No estimated values.
+- **New anomaly rules:**
+  - lean / rich fuel trims (warm, idle / cruise only);
+  - thermostat (no warm-up after 15 min);
+  - MAF ≈ 0 while running (relationship);
+  - unstable fuel pressure at warm idle;
+  - frozen values while rpm changes;
+  - gradual drift against the frozen baseline reference (≥ 2 days, ≥ 100 samples).
+- **Anomaly lifecycle and history** (`SensorAnomalyTracker`):
+  - potential → confirmed → persistent (5 min) → escalated → recovered;
+  - one record per episode, with min / max / average and related DTCs;
+  - 100 per vehicle, persisted;
+  - synced on events (≤ 1 per min while open) through the existing outbox.
+- **Sensor status** on every Live Data tile (icon plus text, not colour alone). The sensor sheet adds the open anomaly (deviation, duration, condition, related DTCs, a link to the alert), anomaly history and the "النطاق المتوقع" (Expected range) with its source.
+- **Threshold sources:** user > manufacturer > AI-suggested > generic.
+  - AI ranges come from the backend (server-side Gemini) at most every 30 days and only without manufacturer data.
+  - They are clamped on the phone, so they cannot relax critical safety limits.
+- **DTC ↔ sensor equivalence** (`kDtcSensorConditions`): a sensor alert and a DTC alert for the same problem no longer ring twice (`related-condition-active`).
+- **Backend client:** `upsertSensorAnomaly`, `getSensorAnomalies`, `suggestSensorReference`; outbox kind `sensorAnomaly`.
+
+### Changed
+- The "Sensor monitoring" preference is now "جمع البيانات الحية تلقائياً" (Collect live data automatically). The same stored field (`sensorMonitoring`) is also driven by the Live Data screen switch, and it persists.
+- `toggleLive` (Health screen, recording) sets that preference instead of starting a private timer.
+- `VehicleNotification` adds the optional `anomaly` and `relatedConditionKeys` (old stored data still loads).
+- `VehicleMonitorPort.livePollingActive` was removed: there is no second poller to defer to. `VehicleMonitor` gains `sensorIntervalOf` and `collectNow`.
+- `MonitoringSettings.update()` completes synchronously once loaded.
+- `LiveValue` history grew from 150 to 300 points, so charts keep about 10 minutes at a 2 s cadence.
+- `dart format` was run on the edited formatter-clean files only. `health_backend_api.dart` and `pending_submission_queue.dart` received insertions only.
+
 ## [Unreleased] — Automatic vehicle monitoring, smart alerts and custom vehicle images (2026-12-06)
 
 Scope: `AUTOMATIC_VEHICLE_MONITORING_AND_SMART_ALERTS.md`. Details: `VEHICLE_MONITORING_IMPLEMENTATION.md`. Backend contract: `VEHICLE_MONITORING_BACKEND_REQUIREMENTS.md`.

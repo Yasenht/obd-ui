@@ -39,6 +39,8 @@ class PendingSubmissionKind {
   static const String notificationPreferences = 'notificationPreferences';
   static const String alertThresholds = 'alertThresholds';
   static const String vehicleImage = 'vehicleImage';
+  static const String sensorAnomaly = 'sensorAnomaly';
+  static const String vehicleSpecs = 'vehicleSpecs';
 
   static String label(String kind) {
     switch (kind) {
@@ -66,6 +68,10 @@ class PendingSubmissionKind {
         return 'حدود التنبيه الخاصة بالمركبة';
       case vehicleImage:
         return 'صورة المركبة';
+      case sensorAnomaly:
+        return 'سجل شذوذ حساس';
+      case vehicleSpecs:
+        return 'مواصفات المركبة';
       default:
         return kind;
     }

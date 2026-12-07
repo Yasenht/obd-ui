@@ -1,0 +1,952 @@
+# Chinese brands — driveScop offline vehicle catalog.
+# Model years follow launch years in China / export markets (MENA, Libya).
+# Uncertain engine codes, power figures and trims are deliberately omitted.
+
+# ---------------------------------------------------------------- Chery group
+make Chery | country=CN | ar=شيري | logo=chery | regions=ly,mena,gcc,cn,ru,latam,af,asean | years=1997- | rank=11 | aliases=شيري,chery automobile
+  model QQ | body=hatchback | years=2003-2015 | aliases=كيو كيو,QQ3,Sweet | markets=cn,mena,ly,latam,af,ru
+    eng 0.8 | fuel=petrol | cyl=3 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model A5 | body=sedan | years=2006-2013 | aliases=Fora,فورا,اي 5,A520 | markets=cn,mena,ly,ru,latam
+    eng 1.6 | fuel=petrol | code=SQR481F | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=SQR484F | cyl=4 | trans=MT | drive=FWD
+  model A3 | body=sedan,hatchback | years=2008-2014 | aliases=اي 3,M11 | markets=cn,mena,ly,ru,latam
+    eng 1.6 | fuel=petrol | code=SQR481F | cyl=4 | trans=MT | drive=FWD
+  model A1 | body=hatchback | years=2007-2014 | aliases=Kimo,كيمو | markets=cn,mena,ru
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model Eastar | body=sedan | years=2003-2013 | aliases=ايستار,B11 | markets=cn,mena,ru
+    eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=FWD
+  model Tiggo | body=suv | years=2005-2016 | aliases=تيجو,T11 | markets=cn,mena,ly,ru,latam,af
+    eng 1.6 | fuel=petrol | code=SQR481F | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | code=SQR481FC | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=SQR484F | cyl=4 | trans=MT | drive=FWD
+    eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT | drive=FWD,AWD
+  model Tiggo 2 | body=suv | years=2017- | aliases=تيجو 2,Tiggo 2 Pro,تيجو 2 برو | markets=cn,mena,ly,gcc,latam,af,ru
+    gen Tiggo 2 | years=2017-2021 | label=1st generation
+      eng 1.5 | fuel=petrol | code=SQRE4G15 | cyl=4 | trans=MT,AT | drive=FWD
+    gen Tiggo 2 Pro | years=2021- | label=facelift (Tiggo 2 Pro) | trims=Comfort,Luxury
+      eng 1.5 | fuel=petrol | code=SQRE4G15 | cyl=4 | trans=MT,CVT | drive=FWD
+  model Tiggo 3 | body=suv | years=2014-2020 | aliases=تيجو 3,Tiggo 3 Pro | markets=cn,mena,ly,ru,af
+    eng 1.6 | fuel=petrol | code=SQRE4G16 | cyl=4 | trans=MT,CVT | drive=FWD
+  model Tiggo 4 | body=suv | years=2019- | aliases=تيجو 4,Tiggo 4 Pro,تيجو 4 برو,Tiggo 5x | markets=cn,mena,ly,gcc,ru,latam,af,eu,uk
+    gen Tiggo 4 | years=2019-2021 | label=1st generation (Tiggo 5x in China)
+      eng 1.5 | fuel=petrol | code=SQRE4G15 | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+    gen Tiggo 4 Pro | years=2021- | label=facelift (Tiggo 4 Pro) | trims=Comfort,Luxury,Flagship
+      eng 1.5 | fuel=petrol | code=SQRE4G15 | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+  model Tiggo 5 | body=suv | years=2014-2019 | aliases=تيجو 5 | markets=cn,mena,ly,ru,latam
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+  model Tiggo 7 | body=suv | years=2016- | aliases=تيجو 7,Tiggo 7 Pro,تيجو 7 برو,Tiggo 7 Pro Max,تيجو 7 برو ماكس | markets=cn,mena,ly,gcc,ru,latam,af,eu,uk,au
+    gen Tiggo 7 | years=2016-2020 | label=1st generation
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+    gen Tiggo 7 Pro | years=2020-2023 | label=Pro | trims=Comfort,Luxury,Flagship
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+    gen Tiggo 7 Pro Max | years=2023- | label=Pro Max | trims=Comfort,Luxury,Flagship
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD,AWD
+      eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD | markets=cn,eu,uk
+  model Tiggo 8 | body=suv | years=2018- | aliases=تيجو 8,Tiggo 8 Pro,تيجو 8 برو,Tiggo 8 Pro Max,تيجو 8 برو ماكس | markets=cn,mena,ly,gcc,ru,latam,af,eu,uk,au
+    gen Tiggo 8 | years=2018-2021 | label=1st generation
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+    gen Tiggo 8 Pro | years=2021-2023 | label=Pro | trims=Comfort,Luxury,Flagship
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD
+    gen Tiggo 8 Pro Max | years=2023- | label=Pro Max
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model Tiggo 9 | body=suv | years=2023- | aliases=تيجو 9 | markets=cn,mena,gcc,ru,latam
+    eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD,AWD
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD
+  model Arrizo 3 | body=sedan | years=2015-2021 | aliases=اريزو 3,أريزو 3 | markets=cn,mena,ly,ru,af
+    eng 1.5 | fuel=petrol | code=SQRE4G15 | cyl=4 | trans=MT,CVT | drive=FWD
+  model Arrizo 5 | body=sedan | years=2016- | aliases=اريزو 5,أريزو 5,Arrizo 5 Plus,Arrizo 5 Pro,Arrizo 5 GT | markets=cn,mena,ly,gcc,ru,latam,af
+    eng 1.5 | fuel=petrol | code=SQRE4G15 | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+  model Arrizo 6 | body=sedan | years=2018- | aliases=اريزو 6,أريزو 6,Arrizo 6 Pro,Arrizo GX | markets=cn,mena,gcc,ru,latam
+    eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT,DCT | drive=FWD
+  model Arrizo 7 | body=sedan | years=2013-2018 | aliases=اريزو 7,أريزو 7 | markets=cn,mena,ru
+    eng 1.6 | fuel=petrol | code=SQRE4G16 | cyl=4 | trans=MT,CVT | drive=FWD
+  model Arrizo 8 | body=sedan | years=2022- | aliases=اريزو 8,أريزو 8 | markets=cn,mena,gcc,ru,latam
+    eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+    eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD
+
+make Exeed | country=CN | ar=اكسيد | logo=exeed | regions=ly,mena,gcc,cn,ru | years=2017- | rank=45 | parent=chery | aliases=اكسيد,إكسيد,Xingtu,Chery Exeed
+  model TXL | body=suv | years=2019- | aliases=تي اكس ال,TX | markets=cn,mena,gcc,ru,ly
+    gen Gen 1 | years=2019- | label=1st generation (TX / TXL) | trims=Comfort,Luxury,Flagship
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model LX | body=suv | years=2019- | aliases=ال اكس | markets=cn,mena,gcc,ru,ly
+    gen Gen 1 | years=2019- | label=1st generation | trims=Comfort,Luxury,Flagship
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+  model VX | body=suv | years=2021- | aliases=في اكس,Lanyue | markets=cn,mena,gcc,ru,ly
+    gen Gen 1 | years=2021- | label=1st generation | trims=Luxury,Flagship,Black Gold
+      eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model RX | body=suv | years=2023- | aliases=ار اكس,Yaoguang RX | markets=cn,mena,gcc,ru,eu
+    eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD,AWD
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD | markets=cn
+  model Sterra ES | body=sedan | years=2024- | aliases=Xingjiyuan ES,ستيرا | markets=cn,mena,gcc
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    eng 1.5 | fuel=erev | cyl=4 | drive=RWD
+  model Sterra ET | body=suv | years=2024- | aliases=Xingjiyuan ET | markets=cn,mena,gcc
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    eng 1.5 | fuel=erev | cyl=4 | drive=RWD
+
+make Omoda | country=CN | ar=اومودا | logo=omoda | regions=mena,gcc,cn,ru,eu,uk,au,asean,latam,af | years=2022- | parent=chery | aliases=أومودا,Chery Omoda
+  model 5 | body=crossover | years=2022- | aliases=Omoda 5,C5,Omoda C5,اومودا 5,أومودا 5 | markets=cn,mena,gcc,ru,eu,uk,au,asean,latam,af
+    gen Gen 1 | years=2022- | label=1st generation | trims=Comfort,Luxury
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model E5 | body=crossover | years=2024- | aliases=Omoda E5,اومودا اي 5 | markets=mena,gcc,eu,uk,au,asean
+    eng ev | fuel=ev | kw=150 | trans=SINGLE | drive=FWD
+
+make Jaecoo | country=CN | ar=جايكو | logo=jaecoo | regions=mena,gcc,cn,ru,eu,uk,au,asean,latam | years=2023- | parent=chery | aliases=جيكو,Chery Jaecoo
+  model J7 | body=suv | years=2023- | aliases=Jaecoo 7,جايكو 7,جيكو 7 | markets=cn,mena,gcc,ru,eu,uk,au,asean,latam
+    gen Gen 1 | years=2023- | label=1st generation | trims=Comfort,Luxury,Flagship
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD,AWD
+      eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD | markets=eu,uk,au,asean
+  model J8 | body=suv | years=2024- | aliases=Jaecoo 8,جايكو 8,جيكو 8 | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=AWD
+
+make Jetour | country=CN | ar=جيتور | logo=jetour | regions=ly,mena,gcc,cn,ru,latam | years=2018- | rank=22 | parent=chery | aliases=جيتور,Chery Jetour
+  model X70 | body=suv | years=2018- | aliases=اكس 70,X70 Plus,اكس 70 بلس,X70S | markets=cn,mena,ly,gcc,ru,latam
+    gen X70 | years=2018-2021 | label=1st generation
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+    gen X70 Plus | years=2020- | label=Plus | trims=Comfort,Luxury
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+  model X90 | body=suv | years=2019- | aliases=اكس 90,X90 Plus,اكس 90 بلس | markets=cn,mena,ly,gcc,ru
+    gen X90 | years=2019-2021 | label=1st generation
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+    gen X90 Plus | years=2021- | label=Plus | trims=Comfort,Luxury
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+      eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD
+  model Dashing | body=suv | years=2022- | aliases=داشينج,داشنج | markets=cn,mena,ly,gcc,ru,latam
+    gen Gen 1 | years=2022- | label=1st generation | trims=Comfort,Luxury
+      eng 1.5 | fuel=petrol | code=SQRE4T15 | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.6 | fuel=petrol | code=SQRF4J16 | cyl=4 | kw=145 | turbo=1 | trans=DCT | drive=FWD
+  model T2 | body=suv | years=2023- | aliases=Traveller,Traveler,ترافلر,تي 2 | markets=cn,mena,ly,gcc,ru
+    gen Gen 1 | years=2023- | label=1st generation | trims=Comfort,Luxury
+      eng 2.0 | fuel=petrol | code=SQRF4J20 | cyl=4 | kw=187 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model T1 | body=suv | years=2025- | aliases=Jetour T1,تي 1,جيتور تي 1 | markets=mena,gcc
+    gen Gen 1 | years=2025- | label=1st generation | trims=Comfort,Luxury
+      eng 2.0 | fuel=petrol | cyl=4 | kw=180 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD | markets=mena
+
+make iCAR | country=CN | ar=اي كار | logo=icar | regions=cn,mena,gcc,au,asean | years=2023- | parent=chery | aliases=Chery iCAR
+  model 03 | body=suv | years=2024- | aliases=iCAR 03,اي كار 03 | markets=cn,mena,gcc,au,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model V23 | body=suv | years=2024- | aliases=iCAR V23 | markets=cn,mena,gcc
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+# ---------------------------------------------------------------- Geely group
+make Geely | country=CN | ar=جيلي | logo=geely | regions=ly,mena,gcc,cn,ru,asean,latam,af | years=1997- | rank=12 | aliases=جيلي,geely auto,geely automobile
+  model CK | body=sedan | years=2005-2016 | aliases=سي كي,CK-1,CK-2,Free Cruiser,Otaka | markets=cn,mena,ly,ru,af,latam
+    eng 1.3 | fuel=petrol | code=MR479Q | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | code=MR479QA | cyl=4 | trans=MT | drive=FWD
+  model MK | body=sedan,hatchback | years=2006-2015 | aliases=ام كي,MK Cross,MK-2,King Kong | markets=cn,mena,ly,ru,af
+    eng 1.5 | fuel=petrol | code=MR479QA | cyl=4 | trans=MT | drive=FWD
+  model Panda | body=hatchback | years=2009-2016 | aliases=باندا,LC | markets=cn,mena,ru,af
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model Emgrand | body=sedan | years=2009- | aliases=امجراند,إمجراند,EC7,Emgrand 7,Emgrand EC7,ايمجراند,Dihao | markets=cn,mena,ly,gcc,ru,af,latam,asean
+    gen EC7 | years=2009-2016 | label=1st generation (Emgrand EC7)
+      eng 1.5 | fuel=petrol | code=JL4G15 | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.8 | fuel=petrol | code=JL4G18 | cyl=4 | trans=MT,CVT | drive=FWD
+    gen Emgrand 7 | years=2016-2021 | label=EC7 successor
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+    gen Emgrand 2021 | years=2021- | label=new generation | trims=GS,GF
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+  model Emgrand GT | body=sedan | years=2015-2021 | aliases=امجراند جي تي,Borui | markets=cn,mena,gcc,ru
+    eng 1.8 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+  model Emgrand X7 | body=suv | years=2011-2021 | aliases=امجراند اكس 7,GX7,Emgrand GX7 | markets=cn,mena,ly,gcc,ru,af
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+  model GX3 Pro | body=crossover | years=2024- | aliases=جي اكس 3 برو,GX3,Vision X3 Pro,Yuanjing X3 Pro | markets=cn,mena,gcc
+    eng 1.5 | fuel=petrol | cyl=4 | kw=76 | trans=CVT | drive=FWD
+  model Coolray | body=crossover | years=2018- | aliases=كولراي,كول راي,Binyue,SX11 | markets=cn,mena,ly,gcc,ru,asean,latam
+    gen SX11 | years=2018-2025 | label=1st generation (Binyue) | trims=GL,GK,GF,GF+
+      eng 1.5 | fuel=petrol | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+    gen Coolray 2024 | years=2024- | label=2nd generation, 4-cylinder 1.5T (GCC from 2025) | trims=GL,GF,GF+
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Azkarra | body=suv | years=2016- | aliases=ازكارا,أزكارا,Boyue,Boyue Pro,Atlas,Atlas Pro,Emgrand X7 Sport | markets=cn,mena,ly,gcc,ru,asean,au
+    gen NL-3 | years=2016-2020 | label=Boyue / Emgrand X7 Sport
+      eng 1.8 | fuel=petrol | cyl=4 | turbo=1 | trans=AT,DCT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen Boyue Pro | years=2020-2023 | label=facelift (Azkarra) | trims=GC,GL,GF
+      eng 1.5 | fuel=mhev | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+  model Starray | body=suv | years=2023- | aliases=ستاراي,ستار راي,Boyue L | markets=cn,mena,gcc,ru,asean
+    gen Gen 1 | years=2023- | label=1st generation (Boyue L) | trims=GL,GK,GF+
+      eng 1.5 | fuel=petrol | turbo=1 | trans=DCT | drive=FWD
+      eng 2.0 | fuel=petrol | turbo=1 | trans=DCT | drive=FWD
+  model Okavango | body=suv | years=2020- | aliases=اوكافانجو,أوكافانجو,Haoyue,VX11 | markets=cn,mena,ly,gcc,asean
+    eng 1.5 | fuel=mhev | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD | markets=gcc
+  model Tugella | body=suv | years=2019- | aliases=توجيلا,توجلا,Xingyue,FY11 | markets=cn,mena,ly,gcc,ru,asean
+    gen FY11 | years=2019- | label=1st generation (Xingyue) | trims=GL,GF,GF+
+      eng 2.0 | fuel=petrol | code=JLH-4G20TDB | cyl=4 | kw=175 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Monjaro | body=suv | years=2021- | aliases=مونجارو,مونجاروا,Xingyue L,KX11,Manjaro | markets=cn,mena,ly,gcc,ru,asean,latam
+    gen KX11 | years=2021- | label=1st generation (Xingyue L) | trims=GK,GF,GF+
+      eng 2.0 | fuel=petrol | code=JLH-4G20TDB | cyl=4 | kw=175 | turbo=1 | trans=AT | drive=FWD,AWD
+  model Preface | body=sedan | years=2020- | aliases=بريفيس,Xingrui | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Geometry C | body=hatchback | years=2020- | aliases=جيومتري سي | markets=cn,mena,gcc,ru
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Galaxy L7 | body=suv | years=2023- | aliases=جالاكسي ال 7,Yinhe L7 | markets=cn,mena
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD
+  model Galaxy L6 | body=sedan | years=2023- | aliases=Yinhe L6 | markets=cn
+    eng 1.5 | fuel=phev | drive=FWD
+  model Galaxy E5 | body=suv | years=2024- | aliases=EX5,Geely EX5,Yinhe E5 | markets=cn,mena,gcc,eu,uk,au,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Galaxy E8 | body=sedan | years=2024- | aliases=Yinhe E8 | markets=cn
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+make Geometry | country=CN | ar=جيومتري | logo=geometry | regions=cn,mena,gcc,ru | years=2019- | parent=geely | aliases=Geely Geometry,جيومتري
+  model A | body=sedan | years=2019- | aliases=Geometry A,جيومتري ايه
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model C | body=hatchback | years=2020- | aliases=Geometry C,جيومتري سي
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model E | body=crossover | years=2022- | aliases=Geometry E,Firefly
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+make Zeekr | country=CN | ar=زيكر | logo=zeekr | regions=cn,mena,gcc,eu,asean,au | years=2021- | parent=geely | aliases=زيكر,Jike
+  model 001 | body=wagon,liftback | years=2021- | aliases=Zeekr 001,زيكر 001
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model 007 | body=sedan | years=2023- | aliases=Zeekr 007,زيكر 007
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model X | body=crossover | years=2023- | aliases=Zeekr X,زيكر اكس
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model 009 | body=minivan | years=2022- | aliases=Zeekr 009,زيكر 009
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model 7X | body=suv | years=2024- | aliases=Zeekr 7X,زيكر 7 اكس
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+make Lynk & Co | country=CN | ar=لينك اند كو | logo=lynk-and-co | regions=cn,mena,gcc,eu,asean | years=2017- | parent=geely | aliases=لينك آند كو,Lynk,LynkCo
+  model 01 | body=suv | years=2017- | aliases=Lynk 01,لينك 01
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT,AT | drive=FWD,AWD
+    eng 1.5 | fuel=phev | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+  model 02 | body=crossover | years=2018- | aliases=Lynk 02
+    eng 1.5 | fuel=petrol | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+  model 03 | body=sedan | years=2018- | aliases=Lynk 03,لينك 03
+    eng 1.5 | fuel=petrol | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model 05 | body=suv | years=2019- | aliases=Lynk 05,لينك 05
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model 06 | body=crossover | years=2020- | aliases=Lynk 06
+    eng 1.5 | fuel=petrol | code=JLH-3G15TD | cyl=3 | turbo=1 | trans=DCT | drive=FWD
+  model 09 | body=suv | years=2021- | aliases=Lynk 09
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=AWD
+  model 08 | body=suv | years=2023- | aliases=Lynk 08
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+
+make Livan | country=CN | ar=ليڤان | logo=none | regions=cn,ru | years=2022- | parent=geely | aliases=Livan Auto,Geely Livan
+  model 7 | body=suv | years=2022- | aliases=Livan 7
+    eng ev | fuel=ev | trans=SINGLE
+  model 9 | body=suv | years=2022- | aliases=Livan 9
+    eng ev | fuel=ev | trans=SINGLE
+  model X3 Pro | body=crossover | years=2023- | aliases=Livan X3 Pro | markets=ru,cn
+
+make Riddara | country=CN | ar=ريدارا | logo=none | regions=cn,mena,asean | years=2023- | parent=geely | aliases=Geely Riddara
+  model RD6 | body=pickup | years=2024- | aliases=Riddara RD6
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+# ---------------------------------------------------------------- BYD group
+make BYD | country=CN | ar=بي واي دي | logo=byd | regions=ly,mena,gcc,cn,eu,uk,asean,latam,au,af,in | years=2003- | rank=30 | aliases=بي واي دي,بيد,Build Your Dreams,BYD Auto
+  model F0 | body=hatchback | years=2008-2015 | aliases=اف 0,F zero | markets=cn,mena,ly,af,latam
+    eng 1.0 | fuel=petrol | code=BYD371QA | cyl=3 | trans=MT | drive=FWD
+  model F3 | body=sedan,hatchback | years=2005-2015 | aliases=اف 3,F3R | markets=cn,mena,ly,af,latam,ru
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model F6 | body=sedan | years=2007-2012 | aliases=اف 6 | markets=cn,mena,af
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+  model S6 | body=suv | years=2011-2016 | aliases=اس 6 | markets=cn,mena,ly,af,latam
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+  model e6 | body=crossover | years=2010-2021 | aliases=اي 6
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Qin Plus | body=sedan | years=2021- | aliases=تشين بلس,Qin | markets=cn,mena,gcc,latam,asean
+    eng 1.5 | fuel=phev | cyl=4 | drive=FWD
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Han | body=sedan | years=2020- | aliases=هان | markets=cn,mena,gcc,eu,latam,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+  model Tang | body=suv | years=2015- | aliases=تانج,تانغ | markets=cn,mena,gcc,eu,latam
+    gen Gen 1 | years=2015-2017 | label=1st generation
+      eng 2.0 | fuel=phev | cyl=4 | turbo=1 | trans=DCT | drive=AWD
+    gen Gen 2 | years=2018- | label=2nd generation
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD | markets=cn
+      eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+      eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Song Plus | body=suv | years=2020- | aliases=سونج بلس,سونغ بلس,Seal U | markets=cn,mena,gcc,eu,uk,latam,asean
+    eng 1.5 | fuel=phev | cyl=4 | drive=FWD
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD | markets=cn
+  model Song Pro | body=suv | years=2019- | aliases=سونج برو | markets=cn,mena,latam
+    eng 1.5 | fuel=phev | cyl=4 | drive=FWD
+  model Song L | body=suv | years=2023- | aliases=سونج ال | markets=cn
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Atto 3 | body=crossover | years=2022- | aliases=اتو 3,أتو 3,Yuan Plus,يوان بلس | markets=cn,mena,ly,gcc,eu,uk,au,asean,latam,in
+    eng ev | fuel=ev | kw=150 | trans=SINGLE | drive=FWD
+  model Atto 2 | body=crossover | years=2024- | aliases=اتو 2,Yuan Up | markets=cn,mena,gcc,eu,uk,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Dolphin | body=hatchback | years=2021- | aliases=دولفين | markets=cn,mena,gcc,eu,uk,au,asean,latam
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Seagull | body=hatchback | years=2023- | aliases=سيجل,Dolphin Mini | markets=cn,latam,mena
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Seal | body=sedan | years=2022- | aliases=سيل,Haibao | markets=cn,mena,gcc,eu,uk,au,asean,latam
+    eng ev | fuel=ev | kw=230 | trans=SINGLE | drive=RWD
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Sealion 7 | body=suv | years=2024- | aliases=سيليون 7,Sea Lion 07 | markets=cn,mena,gcc,eu,uk,au,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model Shark | body=pickup | years=2024- | aliases=شارك,Shark 6 | markets=mena,gcc,latam,au,asean
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+
+make Denza | country=CN | ar=دينزا | logo=denza | regions=cn,mena,gcc,eu,asean | years=2014- | parent=byd | aliases=دينزا,Tengshi
+  model D9 | body=minivan | years=2022- | aliases=دينزا دي 9
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+  model N7 | body=suv | years=2023-
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model N8 | body=suv | years=2023-
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+  model Z9 GT | body=wagon | years=2024-
+    eng 2.0 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+make Fangchengbao | country=CN | ar=فانغ تشنغ باو | logo=fangchengbao | regions=cn,mena,gcc,asean | years=2023- | parent=byd | aliases=Leopard,Formula Leopard,FCB,BYD Leopard
+  model Bao 5 | body=suv | years=2023- | aliases=Leopard 5,ليوبارد 5
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+  model Bao 8 | body=suv | years=2025- | aliases=Leopard 8,ليوبارد 8
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+
+make Yangwang | country=CN | ar=يانغ وانغ | logo=yangwang | regions=cn,mena,gcc | years=2023- | parent=byd | aliases=يانغ وانغ,BYD Yangwang
+  model U8 | body=suv | years=2023- | aliases=يانغ وانغ يو 8
+    eng 2.0 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+  model U9 | body=coupe | years=2024-
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+# ---------------------------------------------------------------- Changan group
+make Changan | country=CN | ar=شانجان | logo=changan | regions=ly,mena,gcc,cn,ru,latam,af,asean | rank=13 | aliases=Chana,شانجان,تشانجان,شانغان,Changan Auto,Changan Automobile
+  model Benni | body=hatchback | years=2006-2014 | aliases=بيني,Benben | markets=cn,mena,ly,af,latam
+  model Alsvin | body=sedan | years=2009- | aliases=السفين,ألسفين,Yuexiang,Alsvin V3,Alsvin V5,Alsvin V7 | markets=cn,mena,ly,gcc,af,latam
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,DCT | drive=FWD
+  model Eado | body=sedan | years=2012- | aliases=ايدو,إيدو,Eado Plus,ايدو بلس,Eado DT,Yidong | markets=cn,mena,ly,gcc,ru,af,latam
+    gen Gen 1 | years=2012-2018 | label=1st generation
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen Eado Plus | years=2020- | label=Eado Plus | trims=Trend,Smart,Sport,Limited
+      eng 1.6 | fuel=petrol | code=JL478QEN | cyl=4 | kw=95 | trans=MT,CVT | drive=FWD
+      eng 1.4 | fuel=petrol | code=JL476ZQCE | cyl=4 | kw=117 | turbo=1 | trans=MT,DCT | drive=FWD
+  model CS15 | body=crossover | years=2016- | aliases=سي اس 15 | markets=cn,mena,ly,af,latam
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,DCT | drive=FWD
+  model CS35 | body=suv | years=2012- | aliases=سي اس 35,CS35 Plus,سي اس 35 بلس | markets=cn,mena,ly,gcc,ru,af,latam
+    gen CS35 | years=2012-2018 | label=1st generation
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen CS35 Plus | years=2018- | label=Plus (facelift 2021) | trims=Trend,Smart,Limited
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | kw=118 | turbo=1 | trans=DCT | drive=FWD
+  model CS55 | body=suv | years=2017- | aliases=سي اس 55,CS55 Plus,سي اس 55 بلس | markets=cn,mena,ly,gcc,ru,latam
+    gen CS55 | years=2017-2019 | label=1st generation
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    gen CS55 Plus | years=2019- | label=Plus
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model CS75 | body=suv | years=2014- | aliases=سي اس 75,CS75 Plus,سي اس 75 بلس | markets=cn,mena,ly,gcc,ru,af,latam
+    gen CS75 | years=2014-2019 | label=1st generation
+      eng 1.8 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen CS75 Plus | years=2019-2021 | label=CS75 Plus 1st generation
+      eng 1.5 | fuel=petrol | code=JL476ZQCA | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=JL486ZQ4 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    gen CS75 Plus Gen 2 | years=2022-2023 | label=CS75 Plus 2nd generation
+      eng 1.5 | fuel=petrol | code=JL473ZQ7 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=petrol | code=JL486ZQ5 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    gen CS75 Plus Gen 3 | years=2024- | label=CS75 Plus 3rd generation (C928)
+      eng 1.5 | fuel=petrol | cyl=4 | kw=141 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model CS85 | body=suv | years=2019- | aliases=سي اس 85,CS85 Coupe | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+  model CS95 | body=suv | years=2017- | aliases=سي اس 95 | markets=cn,mena,ly,gcc,ru
+    gen Gen 1 | years=2017- | label=1st generation | trims=Classic,Platinum,Royal
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model UNI-T | body=crossover | years=2020- | aliases=يوني تي,UNIT,Uni T | markets=cn,mena,ly,gcc,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model UNI-K | body=suv | years=2021- | aliases=يوني كي,UNIK,Uni K | markets=cn,mena,gcc,ru,latam
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD | markets=cn,mena,gcc
+  model UNI-V | body=liftback | years=2022- | aliases=يوني في,UNIV,Uni V | markets=cn,mena,gcc,ru
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Hunter | body=pickup | years=2019- | aliases=هانتر,Kaicene F70,F70 | markets=cn,mena,ly,gcc,latam,af
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+make Deepal | country=CN | ar=ديبال | logo=deepal | regions=cn,mena,gcc,eu,au,asean | years=2022- | parent=changan | aliases=ديبال,Changan Deepal,Shenlan
+  model S07 | body=suv | years=2022- | aliases=S7,Deepal S7,ديبال اس 07
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+    eng 1.5 | fuel=erev | cyl=4 | drive=RWD
+  model SL03 | body=sedan | years=2022- | aliases=L07,Deepal L07,ديبال ال 07
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+    eng 1.5 | fuel=erev | cyl=4 | drive=RWD
+  model S05 | body=crossover | years=2024-
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+    eng 1.5 | fuel=erev | cyl=4 | drive=RWD
+  model G318 | body=suv | years=2024-
+    eng 1.5 | fuel=erev | cyl=4 | drive=AWD
+
+make Avatr | country=CN | ar=افاتر | logo=avatr | regions=cn,mena,gcc,asean | years=2022- | parent=changan | aliases=أفاتر,Avatr Technology
+  model 11 | body=suv | years=2022- | aliases=Avatr 11,افاتر 11
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=RWD,AWD
+  model 12 | body=liftback | years=2023- | aliases=Avatr 12,افاتر 12
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=RWD,AWD
+  model 07 | body=suv | years=2024- | aliases=Avatr 07,افاتر 07
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=RWD,AWD
+  model 06 | body=sedan | years=2024- | aliases=Avatr 06
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=RWD
+
+# ---------------------------------------------------------------- Great Wall group
+make Great Wall | country=CN | ar=جريت وول | logo=great-wall | regions=ly,mena,gcc,cn,ru,af,latam,au,asean | years=1984- | rank=34 | aliases=GWM,Great Wall Motors,Great Wall Motor,جريت وول,قريت وول,غريت وول,جي دبليو ام
+  model Deer | body=pickup | years=1996-2013 | aliases=دير,Deer G5 | markets=cn,mena,ly,af,ru
+    eng 2.2 | fuel=petrol | code=GW491QE | cyl=4 | trans=MT | drive=RWD,4WD
+    eng 2.8 | fuel=diesel | code=GW2.8TC | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+  model Safe | body=suv | years=2001-2010 | aliases=سيف | markets=cn,mena,ly,af,ru
+    eng 2.2 | fuel=petrol | code=GW491QE | cyl=4 | trans=MT | drive=RWD,4WD
+    eng 2.8 | fuel=diesel | code=GW2.8TC | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+  model Wingle | body=pickup | years=2006- | aliases=وينجل,وينغل,Wingle 3,Wingle 5,Wingle 6,Wingle 7,Steed | markets=cn,mena,ly,gcc,af,ru,latam,au,eu,uk
+    eng 2.2 | fuel=petrol | code=GW491QE | cyl=4 | trans=MT | drive=RWD,4WD
+    eng 2.4 | fuel=petrol | code=4G69 | cyl=4 | trans=MT | drive=RWD,4WD
+    eng 2.0 | fuel=diesel | code=GW4D20 | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+    eng 2.8 | fuel=diesel | code=GW2.8TC | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+  model Poer | body=pickup | years=2020- | aliases=باور,Cannon,كانون,Ute,Pao,Great Wall Pao | markets=cn,mena,ly,gcc,af,ru,latam,au,asean
+    eng 2.0 | fuel=diesel | code=GW4D20M | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    eng 2.0 | fuel=petrol | code=GW4C20B | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+  model Hover | body=suv | years=2005-2011 | aliases=هوفر,Hover CUV,CUV | markets=cn,mena,ly,af,ru,au
+    eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT | drive=RWD,4WD
+    eng 2.8 | fuel=diesel | code=GW2.8TC | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+  model Hover H3 | body=suv | years=2010-2016 | aliases=هوفر اتش 3,Haval H3 | markets=cn,mena,ly,af,ru
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD,4WD
+  model Hover H5 | body=suv | years=2010-2017 | aliases=هوفر اتش 5,Haval H5 | markets=cn,mena,ly,af,ru,au
+    eng 2.4 | fuel=petrol | code=4G69 | cyl=4 | trans=MT,AT | drive=RWD,4WD
+    eng 2.0 | fuel=diesel | code=GW4D20 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+  model Florid | body=hatchback | years=2008-2013 | aliases=فلوريد | markets=cn,mena,ru,af
+    eng 1.3 | fuel=petrol | code=GW4G13 | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | code=GW4G15 | cyl=4 | trans=MT | drive=FWD
+  model Voleex C30 | body=sedan | years=2010-2016 | aliases=فوليكس,C30 | markets=cn,mena,ly,ru,af
+    eng 1.5 | fuel=petrol | code=GW4G15 | cyl=4 | trans=MT,CVT | drive=FWD
+
+make Haval | country=CN | ar=هافال | logo=haval | regions=ly,mena,gcc,cn,ru,af,latam,au,asean,eu | rank=16 | parent=great-wall | aliases=هافال,Hafal,Haval Motors
+  model H1 | body=crossover | years=2014-2020 | aliases=هافال اتش 1,اتش 1 | markets=cn,mena,af,latam
+    eng 1.5 | fuel=petrol | code=GW4G15 | cyl=4 | trans=MT | drive=FWD
+  model M4 | body=crossover | years=2012-2018 | aliases=هافال ام 4 | markets=cn,mena,ly,ru,af
+    eng 1.5 | fuel=petrol | code=GW4G15 | cyl=4 | trans=MT | drive=FWD
+  model H2 | body=crossover | years=2014-2021 | aliases=هافال اتش 2,اتش 2 | markets=cn,mena,ly,gcc,ru,af,au,latam
+    eng 1.5 | fuel=petrol | code=GW4G15B | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+  model H6 | body=suv | years=2011- | aliases=هافال اتش 6,هافال H6,اتش 6 | markets=cn,mena,ly,gcc,ru,af,au,latam,asean,eu,uk
+    gen Gen 1 | years=2011-2017 | label=1st generation
+      eng 1.5 | fuel=petrol | code=GW4G15B | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=GW4D20 | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    gen Gen 2 | years=2017-2021 | label=2nd generation
+      eng 1.5 | fuel=petrol | code=GW4B15 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=petrol | code=GW4C20 | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+    gen Gen 3 | years=2021- | label=3rd generation | trims=Active,Premium,Supreme
+      eng 1.5 | fuel=petrol | code=GW4B15 | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 2.0 | fuel=petrol | code=GW4N20 | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+      eng 1.5 | fuel=hybrid | cyl=4 | turbo=1 | drive=FWD
+      eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD
+  model H6 Coupe | body=suv | years=2015-2019 | aliases=هافال اتش 6 كوبيه | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | code=GW4C20 | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+  model H6 GT | body=suv | years=2022- | aliases=هافال اتش 6 جي تي,H6S | markets=cn,mena,ly,gcc,ru,au
+    eng 2.0 | fuel=petrol | code=GW4N20 | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model H8 | body=suv | years=2014-2018 | aliases=هافال اتش 8 | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | code=GW4C20 | cyl=4 | turbo=1 | trans=AT | drive=AWD
+  model H9 | body=suv | years=2014- | aliases=هافال اتش 9,اتش 9 | markets=cn,mena,ly,gcc,ru,af,au
+    gen Gen 1 | years=2014-2023 | label=1st generation
+      eng 2.0 | fuel=petrol | code=GW4C20 | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=diesel | code=GW4D20 | cyl=4 | turbo=1 | trans=AT | drive=4WD
+    gen Gen 2 | years=2024- | label=2nd generation | trims=Mid,High
+      eng 2.0 | fuel=petrol | code=GW4N20 | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 2.4 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model F7 | body=suv | years=2019-2022 | aliases=هافال اف 7,F7x | markets=cn,mena,gcc,ru
+    eng 1.5 | fuel=petrol | code=GW4B15 | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model Jolion | body=crossover | years=2021- | aliases=جوليون,جوليان,Chulian,Jolion Pro | markets=cn,mena,ly,gcc,ru,af,au,latam,asean
+    gen Gen 1 | years=2021- | label=1st generation | trims=Basic,Active Plus,Premium
+      eng 1.5 | fuel=petrol | code=GW4B15A | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD,AWD
+      eng 1.5 | fuel=hybrid | code=GW4G15H | cyl=4 | drive=FWD
+    gen Jolion Pro | years=2024- | label=Jolion Pro (export Haval Chitu, sold alongside the Jolion) | markets=mena,gcc,af,au,eu
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Dargo | body=suv | years=2021- | aliases=دارجو,دارغو,Big Dog,Dargo X | markets=cn,mena,ly,gcc,ru,af,latam
+    eng 2.0 | fuel=petrol | code=GW4N20 | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+
+make Tank | country=CN | ar=تانك | logo=tank | regions=ly,mena,gcc,cn,ru,au,asean,latam | years=2021- | rank=44 | parent=great-wall | aliases=تانك,GWM Tank,WEY Tank
+  model 300 | body=suv | years=2021- | aliases=Tank 300,تانك 300 | markets=cn,mena,ly,gcc,ru,au,asean,latam
+    gen Gen 1 | years=2021- | label=1st generation | trims=Challenger,Conqueror
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=hybrid | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model 400 | body=suv | years=2024- | aliases=Tank 400,تانك 400 | markets=cn,mena,gcc,au,asean
+    eng 2.0 | fuel=phev | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model 500 | body=suv | years=2022- | aliases=Tank 500,تانك 500 | markets=cn,mena,ly,gcc,ru,au,asean
+    eng 3.0 | fuel=petrol | code=E30Z | cyl=6 | turbo=1 | trans=AT | drive=4WD
+    eng 2.0 | fuel=hybrid | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model 700 | body=suv | years=2024- | aliases=Tank 700,تانك 700 | markets=cn,mena,gcc
+    eng 3.0 | fuel=phev | code=E30Z | cyl=6 | turbo=1 | trans=AT | drive=4WD
+
+make ORA | country=CN | ar=اورا | logo=ora | regions=cn,mena,gcc,eu,uk,au,asean,latam | years=2018- | parent=great-wall | aliases=أورا,GWM ORA,Euler
+  model Good Cat | body=hatchback | years=2020- | aliases=Funky Cat,ORA 03,اورا 03,Haomao
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Black Cat | body=hatchback | years=2018-2022 | aliases=R1,ORA R1,Heimao
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Lightning Cat | body=sedan | years=2022- | aliases=ORA 07,اورا 07,Shandian Mao
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+  model Ballet Cat | body=hatchback | years=2022- | aliases=Balei Mao
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+make WEY | country=CN | ar=وي | logo=wey | regions=cn,mena,gcc,eu,ru | years=2017- | parent=great-wall | aliases=GWM WEY,Wei Pai
+  model VV5 | body=suv | years=2017-2021 | aliases=في في 5 | markets=cn,mena,gcc
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model VV6 | body=suv | years=2018-2021 | aliases=في في 6 | markets=cn,mena,gcc
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+  model VV7 | body=suv | years=2017-2021 | aliases=في في 7 | markets=cn,mena,gcc
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Mocha | body=suv | years=2021- | aliases=موكا,Coffee 01 | markets=cn,eu
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD | markets=cn
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+  model Latte | body=suv | years=2021- | aliases=لاتيه,Coffee 02 | markets=cn,eu
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD | markets=cn
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD
+  model Lanshan | body=suv | years=2023- | aliases=لانشان | markets=cn
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+  model Gaoshan | body=minivan | years=2024- | aliases=جاوشان | markets=cn
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+
+# ---------------------------------------------------------------- JAC
+make JAC | country=CN | ar=جاك | logo=jac | regions=ly,mena,gcc,cn,ru,latam,af | years=1964- | rank=21 | aliases=جاك,JAC Motors,Jianghuai,Anhui Jianghuai
+  model J3 | body=sedan,hatchback | years=2008-2016 | aliases=جي 3,J3 Turin,Tongyue | markets=cn,mena,ly,ru,latam,af
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model J5 | body=sedan | years=2010-2016 | aliases=جي 5,Heyue | markets=cn,mena,ly,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model J7 | body=liftback | years=2020- | aliases=جي 7,Jiayue A5 | markets=cn,mena,gcc,latam,ru
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+  model S2 | body=crossover | years=2015-2019 | aliases=اس 2 | markets=cn,mena,ly,latam,af
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+  model S3 | body=crossover | years=2014-2021 | aliases=اس 3 | markets=cn,mena,ly,gcc,latam,af,ru
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+  model S5 | body=suv | years=2013-2019 | aliases=اس 5 | markets=cn,mena,ly,gcc,latam,ru
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | drive=FWD
+  model S7 | body=suv | years=2017- | aliases=اس 7 | markets=cn,mena,gcc,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+  model JS4 | body=crossover | years=2020- | aliases=جي اس 4 | markets=cn,mena,ly,gcc,latam,ru
+    gen Gen 1 | years=2020- | label=1st generation | trims=Deluxe,Ultimate
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+  model T6 | body=pickup | years=2015- | aliases=تي 6,Shuailing T6 | markets=cn,mena,ly,gcc,latam,af,ru
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT | drive=RWD,4WD
+  model T8 | body=pickup | years=2018- | aliases=تي 8,T8 Pro | markets=cn,mena,ly,gcc,latam,af,ru
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+  model T9 | body=pickup | years=2021- | aliases=تي 9,Hunter,JAC Hunter,KMC T9 | markets=cn,mena,au,latam,asean
+    eng 2.0 | fuel=diesel | cyl=4 | kw=125 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+  model Sunray | body=van,bus | years=2012- | aliases=صن راي,Xingrui | markets=cn,mena,ly,latam,af
+  model E-JS1 | body=hatchback | years=2021- | aliases=eJS1 | markets=cn,latam,mena
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+# ---------------------------------------------------------------- GAC group
+make GAC | country=CN | ar=جي ايه سي | logo=gac-group | regions=ly,mena,gcc,cn,ru,latam,af,asean | years=1997- | rank=41 | aliases=GAC Motor,Trumpchi,GAC Trumpchi,جي اي سي,ترامبتشي,Guangzhou Automobile
+  model GS3 | body=crossover | years=2017- | aliases=جي اس 3,GS3 Power,Emzoom,GS3 Emzoom,Yingsu,امزوم | markets=cn,mena,gcc,latam,ru
+    gen Gen 1 | years=2017-2023 | label=1st generation (incl. GS3 Power) | trims=GB,GE,GS
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.3 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+    gen Emzoom | years=2023- | label=2nd generation (GS3 Emzoom / Yingsu) | trims=GB,GL
+      eng 1.5 | fuel=petrol | code=4A15J2 | cyl=4 | kw=130 | turbo=1 | trans=DCT | drive=FWD
+  model GS4 | body=suv | years=2015- | aliases=جي اس 4 | markets=cn,mena,ly,gcc,latam,ru,af
+    gen Gen 1 | years=2015-2020 | label=1st generation
+      eng 1.3 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+    gen Gen 2 | years=2020- | label=2nd generation | trims=GB,GE,GS,GL
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model GS8 | body=suv | years=2017- | aliases=جي اس 8 | markets=cn,mena,ly,gcc,latam,ru
+    gen Gen 1 | years=2017-2021 | label=1st generation
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2022- | label=2nd generation | trims=GL,GT,GX
+      eng 2.0 | fuel=petrol | cyl=4 | hp=248 | turbo=1 | trans=AT | drive=FWD,AWD
+      eng 2.0 | fuel=hybrid | cyl=4 | turbo=1 | drive=FWD,AWD
+  model GA4 | body=sedan | years=2018- | aliases=جي ايه 4,GA4 Plus | markets=cn,mena,gcc,latam
+    eng 1.5 | fuel=petrol | cyl=4 | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+  model GA6 | body=sedan | years=2015- | aliases=جي ايه 6 | markets=cn,mena,gcc,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+  model GA8 | body=sedan | years=2016- | aliases=جي ايه 8 | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model GS5 | body=suv | years=2020- | aliases=جي اس 5 | markets=cn,mena,gcc
+    eng 1.5 | fuel=petrol | code=4A15J1 | cyl=4 | kw=124 | turbo=1 | trans=AT | drive=FWD
+  model GN6 | body=minivan | years=2020- | aliases=جي ان 6,GM6 | markets=cn,mena,gcc
+    eng 1.5 | fuel=petrol | code=4A15J1 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    eng 1.5 | fuel=petrol | code=4A15J2 | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Emkoo | body=suv | years=2023- | aliases=امكو,إمكو,Yingku | markets=cn,mena,gcc,latam,ru
+    gen Gen 1 | years=2023- | label=1st generation | trims=GL,GE
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | turbo=1 | drive=FWD
+  model Empow | body=liftback | years=2022- | aliases=امباو,إمباو,Yingbao | markets=cn,mena,gcc,latam,ru
+    gen Gen 1 | years=2022- | label=1st generation | trims=GL,GE
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model M8 | body=minivan | years=2018- | aliases=ام 8,GN8,GM8,جي ان 8 | markets=cn,mena,gcc,ru
+    gen Gen 1 | years=2018-2023 | label=1st generation (GN8 / GM8)
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    gen Gen 2 | years=2023- | label=2nd generation
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 2.0 | fuel=hybrid | cyl=4 | turbo=1 | drive=FWD
+  model M6 | body=minivan | years=2019- | aliases=ام 6,M6 Pro | markets=cn,mena,gcc
+
+make Aion | country=CN | ar=ايون | logo=aion | regions=cn,mena,gcc,asean,latam | years=2019- | parent=gac | aliases=GAC Aion,ايون,آيون
+  model S | body=sedan | years=2019- | aliases=Aion S,ايون اس
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Y | body=crossover | years=2021- | aliases=Aion Y,ايون واي
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model V | body=suv | years=2020- | aliases=Aion V,ايون في
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model LX | body=suv | years=2019- | aliases=Aion LX
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD,AWD
+
+# ---------------------------------------------------------------- Dongfeng group
+make Dongfeng | country=CN | ar=دونغ فينغ | logo=dongfeng | regions=ly,mena,gcc,cn,ru,af,latam,asean | years=1969- | rank=42 | aliases=DFM,Dong Feng,دونج فنج,دونغفنغ,دونغ فنغ,Dongfeng Motor,Aeolus,Fengshen
+  model S30 | body=sedan | years=2009-2016 | aliases=اس 30,Aeolus S30,Fengshen S30 | markets=cn,mena,ly,af,ru
+    eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AT | drive=FWD
+  model H30 Cross | body=hatchback,crossover | years=2011-2016 | aliases=اتش 30,H30,Aeolus H30 | markets=cn,mena,ly,af,ru
+    eng 1.6 | fuel=petrol | code=TU5JP4 | cyl=4 | trans=MT,AT | drive=FWD
+  model AX7 | body=suv | years=2015-2020 | aliases=اي اكس 7,Aeolus AX7 | markets=cn,mena,ly,gcc,ru
+    eng 2.0 | fuel=petrol | cyl=4 | drive=FWD
+  model Shine | body=sedan | years=2019- | aliases=شاين,Yixuan,Aeolus Yixuan | markets=cn,mena,gcc,af,latam
+    eng 1.5 | fuel=petrol | code=DFMC15DR | cyl=4 | kw=92 | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Shine Max | body=sedan | years=2022- | aliases=شاين ماكس,Yixuan Max | markets=cn,mena,gcc,latam
+    eng 1.5 | fuel=petrol | code=C15TDR | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model Huge | body=suv | years=2022- | aliases=هيوج,Haoji,Aeolus Haoji | markets=cn,mena,gcc
+  model Rich | body=pickup | years=2006- | aliases=ريتش,Ruiqi | markets=cn,mena,ly,af,latam
+    eng 2.4 | fuel=petrol | cyl=4 | trans=MT | drive=RWD,4WD
+    eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+  model Rich 6 | body=pickup | years=2018- | aliases=ريتش 6,Ruiqi 6 | markets=cn,mena,af,latam
+
+make Voyah | country=CN | ar=فوياه | logo=voyah | regions=cn,mena,gcc,eu,ru | years=2020- | parent=dongfeng | aliases=Lantu,لانتو,Dongfeng Voyah,فوياة
+  model Free | body=suv | years=2021- | aliases=فري,Voyah Free
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+  model Dreamer | body=minivan | years=2022- | aliases=دريمر,Voyah Dreamer
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=FWD,AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model Passion | body=sedan | years=2023- | aliases=Zhuiguang,Chasing Light
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+    eng 1.5 | fuel=phev | cyl=4 | turbo=1 | drive=AWD
+  model Courage | body=suv | years=2024- | aliases=Zhiyin
+    eng ev | fuel=ev | trans=SINGLE
+
+make Forthing | country=CN | ar=فورثينج | logo=none | regions=cn,mena,gcc,ru,latam,af | parent=dongfeng | aliases=Dongfeng Forthing,Fengxing,فورثنج
+  model T5 | body=suv | years=2017-2021 | aliases=تي 5,Joyear T5 | markets=cn,mena,ru,latam,af
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+  model T5 EVO | body=suv | years=2021- | aliases=تي 5 ايفو,T5 Evo | markets=cn,mena,gcc,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model U-Tour | body=minivan | years=2022- | aliases=يو تور,UTour | markets=cn,mena,gcc,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+
+make DFSK | country=CN | ar=دي اف اس كي | logo=none | regions=cn,mena,ly,af,latam,asean | parent=dongfeng | aliases=Dongfeng Sokon,Sokon,Dongfeng Xiaokang,دي إف إس كي
+  model Glory 580 | body=suv | years=2016- | aliases=جلوري 580,Fengguang 580 | markets=cn,mena,ly,af,latam,asean
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | drive=FWD
+
+# ---------------------------------------------------------------- BAIC
+make BAIC | country=CN | ar=بايك | logo=baic-motor | regions=ly,mena,gcc,cn,ru,af,latam | years=1958- | rank=43 | aliases=BAIC Motor,Beijing,Beijing Auto,بايك موتور,بي ايه اي سي,Senova
+  model X35 | body=crossover | years=2016-2022 | aliases=اكس 35,Senova X35 | markets=cn,mena,ly,gcc,af,latam
+    eng 1.5 | fuel=petrol | cyl=4 | drive=FWD
+  model X55 | body=suv | years=2018- | aliases=اكس 55,Beijing X55 | markets=cn,mena,ly,gcc,ru,latam
+    gen Gen 1 | years=2018-2021 | label=1st generation
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+    gen Gen 2 | years=2022- | label=2nd generation
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model X7 | body=suv | years=2020- | aliases=اكس 7,Beijing X7 | markets=cn,mena,gcc,ru,latam
+    gen Gen 1 | years=2020- | label=1st generation | trims=Elite,Luxury,Honor
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model U5 Plus | body=sedan | years=2024- | aliases=يو 5 بلس,U5,Beijing U5 Plus | markets=cn,mena,gcc
+    eng 1.5 | fuel=petrol | cyl=4 | trans=CVT | drive=FWD
+  model BJ40 | body=suv | years=2014- | aliases=بي جي 40,BJ40 Plus,BJ40L | markets=cn,mena,ly,gcc,ru,af,latam
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | drive=4WD
+    eng 2.3 | fuel=petrol | cyl=4 | turbo=1 | drive=4WD
+  model BJ60 | body=suv | years=2022- | aliases=بي جي 60 | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model BJ80 | body=suv | years=2016- | aliases=بي جي 80 | markets=cn,mena,gcc,ru
+    eng 2.3 | fuel=petrol | cyl=4 | turbo=1 | drive=4WD
+  model BJ30 | body=suv | years=2021- | aliases=بي جي 30 | markets=cn,mena,gcc
+    eng 1.5 | fuel=hybrid | cyl=4 | turbo=1 | drive=AWD
+
+# ---------------------------------------------------------------- FAW group
+make FAW | country=CN | ar=فاو | logo=faw | regions=ly,mena,cn,ru,af,latam,asean | years=1953- | aliases=First Automobile Works,FAW Group,China FAW,فاو موتورز,FAW Jiefang
+  model Jiefang J6 | body=truck | years=2007- | aliases=جيفانغ J6,J6P,Jiefang J6P | markets=cn,mena,ly,af,ru,asean
+  model Jiefang J7 | body=truck | years=2018- | aliases=جيفانغ J7 | markets=cn,mena,af,ru
+
+make Hongqi | country=CN | ar=هونشي | logo=hongqi | regions=ly,mena,gcc,cn,ru,eu,asean | years=1958- | rank=46 | parent=faw | aliases=هونغتشي,هونغ تشي,هونشى,Red Flag
+  model H5 | body=sedan | years=2018- | aliases=اتش 5,هونشي اتش 5 | markets=cn,mena,ly,gcc,ru
+    gen Gen 1 | years=2018-2022 | label=1st generation
+      eng 1.8 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+    gen Gen 2 | years=2023- | label=2nd generation
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model H6 | body=sedan | years=2022- | aliases=اتش 6,هونشي اتش 6 | markets=cn,mena,gcc
+  model H9 | body=sedan | years=2020- | aliases=اتش 9,هونشي اتش 9 | markets=cn,mena,gcc,ru
+    gen Gen 1 | years=2020- | label=1st generation | trims=Comfort,Deluxe,Luxury,Executive,Flagship
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=RWD
+      eng 3.0 | fuel=mhev | cyl=6 | turbo=1 | trans=DCT | drive=RWD
+  model HS3 | body=suv | years=2023- | aliases=اتش اس 3 | markets=cn,mena,gcc
+  model HS5 | body=suv | years=2019- | aliases=اتش اس 5,هونشي اتش اس 5 | markets=cn,mena,ly,gcc,ru
+    gen Gen 1 | years=2019-2023 | label=1st generation
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+    gen Gen 2 | years=2023- | label=2nd generation | trims=Comfort,Deluxe,Flagship
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model HS7 | body=suv | years=2019- | aliases=اتش اس 7,هونشي اتش اس 7 | markets=cn,mena,gcc,ru
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=FWD,AWD
+  model E-HS9 | body=suv | years=2020- | aliases=اي اتش اس 9,EHS9 | markets=cn,mena,gcc,eu
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model EH7 | body=sedan | years=2024- | aliases=اي اتش 7 | markets=cn,eu,mena
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model EHS7 | body=suv | years=2024- | aliases=اي اتش اس 7 | markets=cn,eu,mena
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+make Bestune | country=CN | ar=بستيون | logo=bestune | regions=mena,gcc,cn,ru,af,latam | years=2006- | parent=faw | aliases=Besturn,FAW Bestune,FAW Besturn,بيستون,بيسترن
+  model B70 | body=sedan | years=2006- | aliases=بي 70 | markets=cn,mena,gcc,ru,af
+  model T33 | body=crossover | years=2019- | aliases=تي 33 | markets=cn,mena,af,latam
+  model T55 | body=suv | years=2021- | aliases=تي 55 | markets=cn,mena,gcc,ru
+  model T77 | body=suv | years=2018- | aliases=تي 77 | markets=cn,mena,gcc,ru,latam
+  model T99 | body=suv | years=2019- | aliases=تي 99 | markets=cn,mena,gcc,ru
+
+make Jetta | country=CN | ar=جيتا | logo=jetta | regions=cn,ru,mena | years=2019- | aliases=FAW-Volkswagen Jetta,FAW-VW Jetta
+  model VA3 | body=sedan | years=2019- | aliases=في ايه 3
+    eng 1.5 | fuel=petrol | code=EA211 | cyl=4 | trans=MT,AT | drive=FWD
+  model VS5 | body=suv | years=2019- | aliases=في اس 5
+    eng 1.4 | fuel=petrol | code=EA211 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+  model VS7 | body=suv | years=2020- | aliases=في اس 7
+    eng 1.4 | fuel=petrol | code=EA211 | cyl=4 | turbo=1 | trans=AT | drive=FWD
+
+# ---------------------------------------------------------------- Commercial / pickup makers
+make JMC | country=CN | ar=جيه إم سي | logo=jmc | regions=ly,mena,cn,af,latam,asean | aliases=Jiangling,Jiangling Motors,جيانغلينغ,جيه ام سي
+  model Vigus | body=pickup | years=2017- | aliases=فيجوس,Yuhu | markets=cn,mena,ly,af,latam,asean
+  model Grand Avenue | body=pickup | years=2023- | aliases=جراند افينيو,Dadao | markets=cn,mena,latam,asean
+
+make Foton | country=CN | ar=فوتون | logo=foton | regions=ly,mena,gcc,cn,af,latam,asean,ru,in,au | years=1996- | aliases=Beiqi Foton,فوتون موتور
+  model Tunland | body=pickup | years=2011- | aliases=تونلاند | markets=cn,mena,ly,gcc,af,latam,asean,au,ru
+    eng 2.8 | fuel=diesel | code=ISF2.8 | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+  model Sauvana | body=suv | years=2015- | aliases=سوفانا | markets=cn,mena,af,latam,ru
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | drive=RWD,4WD
+  model Auman | body=truck | years=2002- | aliases=اومان | markets=cn,mena,ly,af,latam,asean,ru
+
+# ---------------------------------------------------------------- Older / smaller passenger makers
+make Kaiyi | country=CN | ar=كايي | logo=kaiyi | regions=cn,mena,ru,latam,asean | aliases=Kaiyi Auto,Cowin,Cowin Auto,كاي يي
+  model X3 | body=crossover | years=2020- | aliases=X3 Pro,كايي اكس 3
+  model E5 | body=sedan | years=2021- | aliases=كايي اي 5
+  model X7 | body=suv | years=2022- | aliases=X7 Kunlun,Kunlun
+
+make Soueast | country=CN | ar=ساوايست | logo=soueast | regions=mena,gcc,cn,ru,af,latam | years=1995- | aliases=Southeast,Soueast Motor,ساوث ايست,سويست
+  model V3 Lingyue | body=sedan | years=2008-2019 | aliases=V3,Lingyue,في 3 | markets=cn,mena,ru,af
+    eng 1.5 | fuel=petrol | code=4A91 | cyl=4 | trans=MT | drive=FWD
+  model DX3 | body=crossover | years=2016- | aliases=دي اكس 3 | markets=cn,mena,gcc,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | drive=FWD
+  model DX7 | body=suv | years=2015- | aliases=دي اكس 7,Bolang | markets=cn,mena,gcc,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+
+make Zotye | country=CN | ar=زوتي | logo=zotye | regions=mena,cn,ru,af,latam | years=2005-2021 | aliases=Zotye Auto,زوتيه
+  model Nomad | body=suv | years=2008-2013 | aliases=نوماد,5008 | markets=cn,mena,ru,af
+  model Z300 | body=sedan | years=2012-2018 | aliases=زد 300 | markets=cn,mena,ru,latam
+  model T600 | body=suv | years=2013-2020 | aliases=تي 600 | markets=cn,mena,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+
+make Lifan | country=CN | ar=ليفان | logo=lifan | regions=mena,cn,ru,af,latam | aliases=Lifan Motors,Lifan Auto
+  model 320 | body=hatchback | years=2009-2015 | aliases=Smily,سمايلي | markets=cn,mena,ru,af,latam
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model 520 | body=sedan,hatchback | years=2006-2014 | aliases=Breez,بريز | markets=cn,mena,ru,af,latam
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model 620 | body=sedan | years=2008-2016 | aliases=Solano,سولانو | markets=cn,mena,ru,af,latam
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+  model X60 | body=suv | years=2011-2019 | aliases=اكس 60 | markets=cn,mena,ru,af,latam
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+  model X50 | body=crossover | years=2015-2019 | aliases=اكس 50 | markets=cn,mena,ru,latam
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+
+make Brilliance | country=CN | ar=بريليانس | logo=brilliance | regions=mena,cn,ru,af | years=1992- | aliases=Zhonghua,Brilliance Auto,بريليانس اوتو
+  model BS6 | body=sedan | years=2002-2010 | aliases=M1,Zunchi,Zhonghua Zunchi | markets=cn,mena,ru,af
+    eng 2.0 | fuel=petrol | code=4G63 | cyl=4 | trans=MT,AT
+    eng 2.4 | fuel=petrol | code=4G64 | cyl=4 | trans=MT,AT
+  model BS4 | body=sedan | years=2006-2011 | aliases=M2,Junjie | markets=cn,mena,ru,af
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AT
+  model FRV | body=hatchback | years=2008-2013 | aliases=Junjie FRV | markets=cn,mena,ru
+  model H530 | body=sedan | years=2011-2016 | aliases=اتش 530 | markets=cn,mena,ru,af
+    eng 1.6 | fuel=petrol | cyl=4 | drive=FWD
+  model V5 | body=suv | years=2012-2018 | aliases=في 5 | markets=cn,mena,ru,af
+    eng 1.6 | fuel=petrol | cyl=4 | drive=FWD
+
+make Haima | country=CN | ar=هايما | logo=haima | regions=mena,cn,ru,af,latam | aliases=Haima Automobile,FAW Haima,هيما
+  model Haima 3 | body=sedan,hatchback | years=2007-2013 | markets=cn,mena,ru,af
+  model Haima 2 | body=hatchback | years=2011-2016 | markets=cn,mena,ru,af
+  model S5 | body=suv | years=2014-2020 | aliases=اس 5 | markets=cn,mena,ru,latam
+  model S7 | body=suv | years=2013-2019 | aliases=اس 7 | markets=cn,mena,ru,latam
+  model 8S | body=suv | years=2019- | aliases=8 اس | markets=cn,mena
+  model 7X | body=minivan | years=2020- | aliases=7 اكس | markets=cn,mena
+
+# ---------------------------------------------------------------- NEV makers
+make NIO | country=CN | ar=نيو | logo=nio | regions=cn,eu,mena,gcc | years=2018- | aliases=Nio Inc,Weilai,نيو موتورز
+  model ES8 | body=suv | years=2018- | aliases=اي اس 8
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model ES6 | body=suv | years=2019- | aliases=اي اس 6
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model EC6 | body=suv | years=2020- | aliases=اي سي 6
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model ES7 | body=suv | years=2022- | aliases=EL7,اي اس 7
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model EC7 | body=suv | years=2023- | aliases=اي سي 7
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model ET7 | body=sedan | years=2022- | aliases=اي تي 7
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model ET5 | body=sedan | years=2022- | aliases=اي تي 5
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model ET5 Touring | body=wagon | years=2023- | aliases=ET5T
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+make XPeng | country=CN | ar=اكس بنج | logo=xpeng | regions=cn,eu,mena,gcc,asean,au | years=2018- | aliases=Xiaopeng,XPeng Motors,اكس بينج,شياو بينج
+  model G3 | body=suv | years=2018-2023 | aliases=G3i,جي 3
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model P7 | body=sedan | years=2020- | aliases=بي 7
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model G9 | body=suv | years=2022- | aliases=جي 9
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model G6 | body=suv | years=2023- | aliases=جي 6
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model X9 | body=minivan | years=2024- | aliases=اكس 9
+    eng ev | fuel=ev | trans=SINGLE
+  model Mona M03 | body=sedan | years=2024- | aliases=M03,مونا
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+make Li Auto | country=CN | ar=لي اوتو | logo=li-auto | regions=cn,mena,gcc | years=2019- | aliases=Lixiang,Li Xiang,لي شيانغ,لي أوتو
+  model ONE | body=suv | years=2019-2022 | aliases=Li ONE,Lixiang ONE
+    eng 1.2 | fuel=erev | cyl=3 | turbo=1 | drive=AWD
+  model L9 | body=suv | years=2022- | aliases=ال 9,Li L9
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+  model L7 | body=suv | years=2023- | aliases=ال 7,Li L7
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+  model L6 | body=suv | years=2024- | aliases=ال 6,Li L6
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+  model MEGA | body=minivan | years=2024- | aliases=ميجا,Li MEGA
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+make Leapmotor | country=CN | ar=ليب موتور | logo=leapmotor | regions=cn,eu,mena,gcc,asean,au,latam | years=2019- | aliases=Leap Motor,Lingpao,ليبموتور
+  model T03 | body=hatchback | years=2020- | aliases=تي 03
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model C11 | body=suv | years=2021- | aliases=سي 11
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model C01 | body=sedan | years=2022- | aliases=سي 01
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model C10 | body=suv | years=2023- | aliases=سي 10
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+    eng 1.5 | fuel=erev | cyl=4 | drive=RWD
+  model C16 | body=suv | years=2024- | aliases=سي 16
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+  model B10 | body=suv | years=2025- | aliases=بي 10
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+make Neta | country=CN | ar=نيتا | logo=none | regions=cn,asean,mena,latam | years=2018- | aliases=Hozon,Hozon Auto,Nezha,نيتا اوتو
+  model V | body=crossover | years=2020- | aliases=Neta V,Aya,Neta Aya
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model U | body=suv | years=2020- | aliases=Neta U
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model S | body=sedan | years=2022- | aliases=Neta S
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model GT | body=coupe | years=2023- | aliases=Neta GT
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model X | body=suv | years=2023- | aliases=Neta X
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+make AITO | country=CN | ar=ايتو | logo=aito | regions=cn,mena,gcc,eu | years=2021- | aliases=Seres,Seres AITO,Wenjie,آيتو
+  model M5 | body=suv | years=2022- | aliases=ام 5,AITO M5
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=RWD,AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model M7 | body=suv | years=2022- | aliases=ام 7,AITO M7
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=RWD,AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model M9 | body=suv | years=2024- | aliases=ام 9,AITO M9
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+  model M8 | body=suv | years=2025- | aliases=ام 8,AITO M8
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+    eng ev | fuel=ev | trans=SINGLE | drive=AWD
+
+make Rox | country=CN | ar=روكس | logo=rox | regions=cn,mena,gcc,asean | years=2023- | aliases=Rox Motor,Polestones,روكس موتور
+  model 01 | body=suv | years=2023- | aliases=Rox 01,Adamas,روكس 01
+    eng 1.5 | fuel=erev | cyl=4 | turbo=1 | drive=AWD
+
+make Xiaomi | country=CN | ar=شاومي | logo=xiaomi | regions=cn | years=2024- | aliases=Xiaomi Auto,Xiaomi EV,شاومي
+  model SU7 | body=sedan | years=2024- | aliases=اس يو 7
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+  model YU7 | body=suv | years=2025- | aliases=واي يو 7
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD,AWD
+
+# ---------------------------------------------------------------- SAIC-GM-Wuling and SAIC Maxus
+make Wuling | country=CN | ar=وولينغ | logo=wuling | regions=cn,asean,latam,mena,in | aliases=SGMW,SAIC-GM-Wuling,وولنج,وولينج
+  model Hongguang | body=minivan | years=2010- | aliases=هونغ قوانغ | markets=cn,asean
+    eng 1.5 | fuel=petrol | cyl=4 | drive=RWD
+  model Hongguang Mini EV | body=hatchback | years=2020- | aliases=Mini EV | markets=cn,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+  model Air EV | body=hatchback | years=2022- | markets=cn,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+  model Bingo | body=hatchback | years=2023- | markets=cn,asean
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model Almaz | body=suv | years=2019- | markets=asean
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=CVT | drive=FWD
+  model Confero | body=minivan | years=2017- | markets=asean
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+  model Cortez | body=minivan | years=2017- | markets=asean
+
+make Baojun | country=CN | ar=باوجون | logo=baojun | regions=cn,latam,mena | years=2010- | aliases=SGMW Baojun,باو جون
+  model 730 | body=minivan | years=2014- | markets=cn
+  model 510 | body=crossover | years=2017- | markets=cn
+  model 530 | body=suv | years=2018- | markets=cn
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,CVT | drive=FWD
+  model Yep | body=crossover | years=2023- | markets=cn
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+make Maxus | country=CN | ar=ماكسوس | logo=maxus | regions=mena,gcc,ly,cn,au,eu,uk,latam,asean,af | years=2011- | aliases=LDV,SAIC Maxus,ماكسس,ال دي في
+  model V80 | body=van | years=2011- | aliases=في 80
+    eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT
+  model G10 | body=minivan | years=2014- | aliases=جي 10
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD
+  model V90 | body=van | years=2016- | aliases=في 90
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1
+  model Deliver 9 | body=van | years=2020- | aliases=ديليفر 9
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1
+    eng ev | fuel=ev | trans=SINGLE
+  model D90 | body=suv | years=2017- | aliases=دي 90
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD,4WD
+  model D60 | body=suv | years=2019- | aliases=دي 60
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+  model T60 | body=pickup | years=2017- | aliases=تي 60,T60 Max
+    eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=4WD
+  model G50 | body=minivan | years=2019- | aliases=جي 50
+  model MIFA 9 | body=minivan | years=2021- | aliases=ميفا 9
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+  model eDeliver 3 | body=van | years=2020-
+    eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+# ---------------------------------------------------------------- Bus makers (model lines omitted: codes/years not verified)
+make King Long | country=CN | ar=كينج لونج | logo=king-long | regions=ly,mena,cn,af,latam,asean,ru | years=1988- | aliases=Kinglong,Xiamen King Long,كنج لونج,كينغ لونغ
+make Higer | country=CN | ar=هايجر | logo=higer | regions=ly,mena,cn,af,latam,asean | years=1998- | aliases=Higer Bus,هايغر
+make Yutong | country=CN | ar=يوتونج | logo=yutong | regions=ly,mena,gcc,cn,af,latam,asean,ru | aliases=Yutong Bus,يوتونغ

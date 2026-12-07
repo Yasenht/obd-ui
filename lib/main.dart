@@ -12,6 +12,7 @@ import 'screens/home_widgets/vehicle_overview.dart'
     show buildNotificationsScreen, openNotificationLink;
 import 'screens/main_shell.dart';
 import 'screens/notifications_screen.dart' show notificationSeverityColor;
+import 'services/vehicle_catalog.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_motion.dart';
@@ -23,6 +24,9 @@ void main() async {
   await controller.loadPreferences();
   unawaited(controller.loadHistory());
   unawaited(controller.loadHealthData());
+  // كتالوج المركبات المضمّن: تحميل مسبق في الخلفية حتى تفتح شاشة إضافة
+  // المركبة فوراً (حتى اكتماله تعمل القائمة الأصلية).
+  unawaited(VehicleCatalog.shared.load());
   runApp(AppScope(controller: controller, child: const ObdScannerApp()));
 }
 

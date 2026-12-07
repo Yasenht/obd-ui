@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/monitoring.dart';
+import '../models/sensor_anomaly.dart';
 import 'dtc_change_detector.dart';
 import 'local_alert_rules.dart' show AlertThresholds;
 
@@ -24,6 +25,7 @@ class MonitoringSettings extends ChangeNotifier {
   static const String serverThresholdsKey = '$prefix.server_thresholds';
   static const String snapshotPrefix = '$prefix.dtc_snapshot.';
   static const String knownVehiclesKey = '$prefix.known_vehicles';
+  static const String aiReferenceKey = '$prefix.ai_reference';
 
   final Future<SharedPreferences> Function() _preferencesLoader;
   SharedPreferences? _prefs;
@@ -36,6 +38,10 @@ class MonitoringSettings extends ChangeNotifier {
   final Map<String, Map<String, dynamic>> _serverThresholds =
       <String, Map<String, dynamic>>{};
   final Map<String, DtcSnapshot> _snapshots = <String, DtcSnapshot>{};
+
+  /// مقترحات الذكاء الاصطناعي لكل مركبة (من الخادم): حدود + نطاقات مرجعية.
+  final Map<String, Map<String, dynamic>> _aiReference =
+      <String, Map<String, dynamic>>{};
 
   /// أسماء المركبات المعروفة (`vehicle:<id>` → الاسم) لتصفية الإشعارات.
   final Map<String, String> _knownVehicles = <String, String>{};
@@ -57,6 +63,15 @@ class MonitoringSettings extends ChangeNotifier {
         for (final entry in server.entries) {
           if (entry.value is Map) {
             _serverThresholds['${entry.key}'] =
+                Map<String, dynamic>.from(entry.value as Map);
+          }
+        }
+      }
+      final ai = _decode(prefs, aiReferenceKey, Map);
+      if (ai is Map) {
+        for (final entry in ai.entries) {
+          if (entry.value is Map) {
+            _aiReference['${entry.key}'] =
                 Map<String, dynamic>.from(entry.value as Map);
           }
         }
@@ -101,8 +116,10 @@ class MonitoringSettings extends ChangeNotifier {
 
   // ------------------------------------------------------------ preferences
 
+  /// يُطبَّق فوراً (متزامناً) إن اكتمل التحميل — فلا تتأخر المراقبة عن
+  /// قرار المستخدم بدورة أحداث.
   Future<void> update(MonitoringPreferences next) async {
-    await load();
+    if (!_loaded) await load();
     if (_disposed) return;
     _preferences = next;
     _notify();
@@ -114,10 +131,52 @@ class MonitoringSettings extends ChangeNotifier {
     if (vehicleKey == null) {
       return (const AlertThresholds(), ThresholdSource.defaults);
     }
+    final ai = _aiReference[vehicleKey]?['thresholds'];
     return MonitoringPreferences.effectiveThresholds(
       _preferences.vehicleThresholds[vehicleKey],
       _serverThresholds[vehicleKey],
+      ai: ai is Map ? Map<String, dynamic>.from(ai) : null,
     );
+  }
+
+  /// النطاقات المرجعية المقترحة بالذكاء الاصطناعي لمركبة (قد تكون فارغة).
+  List<SensorReferenceRange> aiReferenceRanges(String vehicleKey) {
+    final ranges = _aiReference[vehicleKey]?['ranges'];
+    if (ranges is! List) return const <SensorReferenceRange>[];
+    return <SensorReferenceRange>[
+      for (final raw in ranges)
+        if (SensorReferenceRange.fromJson(raw, forceSource: 'ai')
+            case final range?)
+          range,
+    ];
+  }
+
+  /// وقت آخر اقتراح محفوظ (لتحديده بمرة كل 30 يوماً).
+  DateTime? aiReferenceFetchedAt(String vehicleKey) =>
+      DateTime.tryParse('${_aiReference[vehicleKey]?['fetchedAt']}');
+
+  /// حفظ اقتراح الذكاء الاصطناعي كما أعاده الخادم (بعد التحقق من بنيته).
+  Future<void> setAiReference(
+      String vehicleKey, Map<String, dynamic> suggestion) async {
+    await load();
+    if (_disposed) return;
+    final thresholds = suggestion['thresholds'];
+    final ranges = suggestion['ranges'];
+    _aiReference[vehicleKey] = <String, dynamic>{
+      if (thresholds is Map)
+        'thresholds': Map<String, dynamic>.from(thresholds),
+      if (ranges is List)
+        'ranges': <Map<String, dynamic>>[
+          for (final raw in ranges)
+            if (SensorReferenceRange.fromJson(raw, forceSource: 'ai')
+                case final range?)
+              range.toJson(),
+        ],
+      if (suggestion['model'] is String) 'model': suggestion['model'],
+      'fetchedAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    _notify();
+    await _write(aiReferenceKey, _aiReference);
   }
 
   Map<String, dynamic>? userThresholds(String vehicleKey) =>

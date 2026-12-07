@@ -61,8 +61,21 @@ abstract interface class VehicleManagementApi {
   Future<VehicleWithLatestTelemetry> getVehicle(String vehicleId);
 }
 
+/// مزامنة المواصفات الموسّعة للمركبة (الجيل، المحرك، الوقود...).
+///
+/// واجهة منفصلة عن [VehicleManagementApi] حتى لا يتغير العقد القائم: نقطة
+/// النهاية `PUT /api/vehicles/:id/specs/` مقترحة في
+/// VEHICLE_CATALOG_BACKEND_REQUIREMENTS.md، وما دامت غير منشورة يعيد الخادم
+/// 404 فتبقى المواصفات محلية ويعيد صندوق الإرسال المحاولة لاحقاً.
+abstract interface class VehicleSpecsRemote {
+  /// `PUT /api/vehicles/:id/specs/` — استبدال كامل ومتكرر بأمان.
+  Future<void> updateVehicleSpecs(
+      String vehicleId, Map<String, dynamic> specs);
+}
+
 /// تنفيذ [VehicleManagementApi] فوق REST API الخاص بالباك إند.
-class HttpVehicleManagementApi implements VehicleManagementApi {
+class HttpVehicleManagementApi
+    implements VehicleManagementApi, VehicleSpecsRemote {
   HttpVehicleManagementApi({
     this.baseUrl = 'https://backend-obd.onrender.com/api',
     this.timeout = const Duration(seconds: 30),
@@ -193,6 +206,19 @@ class HttpVehicleManagementApi implements VehicleManagementApi {
       _uri('vehicles/${Uri.encodeComponent(vehicleId)}/'),
     );
     return VehicleWithLatestTelemetry.fromJson(data);
+  }
+
+  @override
+  Future<void> updateVehicleSpecs(
+      String vehicleId, Map<String, dynamic> specs) async {
+    _requireVehicleId(vehicleId);
+    await _request(
+      () => _client.put(
+        _uri('vehicles/${Uri.encodeComponent(vehicleId)}/specs/'),
+        headers: _headers,
+        body: jsonEncode(<String, dynamic>{'specs': specs}),
+      ),
+    );
   }
 
   void _requireVehicleId(String vehicleId) {

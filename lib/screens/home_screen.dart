@@ -16,8 +16,13 @@ import 'diagnostic_scanner_screen.dart';
 import 'home_widgets/vehicle_card.dart';
 import 'home_widgets/vehicle_overview.dart';
 import 'main_shell.dart';
+import '../models/vehicle_catalog_data.dart';
+import '../models/vehicle_specs.dart';
 import '../services/vehicle_catalog.dart';
+import '../services/vin_decoder.dart';
+import '../widgets/vehicle_brand_logo.dart';
 import '../widgets/vehicle_picker.dart';
+import '../widgets/vehicle_spec_form.dart';
 
 /// الشاشة الرئيسية: ترحيب مختصر، بطاقة المركبة، ملخص حالتها، والأدوات.
 ///
@@ -262,10 +267,12 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
   }
 }
 
-/// نموذج إضافة مركبة جديدة داخل ورقة الاختيار: رقم الهيكل (يُقرأ من الجهاز
-/// أو يُدخل يدوياً)، اسم المركبة، الماركة/الموديل/السنة، عداد المسافة
-/// (اختياري: يُقرأ من السيارة إن دعمته أو يُدخل يدوياً)، ثم الحفظ في
-/// قاعدة بيانات الباك إند.
+/// نموذج إضافة مركبة جديدة داخل ورقة الاختيار، بخطوات مرقّمة:
+/// 1–7 الشركة، الموديل، السنة، الجيل/الفئة، المحرك، الوقود، ناقل الحركة
+/// ([VehicleSpecForm]) ← 8 رقم الهيكل (يُقرأ من الجهاز أو يُدخل يدوياً، ويُفك
+/// ترميزه لملء الخطوات السابقة) مع الاسم وعداد المسافة ← 9 التأكيد والحفظ في
+/// قاعدة بيانات الباك إند. كل خطوة تقبل الإدخال اليدوي، وفشل فك الترميز أو
+/// غياب المركبة عن الكتالوج لا يمنع التسجيل.
 class _VehicleRegistrationForm extends StatefulWidget {
   const _VehicleRegistrationForm({this.onSaved});
   final void Function(String vin)? onSaved;
@@ -279,13 +286,20 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
   final TextEditingController _vinController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _odometerController = TextEditingController();
-  String? _make;
-  String? _model;
-  int? _year;
+  VehicleSpecDraft? _draftOrNull;
+  VehicleSpecDraft get _draft => _draftOrNull!;
+  final GlobalKey _vinSectionKey = GlobalKey();
+  final FocusNode _vinFocus = FocusNode();
 
   /// هل رقم الهيكل في الحقل مقروء من الجهاز (وليس إدخالاً يدوياً)؟
   bool _vinFromDevice = false;
   bool _vinReading = false;
+
+  /// نتيجة فك ترميز VIN الحالي (محلية ثم مدمجة مع NHTSA إن طُلبت).
+  VinDecodeResult? _decode;
+  bool _decodingOnline = false;
+  bool _onlineDone = false;
+  int _decodeGeneration = 0;
 
   /// مصدر القيمة في حقل العداد: ecu بعد القراءة من السيارة، ويصبح manual
   /// عند أي تعديل يدوي. null = لم يُدخل شيء بعد.
@@ -296,17 +310,109 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
   static const double _maxOdometerKm = 2000000;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // الكتالوج من المتحكم (المشترك في التطبيق، بديل وهمي في الاختبارات).
+    _draftOrNull ??= VehicleSpecDraft(catalog: context.controller.vehicleCatalog)
+      ..addListener(_changed);
+  }
+
+  @override
   void dispose() {
+    _decodeGeneration++;
+    _draftOrNull?.removeListener(_changed);
+    _draftOrNull?.dispose();
+    _vinFocus.dispose();
     _vinController.dispose();
     _nameController.dispose();
     _odometerController.dispose();
     super.dispose();
   }
 
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   void _showHint(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// الاسم المقترح عند ترك حقل الاسم فارغاً.
+  String? get _suggestedName {
+    final parts = <String>[
+      if (_draft.makeName != null) _draft.makeName!,
+      if (_draft.modelName != null) _draft.modelName!,
+    ];
+    return parts.isEmpty ? null : parts.join(' ');
+  }
+
+  // ---- رقم الهيكل وفك ترميزه -----------------------------------------------
+
+  void _vinChanged(String text) {
+    // أي تعديل يدوي بعد القراءة يغيّر مصدر VIN إلى "manual".
+    if (_vinFromDevice) setState(() => _vinFromDevice = false);
+    _decodeIfComplete();
+  }
+
+  /// فك ترميز فوري بلا إنترنت عند اكتمال 17 محرفاً صالحاً، ثم NHTSA تلقائياً
+  /// لأرقام أمريكا الشمالية فقط (لغيرها بطلب صريح من المستخدم).
+  void _decodeIfComplete() {
+    final vin = VehicleVin.normalize(_vinController.text);
+    if (!VehicleVin.isValid(vin)) {
+      if (_decode != null) {
+        _decodeGeneration++;
+        setState(() {
+          _decode = null;
+          _decodingOnline = false;
+          _onlineDone = false;
+        });
+      }
+      return;
+    }
+    if (_decode?.vin == vin) return;
+    final offline = context.controller.vinDecoder.decodeOffline(vin);
+    _decodeGeneration++;
+    setState(() {
+      _decode = offline;
+      _onlineDone = false;
+      _decodingOnline = false;
+    });
+    if (offline != null) _draft.applyVin(offline);
+    if (VinDecoder.prefersOnlineLookup(vin)) unawaited(_decodeOnline());
+  }
+
+  Future<void> _decodeOnline() async {
+    final vin = _decode?.vin;
+    if (vin == null || _decodingOnline) return;
+    final generation = ++_decodeGeneration;
+    setState(() => _decodingOnline = true);
+    final result = await context.controller.vinDecoder.decode(vin);
+    if (!mounted || generation != _decodeGeneration) return;
+    setState(() {
+      _decodingOnline = false;
+      _onlineDone = true;
+      if (result != null) _decode = result;
+    });
+    if (result != null) _draft.applyVin(result);
+  }
+
+  void _applyDecode() {
+    final result = _decode;
+    if (result == null) return;
+    final applied = _draft.applyVin(result, overwrite: true);
+    _showHint(applied.isEmpty
+        ? 'لا توجد بيانات قابلة للتطبيق من رقم الهيكل.'
+        : 'طُبّقت بيانات رقم الهيكل — راجعها وصحّح ما يلزم.');
+  }
+
+  Future<void> _scrollToVin() async {
+    final target = _vinSectionKey.currentContext;
+    if (target == null) return;
+    await Scrollable.ensureVisible(target,
+        alignment: 0.1, duration: AppMotion.duration(context, AppMotion.card));
+    if (mounted) _vinFocus.requestFocus();
   }
 
   /// قراءة رقم الهيكل من الجهاز. عند النجاح يُعبّأ الحقل تلقائياً
@@ -326,6 +432,7 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
         _vinController.text = vin;
         _vinFromDevice = true;
       });
+      _decodeIfComplete();
     } else {
       _showHint(vehicleReadFailureMessage(
           controller.lastVehicleReadError, VehicleReadTarget.vin));
@@ -358,22 +465,20 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
 
   Future<void> _save() async {
     final controller = context.controller;
-    final name = _nameController.text.trim();
     final vin = VehicleVin.normalize(_vinController.text);
-    final make = _make;
-    final model = _model;
-    final year = _year;
+    final make = _draft.makeName;
+    final model = _draft.modelName;
+    final year = _draft.year;
 
-    if (make == null ||
-        !VehicleCatalog.makes.contains(make) ||
-        model == null ||
-        !VehicleCatalog.modelsFor(make).contains(model) ||
-        year == null ||
-        !VehicleCatalog.years().contains(year)) {
-      _showHint('اختر الماركة والموديل وسنة الصنع من القوائم.');
+    if (make == null || model == null || year == null) {
+      _showHint('اختر الماركة والموديل وسنة الصنع من القوائم '
+          '(أو أدخلها يدوياً إن لم تجدها).');
       return;
     }
 
+    final name = _nameController.text.trim().isEmpty
+        ? (_suggestedName ?? '')
+        : _nameController.text.trim();
     if (name.isEmpty) {
       _showHint('أدخل اسم المركبة أولاً.');
       return;
@@ -396,6 +501,7 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
       }
     }
     final odometerSource = _odometerSource ?? OdometerSource.manual;
+    final manufacturerId = _draft.manufacturer?.id;
 
     final saved = await controller.saveVehicleDetails(
       name: name,
@@ -404,10 +510,15 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
       make: make,
       model: model,
       year: year,
+      specs: _draft.toSpecs(),
       selectAfterSave: false,
     );
     if (!mounted) return;
     if (saved != null) {
+      if (manufacturerId != null) {
+        unawaited(controller.vehicleCatalog
+            .recordManufacturerSelection(manufacturerId));
+      }
       var odometerSaved = true;
       if (odometerKm != null) {
         odometerSaved = await controller.recordVehicleOdometer(
@@ -436,6 +547,7 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
   Widget build(BuildContext context) {
     final controller = context.controller;
     final palette = Palette.of(context);
+    final vinValid = VehicleVin.isValid(_vinController.text);
 
     return Card(
       child: Padding(
@@ -443,177 +555,205 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1) رقم الهيكل (VIN) — يُقرأ من الجهاز أو يُدخل يدوياً.
-            TextField(
-              controller: _vinController,
-              maxLength: 17,
-              textCapitalization: TextCapitalization.characters,
-              textDirection: TextDirection.ltr,
-              onChanged: (_) {
-                // أي تعديل يدوي بعد القراءة يغيّر مصدر VIN إلى "manual".
-                if (_vinFromDevice) setState(() => _vinFromDevice = false);
-              },
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'[A-HJ-NPR-Za-hj-npr-z0-9]'),
-                ),
-              ],
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: AppFontSize.body,
-                letterSpacing: 1.5,
-                color: palette.text,
-              ),
-              decoration: InputDecoration(
-                hintText: 'قراءة من الجهاز أو إدخال يدوي',
-                counterText: '',
-                prefixIcon: const Icon(Icons.pin_rounded),
-                suffixIcon: _vinFromDevice
-                    ? Tooltip(
-                        message: 'مقروء من الجهاز',
-                        child: Icon(Icons.verified_rounded,
-                            size: 20, color: palette.onPrimary),
-                      )
-                    : null,
+            // اختصار: رقم الهيكل يملأ الخطوات 1–7 تلقائياً.
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('registration-vin-shortcut'),
+                onPressed: _scrollToVin,
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                label: const Text('لديك رقم الهيكل؟ املأ البيانات تلقائياً'),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
 
-            // زر القراءة التلقائية من الجهاز — لا يتطلب حفظاً.
-            SizedBox(
-              height: 40,
-              child: OutlinedButton.icon(
-                onPressed: !_vinReading && !_odometerReading && !controller.busy
-                    ? _readVinFromDevice
-                    : null,
-                icon: _vinReading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.travel_explore_rounded, size: 18),
-                label: Text(
-                    _vinReading ? 'جارٍ قراءة VIN...' : 'قراءة VIN من الجهاز'),
-              ),
-            ),
-            const SizedBox(height: 12),
+            // 1–7) الشركة ← ناقل الحركة.
+            VehicleSpecForm(draft: _draft),
 
-            // 2) اسم المركبة — إدخال حر.
-            TextField(
-              controller: _nameController,
-              textCapitalization: TextCapitalization.words,
-              style: TextStyle(fontSize: AppFontSize.body, color: palette.text),
-              decoration: const InputDecoration(
-                hintText: 'مثال: سيارة العائلة / كامري 2019',
-                prefixIcon: Icon(Icons.directions_car_rounded),
-              ),
-            ),
-            const SizedBox(height: 12),
+            // 8) رقم الهيكل (VIN) — يُقرأ من الجهاز أو يُدخل يدوياً.
+            VehicleStep(
+              key: _vinSectionKey,
+              number: 8,
+              done: vinValid,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('رقم الهيكل (VIN)',
+                      style: TextStyle(
+                          color: palette.textMuted,
+                          fontSize: AppFontSize.caption,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _vinController,
+                    focusNode: _vinFocus,
+                    maxLength: 17,
+                    textCapitalization: TextCapitalization.characters,
+                    textDirection: TextDirection.ltr,
+                    onChanged: _vinChanged,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[A-HJ-NPR-Za-hj-npr-z0-9]'),
+                      ),
+                    ],
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: AppFontSize.body,
+                      letterSpacing: 1.5,
+                      color: palette.text,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'قراءة من الجهاز أو إدخال يدوي',
+                      counterText: '',
+                      prefixIcon: const Icon(Icons.pin_rounded),
+                      suffixIcon: _vinFromDevice
+                          ? Tooltip(
+                              message: 'مقروء من الجهاز',
+                              child: Icon(Icons.verified_rounded,
+                                  size: 20, color: palette.onPrimary),
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
 
-            VehiclePickerField(
-                label: 'الماركة',
-                hint: 'اختر الماركة',
-                value: _make,
-                values: VehicleCatalog.makes,
-                onChanged: (value) => setState(() {
-                      if (value != _make) {
-                        _make = value;
-                        _model = null;
-                        _year = null;
+                  // زر القراءة التلقائية من الجهاز — لا يتطلب حفظاً.
+                  SizedBox(
+                    height: 40,
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          !_vinReading && !_odometerReading && !controller.busy
+                              ? _readVinFromDevice
+                              : null,
+                      icon: _vinReading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.travel_explore_rounded, size: 18),
+                      label: Text(_vinReading
+                          ? 'جارٍ قراءة VIN...'
+                          : 'قراءة VIN من الجهاز'),
+                    ),
+                  ),
+                  AnimatedSize(
+                    duration: AppMotion.duration(context, AppMotion.card),
+                    curve: AppMotion.standard,
+                    alignment: AlignmentDirectional.topStart,
+                    child: _decode == null
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: _VinDecodeCard(
+                              key: ValueKey('vin-decode:${_decode!.vin}'),
+                              result: _decode!,
+                              draft: _draft,
+                              loading: _decodingOnline,
+                              onlineDone: _onlineDone,
+                              onApply: _applyDecode,
+                              onLookupOnline: _decodeOnline,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // اسم المركبة — إدخال حر (يُقترح من الشركة والموديل).
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: (_) => setState(() {}),
+                    style: TextStyle(
+                        fontSize: AppFontSize.body, color: palette.text),
+                    decoration: InputDecoration(
+                      hintText: _suggestedName == null
+                          ? 'مثال: سيارة العائلة / كامري 2019'
+                          : 'اسم المركبة (افتراضياً: $_suggestedName)',
+                      prefixIcon: const Icon(Icons.directions_car_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // عداد المسافة — اختياري: يُقرأ من السيارة أو يُدخل يدوياً.
+                  Text('عداد المسافة (اختياري)',
+                      style: TextStyle(
+                          color: palette.textMuted,
+                          fontSize: AppFontSize.caption,
+                          fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const ValueKey('registration-odometer'),
+                    controller: _odometerController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textDirection: TextDirection.ltr,
+                    onChanged: (text) {
+                      // أي تعديل يدوي بعد القراءة يغيّر المصدر إلى "manual".
+                      final next =
+                          text.trim().isEmpty ? null : OdometerSource.manual;
+                      if (_odometerSource != next) {
+                        setState(() => _odometerSource = next);
                       }
-                    })),
-            const SizedBox(height: 8),
-            VehiclePickerField(
-                label: 'الموديل',
-                hint: 'اختر الموديل',
-                value: _model,
-                values:
-                    _make == null ? const [] : VehicleCatalog.modelsFor(_make!),
-                enabled: _make != null,
-                disabledHint: _make == null ? 'اختر الماركة أولاً' : null,
-                onChanged: (value) => setState(() {
-                      if (value != _model) {
-                        _model = value;
-                        _year = null;
-                      }
-                    })),
-            const SizedBox(height: 8),
-            VehicleYearPickerField(
-                label: 'سنة الصنع',
-                hint: 'اختر سنة الصنع',
-                value: _year,
-                values: VehicleCatalog.years(),
-                enabled: _model != null,
-                disabledHint: _model == null ? 'اختر الموديل أولاً' : null,
-                onChanged: (value) => setState(() => _year = value)),
-            const SizedBox(height: 6),
-            Text('السنوات عامة؛ يرجى التحقق من سنة إنتاج هذا الموديل.',
-                style: TextStyle(
-                    color: palette.textMuted, fontSize: AppFontSize.micro)),
-            const SizedBox(height: 12),
-
-            // 4) عداد المسافة — اختياري: يُقرأ من السيارة أو يُدخل يدوياً.
-            Text('عداد المسافة (اختياري)',
-                style: TextStyle(
-                    color: palette.textMuted,
-                    fontSize: AppFontSize.caption,
-                    fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            TextField(
-              key: const ValueKey('registration-odometer'),
-              controller: _odometerController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textDirection: TextDirection.ltr,
-              onChanged: (text) {
-                // أي تعديل يدوي بعد القراءة يغيّر المصدر إلى "manual".
-                final next = text.trim().isEmpty ? null : OdometerSource.manual;
-                if (_odometerSource != next) {
-                  setState(() => _odometerSource = next);
-                }
-              },
-              style: TextStyle(fontSize: AppFontSize.body, color: palette.text),
-              decoration: InputDecoration(
-                hintText: 'مثال: 185000',
-                suffixText: 'كم',
-                prefixIcon: const Icon(Icons.speed_rounded),
-                suffixIcon: _odometerSource == OdometerSource.ecu
-                    ? Tooltip(
-                        message: 'مقروء من السيارة',
-                        child: Icon(Icons.verified_rounded,
-                            size: 20, color: palette.onPrimary),
-                      )
-                    : null,
+                    },
+                    style: TextStyle(
+                        fontSize: AppFontSize.body, color: palette.text),
+                    decoration: InputDecoration(
+                      hintText: 'مثال: 185000',
+                      suffixText: 'كم',
+                      prefixIcon: const Icon(Icons.speed_rounded),
+                      suffixIcon: _odometerSource == OdometerSource.ecu
+                          ? Tooltip(
+                              message: 'مقروء من السيارة',
+                              child: Icon(Icons.verified_rounded,
+                                  size: 20, color: palette.onPrimary),
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 40,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('registration-read-odometer'),
+                      onPressed:
+                          !_odometerReading && !_vinReading && !controller.busy
+                              ? _readOdometerFromVehicle
+                              : null,
+                      icon: _odometerReading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.speed_rounded, size: 18),
+                      label: Text(_odometerReading
+                          ? 'جارٍ قراءة العداد...'
+                          : 'قراءة العداد من السيارة'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                      'إن لم تدعم سيارتك قراءة العداد، أدخله يدوياً كما يظهر في '
+                      'لوحة العدادات.',
+                      style: TextStyle(
+                          color: palette.textMuted,
+                          fontSize: AppFontSize.micro)),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 40,
-              child: OutlinedButton.icon(
-                key: const ValueKey('registration-read-odometer'),
-                onPressed: !_odometerReading && !_vinReading && !controller.busy
-                    ? _readOdometerFromVehicle
-                    : null,
-                icon: _odometerReading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.speed_rounded, size: 18),
-                label: Text(_odometerReading
-                    ? 'جارٍ قراءة العداد...'
-                    : 'قراءة العداد من السيارة'),
+
+            // 9) التأكيد والحفظ.
+            VehicleStep(
+              number: 9,
+              done: false,
+              child: _RegistrationSummary(
+                draft: _draft,
+                vin: VehicleVin.normalize(_vinController.text),
+                name: _nameController.text.trim().isEmpty
+                    ? _suggestedName
+                    : _nameController.text.trim(),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-                'إن لم تدعم سيارتك قراءة العداد، أدخله يدوياً كما يظهر في '
-                'لوحة العدادات.',
-                style: TextStyle(
-                    color: palette.textMuted, fontSize: AppFontSize.micro)),
-            const SizedBox(height: 12),
 
-            // 3) التسجيل — يرسل التفاصيل إلى قاعدة بيانات الباك إند.
+            // التسجيل — يرسل التفاصيل إلى قاعدة بيانات الباك إند.
             SizedBox(
               height: 44,
               child: ElevatedButton.icon(
@@ -645,6 +785,313 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// نتيجة فك ترميز VIN: ما استُنتج ومن أين، مع التطبيق على الحقول والبحث
+/// المفصّل عبر NHTSA عند الطلب. كل قيمة اقتراح قابل للتصحيح.
+class _VinDecodeCard extends StatelessWidget {
+  const _VinDecodeCard({
+    super.key,
+    required this.result,
+    required this.draft,
+    required this.loading,
+    required this.onlineDone,
+    required this.onApply,
+    required this.onLookupOnline,
+  });
+
+  final VinDecodeResult result;
+  final VehicleSpecDraft draft;
+  final bool loading;
+  final bool onlineDone;
+  final VoidCallback onApply;
+  final VoidCallback onLookupOnline;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final catalog = draft.catalog;
+    final candidates = result.manufacturerIds
+        .map(catalog.manufacturerById)
+        .whereType<CatalogManufacturer>()
+        .toList();
+    final engine = VehicleSpecs(
+      displacementL: result.displacementL,
+      cylinders: result.cylinders,
+      engineCode: result.engineCode,
+      powerKw: result.powerKw,
+    ).engineLabel();
+    final rows = <(String, String)>[
+      if (result.make != null) ('الشركة', result.make!),
+      if (result.model != null) ('الموديل', result.model!),
+      if (result.trim != null) ('الفئة', result.trim!),
+      if (result.modelYear != null)
+        (
+          'سنة الموديل',
+          result.modelYearReliable
+              ? '${result.modelYear}'
+              : '${result.modelYear} (تقديرية — تحقق منها)'
+        ),
+      if (engine != null) ('المحرك', engine),
+      if (result.fuelType != null) ('الوقود', result.fuelType!.labelAr),
+      if (result.transmission != null)
+        ('ناقل الحركة', result.transmission!.labelAr),
+      if (result.driveType != null) ('الدفع', result.driveType!.labelAr),
+      if (result.bodyType != null) ('الهيكل', result.bodyType!.labelAr),
+      if (result.plantCountry != null) ('بلد المصنع', result.plantCountry!),
+    ];
+    final nhtsa = result.sources.contains(VinDecodeSource.nhtsa);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.onPrimary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: palette.onPrimary.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.qr_code_scanner_rounded,
+                  size: 18, color: palette.onPrimary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('ما استُنتج من رقم الهيكل',
+                    style: TextStyle(
+                        fontSize: AppFontSize.bodySmall,
+                        fontWeight: FontWeight.w800,
+                        color: palette.text)),
+              ),
+              if (loading)
+                const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 6),
+              PickerBadge(label: nhtsa ? 'محلي + NHTSA' : 'محلي'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (rows.isEmpty && candidates.length < 2)
+            Text('لم يُتعرّف على الشركة من هذا الرقم — اختر البيانات يدوياً.',
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted)),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 92,
+                    child: Text(row.$1,
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted)),
+                  ),
+                  Expanded(
+                    child: Text(row.$2,
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            fontWeight: FontWeight.w700,
+                            color: palette.text)),
+                  ),
+                ],
+              ),
+            ),
+          if (candidates.length > 1) ...[
+            const SizedBox(height: 6),
+            Text('الرمز مشترك بين عدة علامات — اختر علامتك:',
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final make in candidates)
+                ChoiceChip(
+                  avatar: VehicleBrandLogo(
+                      make: make.name, slug: make.logo, size: 22),
+                  label: Text(make.name),
+                  selected: draft.manufacturer?.id == make.id,
+                  onSelected: (_) => draft.selectManufacturer(make),
+                ),
+            ]),
+          ],
+          for (final note in result.notes)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('• $note',
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted)),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (rows.isNotEmpty)
+                FilledButton.tonalIcon(
+                  key: const ValueKey('vin-decode-apply'),
+                  onPressed: onApply,
+                  icon: const Icon(Icons.done_all_rounded, size: 18),
+                  label: const Text('تطبيق على الحقول'),
+                ),
+              if (!nhtsa && !onlineDone)
+                OutlinedButton.icon(
+                  key: const ValueKey('vin-decode-online'),
+                  onPressed: loading ? null : onLookupOnline,
+                  icon: const Icon(Icons.public_rounded, size: 18),
+                  label: const Text('بحث مفصّل عبر NHTSA'),
+                ),
+            ],
+          ),
+          if (!nhtsa && !onlineDone)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  'يُرسل رقم الهيكل وحده إلى خدمة NHTSA الأمريكية العامة؛ '
+                  'بياناتها أدق للسيارات المصنوعة لسوق أمريكا الشمالية.',
+                  style: TextStyle(
+                      fontSize: AppFontSize.micro, color: palette.textMuted)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// ملخص التأكيد قبل الحفظ (الخطوة 9) مع تنبيهات صادقة عن دعم التشخيص.
+class _RegistrationSummary extends StatelessWidget {
+  const _RegistrationSummary({
+    required this.draft,
+    required this.vin,
+    required this.name,
+  });
+
+  final VehicleSpecDraft draft;
+  final String vin;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final specs = draft.toSpecs();
+    final title = <String>[
+      if (draft.makeName != null) draft.makeName!,
+      if (draft.modelName != null) draft.modelName!,
+      if (draft.year != null) '${draft.year}',
+    ].join(' ');
+    final summary = specs.summary();
+    final notices = <(IconData, String)>[
+      (
+        Icons.memory_rounded,
+        'الأنظمة المدعومة (المحرك، ABS، الوسائد...) تُكتشف من السيارة عند '
+            'الاتصال بجهاز Freematics ONE+ — اختيار الطراز لا يعني دعمها.'
+      ),
+      if (draft.year != null && !VehicleCatalog.isYearSupported(draft.year!))
+        (
+          Icons.history_toggle_off_rounded,
+          'سنة الصنع أقدم من ${VehicleCatalog.minSupportedYear}: قد لا تدعم '
+              'المركبة OBD-II القياسي. يُسجَّل الطراز، والدعم يُحدَّد عند الاتصال.'
+        ),
+      if (draft.fuel?.isBatteryElectric ?? false)
+        (
+          Icons.electric_car_rounded,
+          'المركبات الكهربائية لا تلتزم بقراءات OBD-II القياسية للمحرك؛ قد '
+              'تكون البيانات الحية والفحص محدودة.'
+        ),
+      if (specs.customManufacturer || specs.customModel)
+        (
+          Icons.edit_note_rounded,
+          'الشركة أو الموديل غير موجودين في الكتالوج — سيُحفظان كما أدخلتهما.'
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('تأكيد معلومات المركبة',
+            style: TextStyle(
+                color: palette.textMuted,
+                fontSize: AppFontSize.caption,
+                fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: palette.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  VehicleBrandLogo(
+                      make: draft.makeName,
+                      slug: draft.manufacturer?.logo,
+                      size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title.isEmpty ? 'لم تُحدَّد المركبة بعد' : title,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                              fontSize: AppFontSize.body,
+                              fontWeight: FontWeight.w800,
+                              color: palette.text),
+                        ),
+                        if (summary.isNotEmpty)
+                          Text(summary,
+                              style: TextStyle(
+                                  fontSize: AppFontSize.caption,
+                                  color: palette.textMuted)),
+                        if (name != null && name!.isNotEmpty)
+                          Text('الاسم: $name',
+                              style: TextStyle(
+                                  fontSize: AppFontSize.micro,
+                                  color: palette.textMuted)),
+                        if (VehicleVin.isValid(vin))
+                          Text(vin,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: AppFontSize.micro,
+                                  color: palette.textMuted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              for (final notice in notices)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(notice.$1, size: 16, color: palette.textMuted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(notice.$2,
+                            style: TextStyle(
+                                fontSize: AppFontSize.micro,
+                                height: 1.4,
+                                color: palette.textMuted)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -31,7 +31,8 @@ class VehicleLogoService {
 
   static const String datasetVersion = 'v2.8.0';
   static const Duration missTtl = Duration(days: 7);
-  static const int maxStoredLogos = 24;
+  /// يكفي لقائمة الشركات الشائعة في منتقي الكتالوج دون تضخيم التخزين.
+  static const int maxStoredLogos = 48;
   static const int maxLogoBytes = 256 * 1024;
   static const Duration requestTimeout = Duration(seconds: 10);
 
@@ -132,15 +133,20 @@ class VehicleLogoService {
 
   /// ما في ذاكرة الجلسة فوراً (بلا انتظار) — يمنع وميض الأيقونة البديلة
   /// عند إعادة بناء البطاقة. يعيد null إن لم يُحمَّل الشعار بعد.
-  Uint8List? cached(String? make) {
-    final slug = slugFor(make);
-    return slug == null ? null : _memory[slug];
-  }
+  Uint8List? cached(String? make) => cachedSlug(slugFor(make));
+
+  /// مثل [cached] لكن بمعرّف المجموعة مباشرة (من الكتالوج).
+  Uint8List? cachedSlug(String? slug) => slug == null ? null : _memory[slug];
 
   /// بايتات شعار الماركة، أو null عند عدم توفره (يعرض المستدعي البديل).
-  Future<Uint8List?> logoFor(String? make) {
-    final slug = slugFor(make);
-    if (slug == null) return Future<Uint8List?>.value();
+  Future<Uint8List?> logoFor(String? make) => logoForSlug(slugFor(make));
+
+  /// بايتات الشعار بمعرّف المجموعة المتحقَّق منه في الكتالوج (مثل
+  /// `gac-group` لـ GAC أو `land-rover` لـ Range Rover).
+  Future<Uint8List?> logoForSlug(String? slug) {
+    if (slug == null || !RegExp(r'^[a-z0-9-]+$').hasMatch(slug)) {
+      return Future<Uint8List?>.value();
+    }
     if (_memory.containsKey(slug)) {
       return Future<Uint8List?>.value(_memory[slug]);
     }

@@ -5,6 +5,8 @@
 
 **No Freematics device, vehicle or deployed backend was available.** Nothing in this report claims hardware, vehicle or live-backend verification.
 
+> **Part 8 (§43–§48, 2026-12-07)** covers the vehicle catalog expansion, VIN decoding and the new Add Vehicle flow: `flutter analyze lib test tool` clean, `flutter test` **764 passed / 0 failed** (691 + 73 new). NHTSA, Commons and the backend are **mocked**; no phone, vehicle or live-backend run. The catalog content is validated structurally, not against manufacturer documentation.
+>
 > **Part 6 (§31–§36, 2026-12-06)** covers automatic vehicle monitoring, smart alerts and vehicle image customization: `flutter analyze` clean, `flutter test` **658 passed / 0 failed** (579 existing + 79 new). Device, ECU, backend, OS notifications, camera and gallery are **simulated**; no phone, vehicle or backend run.
 >
 > **Part 4 (§23–§28, 2026-12-05)** covers the UI/UX redesign and animations: `flutter analyze` clean, `flutter test` **555 passed / 0 failed**.
@@ -714,3 +716,179 @@ Everything marked 🔒 above, and:
 - iOS time-sensitive delivery without the Apple capability;
 - the generated sounds' loudness on device speakers.
 
+
+---
+
+# Part 7 — Automatic live data collection and sensor anomaly detection (2026-12-07)
+
+Scope: `AUTOMATIC_LIVE_DATA_AND_ANOMALY_DETECTION.md`. Details:
+- `AUTOMATIC_LIVE_DATA_COLLECTION_IMPLEMENTATION.md`
+- `SENSOR_ANOMALY_DETECTION.md`
+- Backend contract: `LIVE_DATA_MONITORING_BACKEND_REQUIREMENTS.md`
+
+## 37. Executed tests
+
+| Run | Result |
+|---|---|
+| Baseline before any change (commit `7e958b1`) | `flutter analyze` clean; `flutter test` 658 passed |
+| `flutter analyze` (after) | **No issues** |
+| `flutter test` (full suite, after) | **691 passed, 0 failed** |
+
+**New and extended test files:**
+
+| File | New tests | Category |
+|---|---|---|
+| `test/sensor_anomaly_test.dart` (new) | 21 | Unit: rules, drift, AI clamps, tracker lifecycle, DTC ↔ sensor suppression, reference ranges |
+| `test/automatic_live_data_test.dart` (new) | 9 | Simulation: `AppController` with a simulated v2 ECU (bitmap discovery, per-PID replies, silence, latency), mocked HTTP |
+| `test/vehicle_monitor_test.dart` | 2 | Unit (fake timers): adaptive interval and immediate collection; no orphan timer on a direct tick |
+| `test/live_data_screen_test.dart` | 1 | Widget (Arabic, RTL): status chip, critical anomaly, expected range, link to the alert, disclaimer, collected without any Start button |
+
+## 38. Results by requirement (spec §16)
+
+Status marks:
+- ✅ passed in software (simulation, mock or unit)
+- 🔒 needs a phone, vehicle or backend
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Collection starts automatically after connection | ✅ / 🔒 | Values, history (≥ 5 points) and the calculated boost exist with no screen mounted. Collection commands use low BLE priority. |
+| Bluetooth alone is not vehicle communication | ✅ | Empty discovery → `ecuCommunicating = false`, status "vehicle disconnected", retry message, no ECU values; discovery retried every 15 s |
+| Data and history available when opening the screen | ✅ | The screen renders controller state only. The widget test drives ticks through the monitor. |
+| Monitoring continues on other screens | ✅ | No screen dependency (above) |
+| DTC scan and live data without conflicts | ✅ / 🔒 | Separate chained timers; user reads are never "busy" because of collection; shared priority queue |
+| High / low readings detected | ✅ | Coolant, voltage, fuel (existing); lean / rich trims; thermostat |
+| Persistent fluctuations | ✅ | Unstable fuel pressure (CV over a 60 s window); existing voltage and idle fluctuation |
+| Baseline deviation / gradual change | ✅ | Drift flagged with ≥ 2 days and ≥ 100 samples; never with less |
+| Normal fluctuations ignored | ✅ | Trims ignored cold or in transients; steady rpm does not trigger "frozen" |
+| Invalid readings not misleading | ✅ | Implausible jump held back one sample; out-of-range values become data-quality alerts only |
+| Unsupported sensors | ✅ | Never requested; declared-but-silent PIDs paused while others keep flowing; status "unavailable" |
+| Critical without unnecessary delay | ✅ | Coolant critical notified within 3 ticks (one hold-back by the plausibility filter, then confirmation) |
+| Existing notification service only; no duplicates | ✅ | One notification for the anomaly; a P0217 scan during an active coolant alert does not ring again; reverse suppression too |
+| Escalation and recovery | ✅ | One record per episode: confirmed → persistent → escalated → recovered; notification resolved on recovery |
+| Audible critical alerts | ✅ / 🔒 | Critical goes through the existing dispatcher (fake notifier). **Playback not verified.** |
+| Correct vehicle and sensor; vehicle switching | ✅ | Readings and anomalies isolated per vehicle key |
+| Resumes after reconnection; revalidation | ✅ | Unresolved conditions re-armed (`markActive`) and recovered by fresh readings |
+| No duplicate timers | ✅ | One active timer per cycle after direct ticks and `collectNow`; none after `dispose` |
+| Stale readings | ✅ | Status "stale"; not evaluated |
+| User pause respected | ✅ | Pause persists; resume collects immediately |
+| AI thresholds safe | ✅ | Cannot relax coolant / oil / voltage limits beyond small margins; fuel values ignored; precedence user > manufacturer > AI > generic |
+| Memory controlled | ✅ (static) / 🔒 | 300 points per value, ≤ 100 episodes per vehicle. **Not profiled on a device.** |
+| Bluetooth stability under continuous collection | 🔒 | Needs the real device and vehicle |
+| Background collection | ✅ (logic) / 🔒 | Background cadence selected. **Android Doze / OEM savers and iOS not tested.** |
+| Existing functionality | ✅ | All earlier tests pass; 3 files adjusted for the intended behaviour change (§39) |
+
+## 39. Existing tests adjusted
+
+These adjustments follow the spec requirement "no manual start". No assertion was relaxed to hide a failure.
+
+| File | Change |
+|---|---|
+| `test/vehicle_monitor_test.dart` | The fake port lost `livePollingActive` (removed from the port). The cadence test was renamed, and its "skip while the screen polls" half removed: there is no second poller. |
+| `test/app_controller_monitoring_test.dart` | The fake device now answers `OBD 0100` and Mode 01 requests, because collection requires ECU communication. The sensor test expects `liveEnabled == true` after connecting, instead of `false`. |
+| `test/live_data_screen_test.dart` | The helper no longer taps "بدء القراءة الحية" (Start live reading). It asserts that neither that button nor "القراءة الحية متوقفة" (Live reading stopped) is shown. |
+
+## 40. Defects found and fixed by the new tests
+
+| Found by | Problem | Fix |
+|---|---|---|
+| Widget test (`!timersPending` after dispose) | `VehicleMonitor.sensorTick` and `dtcTick` set the timer field to null without cancelling a pending timer. A direct tick, or any future caller, orphaned a timer that `dispose()` could not cancel, which could start a parallel cycle chain. | Cancel before clearing. The regression test fails without the fix (verified) and passes with it. |
+
+## 41. Tests requiring a phone, vehicle or backend
+
+- Real cadence and BLE throughput: v2 CAN at 2 s with 10–20 PIDs per batch; K-Line at 4 s; legacy at 5 s.
+- Collection and DTC scans together over 30+ minutes of driving: dropped replies and queue latency.
+- Rule behaviour on real engines: trims after warm-up, thermostat on a cold day, the frozen MAF / MAP watch during real driving, and drift after several days of baseline.
+- Background collection on Android 13/14/15 with the screen off; iOS suspension.
+- Backend: LM1–LM3, VM8 `aiSuggested` and the VM2/VM3 field additions, once deployed.
+
+## 42. Not verified
+
+Everything marked 🔒 above, and:
+- the accuracy of the generic rule thresholds on real vehicles (they are not manufacturer values);
+- AI-suggested ranges (the endpoint does not exist yet);
+- **native build:** not built in this session. No native or plugin changes were made in this part.
+
+---
+
+# Part 8 — Vehicle catalog expansion, VIN decoding and Add Vehicle flow (2026-12-07)
+
+Scope: `VEHICLE_CATALOG_EXPANSION_REQUIREMENTS.md`. Details:
+- `VEHICLE_CATALOG_IMPLEMENTATION.md`
+- Backend contract: `VEHICLE_CATALOG_BACKEND_REQUIREMENTS.md`
+
+## 43. Executed tests
+
+| Run | Result |
+|---|---|
+| Baseline before this part (working tree after Part 7) | `flutter analyze` clean; `flutter test` 691 passed |
+| `flutter analyze lib test tool` (after) | **No issues**. A whole-project analyze also reports 8 findings, all in the untracked `video_production/` folder from earlier work; not touched. |
+| `flutter test` (full suite, after) | **764 passed, 0 failed** (691 + 73 new) |
+| Catalog build `dart run tool/vehicle_catalog/build_catalog.dart` | **0 errors, 0 warnings**:<br>• 157 manufacturers, 1,938 models, 2,015 generations, 8,790 engine options, 628 generations with trims, 280 VIN WMI codes<br>• `catalog.json` 1.6 MB (about 200 KB gzip)<br>• parse 45–92 ms on the dev Mac (JIT) |
+
+**New and extended test files:**
+
+| File | Tests | Category |
+|---|---|---|
+| `test/vehicle_catalog_expansion_test.dart` (new) | 28 | Unit, plus checks on the **real bundled catalog**:<br>• search-key normalisation, tolerant parsing, alias/Arabic/make-prefixed resolution, generations by year, WMI lookup<br>• legacy-list merge and seed fallback, missing or corrupt asset, one shared load<br>• years, popular, logo slugs, frequent selections<br>• NHTSA model lookup (mocked HTTP, cache, expiry, parent brand, errors)<br>• specs JSON and old records<br>• bundled asset: registered in `pubspec`, required brands, legacy compatibility, unique ids and aliases, logo slugs in the pinned index, WMI targets, every powertrain family |
+| `test/vin_decoder_test.dart` (new) | 18 | Unit plus mocked HTTP:<br>• check digit, North-American year rule, 30-year candidates, plant country<br>• offline decode (NA, EU, group WMI, unknown)<br>• NHTSA parsing, rejection, merge, cache (restart and 180-day expiry), network failure not cached, `allowOnline:false` |
+| `test/vehicle_spec_registration_test.dart` (new) | 20 | Unit and controller simulation:<br>• `VehicleSpecDraft` workflow (auto-fill only when unique, resets, manual names matched to the catalog, manual engine, "not sure")<br>• VIN application (empty-only vs explicit overwrite, unreliable year, group WMI, sub-brand switch, VIN badge cleared on edit)<br>• `AppController` registration stores specs and queues the outbox item; the current server defers it, the future endpoint delivers it, a 422 goes to failed<br>• select / restore / update; pre-release vehicles keep working<br>• HTTP `PUT …/specs/` shape and 404; corrupt store |
+| `test/vehicle_selection_ui_test.dart` (new) | 4 | Widget (Arabic, RTL, light and dark, 360 px):<br>• steps 1–7 with sections, Arabic/alias search, filtering, details<br>• manual manufacturer entry<br>• full registration with offline VIN decode, NHTSA auto-lookup for a NA VIN, explicit apply, and the save validation message<br>• an existing vehicle's specs tile → editor → save (identity unchanged, summary shown) |
+| `test/vehicle_image_service_test.dart` (extended) | +3 | Unit: an unrelated title is rejected; illustrative vs exact match; whole-token matching for short model names |
+
+## 44. Results by requirement
+
+Status marks:
+- ✅ passed in software (unit, mock or widget)
+- 🔒 needs a phone, vehicle or backend
+- ⚠️ partial / limitation
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| §2 Manufacturer coverage (all listed brands, Libya/MENA focus) | ✅ | The bundled-asset test resolves every manufacturer named in the requirements (including KGM/SsangYong, Range Rover, Haval, Tank, Exeed, Hongqi, DS, CUPRA, Lada, Tata, Mahindra, Proton). 157 manufacturers, 1,938 models, 2,015 generations, 8,790 engine options, 628 generations with trims, 280 VIN WMI codes; 62 brands flagged as common in Libya/MENA. |
+| §3 Models, generations, years, trims, engines, codes, fuel, transmission, body, drive, logo, image, market | ✅ / ⚠️ | Schema and UI support all of them. Depth varies by brand: engines and trims are partial for niche brands; values were omitted rather than guessed (see IMPLEMENTATION §2.1). |
+| §3 Petrol, diesel, hybrid, PHEV, EV | ✅ | Asset test: every family present. MHEV, EREV, LPG, CNG, FCEV and flex are also supported. |
+| §3 Same model and year ≠ same engine | ✅ | An engine is auto-selected only when exactly one exists; "not sure" and manual entry are always available. |
+| §4 Data source research, combination, caching, offline, documentation | ✅ | IMPLEMENTATION §2 (live checks of NHTSA, CarQuery, open-vehicle-db, the logo dataset). Caches are tested (NHTSA models 30 d, VIN 180 d, images 30 d). The catalog is offline. |
+| §4 Not hard-coded in UI components | ✅ | The data is in the asset; the UI reads it through `VehicleCatalog` injected via `AppController`. |
+| §5 VIN decoding: manufacturer, model, year, specs | ✅ / 🔒 | Offline and NHTSA paths are tested with mocked HTTP. **The live NHTSA service was called manually during research only, not in the tests.** |
+| §5 Manual registration, correction, unknown makes and models | ✅ | Widget test (manual make); draft tests (custom model, engine); explicit "apply" overwrite and per-field edits |
+| §5 Never blocked by the external API | ✅ | Network failure → offline result + note; unknown WMI → manual; save needs only make, model, year and VIN (the existing backend requirement) |
+| §6 Workflow 1–9, searchable lists, logos, A–Z, frequent, filtering, animations, loading, offline, manual, errors | ✅ | Widget tests. Static loading and failure notes. The catalog-load failure fallback is tested. Frequent selections are tested. |
+| §6 Arabic RTL / English LTR / light / dark | ✅ / ⚠️ | Tests run in Arabic RTL, light and dark. English strings exist for the form, editor and card (no English widget test). A screenshot check found a bidi problem (Arabic words inside Latin engine labels); it was fixed by making technical labels Latin-only. |
+| §7 Logos and images, custom images preserved, fallback, no unrelated image presented as exact | ✅ | Image tests (unrelated rejected, illustrative badge). Custom-image tests (Part 6) still pass unchanged. Catalog logo slugs are validated against the pinned index. |
+| §8 Integration with diagnostics | ✅ / 🔒 | No diagnostic code path depends on catalog data. All earlier diagnostic, monitoring, report, assistant and maintenance tests pass. The report gets a specs section; the assistant header shows specs. **Not run against a real car or Freematics device.** |
+| §9 No deletion; no duplicates; compatibility; normalisation; backend preserved; firmware untouched | ✅ | Legacy lists kept and merged (tests). Old JSON without specs loads. `POST /vehicles/` payload unchanged (test). Alias collisions are a build error. No firmware change. |
+| §10 Backend document | ✅ | `VEHICLE_CATALOG_BACKEND_REQUIREMENTS.md` |
+
+## 45. Existing tests adjusted
+
+| File | Change |
+|---|---|
+| `test/vehicle_image_service_test.dart` | The mocked Commons page gained a realistic `title` ("File:2020 Toyota Corolla LE front.jpg"), and the test now also asserts `exactMatch`. Reason: by design, results whose title does not name the make and model are rejected (requirement §7). The query string assertion is unchanged. |
+
+No other existing test was changed. The existing registration widget tests (`widget_test`, `home_screen_test`) pass unmodified against the new form.
+
+## 46. Defects found and fixed by the new tests
+
+| Found by | Problem | Fix |
+|---|---|---|
+| `vin_decoder_test` (timeouts) | `whenComplete(() => _inFlight.remove(vin))` returned the removed future, which is the `whenComplete` future itself, so every online decode waited on itself forever. | Block body that returns nothing |
+| `vehicle_catalog_expansion_test` | The NHTSA model lookup double-encoded multi-word makes (`Land%2520Rover`), so such makes would never match. | URL built from path segments |
+| `vehicle_selection_ui_test` | Picker section headers overflowed at 360 px. | `Expanded` plus ellipsis |
+| `vehicle_selection_ui_test` | The manual-entry dialogs disposed their text controllers while the dialog was still animating out. | The dialogs own their controllers (`StatefulWidget`) |
+| Screenshot review (fonts loaded) | Arabic words inside engine labels ("4 سلندر") were reordered by bidi between Latin codes. | Technical engine labels are Latin-only ("4 cyl", "turbo", "hp") |
+
+## 47. Tests requiring a phone, vehicle or backend
+
+- The registration flow on a real phone: keyboard, scrolling inside the sheet, logo loading over a real network, Commons images.
+- A live NHTSA lookup from the phone (only manual `curl` calls were made during research).
+- `PUT /api/vehicles/:id/specs/` once deployed (C1/C2). Today's server returns 404, so the item stays in the outbox.
+- Reading the VIN from a real Freematics device into the decoder (the reading path is unchanged and already tested in simulation).
+- The vehicles added through the catalog going through the existing diagnostic flows on real cars.
+
+## 48. Not verified
+
+- **Real-world accuracy of the catalog content.** It was authored with AI assistance under "omit if unsure" rules and validated structurally only (codes, years, duplicates, logos, WMI targets). It has not been checked against manufacturer documentation.
+- Catalog parse time and memory on low-end phones. The parse runs in an isolate above 256 KB; it has not been profiled on a device.
+- English-locale rendering of the new screens (strings exist; no widget test).
+- **Native build:** not built in this session. No native, plugin or dependency changes were made; only an asset folder was added to `pubspec.yaml`.

@@ -64,11 +64,12 @@ class MonitoringSettingsScreen extends StatelessWidget {
                   onChanged: (v) =>
                       unawaited(update(prefs.copyWith(sensorMonitoring: v))),
                   secondary: const Icon(Icons.sensors_rounded),
-                  title: const Text('مراقبة الحساسات الحرجة'),
+                  title: const Text('جمع البيانات الحية تلقائياً'),
                   subtitle: const Text(
-                      'حرارة المحرك والزيت والجهد والوقود والدورات — كل '
-                      'بضع ثوانٍ، مستقلة عن فحص الأعطال، ولما تدعمه مركبتك '
-                      'فقط.'),
+                      'يبدأ فور التواصل مع المركبة دون فتح أي شاشة: كل '
+                      'الحساسات التي تدعمها مركبتك (الحرجة في كل دورة) مع '
+                      'كشف القراءات والتذبذبات غير الطبيعية — مستقل عن فحص '
+                      'الأعطال.'),
                 ),
                 const Divider(height: 1),
                 _BackgroundTile(controller: controller, prefs: prefs),

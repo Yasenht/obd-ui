@@ -56,6 +56,24 @@ class VehicleDetailsRepository {
     return _api.searchVehicles(searchQuery);
   }
 
+  /// إرسال المواصفات الموسّعة إلى الخادم (`PUT /api/vehicles/:id/specs/`).
+  ///
+  /// ترمي [VehicleApiException]؛ برمز 501 إن لم يدعم العميل المزامنة بعد
+  /// (يعامله صندوق الإرسال كنقطة نهاية غير منشورة فيؤجل ولا يحذف).
+  Future<void> pushSpecs(String vehicleId, Map<String, dynamic> specs) async {
+    final api = _api;
+    if (api is! VehicleSpecsRemote) {
+      throw const VehicleApiException(
+        'مزامنة مواصفات المركبة غير مدعومة بعد.',
+        statusCode: 501,
+      );
+    }
+    final id = vehicleId.startsWith('vehicle:')
+        ? vehicleId.substring(8)
+        : vehicleId;
+    await (api as VehicleSpecsRemote).updateVehicleSpecs(id, specs);
+  }
+
   /// إغلاق موارد HTTP عند انتهاء استخدام المستودع.
   void dispose() {
     final api = _api;

@@ -389,6 +389,18 @@ class NotificationCenter extends ChangeNotifier {
       // الحالة نفسها ما زالت قائمة بالخطورة نفسها أو أعلى: لا تكرار.
       return 'condition-active';
     }
+    // حدث واحد بوصفين (كود عطل وشذوذ حساس للحالة نفسها): الثاني لا يُكرر
+    // التنبيه ما دام الأول قائماً بخطورة مساوية أو أعلى.
+    if (_items.any((item) =>
+        item.vehicleId == n.vehicleId &&
+        !item.isResolved &&
+        item.severity.rank >= n.severity.rank &&
+        ((item.conditionKey != null &&
+                n.relatedConditionKeys.contains(item.conditionKey)) ||
+            (condition != null &&
+                item.relatedConditionKeys.contains(condition))))) {
+      return 'related-condition-active';
+    }
     final last = _lastPosted[_ledgerKey(n)];
     if (last != null && now.difference(last) < cooldownFor(n.type)) {
       return 'cooldown';

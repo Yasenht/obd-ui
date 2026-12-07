@@ -11,6 +11,9 @@ import 'package:drive_scope/widgets/live_gauge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:drive_scope/services/health_backend_api.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -81,7 +84,8 @@ void _phoneViewport(WidgetTester tester, {double height = 800}) {
   addTearDown(tester.view.reset);
 }
 
-/// اتصال + مركبة مسجّلة + تشغيل القراءة الحية عبر مسار فيرموير v1.
+/// اتصال + مركبة مسجّلة عبر مسار فيرموير v1 — القراءة الحية تبدأ تلقائياً
+/// (لا زر "بدء القراءة الحية" بعد الآن: AUTOMATIC_LIVE_DATA §2).
 Future<AppController> _startLegacyLive(
   WidgetTester tester, {
   DateTime Function()? clock,
@@ -99,9 +103,9 @@ Future<AppController> _startLegacyLive(
     updatedAt: DateTime.utc(2026, 1, 1),
   ));
   await tester.pump();
-  expect(find.text('القراءة الحية متوقفة'), findsOneWidget);
-
-  await tester.tap(find.text('بدء القراءة الحية'));
+  // الجمع بدأ تلقائياً بعد التواصل مع المركبة: لا حالة "متوقفة" ولا زر بدء.
+  expect(find.text('القراءة الحية متوقفة'), findsNothing);
+  expect(find.text('بدء القراءة الحية'), findsNothing);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
   return controller;
@@ -229,6 +233,55 @@ void main() {
     expect(tester.takeException(), isNull);
 
     controller.toggleLive(false);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('حالة الحساس وشذوذه ونطاقه المرجعي بلا فتح زر أو فيض',
+      (tester) async {
+    _phoneViewport(tester, height: 3200);
+    final device = _FakeDevice(legacy: true);
+    device.responses['0105\r'] = '41 05 A4'; // 124°م (محاكاة)
+    // خادم وهمي: التنبيه يُرفع للسجل عبر صندوق الإرسال دون شبكة حقيقية.
+    final controller = AppController(
+      bleService: device,
+      healthBackendApi: HealthBackendApi(
+        client: MockClient((_) async => http.Response(
+            '{"status":true,"data":null}', 200,
+            headers: {'content-type': 'application/json'})),
+      ),
+    )..startServices();
+    await tester.pumpWidget(_host(controller));
+    device.states.add(ObdConnectionStatus.connected);
+    await tester.pump();
+    controller.selectVehicle(Vehicle(
+      id: '9',
+      vin: '1HGCM82633A004352',
+      vehicleName: 'كامري',
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+    ));
+    await tester.pump();
+    await controller.monitor.sensorTick();
+    await controller.monitor.sensorTick();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(controller.liveEnabled, isTrue);
+    expect(find.text('المراقبة نشطة'), findsOneWidget);
+    expect(find.text('حرج'), findsWidgets); // شريحة حالة الحساس
+    expect(find.text('طبيعي'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('124 °C').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('النطاق المتوقع'), findsWidgets);
+    expect(find.text('المرات المسجلة'), findsOneWidget);
+    expect(find.text('عرض التنبيه'), findsOneWidget);
+    expect(find.textContaining('لا تعني بالضرورة عطلاً'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

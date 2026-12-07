@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'models/vehicle_specs.dart';
+
 /// نتيجة قراءة PID واحدة بعد فك ترميز رد ELM327.
 class PidReading {
   const PidReading({
@@ -95,6 +97,7 @@ class VehicleDetailsRecord {
     this.make,
     this.model,
     this.year,
+    this.specs,
   });
 
   final String id;
@@ -108,6 +111,23 @@ class VehicleDetailsRecord {
   final String? model;
   final int? year;
 
+  /// المواصفات الموسّعة (الجيل، المحرك، الوقود...) — اختيارية؛ السجلات
+  /// القديمة بلا مواصفات تبقى صالحة كما هي.
+  final VehicleSpecs? specs;
+
+  /// نسخة بمواصفات جديدة (أو بلا مواصفات عند null).
+  VehicleDetailsRecord withSpecs(VehicleSpecs? value) => VehicleDetailsRecord(
+        id: id,
+        name: name,
+        vin: vin,
+        vinSource: vinSource,
+        createdAt: createdAt,
+        make: make,
+        model: model,
+        year: year,
+        specs: value,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -117,6 +137,7 @@ class VehicleDetailsRecord {
         'model': model,
         'year': year,
         'createdAt': createdAt.toIso8601String(),
+        if (specs != null) 'specs': specs!.toJson(),
       };
 
   factory VehicleDetailsRecord.fromJson(Map<String, dynamic> json) {
@@ -131,6 +152,7 @@ class VehicleDetailsRecord {
       year: json['year'] as int?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
+      specs: VehicleSpecs.fromJson(json['specs']),
     );
   }
 }

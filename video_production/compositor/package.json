@@ -1,0 +1,9 @@
+{
+  "name": "drivescop-video-compositor",
+  "private": true,
+  "type": "module",
+  "description": "Renders the driveScop demo video frames from real app captures (headless Chrome) and pipes them to ffmpeg.",
+  "dependencies": {
+    "puppeteer-core": "24.10.0"
+  }
+}

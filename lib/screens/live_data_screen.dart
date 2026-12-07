@@ -6,6 +6,8 @@ import '../ble_obd_service.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/sensor_anomaly.dart';
+import '../models/vehicle_notification.dart';
 import '../models/backend_analysis.dart' show AssistantLiveSnapshotMode;
 import '../models/live_value.dart';
 import '../models/vehicle_health.dart';
@@ -16,6 +18,10 @@ import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import '../widgets/health_chart.dart';
 import '../widgets/live_gauge.dart';
+import 'home_widgets/vehicle_overview.dart'
+    show buildNotificationsScreen, openMonitoringSettings;
+import 'notifications_screen.dart'
+    show MonitoringStatusStrip, notificationSeverityColor;
 import 'vehicle_assistant_screen.dart';
 
 /// لوحة البيانات الحية الكاملة (المواصفة §9 و§16.3).
@@ -112,7 +118,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
-    _syncTicker(controller.liveEnabled || controller.liveRecording);
+    _syncTicker(controller.liveEnabled ||
+        controller.liveRecording ||
+        controller.liveValues.isNotEmpty);
     final now = _now();
 
     return Scaffold(
@@ -130,13 +138,16 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
                 "Analyse my current readings and compare them with my vehicle's normal.",
           ),
           Tooltip(
-            message: controller.liveEnabled
-                ? 'إيقاف القراءة الحية'
-                : 'تشغيل القراءة الحية',
+            message: controller.autoLiveCollection
+                ? 'إيقاف الجمع التلقائي للبيانات الحية'
+                : 'تشغيل الجمع التلقائي للبيانات الحية',
             child: Switch(
-              value: controller.liveEnabled,
-              onChanged: controller.liveEnabled || controller.canDiagnose
-                  ? controller.toggleLive
+              value: controller.autoLiveCollection,
+              // قبل الاتصال يبقى معطّلاً كما كان؛ التفضيل متاح في إعدادات
+              // المراقبة.
+              onChanged: controller.connected
+                  ? (value) =>
+                      unawaited(controller.setAutoLiveCollection(value))
                   : null,
             ),
           ),
@@ -186,8 +197,23 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
       ));
     }
 
+    add(MonitoringStatusStrip(
+      status: controller.monitoringStatus,
+      onTap: () => openMonitoringSettings(context),
+    ));
     final stateCard = _stateCard(controller, values.isNotEmpty);
     if (stateCard != null) add(stateCard);
+    if (controller.connected &&
+        controller.liveEnabled &&
+        controller.ecuCommunicating == false) {
+      add(const _NoteCard(
+        icon: Icons.portable_wifi_off_rounded,
+        color: AppColors.warning,
+        text: 'جهاز OBD متصل بالبلوتوث لكن وحدة التحكم (ECU) لا ترد على طلبات '
+            'البيانات الحية — غالباً المفتاح أو المحرك متوقف. تُعاد المحاولة '
+            'تلقائياً، والقيم المعروضة تُعلَّم "قديمة" حتى يعود التواصل.',
+      ));
+    }
 
     if (controller.liveError != null && controller.liveEnabled) {
       add(ErrorBanner(message: controller.liveError!));
@@ -233,6 +259,18 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         controller.liveSupportedPids.isNotEmpty) {
       add(_SupportedPidsSection(controller: controller, values: values));
     }
+    if (controller.connected && controller.firmwareV2) {
+      final paused = controller.livePausedPids.toList()..sort();
+      add(_NoteCard(
+        icon: Icons.info_outline_rounded,
+        color: Palette.of(context).textMuted,
+        text: 'تُقرأ فقط القيم التي تعلن المركبة دعمها. ضغط زيت المحرك وحرارة '
+            'ناقل الحركة وضغط الإطارات ليست ضمن قراءات OBD-II القياسية، '
+            'فتُغطّى بأكواد الأعطال المرتبطة بها.'
+            '${paused.isEmpty ? '' : '\nمؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
+                '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.'}',
+      ));
+    }
 
     add(_RecordingsSection(
       controller: controller,
@@ -266,20 +304,29 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         message: '$message$previous',
       );
     }
-    if (!controller.liveEnabled) {
+    if (!controller.autoLiveCollection) {
+      // إيقاف صريح من المستخدم فقط — الجمع لا يحتاج أي زر في الحالة العادية.
       return _StateCard(
-        icon: Icons.monitor_heart_outlined,
-        title: 'القراءة الحية متوقفة',
-        message: 'شغّل القراءة الحية لاستطلاع القيم التي تدعمها المركبة '
-            'فعلاً.$previous',
+        icon: Icons.pause_circle_outline_rounded,
+        title: 'الجمع التلقائي متوقف بطلبك',
+        message: 'أوقفت جمع البيانات الحية التلقائي؛ تنبيهات الحساسات لا تعمل '
+            'حتى تعيد تشغيله.$previous',
         action: SizedBox(
           height: 44,
           child: ElevatedButton.icon(
-            onPressed: () => controller.toggleLive(true),
+            onPressed: () => unawaited(controller.setAutoLiveCollection(true)),
             icon: const Icon(Icons.play_arrow_rounded, size: 20),
-            label: const Text('بدء القراءة الحية'),
+            label: const Text('تشغيل الجمع التلقائي'),
           ),
         ),
+      );
+    }
+    if (!controller.liveEnabled) {
+      return _StateCard(
+        icon: Icons.sync_rounded,
+        title: 'يبدأ الجمع تلقائياً',
+        message: 'يبدأ جمع البيانات الحية تلقائياً فور تأكيد التواصل مع '
+            'وحدة التحكم في المركبة — لا حاجة لأي إجراء.$previous',
       );
     }
     if (!hasValues) {
@@ -492,7 +539,8 @@ class _ValueText extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.color, this.icon});
+  const _Badge(
+      {super.key, required this.label, required this.color, this.icon});
 
   final String label;
   final Color color;
@@ -536,6 +584,13 @@ class _SourceBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
+    if (source == 'calculated') {
+      return _Badge(
+        label: 'محسوب',
+        icon: Icons.functions_rounded,
+        color: palette.textMuted,
+      );
+    }
     return source == 'adapter'
         ? _Badge(
             label: 'الجهاز',
@@ -873,12 +928,10 @@ class _StatusStrip extends StatelessWidget {
     final supported = controller.liveSupportedPids.length;
     final last = controller.liveLastUpdate;
     final status = !controller.liveEnabled
-        ? 'القراءة متوقفة'
+        ? 'الجمع متوقف'
         : controller.liveFetching
             ? 'جارٍ القراءة...'
-            : controller.firmwareV2
-                ? 'تحديث كل ~2 ث'
-                : 'تحديث كل 5 ث';
+            : 'جمع تلقائي كل ~${controller.liveRefreshInterval.inSeconds} ث';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1435,6 +1488,8 @@ class _SensorTile extends StatelessWidget {
         TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted);
     final note = _voltageNote(value.key);
     final points = value.history.map((p) => p.value.toDouble()).toList();
+    final status = context.controller.sensorStatus(value.key, now);
+    final statusColor = sensorStatusColor(status, palette);
 
     return Material(
       color: Colors.transparent,
@@ -1449,7 +1504,9 @@ class _SensorTile extends StatelessWidget {
                 ? AppColors.error.withValues(alpha: 0.5)
                 : stale
                     ? AppColors.warning.withValues(alpha: 0.5)
-                    : null,
+                    : status.abnormal
+                        ? statusColor.withValues(alpha: 0.6)
+                        : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1492,6 +1549,8 @@ class _SensorTile extends StatelessWidget {
                     ),
                     _SourceBadge(source: value.source),
                     ..._conditionBadges(value, now),
+                    if (status != SensorStatus.stale)
+                      SensorStatusChip(status: status),
                   ],
                 ),
               ),
@@ -1656,8 +1715,14 @@ class _LiveValueSheet extends StatelessWidget {
                   _Badge(
                       label: value.category!.label, color: palette.textMuted),
                 ..._conditionBadges(value, now),
+                if (controller.sensorStatus(value.key, now) !=
+                    SensorStatus.stale)
+                  SensorStatusChip(
+                      status: controller.sensorStatus(value.key, now)),
               ],
             ),
+            const SizedBox(height: 12),
+            _SensorAnomalySection(sensorKey: value.key, now: now),
             const SizedBox(height: 14),
             LiveLineChart(
               points: points,
@@ -1700,7 +1765,9 @@ class _LiveValueSheet extends StatelessWidget {
               label: 'المصدر',
               value: value.source == 'adapter'
                   ? 'مقاس بجهاز Freematics'
-                  : 'وحدة التحكم في المركبة (ECU)',
+                  : value.source == 'calculated'
+                      ? 'محسوب من قيم مقاسة (ضغط المشعب − الضغط الجوي)'
+                      : 'وحدة التحكم في المركبة (ECU)',
             ),
             _DetailRow(
               label: 'المجال الفيزيائي',
@@ -1722,6 +1789,8 @@ class _LiveValueSheet extends StatelessWidget {
                 text: note,
               ),
             ],
+            const SizedBox(height: 16),
+            _ReferenceRangesCard(sensorKey: value.key, unit: value.unit),
             const SizedBox(height: 16),
             _HistoricalCard(value: value, stats: history),
           ],
@@ -2294,5 +2363,340 @@ class _RecordingCard extends StatelessWidget {
     String fmt(Object? raw) => raw is num ? _fmtNum(raw) : '—';
     return 'أدنى ${fmt(item['min'])} • متوسط ${fmt(item['avg'])} • '
         'أعلى ${fmt(item['max'])} $unit • ${fmt(item['count'])} عينة';
+  }
+}
+
+// ============================================================
+// حالة الحساس وشذوذه ونطاقه المرجعي
+// ============================================================
+
+/// لون حالة الحساس (لا يُعتمد عليه وحده: الشريحة تحمل أيقونة ونصاً).
+Color sensorStatusColor(SensorStatus status, Palette palette) =>
+    switch (status) {
+      SensorStatus.normal =>
+        palette.isDark ? AppColors.successOnDark : AppColors.success,
+      SensorStatus.monitoring => AppColors.info,
+      SensorStatus.abnormalFluctuation ||
+      SensorStatus.belowExpected ||
+      SensorStatus.aboveExpected ||
+      SensorStatus.warning =>
+        AppColors.warning,
+      SensorStatus.critical => AppColors.error,
+      SensorStatus.insufficientData ||
+      SensorStatus.unavailable ||
+      SensorStatus.stale =>
+        palette.textMuted,
+    };
+
+IconData sensorStatusIcon(SensorStatus status) => switch (status) {
+      SensorStatus.normal => Icons.check_circle_outline_rounded,
+      SensorStatus.monitoring => Icons.visibility_outlined,
+      SensorStatus.abnormalFluctuation => Icons.ssid_chart_rounded,
+      SensorStatus.belowExpected => Icons.south_rounded,
+      SensorStatus.aboveExpected => Icons.north_rounded,
+      SensorStatus.warning => Icons.warning_amber_rounded,
+      SensorStatus.critical => Icons.report_rounded,
+      SensorStatus.insufficientData => Icons.hourglass_empty_rounded,
+      SensorStatus.unavailable => Icons.block_rounded,
+      SensorStatus.stale => Icons.history_toggle_off_rounded,
+    };
+
+/// شريحة حالة الحساس: أيقونة + نص + لون، وتلاشٍ خفيف عند تغيّر الحالة.
+class SensorStatusChip extends StatelessWidget {
+  const SensorStatusChip({super.key, required this.status});
+
+  final SensorStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = sensorStatusColor(status, Palette.of(context));
+    return Semantics(
+      label: 'حالة الحساس: ${status.label}',
+      child: MotionSwitcher(
+        child: _Badge(
+          key: ValueKey(status),
+          label: status.label,
+          icon: sensorStatusIcon(status),
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+String _durationLabel(Duration d) {
+  if (d.inHours >= 1) return '${d.inHours} س ${d.inMinutes % 60} د';
+  if (d.inMinutes >= 1) return '${d.inMinutes} د ${d.inSeconds % 60} ث';
+  return '${d.inSeconds} ث';
+}
+
+/// حلقات شذوذ الحساس: المفتوحة بالتفصيل، والمتعافية مؤخراً باختصار.
+class _SensorAnomalySection extends StatelessWidget {
+  const _SensorAnomalySection({required this.sensorKey, required this.now});
+
+  final String sensorKey;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.controller;
+    final palette = Palette.of(context);
+    final records = controller.sensorAnomalies(sensorKey);
+    if (records.isEmpty) return const SizedBox.shrink();
+    final open = records.where((r) => r.status.open).toList();
+    final closed = records.where((r) => !r.status.open).take(3).toList();
+    final labelStyle =
+        TextStyle(fontSize: AppFontSize.caption, color: palette.textMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final record in open) ...[
+          _OpenAnomalyCard(record: record, now: now),
+          const SizedBox(height: 10),
+        ],
+        if (closed.isNotEmpty) ...[
+          Text('حالات سابقة لهذا الحساس', style: labelStyle),
+          const SizedBox(height: 4),
+          for (final record in closed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle_outline_rounded,
+                      size: 14, color: AppColors.success),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${record.type.label} • ${_clock(record.firstDetectedAt.toLocal())} '
+                      '• مدة ${_durationLabel(record.durationAt(now.toUtc()))}'
+                      '${record.maxValue == null ? '' : ' • أقصى ${_fmtNum(record.maxValue!)} ${record.unit ?? ''}'}',
+                      style: labelStyle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _OpenAnomalyCard extends StatelessWidget {
+  const _OpenAnomalyCard({required this.record, required this.now});
+
+  final SensorAnomalyRecord record;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.controller;
+    final palette = Palette.of(context);
+    final color = notificationSeverityColor(record.severity, palette);
+    final notification = controller.notificationForAnomaly(record);
+    final details = notification?.anomaly;
+    final unit = record.unit ?? '';
+    final expected = details == null ||
+            (details.expectedMin == null && details.expectedMax == null)
+        ? null
+        : '${details.expectedMin == null ? '—' : _fmtNum(details.expectedMin!)} '
+            '– ${details.expectedMax == null ? '—' : _fmtNum(details.expectedMax!)} $unit';
+    final rows = <(String, String)>[
+      ('النوع', record.type.label),
+      ('الحالة', record.status.label),
+      ('الخطورة', (record.maxSeverity ?? record.severity).label),
+      (
+        'منذ',
+        '${_clock(record.firstDetectedAt.toLocal())} '
+            '(${_durationLabel(record.durationAt(now.toUtc()))})'
+      ),
+      if (expected != null) ('النطاق المتوقع', expected),
+      if (record.maxDeviation != null)
+        (
+          'أقصى انحراف',
+          details?.type == SensorAnomalyType.baselineDeviation ||
+                  details?.type == SensorAnomalyType.gradualChange
+              ? '${_fmtNum(record.maxDeviation!)} انحراف معياري'
+              : '${_fmtNum(record.maxDeviation!)} $unit'
+        ),
+      if (record.minValue != null)
+        (
+          'القيم خلال الحالة',
+          'أدنى ${_fmtNum(record.minValue!)} • متوسط '
+              '${_fmtNum(record.averageValue!)} • أعلى ${_fmtNum(record.maxValue!)}'
+        ),
+      if (details?.previousValue != null)
+        ('القيمة السابقة', '${_fmtNum(details!.previousValue!)} $unit'),
+      if (details?.baselineValue != null)
+        ('مرجع خط الأساس', '${_fmtNum(details!.baselineValue!)} $unit'),
+      if (record.operatingCondition != null)
+        ('ظرف التشغيل', record.operatingCondition!),
+      ('المرات المسجلة', '${record.occurrences}'),
+    ];
+    return Semantics(
+      container: true,
+      label: '${record.title ?? record.type.label}: ${record.status.label}',
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(kRadiusSmall),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: color, size: 18),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    record.title ?? record.type.label,
+                    style: TextStyle(
+                      fontSize: AppFontSize.body,
+                      fontWeight: FontWeight.w800,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final row in rows) _DetailRow(label: row.$1, value: row.$2),
+            if (notification != null && notification.body.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                notification.body,
+                style: TextStyle(
+                    fontSize: AppFontSize.caption,
+                    height: 1.55,
+                    color: palette.textMuted),
+              ),
+            ],
+            if (notification?.recommendation != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline_rounded, size: 15, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      notification!.recommendation!,
+                      style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          height: 1.5,
+                          color: palette.text),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (record.relatedDtcs.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final code in record.relatedDtcs)
+                    _Badge(
+                      label: code,
+                      icon: Icons.qr_code_2_rounded,
+                      color: palette.text,
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              'قراءة غير طبيعية لا تعني بالضرورة عطلاً في الحساس نفسه: قد يكون '
+              'السبب نظاماً آخر أو ظروف التشغيل أو الاتصال.',
+              style: TextStyle(
+                  fontSize: AppFontSize.micro, color: palette.textMuted),
+            ),
+            if (notification != null)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) =>
+                              buildNotificationsScreen(controller))),
+                  icon:
+                      const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: const Text('عرض التنبيه'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// النطاقات المرجعية المتاحة مع مصدر كل منها — بلا "نطاق طبيعي" مختلق.
+class _ReferenceRangesCard extends StatelessWidget {
+  const _ReferenceRangesCard({required this.sensorKey, required this.unit});
+
+  final String sensorKey;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final ranges = context.controller.sensorReferenceRanges(sensorKey);
+    final labelStyle =
+        TextStyle(fontSize: AppFontSize.caption, color: palette.textMuted);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: _cardDecoration(palette),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'النطاق المتوقع',
+            style: TextStyle(
+              fontSize: AppFontSize.body,
+              fontWeight: FontWeight.w800,
+              color: palette.text,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (ranges.isEmpty)
+            Text(
+              'لا يوجد نطاق مرجعي موثوق لهذا الحساس لمركبتك بعد. تُقارن '
+              'القراءات بسلوك مركبتك نفسها حين يتوفر خط أساس كافٍ.',
+              style: labelStyle,
+            )
+          else
+            for (final range in ranges)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${range.normalMin == null ? '≤' : _fmtNum(range.normalMin!)}'
+                      '${range.normalMin != null && range.normalMax != null ? ' – ' : ' '}'
+                      '${range.normalMax == null ? (range.normalMin == null ? '' : '≤') : _fmtNum(range.normalMax!)}'
+                      ' ${range.unit ?? unit}'
+                      '${range.condition == null ? '' : ' • ${range.condition}'}',
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontSize: AppFontSize.bodySmall,
+                        fontWeight: FontWeight.w700,
+                        color: palette.text,
+                      ),
+                    ),
+                    Text(range.sourceLabel, style: labelStyle),
+                    if (range.note != null)
+                      Text(range.note!, style: labelStyle),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
   }
 }

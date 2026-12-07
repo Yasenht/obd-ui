@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.example.obd3_scanner"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.x and androidx.core 1.19 require compiling
+    // against API 37 (Flutter's default is still 36). compileSdk only unlocks
+    // newer APIs at build time; targetSdk (runtime behaviour) is unchanged.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

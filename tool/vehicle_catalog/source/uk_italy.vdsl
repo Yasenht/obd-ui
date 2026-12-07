@@ -1,0 +1,1826 @@
+# driveScop offline vehicle catalog: British and Italian brands.
+# Format and accuracy rules: tool/vehicle_catalog/README.md
+# Values the author was not sure about (engine codes, power, trims) were left out on purpose.
+# Power figures are the manufacturer's metric rating (PS) written as hp=.
+
+# ---------------------------------------------------------------------------
+# Land Rover (Range Rover models are listed under the Range Rover sub-brand)
+# ---------------------------------------------------------------------------
+make Land Rover | country=GB | ar=لاند روفر | logo=land-rover | regions=ly,mena,gcc,uk,eu,na,af,au,global | years=1948- | rank=29 | aliases=لاند روفر,لاندروفر,لاند روڤر,LR
+
+  model Defender | body=suv,pickup | years=1983- | aliases=ديفندر,ديفيندر,دفندر,Defender 90,Defender 110,Defender 130,Ninety,One Ten
+    gen Ninety / One Ten | years=1983-1990 | label=coil-sprung 90 and 110 before the Defender name
+      eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=4WD
+      eng 2.5 | fuel=petrol | cyl=4 | trans=MT | drive=4WD
+      eng 3.5 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT | drive=4WD
+    gen Classic | years=1990-2016 | label=original Defender 90, 110 and 130 | trims=Hard Top,Pick Up,Station Wagon,County,XS
+      eng 2.5 | fuel=diesel | code=200Tdi | cyl=4 | turbo=1 | trans=MT | drive=4WD
+      eng 2.5 | fuel=diesel | code=300Tdi | cyl=4 | turbo=1 | trans=MT | drive=4WD
+      eng 2.5 | fuel=diesel | code=Td5 | cyl=5 | turbo=1 | trans=MT | drive=4WD
+      eng 2.4 | fuel=diesel | cyl=4 | hp=122 | turbo=1 | trans=MT | drive=4WD
+      eng 2.2 | fuel=diesel | cyl=4 | hp=122 | turbo=1 | trans=MT | drive=4WD
+      eng 3.5 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT | drive=4WD
+    gen L663 | years=2020- | label=new Defender 90, 110 and 130 | trims=S,SE,HSE,X-Dynamic SE,X-Dynamic HSE,X,V8,Octa,First Edition,Outbound
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=249 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=phev | code=Ingenium | cyl=4 | hp=404 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=525 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=mhev | cyl=8 | hp=635 | turbo=1 | trans=AT | drive=4WD
+
+  model Discovery | body=suv | years=1989- | aliases=ديسكفري,ديسكوفري,ديسكفرى,دسكفري,Disco,LR3,LR4,Discovery 3,Discovery 4,Discovery 5
+    gen Discovery 1 | years=1989-1998 | label=Series I, 3 and 5 doors | trims=S,ES
+      eng 3.5 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT,AT | drive=4WD
+      eng 3.9 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=200Tdi | cyl=4 | turbo=1 | trans=MT | drive=4WD
+      eng 2.5 | fuel=diesel | code=300Tdi | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen Discovery 2 | years=1999-2004 | label=Series II | trims=S,ES,GS,XS,HSE
+      eng 2.5 | fuel=diesel | code=Td5 | cyl=5 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT,AT | drive=4WD
+      eng 4.6 | fuel=petrol | code=Rover V8 | cyl=8 | trans=AT | drive=4WD | markets=na
+    gen Discovery 3 | years=2005-2009 | label=L319, sold as LR3 in North America | trims=S,SE,HSE
+      eng 2.7 | fuel=diesel | code=276DT | cyl=6 | hp=190 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 4.0 | fuel=petrol | cyl=6 | trans=AT | drive=4WD | markets=na,gcc,mena
+      eng 4.4 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=4WD
+    gen Discovery 4 | years=2010-2016 | label=L319, sold as LR4 in North America | trims=S,SE,HSE,HSE Luxury,Landmark
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=375 | trans=AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=4WD
+    gen Discovery 5 | years=2017-2020 | label=L462 | trims=S,SE,HSE,HSE Luxury,First Edition
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=4WD,AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=4WD,AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=4WD,AWD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=258 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=4WD
+    gen Discovery 5 facelift | years=2021- | label=L462 facelift | trims=S,SE,HSE,R-Dynamic S,R-Dynamic SE,R-Dynamic HSE,Metropolitan Edition,Dynamic HSE
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=360 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=249 | turbo=1 | trans=AT | drive=4WD
+
+  model Discovery Sport | body=suv | years=2015- | aliases=ديسكفري سبورت,ديسكوفري سبورت,دسكفري سبورت
+    gen L550 | years=2015-2019 | trims=S,SE,HSE,HSE Luxury,Pure,R-Dynamic
+      eng 2.0 | fuel=petrol | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=290 | turbo=1 | trans=AT | drive=AWD
+      eng 2.2 | fuel=diesel | code=224DT | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=150 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=AWD
+    gen L550 facelift | years=2020- | label=PTA-platform facelift | trims=S,SE,HSE,R-Dynamic S,R-Dynamic SE,R-Dynamic HSE,Dynamic SE
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=200 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=249 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=204 | turbo=1 | trans=AT | drive=AWD
+      eng 1.5 | fuel=phev | code=Ingenium | cyl=3 | hp=309 | turbo=1 | trans=AT | drive=AWD
+
+  model Freelander | body=suv | years=1997-2015 | aliases=فريلاندر,فري لاندر,LR2,Freelander 2
+    gen L314 | years=1997-2006 | label=Freelander 1, 3 and 5 doors
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=AWD
+      eng 2.5 | fuel=petrol | code=KV6 | cyl=6 | hp=177 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=L-series | cyl=4 | turbo=1 | trans=MT | drive=AWD
+      eng 2.0 | fuel=diesel | code=M47 | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+    gen L359 | years=2007-2015 | label=Freelander 2, sold as LR2 in North America | trims=S,SE,HSE,XS,GS,Dynamic
+      eng 3.2 | fuel=petrol | code=B6324S | cyl=6 | hp=233 | trans=AT | drive=AWD
+      eng 2.2 | fuel=diesel | code=224DT | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=AWD
+
+  model Series | body=suv,pickup | years=1948-1985 | aliases=Series I,Series II,Series IIA,Series III
+    gen Series I | years=1948-1958
+    gen Series II | years=1958-1961
+    gen Series IIA | years=1961-1971
+    gen Series III | years=1971-1985
+      eng 2.3 | fuel=petrol | cyl=4 | trans=MT | drive=4WD
+      eng 2.3 | fuel=diesel | cyl=4 | trans=MT | drive=4WD
+      eng 2.6 | fuel=petrol | cyl=6 | trans=MT | drive=4WD
+      eng 3.5 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT | drive=4WD
+
+# ---------------------------------------------------------------------------
+# Range Rover (Land Rover sub-brand)
+# ---------------------------------------------------------------------------
+make Range Rover | country=GB | ar=رنج روفر | logo=land-rover | regions=ly,mena,gcc,uk,eu,na,au,global | years=1970- | parent=land-rover | aliases=رنج روفر,رينج روفر,رانج روفر,رنج,رينج
+
+  model Range Rover | body=suv | years=1970- | aliases=رنج روفر,رينج روفر,رانج روفر,رنج روفر فوج,رينج روفر فوج,فوج,Vogue,Range Rover Vogue,Range Rover Classic
+    gen Classic | years=1970-1996 | label=1st generation | trims=Vogue,Vogue SE,LSE
+      eng 3.5 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT,AT | drive=4WD
+      eng 3.9 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT,AT | drive=4WD
+      eng 4.2 | fuel=petrol | code=Rover V8 | cyl=8 | trans=AT | drive=4WD
+      eng 2.4 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=200Tdi | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=300Tdi | cyl=4 | turbo=1 | trans=MT,AT | drive=4WD
+    gen P38A | years=1995-2002 | label=2nd generation | trims=SE,HSE,Vogue,DSE
+      eng 4.0 | fuel=petrol | code=Rover V8 | cyl=8 | hp=190 | trans=MT,AT | drive=4WD
+      eng 4.6 | fuel=petrol | code=Rover V8 | cyl=8 | hp=225 | trans=AT | drive=4WD
+      eng 2.5 | fuel=diesel | code=M51 | cyl=6 | hp=136 | turbo=1 | trans=MT,AT | drive=4WD
+    gen L322 | years=2002-2012 | label=3rd generation | trims=HSE,Vogue,Vogue SE,Supercharged,Autobiography,Westminster
+      eng 4.4 | fuel=petrol | code=M62 | cyl=8 | hp=286 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=M57 | cyl=6 | hp=177 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=306 | trans=AT | drive=4WD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=396 | turbo=1 | trans=AT | drive=4WD
+      eng 3.6 | fuel=diesel | code=368DT | cyl=8 | hp=272 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=375 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=diesel | code=448DT | cyl=8 | hp=313 | turbo=1 | trans=AT | drive=4WD
+    gen L405 | years=2013-2021 | label=4th generation | trims=HSE,Vogue,Vogue SE,Autobiography,SVAutobiography,Westminster,Fifty
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=565 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=258 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=diesel | code=448DT | cyl=8 | hp=339 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=hybrid | code=306DT | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=phev | code=Ingenium | cyl=4 | hp=404 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=4WD
+    gen L460 | years=2022- | label=5th generation | trims=SE,HSE,Autobiography,First Edition,SV
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=350 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=petrol | cyl=8 | hp=530 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=petrol | cyl=8 | hp=615 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=phev | code=Ingenium | cyl=6 | hp=440 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=phev | code=Ingenium | cyl=6 | hp=510 | turbo=1 | trans=AT | drive=4WD
+
+  model Range Rover Sport | body=suv | years=2006- | aliases=رنج روفر سبورت,رينج روفر سبورت,رانج روفر سبورت,RR Sport,Sport
+    gen L320 | years=2006-2013 | label=1st generation | trims=S,SE,HSE,Supercharged,Autobiography Sport
+      eng 4.4 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=4WD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=390 | turbo=1 | trans=AT | drive=4WD
+      eng 2.7 | fuel=diesel | code=276DT | cyl=6 | hp=190 | turbo=1 | trans=AT | drive=4WD
+      eng 3.6 | fuel=diesel | code=368DT | cyl=8 | hp=272 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=375 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=4WD
+    gen L494 | years=2014-2022 | label=2nd generation | trims=S,SE,HSE,HSE Dynamic,Autobiography Dynamic,HST,SVR
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=380 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=4WD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=258 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=306 | turbo=1 | trans=AT | drive=4WD
+      eng 4.4 | fuel=diesel | code=448DT | cyl=8 | hp=339 | turbo=1 | trans=AT | drive=4WD
+      eng 3.0 | fuel=hybrid | code=306DT | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=4WD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=phev | code=Ingenium | cyl=4 | hp=404 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=4WD
+    gen L461 | years=2023- | label=3rd generation | trims=SE,HSE,Dynamic SE,Dynamic HSE,Autobiography,First Edition,SV
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=AWD,4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=AWD,4WD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=350 | turbo=1 | trans=AT | drive=AWD,4WD
+      eng 4.4 | fuel=petrol | cyl=8 | hp=530 | turbo=1 | trans=AT | drive=AWD,4WD
+      eng 4.4 | fuel=mhev | cyl=8 | hp=635 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=phev | code=Ingenium | cyl=6 | hp=440 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=phev | code=Ingenium | cyl=6 | hp=510 | turbo=1 | trans=AT | drive=AWD
+
+  model Range Rover Velar | body=suv | years=2018- | aliases=Velar,فيلار,رنج روفر فيلار,رينج روفر فيلار
+    gen L560 | years=2018-2023 | trims=S,SE,HSE,R-Dynamic S,R-Dynamic SE,R-Dynamic HSE,First Edition,SVAutobiography Dynamic Edition
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=380 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=phev | code=Ingenium | cyl=4 | hp=404 | turbo=1 | trans=AT | drive=AWD
+    gen L560 facelift | years=2024- | trims=S,Dynamic SE,Dynamic HSE,Autobiography
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=phev | code=Ingenium | cyl=4 | hp=404 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=204 | turbo=1 | trans=AT | drive=AWD
+
+  model Range Rover Evoque | body=suv,convertible | years=2012- | aliases=Evoque,ايفوك,إيفوك,رنج روفر ايفوك,رينج روفر ايفوك
+    gen L538 | years=2012-2018 | label=1st generation, convertible from 2017 | trims=Pure,Prestige,Dynamic,Autobiography,SE,SE Dynamic,HSE,HSE Dynamic
+      eng 2.0 | fuel=petrol | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | turbo=1 | trans=AT | drive=AWD
+      eng 2.2 | fuel=diesel | code=224DT | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    gen L551 | years=2019- | label=2nd generation | body=suv | trims=S,SE,HSE,R-Dynamic S,R-Dynamic SE,R-Dynamic HSE,First Edition,Dynamic SE,Autobiography
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=200 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=249 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 1.5 | fuel=phev | code=Ingenium | cyl=3 | hp=309 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=150 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=180 | turbo=1 | trans=AT | drive=AWD
+
+# ---------------------------------------------------------------------------
+# Jaguar
+# ---------------------------------------------------------------------------
+make Jaguar | country=GB | ar=جاكوار | logo=jaguar | regions=mena,gcc,uk,eu,na,au,global | years=1935- | aliases=جاكوار,جاغوار,جكوار,جاكور
+
+  model XJ | body=sedan | years=1968-2019 | aliases=اكس جي,XJ6,XJ8,XJR,XJL,XJ12
+    gen Series III | years=1979-1987 | label=six-cylinder to 1987, V12 to 1992
+      eng 4.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+      eng 5.3 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+    gen XJ40 | years=1986-1994 | trims=XJ6,Sovereign,Vanden Plas
+      eng 2.9 | fuel=petrol | code=AJ6 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.2 | fuel=petrol | code=AJ6 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=AJ6 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ6 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 6.0 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+    gen X300 | years=1995-1997 | trims=XJ6,Sport,Sovereign,Vanden Plas,XJR,XJ12
+      eng 3.2 | fuel=petrol | code=AJ16 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ16 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ16 | cyl=6 | hp=326 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 6.0 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+    gen X308 | years=1998-2003 | trims=XJ8,Sovereign,Vanden Plas,XJR
+      eng 3.2 | fuel=petrol | code=AJ-V8 | cyl=8 | trans=AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ-V8 | cyl=8 | trans=AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=370 | turbo=1 | trans=AT | drive=RWD
+    gen X350 | years=2003-2009 | label=aluminium body, X358 facelift from 2008 | trims=XJ6,XJ8,Executive,Sovereign,Vanden Plas,Super V8,XJR,Portfolio
+      eng 3.0 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=AT | drive=RWD
+      eng 3.5 | fuel=petrol | code=AJ-V8 | cyl=8 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=400 | turbo=1 | trans=AT | drive=RWD
+      eng 2.7 | fuel=diesel | code=276DT | cyl=6 | hp=207 | turbo=1 | trans=AT | drive=RWD
+    gen X351 | years=2010-2019 | trims=Luxury,Premium Luxury,Portfolio,R-Sport,Supersport,XJR,XJR575,Autobiography
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=385 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=575 | turbo=1 | trans=AT | drive=RWD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=275 | turbo=1 | trans=AT | drive=RWD
+
+  model XF | body=sedan,wagon | years=2008-2024 | aliases=اكس اف,XFR,XF Sportbrake
+    gen X250 | years=2008-2015 | label=Sportbrake wagon from 2012 | trims=Luxury,Premium Luxury,Portfolio,SV8,R-Sport,S,XFR,XFR-S
+      eng 3.0 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=420 | turbo=1 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=385 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | hp=240 | turbo=1 | trans=AT | drive=RWD
+      eng 2.7 | fuel=diesel | code=276DT | cyl=6 | hp=207 | turbo=1 | trans=AT | drive=RWD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | turbo=1 | trans=AT | drive=RWD
+      eng 2.2 | fuel=diesel | code=224DT | cyl=4 | turbo=1 | trans=AT | drive=RWD
+    gen X260 | years=2016-2024 | label=Sportbrake wagon from 2018 | trims=Prestige,Portfolio,R-Sport,S,R-Dynamic SE,R-Dynamic HSE,300 Sport
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=380 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=RWD
+
+  model XE | body=sedan | years=2015-2024 | aliases=اكس اي
+    gen X760 | years=2015-2024 | trims=SE,Prestige,Portfolio,R-Sport,S,R-Dynamic SE,R-Dynamic HSE,300 Sport,SV Project 8
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT | drive=RWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=380 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=600 | turbo=1 | trans=AT | drive=AWD
+
+  model F-Type | body=coupe,convertible | years=2013-2024 | aliases=اف تايب
+    gen X152 | years=2013-2024 | trims=S,R,SVR,R-Dynamic,P450,75,First Edition,Project 7
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=380 | turbo=1 | trans=MT,AT | drive=RWD,AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=450 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=575 | turbo=1 | trans=AT | drive=AWD
+
+  model F-Pace | body=suv | years=2017- | aliases=اف بيس,اف-بيس
+    gen X761 | years=2017-2020 | trims=Prestige,Portfolio,R-Sport,S,First Edition,SVR
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=340 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=AJ126 | cyl=6 | hp=380 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | hp=180 | turbo=1 | trans=MT,AT | drive=RWD,AWD
+      eng 3.0 | fuel=diesel | code=306DT | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=AWD
+    gen X761 facelift | years=2021- | trims=S,SE,HSE,R-Dynamic S,R-Dynamic SE,R-Dynamic HSE,400 Sport,SVR
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=250 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=400 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=mhev | code=Ingenium | cyl=6 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | code=Ingenium | cyl=4 | hp=204 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=phev | code=Ingenium | cyl=4 | hp=404 | turbo=1 | trans=AT | drive=AWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=AWD
+
+  model E-Pace | body=suv | years=2018-2024
+    gen X540 | years=2018-2024 | trims=S,SE,HSE,R-Dynamic S,R-Dynamic SE,R-Dynamic HSE,First Edition,Chequered Flag
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=249 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=petrol | code=Ingenium | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=diesel | code=Ingenium | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+      eng 1.5 | fuel=phev | code=Ingenium | cyl=3 | hp=309 | turbo=1 | trans=AT | drive=AWD
+
+  model I-Pace | body=suv | years=2018-2024
+    gen X590 | years=2018-2024 | trims=S,SE,HSE,First Edition,R-Dynamic HSE
+      eng ev | fuel=ev | kw=294 | trans=SINGLE | drive=AWD
+
+  model XK | body=coupe,convertible | years=1997-2015 | aliases=XK8,XKR,XKR-S,اكس كي
+    gen X100 | years=1997-2006 | trims=XK8,XKR
+      eng 4.0 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=290 | trans=AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=370 | turbo=1 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=400 | turbo=1 | trans=AT | drive=RWD
+    gen X150 | years=2007-2015 | trims=XK,Portfolio,XKR,XKR-S
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=420 | turbo=1 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=385 | trans=AT | drive=RWD
+      eng 5.0 | fuel=petrol | code=AJ133 | cyl=8 | hp=510 | turbo=1 | trans=AT | drive=RWD
+
+  model XJS | body=coupe,convertible | years=1975-1996 | aliases=XJ-S
+    eng 5.3 | fuel=petrol | cyl=12 | trans=MT,AT | drive=RWD
+    eng 3.6 | fuel=petrol | code=AJ6 | cyl=6 | trans=MT,AT | drive=RWD
+    eng 4.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 6.0 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+
+  model S-Type | body=sedan | years=1999-2008 | aliases=اس تايب
+    gen X200 | years=1999-2008 | trims=V6,V8,SE,Sport,R
+      eng 2.5 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 3.0 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=AJ-V8 | cyl=8 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=300 | trans=AT | drive=RWD
+      eng 4.2 | fuel=petrol | code=AJ-V8 | cyl=8 | hp=400 | turbo=1 | trans=AT | drive=RWD
+      eng 2.7 | fuel=diesel | code=276DT | cyl=6 | hp=207 | turbo=1 | trans=AT | drive=RWD
+
+  model X-Type | body=sedan,wagon | years=2002-2009 | aliases=اكس تايب
+    gen X400 | years=2002-2009 | label=Estate wagon from 2004
+      eng 2.0 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=MT,AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=AJ-V6 | cyl=6 | trans=MT,AT | drive=AWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model XJ220 | body=coupe | years=1992-1994
+    eng 3.5 | fuel=petrol | cyl=6 | turbo=1 | trans=MT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# Bentley
+# ---------------------------------------------------------------------------
+make Bentley | country=GB | ar=بنتلي | logo=bentley | regions=gcc,mena,uk,eu,na,cn,global | years=1919- | aliases=بنتلي,بنتلى,بينتلي
+
+  model Continental GT | body=coupe,convertible | years=2003- | aliases=كونتيننتال,كونتيننتال جي تي,Continental GTC,GTC
+    gen 1st gen | years=2003-2011 | label=GTC convertible from 2006 | trims=GT,Speed,Supersports
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=560 | turbo=1 | trans=AT | drive=AWD
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=610 | turbo=1 | trans=AT | drive=AWD
+    gen 2nd gen | years=2012-2018 | trims=V8,V8 S,W12,Speed,Supersports
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=575 | turbo=1 | trans=AT | drive=AWD
+      eng 4.0 | fuel=petrol | cyl=8 | hp=507 | turbo=1 | trans=AT | drive=AWD
+    gen 3rd gen | years=2018-2024 | trims=V8,W12,S,Azure,Speed,Mulliner
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=635 | turbo=1 | trans=DCT | drive=AWD
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=659 | turbo=1 | trans=DCT | drive=AWD
+      eng 4.0 | fuel=petrol | cyl=8 | hp=550 | turbo=1 | trans=DCT | drive=AWD
+    gen 4th gen | years=2025- | label=V8 plug-in hybrid only | trims=GT,Azure,Speed,Mulliner
+      eng 4.0 | fuel=phev | cyl=8 | hp=680 | turbo=1 | trans=DCT | drive=AWD
+      eng 4.0 | fuel=phev | cyl=8 | hp=782 | turbo=1 | trans=DCT | drive=AWD
+
+  model Flying Spur | body=sedan | years=2005- | aliases=فلاينج سبير,فلاينغ سبير,Continental Flying Spur
+    gen 1st gen | years=2005-2013 | label=Continental Flying Spur | trims=Flying Spur,Speed
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=560 | turbo=1 | trans=AT | drive=AWD
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=610 | turbo=1 | trans=AT | drive=AWD
+    gen 2nd gen | years=2014-2019 | trims=V8,V8 S,W12,W12 S
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=625 | turbo=1 | trans=AT | drive=AWD
+      eng 4.0 | fuel=petrol | cyl=8 | hp=507 | turbo=1 | trans=AT | drive=AWD
+    gen 3rd gen | years=2020- | trims=V8,W12,S,Azure,Speed,Mulliner,Hybrid
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=635 | turbo=1 | trans=DCT | drive=AWD
+      eng 4.0 | fuel=petrol | cyl=8 | hp=550 | turbo=1 | trans=DCT | drive=AWD
+      eng 2.9 | fuel=phev | cyl=6 | hp=544 | turbo=1 | trans=DCT | drive=AWD
+      eng 4.0 | fuel=phev | cyl=8 | hp=782 | turbo=1 | trans=DCT | drive=AWD
+
+  model Bentayga | body=suv | years=2016- | aliases=بنتايغا,بنتايجا,بينتايجا
+    gen 1st gen | years=2016-2020 | trims=W12,V8,Speed,Mulliner,Hybrid
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=608 | turbo=1 | trans=AT | drive=AWD
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=635 | turbo=1 | trans=AT | drive=AWD
+      eng 4.0 | fuel=petrol | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=AWD
+      eng 4.0 | fuel=diesel | cyl=8 | hp=435 | turbo=1 | trans=AT | drive=AWD | markets=eu,uk
+      eng 3.0 | fuel=phev | cyl=6 | hp=449 | turbo=1 | trans=AT | drive=AWD
+    gen facelift | years=2021- | label=extended-wheelbase EWB from 2023 | trims=V8,S,Azure,Speed,EWB,Mulliner,Hybrid
+      eng 4.0 | fuel=petrol | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=AWD
+      eng 6.0 | fuel=petrol | code=W12 | cyl=12 | hp=635 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=phev | cyl=6 | hp=462 | turbo=1 | trans=AT | drive=AWD
+
+  model Mulsanne | body=sedan | years=1980-2020 | aliases=مولسان
+    gen 1st gen | years=1980-1992 | label=including Mulsanne Turbo
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | trans=AT | drive=RWD
+    gen 2nd gen | years=2010-2020 | trims=Mulsanne,Speed,Extended Wheelbase
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | hp=512 | turbo=1 | trans=AT | drive=RWD
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | hp=537 | turbo=1 | trans=AT | drive=RWD
+
+  model Arnage | body=sedan | years=1998-2009 | aliases=ارناج
+    eng 4.4 | fuel=petrol | code=M62 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+    eng 6.8 | fuel=petrol | code=L410 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+
+  model Azure | body=convertible | years=1995-2010
+    gen 1st gen | years=1995-2003
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+    gen 2nd gen | years=2006-2010
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+
+  model Brooklands | body=sedan,coupe | years=1992-2011
+    gen Saloon | years=1992-1998 | body=sedan
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | trans=AT | drive=RWD
+    gen Coupe | years=2008-2011 | body=coupe
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | hp=537 | turbo=1 | trans=AT | drive=RWD
+
+  model Continental R | body=coupe | years=1991-2003 | aliases=Continental T
+    eng 6.8 | fuel=petrol | code=L410 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+
+  model Turbo R | body=sedan | years=1985-1997
+    eng 6.8 | fuel=petrol | code=L410 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+
+  model Eight | body=sedan | years=1984-1992
+    eng 6.8 | fuel=petrol | code=L410 | cyl=8 | trans=AT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# Rolls-Royce
+# ---------------------------------------------------------------------------
+make Rolls-Royce | country=GB | ar=رولز رويس | logo=rolls-royce | regions=gcc,mena,uk,eu,na,cn,global | years=1904- | aliases=رولز رويس,رولز رويز,رولزرويس,رولز
+
+  model Phantom | body=sedan | years=2003- | aliases=فانتوم
+    gen Phantom VII | years=2003-2017 | label=Drophead Coupe from 2007, Coupe from 2008, Series II from 2012 | body=sedan,coupe,convertible | trims=Phantom,Extended Wheelbase,Drophead Coupe,Coupe
+      eng 6.7 | fuel=petrol | code=N73B68 | cyl=12 | hp=460 | trans=AT | drive=RWD
+    gen Phantom VIII | years=2018- | label=Series II from 2023 | trims=Phantom,Extended
+      eng 6.7 | fuel=petrol | code=N74B68 | cyl=12 | hp=571 | turbo=1 | trans=AT | drive=RWD
+
+  model Ghost | body=sedan | years=2010- | aliases=غوست,جوست,قوست
+    gen Ghost I | years=2010-2020 | label=Series II from 2015 | trims=Ghost,Extended Wheelbase,Black Badge
+      eng 6.6 | fuel=petrol | code=N74B66 | cyl=12 | hp=570 | turbo=1 | trans=AT | drive=RWD
+    gen Ghost II | years=2021- | label=Series II facelift from 2025 | trims=Ghost,Extended,Black Badge
+      eng 6.7 | fuel=petrol | code=N74B68 | cyl=12 | hp=571 | turbo=1 | trans=AT | drive=AWD
+
+  model Cullinan | body=suv | years=2019- | aliases=كولينان,كلينان,كالينان
+    gen Series I | years=2019-2024 | trims=Cullinan,Black Badge
+      eng 6.7 | fuel=petrol | code=N74B68 | cyl=12 | hp=571 | turbo=1 | trans=AT | drive=AWD
+    gen Series II | years=2025- | trims=Cullinan,Black Badge
+      eng 6.7 | fuel=petrol | code=N74B68 | cyl=12 | hp=571 | turbo=1 | trans=AT | drive=AWD
+
+  model Wraith | body=coupe | years=2014-2023 | aliases=رايث
+    eng 6.6 | fuel=petrol | code=N74B66 | cyl=12 | hp=632 | turbo=1 | trans=AT | drive=RWD
+
+  model Dawn | body=convertible | years=2016-2023 | aliases=داون
+    eng 6.6 | fuel=petrol | code=N74B66 | cyl=12 | hp=571 | turbo=1 | trans=AT | drive=RWD
+
+  model Spectre | body=coupe | years=2024- | aliases=سبكتر,سبيكتر
+    eng ev | fuel=ev | kw=430 | trans=SINGLE | drive=AWD
+
+  model Silver Seraph | body=sedan | years=1998-2002
+    eng 5.4 | fuel=petrol | code=M73 | cyl=12 | hp=326 | trans=AT | drive=RWD
+
+  model Silver Spirit | body=sedan | years=1980-1998 | aliases=Silver Spur,Silver Dawn
+    eng 6.8 | fuel=petrol | code=L410 | cyl=8 | trans=AT | drive=RWD
+
+  model Corniche | body=convertible | years=1971-2002
+    gen Corniche I-IV | years=1971-1995
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | trans=AT | drive=RWD
+    gen Corniche V | years=2000-2002
+      eng 6.8 | fuel=petrol | code=L410 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# Aston Martin
+# ---------------------------------------------------------------------------
+make Aston Martin | country=GB | ar=أستون مارتن | logo=aston-martin | regions=gcc,mena,uk,eu,na,cn,global | years=1913- | aliases=أستون مارتن,استون مارتن,اوستن مارتن
+
+  model DB7 | body=coupe,convertible | years=1994-2004 | aliases=DB7 Vantage,DB7 Volante
+    eng 3.2 | fuel=petrol | cyl=6 | hp=335 | turbo=1 | trans=MT,AT | drive=RWD
+    eng 5.9 | fuel=petrol | cyl=12 | trans=MT,AT | drive=RWD
+
+  model DB9 | body=coupe,convertible | years=2004-2016 | aliases=DB9 Volante,DB9 GT
+    eng 5.9 | fuel=petrol | cyl=12 | trans=MT,AT | drive=RWD
+
+  model DB11 | body=coupe,convertible | years=2016-2023 | aliases=DB11 Volante,DB11 AMR
+    eng 5.2 | fuel=petrol | code=AE31 | cyl=12 | hp=608 | turbo=1 | trans=AT | drive=RWD
+    eng 4.0 | fuel=petrol | code=M177 | cyl=8 | hp=503 | turbo=1 | trans=AT | drive=RWD
+
+  model DB12 | body=coupe,convertible | years=2023- | aliases=DB12 Volante
+    eng 4.0 | fuel=petrol | code=M177 | cyl=8 | hp=680 | turbo=1 | trans=AT | drive=RWD
+
+  model DBS | body=coupe,convertible | years=2007-2023 | aliases=DBS V12,DBS Superleggera,DBS Volante,DBS 770 Ultimate
+    gen DBS V12 | years=2007-2012
+      eng 5.9 | fuel=petrol | cyl=12 | hp=517 | trans=MT,AT | drive=RWD
+    gen DBS Superleggera | years=2018-2023
+      eng 5.2 | fuel=petrol | code=AE31 | cyl=12 | hp=725 | turbo=1 | trans=AT | drive=RWD
+
+  model DBX | body=suv | years=2020- | aliases=DBX707,دي بي اكس
+    eng 4.0 | fuel=petrol | code=M177 | cyl=8 | hp=550 | turbo=1 | trans=AT | drive=AWD
+    eng 4.0 | fuel=petrol | code=M177 | cyl=8 | hp=707 | turbo=1 | trans=AT | drive=AWD
+
+  model Vantage | body=coupe,convertible | years=1993- | aliases=V8 Vantage,V12 Vantage,Vantage Roadster,فانتاج
+    gen 1993 | years=1993-2000 | label=Virage-based, twin-supercharged V8
+      eng 5.3 | fuel=petrol | cyl=8 | turbo=1 | trans=MT | drive=RWD
+    gen 2005 | years=2005-2017 | label=V8 Vantage and V12 Vantage
+      eng 4.3 | fuel=petrol | cyl=8 | hp=385 | trans=MT,AMT | drive=RWD
+      eng 4.7 | fuel=petrol | cyl=8 | trans=MT,AMT | drive=RWD
+      eng 5.9 | fuel=petrol | cyl=12 | trans=MT,AMT | drive=RWD
+    gen 2018 | years=2018- | label=665 PS facelift from 2024
+      eng 4.0 | fuel=petrol | code=M177 | cyl=8 | hp=503 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 4.0 | fuel=petrol | code=M177 | cyl=8 | hp=665 | turbo=1 | trans=AT | drive=RWD
+      eng 5.2 | fuel=petrol | code=AE31 | cyl=12 | hp=700 | turbo=1 | trans=AT | drive=RWD
+
+  model Vanquish | body=coupe,convertible | years=2001- | aliases=V12 Vanquish,Vanquish S,Vanquish Volante
+    gen 1st gen | years=2001-2007 | body=coupe
+      eng 5.9 | fuel=petrol | cyl=12 | trans=AMT | drive=RWD
+    gen 2nd gen | years=2012-2018
+      eng 5.9 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+    gen 3rd gen | years=2025-
+      eng 5.2 | fuel=petrol | cyl=12 | hp=835 | turbo=1 | trans=AT | drive=RWD
+
+  model Rapide | body=liftback | years=2010-2020 | aliases=Rapide S,Rapide AMR
+    eng 5.9 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+
+  model Virage | body=coupe,convertible | years=1989-2012
+    gen 1st gen | years=1989-1995
+      eng 5.3 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+    gen 2nd gen | years=2011-2012
+      eng 5.9 | fuel=petrol | cyl=12 | trans=AT | drive=RWD
+
+  model V8 | body=coupe,convertible | years=1969-1989 | aliases=V8 Volante
+    eng 5.3 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+
+  model Lagonda | body=sedan | years=1976-1990
+    eng 5.3 | fuel=petrol | cyl=8 | trans=AT | drive=RWD
+
+  model One-77 | body=coupe | years=2009-2012
+    eng 7.3 | fuel=petrol | cyl=12 | hp=760 | trans=AMT | drive=RWD
+
+  model Cygnet | body=hatchback | years=2011-2013
+    eng 1.3 | fuel=petrol | cyl=4 | hp=98 | trans=MT,CVT | drive=FWD
+
+  model Valkyrie | body=coupe,roadster | years=2021- | aliases=Valkyrie Spider
+    eng 6.5 | fuel=hybrid | cyl=12 | trans=AMT | drive=RWD
+
+  model Valhalla | body=coupe | years=2025-
+    eng 4.0 | fuel=phev | cyl=8 | hp=1079 | turbo=1 | trans=DCT | drive=AWD
+
+# ---------------------------------------------------------------------------
+# McLaren
+# ---------------------------------------------------------------------------
+make McLaren | country=GB | ar=ماكلارين | logo=mclaren | regions=gcc,mena,uk,eu,na,cn,global | years=1992- | aliases=ماكلارين,مكلارين,ماكلارن
+
+  model F1 | body=coupe | years=1992-1998
+    eng 6.1 | fuel=petrol | code=S70/2 | cyl=12 | hp=627 | trans=MT | drive=RWD
+
+  model 12C | body=coupe,convertible | years=2011-2014 | aliases=MP4-12C,12C Spider
+    eng 3.8 | fuel=petrol | code=M838T | cyl=8 | hp=625 | turbo=1 | trans=DCT | drive=RWD
+
+  model P1 | body=coupe | years=2013-2015
+    eng 3.8 | fuel=phev | cyl=8 | hp=916 | turbo=1 | trans=DCT | drive=RWD
+
+  model 650S | body=coupe,convertible | years=2014-2017 | aliases=650S Spider
+    eng 3.8 | fuel=petrol | code=M838T | cyl=8 | hp=650 | turbo=1 | trans=DCT | drive=RWD
+
+  model 675LT | body=coupe,convertible | years=2015-2017 | aliases=675LT Spider
+    eng 3.8 | fuel=petrol | code=M838T | cyl=8 | hp=675 | turbo=1 | trans=DCT | drive=RWD
+
+  model 540C | body=coupe | years=2015-2021
+    eng 3.8 | fuel=petrol | code=M838TE | cyl=8 | hp=540 | turbo=1 | trans=DCT | drive=RWD
+
+  model 570S | body=coupe,convertible | years=2015-2021 | aliases=570S Spider
+    eng 3.8 | fuel=petrol | code=M838TE | cyl=8 | hp=570 | turbo=1 | trans=DCT | drive=RWD
+
+  model 570GT | body=coupe | years=2016-2021
+    eng 3.8 | fuel=petrol | code=M838TE | cyl=8 | hp=570 | turbo=1 | trans=DCT | drive=RWD
+
+  model 600LT | body=coupe,convertible | years=2018-2020 | aliases=600LT Spider
+    eng 3.8 | fuel=petrol | code=M838TE | cyl=8 | hp=600 | turbo=1 | trans=DCT | drive=RWD
+
+  model 720S | body=coupe,convertible | years=2017-2023 | aliases=720S Spider
+    eng 4.0 | fuel=petrol | code=M840T | cyl=8 | hp=720 | turbo=1 | trans=DCT | drive=RWD
+
+  model 765LT | body=coupe,convertible | years=2020-2022 | aliases=765LT Spider
+    eng 4.0 | fuel=petrol | code=M840T | cyl=8 | hp=765 | turbo=1 | trans=DCT | drive=RWD
+
+  model 750S | body=coupe,convertible | years=2023- | aliases=750S Spider
+    eng 4.0 | fuel=petrol | code=M840T | cyl=8 | hp=750 | turbo=1 | trans=DCT | drive=RWD
+
+  model GT | body=coupe | years=2019-2024
+    eng 4.0 | fuel=petrol | code=M840TE | cyl=8 | hp=620 | turbo=1 | trans=DCT | drive=RWD
+
+  model GTS | body=coupe | years=2024-
+    eng 4.0 | fuel=petrol | code=M840TE | cyl=8 | hp=635 | turbo=1 | trans=DCT | drive=RWD
+
+  model Senna | body=coupe | years=2018-2019
+    eng 4.0 | fuel=petrol | code=M840TR | cyl=8 | hp=800 | turbo=1 | trans=DCT | drive=RWD
+
+  model Speedtail | body=coupe | years=2020-2021
+
+  model Elva | body=roadster | years=2020-2021
+    eng 4.0 | fuel=petrol | code=M840T | cyl=8 | hp=815 | turbo=1 | trans=DCT | drive=RWD
+
+  model Artura | body=coupe,convertible | years=2022- | aliases=Artura Spider
+    eng 3.0 | fuel=phev | code=M630 | cyl=6 | hp=680 | turbo=1 | trans=DCT | drive=RWD
+
+  model W1 | body=coupe | years=2025-
+
+# ---------------------------------------------------------------------------
+# Lotus
+# ---------------------------------------------------------------------------
+make Lotus | country=GB | ar=لوتس | logo=lotus | regions=uk,eu,gcc,mena,na,cn,jp,au,global | years=1948- | aliases=لوتس,لوتاس,لوتوس
+
+  model Esprit | body=coupe | years=1976-2004
+    eng 2.2 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=RWD
+    eng 3.5 | fuel=petrol | cyl=8 | hp=350 | turbo=1 | trans=MT | drive=RWD
+
+  model Excel | body=coupe | years=1982-1992
+    eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=RWD
+
+  model Elan | body=convertible,roadster,coupe | years=1962-1995
+    gen Original | years=1962-1975 | body=roadster,coupe
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    gen M100 | years=1989-1995 | body=convertible
+      eng 1.6 | fuel=petrol | code=4XE1 | cyl=4 | hp=165 | turbo=1 | trans=MT | drive=FWD
+
+  model Elise | body=roadster | years=1996-2021 | aliases=اليز,إليز
+    gen S1 | years=1996-2001
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=RWD
+    gen S2 | years=2001-2011
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=1ZZ-FE | cyl=4 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=2ZZ-GE | cyl=4 | hp=192 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=2ZZ-GE | cyl=4 | turbo=1 | trans=MT | drive=RWD
+    gen S3 | years=2011-2021
+      eng 1.6 | fuel=petrol | code=1ZR-FAE | cyl=4 | hp=136 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=2ZR-FE | cyl=4 | hp=220 | turbo=1 | trans=MT | drive=RWD
+
+  model Exige | body=coupe,roadster | years=2000-2021
+    gen S1 | years=2000-2001
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=RWD
+    gen S2 | years=2004-2011
+      eng 1.8 | fuel=petrol | code=2ZZ-GE | cyl=4 | hp=192 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=2ZZ-GE | cyl=4 | turbo=1 | trans=MT | drive=RWD
+    gen S3 | years=2012-2021
+      eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | hp=350 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Europa S | body=coupe | years=2006-2010
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=RWD
+
+  model Evora | body=coupe | years=2009-2021 | aliases=Evora S,Evora 400,Evora GT
+    eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | hp=280 | trans=MT,AT | drive=RWD
+    eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | hp=406 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Emira | body=coupe | years=2022- | aliases=اميرا,إميرا
+    eng 3.5 | fuel=petrol | code=2GR-FE | cyl=6 | hp=405 | turbo=1 | trans=MT,AT | drive=RWD
+    eng 2.0 | fuel=petrol | code=M139 | cyl=4 | hp=365 | turbo=1 | trans=DCT | drive=RWD
+
+  model Eletre | body=suv | years=2023- | aliases=اليتري,إليتري
+    eng ev | fuel=ev | kw=450 | trans=SINGLE | drive=AWD
+    eng ev | fuel=ev | kw=675 | drive=AWD
+
+  model Emeya | body=liftback | years=2024- | aliases=اميا,إميا
+    eng ev | fuel=ev | kw=450 | trans=SINGLE | drive=AWD
+    eng ev | fuel=ev | kw=675 | drive=AWD
+
+# ---------------------------------------------------------------------------
+# MG (classic British MG and the SAIC-era MG Motor)
+# ---------------------------------------------------------------------------
+make MG | country=GB | ar=ام جي | logo=mg | regions=ly,mena,gcc,uk,eu,au,latam,asean,cn,global | years=1924- | rank=35 | aliases=ام جي,إم جي,ام جى,MG Motor,Morris Garages
+
+  model MGB | body=roadster,coupe | years=1962-1980 | aliases=MGB GT
+    eng 1.8 | fuel=petrol | code=B-series | cyl=4 | trans=MT | drive=RWD
+    eng 3.5 | fuel=petrol | code=Rover V8 | cyl=8 | trans=MT | drive=RWD
+
+  model Midget | body=roadster | years=1961-1979
+    eng 1.3 | fuel=petrol | code=A-series | cyl=4 | trans=MT | drive=RWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+
+  model Metro | body=hatchback | years=1982-1990 | aliases=MG Metro,Metro Turbo
+    eng 1.3 | fuel=petrol | code=A-series | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=petrol | code=A-series | cyl=4 | hp=93 | turbo=1 | trans=MT | drive=FWD
+
+  model Maestro | body=hatchback | years=1983-1991 | aliases=MG Maestro
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=O-series | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=O-series | cyl=4 | hp=152 | turbo=1 | trans=MT | drive=FWD
+
+  model Montego | body=sedan | years=1985-1991 | aliases=MG Montego
+    eng 2.0 | fuel=petrol | code=O-series | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=O-series | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+
+  model RV8 | body=roadster | years=1993-1995
+    eng 3.9 | fuel=petrol | code=Rover V8 | cyl=8 | hp=190 | trans=MT | drive=RWD
+
+  model MGF | body=roadster | years=1995-2002
+    eng 1.6 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=RWD
+    eng 1.8 | fuel=petrol | code=K-series | cyl=4 | hp=120 | trans=MT,CVT | drive=RWD
+    eng 1.8 | fuel=petrol | code=K-series VVC | cyl=4 | hp=145 | trans=MT | drive=RWD
+
+  model TF | body=roadster | years=2002-2011 | aliases=MG TF
+    gen MG Rover | years=2002-2005
+      eng 1.6 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT,CVT | drive=RWD
+      eng 1.8 | fuel=petrol | code=K-series VVC | cyl=4 | hp=160 | trans=MT | drive=RWD
+    gen MG Motor | years=2007-2011 | label=revived after the Nanjing Automobile takeover
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=RWD
+
+  model ZR | body=hatchback | years=2001-2005
+    eng 1.4 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 1.8 | fuel=petrol | code=K-series VVC | cyl=4 | hp=160 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=L-series | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model ZT | body=sedan,wagon | years=2001-2005 | aliases=ZT-T
+    eng 1.8 | fuel=petrol | code=K-series | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.5 | fuel=petrol | code=KV6 | cyl=6 | trans=MT,AT | drive=FWD
+    eng 4.6 | fuel=petrol | cyl=8 | hp=260 | trans=MT,AT | drive=RWD
+    eng 2.0 | fuel=diesel | code=M47 | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model ZS | body=suv,sedan,hatchback | years=2001- | aliases=MG ZS,زد اس,زي اس
+    gen Rover 45-based | years=2001-2005 | body=sedan,hatchback | label=sports saloon and hatchback based on the Rover 45
+      eng 1.8 | fuel=petrol | code=K-series | cyl=4 | trans=MT | drive=FWD
+      eng 2.5 | fuel=petrol | code=KV6 | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=L-series | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 1st gen SUV | years=2017-2024 | body=suv | label=compact SUV, facelift from 2020 | trims=STD,COM,LUX,Excite,Exclusive,Trophy
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT,CVT | drive=FWD
+      eng 1.0 | fuel=petrol | cyl=3 | hp=111 | turbo=1 | trans=AT | drive=FWD | markets=uk,eu
+    gen 2nd gen SUV | years=2025- | body=suv | label=sold as ZS Hybrid+ in Europe
+      eng 1.5 | fuel=hybrid | cyl=4 | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | drive=FWD
+
+  model ZS EV | body=suv | years=2019- | aliases=ZS Electric,MG ZS EV,زد اس كهربائية
+    gen 1st gen | years=2019-2021 | trims=Excite,Exclusive
+      eng ev | fuel=ev | kw=105 | trans=SINGLE | drive=FWD
+    gen facelift | years=2022- | label=51 and 72 kWh batteries | trims=SE,Trophy
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=130 | trans=SINGLE | drive=FWD
+
+  model MG3 | body=hatchback | years=2011- | aliases=ام جي 3,إم جي 3
+    gen 1st gen | years=2011-2023
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+    gen 2nd gen | years=2024- | label=Hybrid+ in Europe | trims=SE,Trophy
+      eng 1.5 | fuel=hybrid | cyl=4 | hp=194 | drive=FWD
+
+  model MG4 | body=hatchback | years=2022- | aliases=MG4 Electric,MG4 EV,Mulan,ام جي 4,إم جي 4
+    eng ev | fuel=ev | kw=125 | trans=SINGLE | drive=RWD
+    eng ev | fuel=ev | kw=150 | trans=SINGLE | drive=RWD
+    eng ev | fuel=ev | kw=320 | trans=SINGLE | drive=AWD
+
+  model MG5 | body=sedan,hatchback,wagon | years=2012- | aliases=ام جي 5,إم جي 5,MG5 EV
+    gen 1st gen | years=2012-2017 | body=hatchback
+    gen 2nd gen | years=2020- | body=sedan | label=saloon sold in the GCC, Middle East and Latin America | trims=STD,COM,LUX
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT,CVT | drive=FWD
+    gen EV estate | years=2020- | body=wagon | markets=eu,uk | label=electric estate, facelift from 2021
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+
+  model MG6 | body=liftback,sedan | years=2010- | aliases=ام جي 6,إم جي 6,Magnette,MG6 GT
+    gen 1st gen | years=2010-2016 | label=GT fastback and Magnette saloon
+      eng 1.8 | fuel=petrol | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD | markets=uk
+    gen 2nd gen | years=2017-
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+
+  model MG7 | body=sedan,liftback | years=2007- | aliases=ام جي 7,إم جي 7
+    gen 1st gen | years=2007-2013 | body=sedan | label=based on the Rover 75
+      eng 1.8 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+      eng 2.5 | fuel=petrol | code=KV6 | cyl=6 | drive=FWD
+    gen 2nd gen | years=2023- | body=liftback
+      eng 2.0 | fuel=petrol | cyl=4 | hp=261 | turbo=1 | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD
+
+  model GT | body=sedan | years=2014- | aliases=MG GT,جي تي
+    gen 1st gen | years=2014-2019
+      eng 1.5 | fuel=petrol | cyl=4 | drive=FWD
+    gen 2nd gen | years=2022- | markets=gcc,mena
+      eng 1.5 | fuel=petrol | cyl=4 | drive=FWD
+
+  model HS | body=suv | years=2018- | aliases=MG HS,اتش اس,إتش إس
+    gen 1st gen | years=2018-2024 | trims=STD,COM,LUX,Excite,Exclusive,Trophy
+      eng 1.5 | fuel=petrol | cyl=4 | hp=162 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD,AWD
+      eng 1.5 | fuel=phev | cyl=4 | hp=258 | turbo=1 | drive=FWD
+    gen 2nd gen | years=2025-
+      eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+
+  model RX5 | body=suv | years=2018- | aliases=RX5 Plus,ار اكس 5 | markets=gcc,mena
+    eng 1.5 | fuel=petrol | cyl=4 | turbo=1 | trans=DCT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | drive=FWD,AWD
+
+  model RX8 | body=suv | years=2019- | aliases=ار اكس 8 | markets=gcc,mena
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=AT
+
+  model One | body=suv | years=2022- | aliases=MG One,ام جي ون
+    eng 1.5 | fuel=petrol | cyl=4 | hp=181 | turbo=1 | trans=CVT | drive=FWD
+
+  model Marvel R | body=suv | years=2021-2024 | aliases=Marvel R Electric | markets=eu,uk
+    eng ev | fuel=ev | kw=132 | trans=SINGLE | drive=RWD
+    eng ev | fuel=ev | kw=212 | trans=SINGLE | drive=AWD
+
+  model Cyberster | body=roadster | years=2024- | aliases=سايبرستر
+    eng ev | fuel=ev | kw=250 | trans=SINGLE | drive=RWD
+    eng ev | fuel=ev | kw=375 | trans=SINGLE | drive=AWD
+
+  model S5 EV | body=suv | years=2025- | aliases=MGS5,MGS5 EV | markets=eu,uk
+    eng ev | fuel=ev | trans=SINGLE
+
+  model Extender | body=pickup | years=2019- | aliases=T60,MG Extender | markets=asean
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+# ---------------------------------------------------------------------------
+# Fiat
+# ---------------------------------------------------------------------------
+make Fiat | country=IT | ar=فيات | logo=fiat | regions=ly,mena,eu,uk,latam,na,af,global | years=1899- | rank=31 | aliases=فيات,Fabbrica Italiana Automobili Torino
+
+  model 126 | body=sedan,hatchback | years=1972-2000 | aliases=فيات 126,126p
+    eng 0.6 | fuel=petrol | cyl=2 | trans=MT | drive=RWD
+    eng 0.7 | fuel=petrol | cyl=2 | trans=MT | drive=RWD
+
+  model 127 | body=hatchback,sedan | years=1971-1983 | aliases=فيات 127
+    eng 0.9 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+
+  model 128 | body=sedan,wagon | years=1969-1985 | aliases=فيات 128
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 131 | body=sedan,wagon | years=1974-1984 | aliases=فيات 131,Mirafiori,Supermirafiori,131 Panorama
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=diesel | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=RWD
+
+  model 132 | body=sedan | years=1972-1981 | aliases=فيات 132
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=RWD
+
+  model Argenta | body=sedan | years=1981-1985 | aliases=ارجنتا
+
+  model Ritmo | body=hatchback,convertible | years=1978-1988 | aliases=ريتمو
+    eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.7 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+
+  model Regata | body=sedan,wagon | years=1983-1990 | aliases=ريجاتا,Regata Weekend
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.7 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+
+  model Uno | body=hatchback | years=1983-2021 | aliases=اونو,أونو,فيات اونو,فيات أونو,Uno Mille
+    gen 146 | years=1983-2013 | label=original Uno, built in Italy to 1995 and in other countries into the 2000s | trims=45,55,60,70,Fire,Turbo i.e.,S,SX
+      eng 0.9 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.0 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | cyl=4 | hp=105 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | hp=118 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.7 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen Novo Uno | years=2010-2021 | markets=latam | label=second-generation Uno built in Brazil
+      eng 1.0 | fuel=flex | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=flex | cyl=4 | trans=MT,AMT | drive=FWD
+
+  model Panda | body=hatchback | years=1980- | aliases=باندا,فيات باندا,Pandina,Panda 4x4,Panda Cross
+    gen 141 | years=1980-2003 | label=1st generation | trims=30,45,750,900,1000,1100,4x4,Young,Selecta
+      eng 0.7 | fuel=petrol | cyl=2 | trans=MT | drive=FWD
+      eng 0.9 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 0.8 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.0 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,CVT | drive=FWD,4WD
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,CVT | drive=FWD,4WD
+      eng 1.3 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen 169 | years=2003-2012 | label=2nd generation | trims=Actual,Active,Dynamic,Emotion,4x4,Cross,100HP
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD,AWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=100 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.2 | fuel=cng | code=FIRE | cyl=4 | trans=MT | drive=FWD
+    gen 319 | years=2012- | label=3rd generation, called Pandina from 2024 | trims=Pop,Easy,Lounge,City Life,City Cross,Cross,4x4
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | hp=69 | trans=MT,AMT | drive=FWD
+      eng 0.9 | fuel=petrol | code=TwinAir | cyl=2 | hp=85 | turbo=1 | trans=MT,AMT | drive=FWD,AWD
+      eng 0.9 | fuel=cng | code=TwinAir | cyl=2 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 1.0 | fuel=mhev | code=FireFly | cyl=3 | hp=70 | trans=MT | drive=FWD
+
+  model Grande Panda | body=hatchback,crossover | years=2025- | aliases=جراند باندا,غراندي باندا
+    eng 1.2 | fuel=mhev | cyl=3 | hp=110 | turbo=1 | trans=DCT | drive=FWD
+    eng ev | fuel=ev | kw=83 | trans=SINGLE | drive=FWD
+
+  model Cinquecento | body=hatchback | years=1991-1998
+    gen 170 | years=1991-1998
+      eng 0.7 | fuel=petrol | cyl=2 | trans=MT | drive=FWD
+      eng 0.9 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+
+  model Seicento | body=hatchback | years=1998-2010
+    gen 187 | years=1998-2010
+      eng 0.9 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+
+  model Punto | body=hatchback,convertible | years=1993-2018 | aliases=بونتو,فيات بونتو,Grande Punto,Punto Evo,Punto Classic
+    gen 176 | years=1993-1999 | label=1st generation, Cabrio convertible | trims=S,SX,ELX,GT,Cabrio
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,CVT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.7 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen 188 | years=1999-2006 | body=hatchback | label=2nd generation, later sold as Punto Classic | trims=S,SX,ELX,HLX,Active,Dynamic,Emotion,Sporting,HGT
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | hp=60 | trans=MT,AMT | drive=FWD
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | hp=80 | trans=MT,CVT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | hp=130 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen 199 | years=2005-2018 | body=hatchback | label=Grande Punto, Punto Evo from 2009, Punto from 2012 | trims=Active,Dynamic,Emotion,Sport,Pop,Easy,Lounge
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=77 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | trans=MT | drive=FWD
+      eng 0.9 | fuel=petrol | code=TwinAir | cyl=2 | hp=85 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Palio | body=hatchback,wagon | years=1996-2017 | aliases=باليو,Palio Weekend
+    gen 178 | years=1996-2017 | label=1st generation world car, many facelifts
+      eng 1.0 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.7 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 326 | years=2012-2017 | markets=latam | label=Novo Palio, Brazil
+
+  model Siena | body=sedan | years=1997-2021 | aliases=سيينا,سيانا,فيات سيينا,Grand Siena
+    gen 178 | years=1997-2016 | label=saloon version of the Palio
+      eng 1.0 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    gen Grand Siena | years=2012-2021 | markets=latam
+
+  model Albea | body=sedan | years=2002-2012 | aliases=البيا,ألبيا,فيات البيا
+    eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Marea | body=sedan,wagon | years=1996-2007 | aliases=ماريا,Marea Weekend
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=5 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.4 | fuel=diesel | cyl=5 | turbo=1 | trans=MT | drive=FWD
+
+  model Brava | body=hatchback | years=1995-2001 | aliases=برافا
+    gen 182 | years=1995-2001 | label=5-door
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Bravo | body=hatchback | years=1995-2014 | aliases=برافو
+    gen 182 | years=1995-2001 | label=3-door, HGT with a 2.0 five-cylinder
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=5 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 198 | years=2007-2014 | label=5-door | trims=Active,Dynamic,Emotion,Sport
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=150 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.9 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | hp=165 | turbo=1 | trans=MT | drive=FWD
+
+  model Stilo | body=hatchback,wagon | years=2001-2010 | aliases=ستيلو,Stilo Multi Wagon
+    gen 192 | years=2001-2010 | label=Europe to 2007, Brazil to 2010
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 2.4 | fuel=petrol | cyl=5 | hp=170 | trans=MT,AMT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Linea | body=sedan | years=2007-2016 | aliases=لينيا,فيات لينيا
+    gen 323 | years=2007-2016 | trims=Active,Dynamic,Emotion,Pop,Easy,Lounge
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=77 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Tipo | body=hatchback,sedan,wagon | years=1988- | aliases=تيبو,فيات تيبو,Egea,ايجيا,إيجيا,Tipo Cross
+    gen 160 | years=1988-1995 | body=hatchback | label=1st generation
+      eng 1.1 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.7 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 356 | years=2015- | label=sold as Egea in Turkey, sedan, hatchback, wagon and Cross | trims=Pop,Easy,Lounge,Urban,Cross,Sport,Life,City Life
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | code=E.torQ | cyl=4 | hp=110 | trans=AT | drive=FWD
+      eng 1.0 | fuel=petrol | code=FireFly | cyl=3 | hp=100 | turbo=1 | trans=MT | drive=FWD
+      eng 1.5 | fuel=mhev | cyl=4 | hp=130 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | hp=95 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+
+  model Tempra | body=sedan,wagon | years=1990-1998 | aliases=تمبرا,تيمبرا
+    eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 500 | body=hatchback,convertible | years=1957- | aliases=فيات 500,500C,Nuova 500
+    gen Nuova 500 | years=1957-1975 | body=sedan,convertible | label=original rear-engined 500
+      eng 0.5 | fuel=petrol | cyl=2 | trans=MT | drive=RWD
+    gen 312 | years=2007-2024 | label=hatchback and 500C convertible | trims=Pop,Lounge,Sport,S,Dolcevita,Club,Cult
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | hp=69 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=100 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | trans=MT,AT | drive=FWD | markets=na
+      eng 0.9 | fuel=petrol | code=TwinAir | cyl=2 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.0 | fuel=mhev | code=FireFly | cyl=3 | hp=70 | trans=MT | drive=FWD
+      eng ev | fuel=ev | kw=83 | trans=SINGLE | drive=FWD | markets=na
+    gen Hybrid | years=2026- | label=Turin-built mild hybrid on the body of the electric 500
+      eng 1.0 | fuel=mhev | code=FireFly | cyl=3 | trans=MT | drive=FWD
+
+  model 500e | body=hatchback,convertible | years=2020- | aliases=New 500,500 Elettrica,فيات 500 كهربائية
+    gen 332 | years=2020- | trims=Action,Passion,Icon,La Prima,RED
+      eng ev | fuel=ev | kw=70 | trans=SINGLE | drive=FWD
+      eng ev | fuel=ev | kw=87 | trans=SINGLE | drive=FWD
+
+  model 500X | body=crossover | years=2015-2024 | aliases=فيات 500 اكس
+    gen 334 | years=2015-2024 | label=facelift from 2019 | trims=Pop,Pop Star,Lounge,Urban,Cross,Cross Plus,Sport,Dolcevita
+      eng 1.6 | fuel=petrol | code=E.torQ | cyl=4 | hp=110 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | turbo=1 | trans=MT,DCT,AT | drive=FWD,AWD
+      eng 2.4 | fuel=petrol | code=Tigershark | cyl=4 | trans=AT | drive=FWD,AWD | markets=na
+      eng 1.0 | fuel=petrol | code=FireFly | cyl=3 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=petrol | code=FireFly | cyl=4 | hp=150 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.5 | fuel=mhev | cyl=4 | hp=130 | turbo=1 | trans=DCT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AT | drive=AWD
+
+  model 500L | body=minivan | years=2012-2022 | aliases=500L Living,500L Trekking,500L Cross
+    gen 330 | years=2012-2022 | trims=Pop,Pop Star,Lounge,Trekking,Cross,Living,Urban
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | turbo=1 | trans=MT,DCT,AT | drive=FWD | markets=na
+      eng 0.9 | fuel=petrol | code=TwinAir | cyl=2 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 600 | body=crossover | years=2023- | aliases=600e,600 Hybrid,فيات 600
+    eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+    eng 1.2 | fuel=mhev | cyl=3 | hp=100 | turbo=1 | trans=DCT | drive=FWD
+
+  model Croma | body=liftback,wagon | years=1985-2011 | aliases=كروما
+    gen 154 | years=1985-1996 | body=liftback | label=1st generation
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.5 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen 194 | years=2005-2011 | body=wagon | label=2nd generation
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.2 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 1.9 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=diesel | code=MultiJet | cyl=5 | turbo=1 | trans=AT | drive=FWD
+
+  model Ulysse | body=minivan | years=1994- | aliases=يوليس,E-Ulysse
+    gen 1st gen | years=1994-2002 | label=shared with Peugeot 806 and Citroen Evasion
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 2nd gen | years=2002-2010
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.2 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    gen 3rd gen | years=2022- | label=E-Ulysse, electric
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Multipla | body=minivan | years=1998-2010 | aliases=ملتيبلا
+    gen 186 | years=1998-2010 | label=facelift from 2004
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=cng | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Idea | body=minivan | years=2003-2012
+    eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+    eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Sedici | body=crossover | years=2006-2014
+    eng 1.6 | fuel=petrol | code=M16A | cyl=4 | trans=MT | drive=FWD,AWD
+    eng 1.9 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+    eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+
+  model Freemont | body=suv | years=2011-2016 | aliases=فريمونت
+    eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+    eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=AWD
+
+  model Coupé | body=coupe | years=1993-2000 | aliases=Fiat Coupe
+    gen 175 | years=1993-2000
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=5 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=5 | hp=220 | turbo=1 | trans=MT | drive=FWD
+
+  model Barchetta | body=roadster | years=1995-2005 | aliases=باركيتا
+    gen 183 | years=1995-2005
+      eng 1.8 | fuel=petrol | cyl=4 | hp=130 | trans=MT | drive=FWD
+
+  model X1/9 | body=roadster | years=1972-1989
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+
+  model 124 Spider | body=roadster | years=1966-2020 | aliases=124 Sport Spider,Spidereuropa
+    gen Original | years=1966-1985 | label=Pininfarina-built Sport Spider and Spidereuropa
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    gen 348 | years=2016-2020 | label=built by Mazda alongside the MX-5
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | hp=140 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Doblo | body=van,minivan | years=2000- | aliases=Doblò,دوبلو,فيات دوبلو,Doblo Cargo,Doblo Maxi
+    gen 119 | years=2000-2010 | label=1st generation, built as type 223 in Turkey and Brazil | trims=SX,ELX,Active,Dynamic,Cargo
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=cng | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 263 | years=2010-2022 | label=2nd generation, facelift from 2015 | trims=Active,Dynamic,Emotion,Easy,Lounge,Trekking,Cargo,Maxi
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | hp=95 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | hp=120 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=cng | code=T-Jet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 3rd gen | years=2022- | label=based on the Stellantis K9 van platform | trims=Cargo,Maxi,Easy,Lounge
+      eng 1.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 1.2 | fuel=petrol | cyl=3 | turbo=1 | trans=MT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Fiorino | body=van,minivan,pickup | years=1977- | aliases=فيورينو,فيات فيورينو,Fiorino Cargo,Fiorino Combi
+    gen 1st gen | years=1977-1988 | body=van | label=based on the 127
+    gen 2nd gen | years=1988-2000 | body=van,pickup | label=based on the Uno
+      eng 1.7 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen 225 | years=2008- | body=van,minivan | label=built by Tofaş in Turkey, twin of the Citroen Nemo and Peugeot Bipper | trims=Cargo,Combi,Pop,Easy,Lounge
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+
+  model Qubo | body=minivan | years=2008-2019 | aliases=كوبو
+    gen 225 | years=2008-2019 | label=passenger version of the Fiorino | trims=Active,Dynamic,Trekking,Easy,Lounge
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=cng | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+
+  model Ducato | body=van,minivan,truck,bus | years=1981- | aliases=دوكاتو,فيات دوكاتو,E-Ducato,Ducato Maxi,Ducato Panorama
+    gen 280 | years=1981-1993 | label=1st generation, facelift from 1990
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | code=8140 | cyl=4 | trans=MT | drive=FWD
+    gen 230 | years=1994-2002 | label=2nd generation
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | code=8140 | cyl=4 | trans=MT | drive=FWD
+      eng 2.8 | fuel=diesel | code=8140 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 244 | years=2002-2006 | label=2nd generation facelift
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.3 | fuel=diesel | code=F1A | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.8 | fuel=diesel | code=8140 | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 250 | years=2006-2014 | label=3rd generation
+      eng 2.2 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.3 | fuel=diesel | code=F1A | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 3.0 | fuel=diesel | code=F1C | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 3.0 | fuel=cng | code=F1C | cyl=4 | trans=MT | drive=FWD
+    gen 290 | years=2014- | label=3rd generation facelift, further updates in 2021 and 2024
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.3 | fuel=diesel | code=F1A | cyl=4 | turbo=1 | trans=MT,AMT,AT | drive=FWD
+      eng 3.0 | fuel=diesel | code=F1C | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 3.0 | fuel=cng | code=F1C | cyl=4 | trans=MT | drive=FWD
+      eng 2.2 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | trans=SINGLE | drive=FWD
+
+  model Scudo | body=van,minivan | years=1995- | aliases=سكودو
+    gen 1st gen | years=1995-2006 | label=shared with Peugeot Expert and Citroen Jumpy
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 2nd gen | years=2007-2016
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 3rd gen | years=2022- | label=Stellantis van, E-Scudo electric version
+      eng 1.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+      eng ev | fuel=ev | kw=100 | trans=SINGLE | drive=FWD
+
+  model Talento | body=van,minivan | years=2016-2020 | aliases=تالينتو
+    eng 1.6 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Fullback | body=pickup | years=2016-2019 | aliases=فولباك
+    eng 2.4 | fuel=diesel | code=4N15 | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,4WD
+
+  model Strada | body=pickup | years=1996- | aliases=سترادا
+    gen 1st gen | years=1996-2020 | label=Palio-based pickup, also sold in Europe
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | trans=MT | drive=FWD
+    gen 2nd gen | years=2021- | markets=latam
+      eng 1.3 | fuel=flex | cyl=4 | trans=MT,CVT | drive=FWD
+
+# ---------------------------------------------------------------------------
+# Abarth
+# ---------------------------------------------------------------------------
+make Abarth | country=IT | ar=أبارث | logo=abarth | regions=eu,uk,gcc,mena,jp,au | years=1949- | aliases=أبارث,ابارث,ابارت
+
+  model 595 | body=hatchback,convertible | years=2008-2024 | aliases=500 Abarth,Abarth 500,695,595C,695C,ابارث 500
+    eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+
+  model Punto | body=hatchback | years=2008-2013 | aliases=Grande Punto Abarth,Punto Evo Abarth
+    eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 124 Spider | body=roadster | years=2016-2019 | aliases=124 GT
+    eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | hp=170 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model 500e | body=hatchback,convertible | years=2023- | aliases=Abarth 500e
+    eng ev | fuel=ev | kw=114 | trans=SINGLE | drive=FWD
+
+  model 600e | body=crossover | years=2024- | aliases=Abarth 600e
+    eng ev | fuel=ev | hp=240 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=207 | trans=SINGLE | drive=FWD
+
+# ---------------------------------------------------------------------------
+# Alfa Romeo
+# ---------------------------------------------------------------------------
+make Alfa Romeo | country=IT | ar=ألفا روميو | logo=alfa-romeo | regions=eu,uk,mena,gcc,na,latam,jp,au,global | years=1910- | aliases=ألفا روميو,الفا روميو,الفاروميو,الفا,Alfa
+
+  model Giulia | body=sedan | years=1962- | aliases=جوليا,جيوليا,Giulia Quadrifoglio
+    gen 105 | years=1962-1978 | label=original Giulia saloon
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    gen 952 | years=2016- | trims=Super,Sprint,Ti,Veloce,Quadrifoglio,Competizione,Estrema,Intensa
+      eng 2.0 | fuel=petrol | cyl=4 | hp=200 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.0 | fuel=petrol | cyl=4 | hp=280 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.2 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT,AT | drive=RWD,AWD
+      eng 2.9 | fuel=petrol | code=690T | cyl=6 | hp=510 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 2.9 | fuel=petrol | code=690T | cyl=6 | hp=520 | turbo=1 | trans=AT | drive=RWD
+
+  model Stelvio | body=suv | years=2017- | aliases=ستلفيو,ستيلفيو,Stelvio Quadrifoglio
+    gen 949 | years=2017- | trims=Super,Sprint,Ti,Veloce,Quadrifoglio,Competizione,Estrema,Intensa
+      eng 2.0 | fuel=petrol | cyl=4 | hp=200 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=petrol | cyl=4 | hp=280 | turbo=1 | trans=AT | drive=AWD
+      eng 2.2 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 2.9 | fuel=petrol | code=690T | cyl=6 | hp=510 | turbo=1 | trans=AT | drive=AWD
+
+  model Tonale | body=suv | years=2022- | aliases=تونالي
+    eng 1.5 | fuel=mhev | cyl=4 | hp=130 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.5 | fuel=mhev | cyl=4 | hp=160 | turbo=1 | trans=DCT | drive=FWD
+    eng 1.3 | fuel=phev | cyl=4 | hp=280 | turbo=1 | trans=AT | drive=AWD
+    eng 1.6 | fuel=diesel | cyl=4 | hp=130 | turbo=1 | trans=DCT | drive=FWD
+
+  model Junior | body=crossover | years=2024- | aliases=Milano,جونيور
+    eng 1.2 | fuel=mhev | cyl=3 | hp=136 | turbo=1 | trans=DCT | drive=FWD
+    eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+    eng ev | fuel=ev | kw=207 | trans=SINGLE | drive=FWD
+
+  model Giulietta | body=sedan,hatchback | years=1977-2020 | aliases=جولييتا,جيوليتا
+    gen 116 | years=1977-1985 | body=sedan
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD
+    gen 940 | years=2010-2020 | body=hatchback | trims=Progression,Distinctive,Super,Sprint,Veloce,Quadrifoglio Verde
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.7 | fuel=petrol | code=TBi | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 1.6 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 2.0 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+
+  model MiTo | body=hatchback | years=2008-2018 | aliases=ميتو
+    gen 955 | years=2008-2018 | trims=Progression,Distinctive,Super,Veloce,Quadrifoglio Verde
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | code=MultiAir | cyl=4 | turbo=1 | trans=MT,DCT | drive=FWD
+      eng 0.9 | fuel=petrol | code=TwinAir | cyl=2 | turbo=1 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.6 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 147 | body=hatchback | years=2000-2010 | aliases=الفا 147
+    gen 937 | years=2000-2010 | label=facelift from 2004 | trims=Progression,Distinctive,Ti,GTA
+      eng 1.6 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | hp=250 | trans=MT,AMT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 156 | body=sedan,wagon | years=1997-2007 | aliases=الفا 156,156 Sportwagon,156 Crosswagon
+    gen 932 | years=1997-2007 | label=Sportwagon from 2000, facelift 2003 | trims=Progression,Distinctive,Ti,GTA
+      eng 1.6 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 2.0 | fuel=petrol | code=JTS | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | hp=250 | trans=MT,AMT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD,AWD
+      eng 2.4 | fuel=diesel | code=JTD | cyl=5 | turbo=1 | trans=MT | drive=FWD
+
+  model 159 | body=sedan,wagon | years=2005-2011 | aliases=الفا 159,159 Sportwagon
+    gen 939 | years=2005-2011 | trims=Progression,Distinctive,Exclusive,Ti
+      eng 1.7 | fuel=petrol | code=TBi | cyl=4 | hp=200 | turbo=1 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.9 | fuel=petrol | code=JTS | cyl=4 | trans=MT | drive=FWD
+      eng 2.2 | fuel=petrol | code=JTS | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 3.2 | fuel=petrol | code=JTS | cyl=6 | hp=260 | trans=MT,AT | drive=FWD,AWD
+      eng 1.9 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.4 | fuel=diesel | code=JTDm | cyl=5 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+
+  model Brera | body=coupe | years=2005-2010 | aliases=بريرا
+    gen 939 | years=2005-2010
+      eng 1.7 | fuel=petrol | code=TBi | cyl=4 | hp=200 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=petrol | code=JTS | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 3.2 | fuel=petrol | code=JTS | cyl=6 | hp=260 | trans=MT,AT | drive=FWD,AWD
+      eng 2.0 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.4 | fuel=diesel | code=JTDm | cyl=5 | turbo=1 | trans=MT,AT | drive=FWD,AWD
+
+  model Spider | body=roadster,convertible | years=1966-2010 | aliases=سبايدر,Duetto
+    gen 105/115 | years=1966-1993
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+      eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    gen 916 | years=1995-2005
+      eng 1.8 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=MT | drive=FWD
+    gen 939 | years=2006-2010
+      eng 1.7 | fuel=petrol | code=TBi | cyl=4 | hp=200 | turbo=1 | trans=MT | drive=FWD
+      eng 2.2 | fuel=petrol | code=JTS | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 3.2 | fuel=petrol | code=JTS | cyl=6 | hp=260 | trans=MT,AT | drive=FWD,AWD
+      eng 2.4 | fuel=diesel | code=JTDm | cyl=5 | turbo=1 | trans=MT | drive=FWD
+
+  model GTV | body=coupe | years=1995-2005
+    gen 916 | years=1995-2005
+      eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=6 | hp=200 | turbo=1 | trans=MT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=MT | drive=FWD
+
+  model GT | body=coupe | years=2003-2010
+    gen 937 | years=2003-2010
+      eng 1.8 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | code=JTS | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | hp=240 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | code=JTDm | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 166 | body=sedan | years=1998-2007 | aliases=الفا 166
+    gen 936 | years=1998-2007 | label=facelift from 2003
+      eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=6 | turbo=1 | trans=MT | drive=FWD
+      eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 3.2 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.4 | fuel=diesel | code=JTD | cyl=5 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model 164 | body=sedan | years=1987-1998 | aliases=الفا 164
+    eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=6 | turbo=1 | trans=MT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD,AWD
+    eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 155 | body=sedan | years=1992-1998 | aliases=الفا 155
+    eng 1.8 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 145 | body=hatchback | years=1994-2001 | aliases=الفا 145
+    eng 1.4 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 146 | body=hatchback | years=1995-2001 | aliases=الفا 146
+    eng 1.4 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 1.6 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=FWD
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model 33 | body=hatchback,wagon | years=1983-1995 | aliases=الفا 33
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD,AWD
+    eng 1.7 | fuel=petrol | cyl=4 | trans=MT | drive=FWD,AWD
+
+  model 75 | body=sedan | years=1985-1992 | aliases=الفا 75
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 1.8 | fuel=petrol | cyl=4 | hp=155 | turbo=1 | trans=MT | drive=RWD
+    eng 2.0 | fuel=petrol | code=Twin Spark | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT,AT | drive=RWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT | drive=RWD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD
+    eng 2.4 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD
+
+  model 90 | body=sedan | years=1984-1987
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.5 | fuel=petrol | cyl=6 | trans=MT | drive=RWD
+    eng 2.4 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD
+
+  model Alfetta | body=sedan | years=1972-1987
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=RWD
+    eng 2.0 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=RWD
+
+  model Alfasud | body=sedan,hatchback | years=1972-1984
+    eng 1.2 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model 4C | body=coupe,convertible | years=2013-2020 | aliases=4C Spider
+    eng 1.7 | fuel=petrol | code=TBi | cyl=4 | hp=240 | turbo=1 | trans=DCT | drive=RWD
+
+  model 8C Competizione | body=coupe,convertible | years=2007-2010 | aliases=8C,8C Spider
+    eng 4.7 | fuel=petrol | cyl=8 | hp=450 | trans=AMT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# Ferrari
+# ---------------------------------------------------------------------------
+make Ferrari | country=IT | ar=فيراري | logo=ferrari | regions=gcc,mena,eu,uk,na,cn,jp,global | years=1947- | aliases=فيراري,فراري
+
+  model 308 | body=coupe,convertible | years=1975-1985 | aliases=308 GTB,308 GTS
+    eng 2.9 | fuel=petrol | cyl=8 | trans=MT | drive=RWD
+
+  model Mondial | body=coupe,convertible | years=1980-1993
+    eng 3.0 | fuel=petrol | cyl=8 | trans=MT | drive=RWD
+    eng 3.2 | fuel=petrol | cyl=8 | trans=MT | drive=RWD
+    eng 3.4 | fuel=petrol | cyl=8 | trans=MT | drive=RWD
+
+  model Testarossa | body=coupe | years=1984-1996 | aliases=512 TR,F512 M,تيستاروسا
+    gen Testarossa | years=1984-1991
+      eng 4.9 | fuel=petrol | cyl=12 | hp=390 | trans=MT | drive=RWD
+    gen 512 TR | years=1992-1994
+      eng 4.9 | fuel=petrol | cyl=12 | hp=428 | trans=MT | drive=RWD
+    gen F512 M | years=1994-1996
+      eng 4.9 | fuel=petrol | cyl=12 | hp=440 | trans=MT | drive=RWD
+
+  model 328 | body=coupe,convertible | years=1985-1989 | aliases=328 GTB,328 GTS
+    eng 3.2 | fuel=petrol | cyl=8 | hp=270 | trans=MT | drive=RWD
+
+  model F40 | body=coupe | years=1987-1992
+    eng 2.9 | fuel=petrol | cyl=8 | hp=478 | turbo=1 | trans=MT | drive=RWD
+
+  model 348 | body=coupe,convertible | years=1989-1995 | aliases=348 tb,348 ts,348 Spider
+    eng 3.4 | fuel=petrol | cyl=8 | trans=MT | drive=RWD
+
+  model F355 | body=coupe,convertible | years=1994-1999 | aliases=355,F355 Berlinetta,F355 Spider
+    eng 3.5 | fuel=petrol | code=F129 | cyl=8 | hp=380 | trans=MT,AMT | drive=RWD
+
+  model 456 | body=coupe | years=1992-2003 | aliases=456 GT,456M
+    eng 5.5 | fuel=petrol | cyl=12 | hp=442 | trans=MT,AT | drive=RWD
+
+  model F50 | body=convertible | years=1995-1997
+    eng 4.7 | fuel=petrol | cyl=12 | hp=520 | trans=MT | drive=RWD
+
+  model 550 Maranello | body=coupe,convertible | years=1996-2001 | aliases=550,550 Barchetta
+    eng 5.5 | fuel=petrol | code=F133 | cyl=12 | hp=485 | trans=MT | drive=RWD
+
+  model 360 | body=coupe,convertible | years=1999-2005 | aliases=360 Modena,360 Spider,Challenge Stradale
+    eng 3.6 | fuel=petrol | code=F131 | cyl=8 | hp=400 | trans=MT,AMT | drive=RWD
+
+  model 575M Maranello | body=coupe,convertible | years=2002-2006 | aliases=575M,Superamerica
+    eng 5.7 | fuel=petrol | code=F133 | cyl=12 | hp=515 | trans=MT,AMT | drive=RWD
+
+  model Enzo | body=coupe | years=2002-2004 | aliases=انزو
+    eng 6.0 | fuel=petrol | code=F140 | cyl=12 | hp=660 | trans=AMT | drive=RWD
+
+  model F430 | body=coupe,convertible | years=2004-2009 | aliases=430,F430 Spider,430 Scuderia
+    eng 4.3 | fuel=petrol | code=F136 | cyl=8 | hp=490 | trans=MT,AMT | drive=RWD
+
+  model 612 Scaglietti | body=coupe | years=2004-2011 | aliases=612
+    eng 5.7 | fuel=petrol | code=F133 | cyl=12 | hp=540 | trans=MT,AMT | drive=RWD
+
+  model 599 | body=coupe | years=2006-2012 | aliases=599 GTB Fiorano,599 GTO
+    eng 6.0 | fuel=petrol | code=F140 | cyl=12 | hp=620 | trans=MT,AMT | drive=RWD
+
+  model California | body=convertible | years=2009-2017 | aliases=California T,كاليفورنيا
+    gen California | years=2009-2014
+      eng 4.3 | fuel=petrol | code=F136 | cyl=8 | hp=460 | trans=DCT | drive=RWD
+    gen California T | years=2015-2017
+      eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=560 | turbo=1 | trans=DCT | drive=RWD
+
+  model 458 | body=coupe,convertible | years=2010-2015 | aliases=458 Italia,458 Spider,458 Speciale
+    eng 4.5 | fuel=petrol | code=F136 | cyl=8 | hp=570 | trans=DCT | drive=RWD
+
+  model FF | body=coupe | years=2011-2016
+    eng 6.3 | fuel=petrol | code=F140 | cyl=12 | hp=660 | trans=DCT | drive=AWD
+
+  model F12berlinetta | body=coupe | years=2012-2017 | aliases=F12,F12tdf
+    eng 6.3 | fuel=petrol | code=F140 | cyl=12 | hp=740 | trans=DCT | drive=RWD
+
+  model LaFerrari | body=coupe,convertible | years=2013-2018 | aliases=LaFerrari Aperta
+    eng 6.3 | fuel=hybrid | code=F140 | cyl=12 | trans=DCT | drive=RWD
+
+  model 488 | body=coupe,convertible | years=2015-2019 | aliases=488 GTB,488 Spider,488 Pista
+    eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=670 | turbo=1 | trans=DCT | drive=RWD
+
+  model GTC4Lusso | body=coupe | years=2016-2020 | aliases=GTC4Lusso T
+    eng 6.3 | fuel=petrol | code=F140 | cyl=12 | hp=690 | trans=DCT | drive=AWD
+    eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=610 | turbo=1 | trans=DCT | drive=RWD
+
+  model 812 | body=coupe,convertible | years=2017-2023 | aliases=812 Superfast,812 GTS,812 Competizione
+    eng 6.5 | fuel=petrol | code=F140 | cyl=12 | hp=800 | trans=DCT | drive=RWD
+
+  model Portofino | body=convertible | years=2018-2023 | aliases=Portofino M,بورتوفينو
+    gen Portofino | years=2018-2020
+      eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=600 | turbo=1 | trans=DCT | drive=RWD
+    gen Portofino M | years=2021-2023
+      eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=620 | turbo=1 | trans=DCT | drive=RWD
+
+  model F8 | body=coupe,convertible | years=2019-2023 | aliases=F8 Tributo,F8 Spider
+    eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=720 | turbo=1 | trans=DCT | drive=RWD
+
+  model SF90 | body=coupe,convertible | years=2020- | aliases=SF90 Stradale,SF90 Spider,SF90 XX
+    eng 4.0 | fuel=phev | code=F154 | cyl=8 | hp=1000 | turbo=1 | trans=DCT | drive=AWD
+
+  model Roma | body=coupe,convertible | years=2020- | aliases=Roma Spider,روما
+    eng 3.9 | fuel=petrol | code=F154 | cyl=8 | hp=620 | turbo=1 | trans=DCT | drive=RWD
+
+  model 296 | body=coupe,convertible | years=2022- | aliases=296 GTB,296 GTS
+    eng 3.0 | fuel=phev | code=F163 | cyl=6 | hp=830 | turbo=1 | trans=DCT | drive=RWD
+
+  model Purosangue | body=suv | years=2023-
+    eng 6.5 | fuel=petrol | cyl=12 | hp=725 | trans=DCT | drive=AWD
+
+  model 12Cilindri | body=coupe,convertible | years=2024- | aliases=12Cilindri Spider
+    eng 6.5 | fuel=petrol | cyl=12 | hp=830 | trans=DCT | drive=RWD
+
+  model F80 | body=coupe | years=2025-
+
+  model Amalfi | body=coupe | years=2026-
+    eng 3.9 | fuel=petrol | cyl=8 | turbo=1 | trans=DCT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# Maserati
+# ---------------------------------------------------------------------------
+make Maserati | country=IT | ar=مازيراتي | logo=maserati | regions=gcc,mena,eu,uk,na,cn,global | years=1926- | aliases=مازيراتي,مازراتي,ماسيراتي,مسيراتي
+
+  model Biturbo | body=coupe,sedan,convertible | years=1981-1994 | aliases=222,228,420,430,Karif,بيتوربو
+    eng 2.0 | fuel=petrol | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+    eng 2.5 | fuel=petrol | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+    eng 2.8 | fuel=petrol | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Ghibli | body=sedan,coupe | years=1967-2024 | aliases=غيبلي,جيبلي
+    gen AM115 | years=1967-1973 | body=coupe,convertible | label=original V8 grand tourer
+      eng 4.7 | fuel=petrol | cyl=8 | trans=MT,AT | drive=RWD
+    gen AM336 | years=1992-1997 | body=coupe | label=Ghibli II, twin-turbo V6
+      eng 2.0 | fuel=petrol | cyl=6 | turbo=1 | trans=MT | drive=RWD
+      eng 2.8 | fuel=petrol | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+    gen M157 | years=2014-2024 | body=sedan | label=executive saloon, facelift from 2021 | trims=Ghibli,S,S Q4,GranLusso,GranSport,GT,Modena,Trofeo,Hybrid
+      eng 3.0 | fuel=petrol | cyl=6 | hp=350 | turbo=1 | trans=AT | drive=RWD
+      eng 3.0 | fuel=petrol | cyl=6 | hp=430 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD
+      eng 2.0 | fuel=mhev | cyl=4 | hp=330 | turbo=1 | trans=AT | drive=RWD
+      eng 3.8 | fuel=petrol | code=F154 | cyl=8 | hp=580 | turbo=1 | trans=AT | drive=RWD
+
+  model Quattroporte | body=sedan | years=1963-2024 | aliases=كواتروبورتي,كواتروبورتى
+    gen Quattroporte IV | years=1994-2001
+      eng 2.0 | fuel=petrol | cyl=6 | turbo=1 | trans=MT | drive=RWD
+      eng 2.8 | fuel=petrol | cyl=6 | turbo=1 | trans=MT,AT | drive=RWD
+      eng 3.2 | fuel=petrol | cyl=8 | turbo=1 | trans=MT,AT | drive=RWD
+    gen M139 | years=2004-2012 | label=Quattroporte V | trims=Quattroporte,Executive GT,Sport GT,S,GTS
+      eng 4.2 | fuel=petrol | code=F136 | cyl=8 | hp=400 | trans=AMT,AT | drive=RWD
+      eng 4.7 | fuel=petrol | code=F136 | cyl=8 | trans=AT | drive=RWD
+    gen M156 | years=2013-2024 | label=Quattroporte VI | trims=Quattroporte,S,S Q4,GTS,GranLusso,GranSport,Modena,Trofeo
+      eng 3.0 | fuel=petrol | cyl=6 | turbo=1 | trans=AT | drive=RWD,AWD
+      eng 3.8 | fuel=petrol | code=F154 | cyl=8 | turbo=1 | trans=AT | drive=RWD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD
+
+  model Levante | body=suv | years=2017-2024 | aliases=ليفانتي,ليفانتى
+    gen M161 | years=2017-2024 | trims=Levante,S,GranLusso,GranSport,GT,Modena,Trofeo,Hybrid
+      eng 3.0 | fuel=petrol | cyl=6 | hp=350 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | cyl=6 | hp=430 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=AWD
+      eng 3.8 | fuel=petrol | code=F154 | cyl=8 | hp=580 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | cyl=4 | hp=330 | turbo=1 | trans=AT | drive=AWD
+
+  model Grecale | body=suv | years=2022- | aliases=غريكالي,جريكالي,Grecale Folgore
+    gen M182 | years=2022- | trims=GT,Modena,Trofeo,Folgore
+      eng 2.0 | fuel=mhev | cyl=4 | hp=300 | turbo=1 | trans=AT | drive=AWD
+      eng 2.0 | fuel=mhev | cyl=4 | hp=330 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=Nettuno | cyl=6 | hp=530 | turbo=1 | trans=AT | drive=AWD
+      eng ev | fuel=ev | kw=410 | trans=SINGLE | drive=AWD
+
+  model GranTurismo | body=coupe | years=2008- | aliases=غران توريزمو,جران توريزمو,GranTurismo Folgore
+    gen M145 | years=2008-2019 | trims=GranTurismo,S,Sport,MC Stradale
+      eng 4.2 | fuel=petrol | code=F136 | cyl=8 | hp=405 | trans=AT | drive=RWD
+      eng 4.7 | fuel=petrol | code=F136 | cyl=8 | trans=AT,AMT | drive=RWD
+    gen 2nd gen | years=2023- | trims=Modena,Trofeo,Folgore
+      eng 3.0 | fuel=petrol | code=Nettuno | cyl=6 | hp=490 | turbo=1 | trans=AT | drive=AWD
+      eng 3.0 | fuel=petrol | code=Nettuno | cyl=6 | hp=550 | turbo=1 | trans=AT | drive=AWD
+      eng ev | fuel=ev | kw=560 | drive=AWD
+
+  model GranCabrio | body=convertible | years=2010- | aliases=غران كابريو,GranCabrio Folgore
+    gen M145 | years=2010-2019
+      eng 4.7 | fuel=petrol | code=F136 | cyl=8 | trans=AT | drive=RWD
+    gen 2nd gen | years=2024-
+      eng 3.0 | fuel=petrol | code=Nettuno | cyl=6 | hp=550 | turbo=1 | trans=AT | drive=AWD
+      eng ev | fuel=ev | kw=560 | drive=AWD
+
+  model MC20 | body=coupe,convertible | years=2021- | aliases=MC20 Cielo,MCPura
+    eng 3.0 | fuel=petrol | code=Nettuno | cyl=6 | hp=630 | turbo=1 | trans=DCT | drive=RWD
+
+  model 3200 GT | body=coupe | years=1998-2002
+    eng 3.2 | fuel=petrol | cyl=8 | hp=370 | turbo=1 | trans=MT,AT | drive=RWD
+
+  model Coupé | body=coupe,convertible | years=2002-2007 | aliases=4200 GT,Spyder,GranSport
+    eng 4.2 | fuel=petrol | code=F136 | cyl=8 | hp=390 | trans=MT,AMT | drive=RWD
+
+  model MC12 | body=coupe | years=2004-2005
+    eng 6.0 | fuel=petrol | cyl=12 | hp=630 | trans=AMT | drive=RWD
+
+# ---------------------------------------------------------------------------
+# Lamborghini
+# ---------------------------------------------------------------------------
+make Lamborghini | country=IT | ar=لامبورغيني | logo=lamborghini | regions=gcc,mena,eu,uk,na,cn,jp,global | years=1963- | aliases=لامبورغيني,لامبورجيني,لمبرجيني,لمبورغيني,لامبو
+
+  model Countach | body=coupe | years=1974-1990 | aliases=كونتاش
+    eng 5.2 | fuel=petrol | cyl=12 | trans=MT | drive=RWD
+
+  model Jalpa | body=coupe | years=1981-1988
+    eng 3.5 | fuel=petrol | cyl=8 | trans=MT | drive=RWD
+
+  model LM002 | body=suv | years=1986-1993
+    eng 5.2 | fuel=petrol | cyl=12 | trans=MT | drive=4WD
+
+  model Diablo | body=coupe,roadster | years=1990-2001 | aliases=ديابلو,Diablo VT
+    eng 5.7 | fuel=petrol | cyl=12 | trans=MT | drive=RWD,AWD
+    eng 6.0 | fuel=petrol | cyl=12 | trans=MT | drive=AWD
+
+  model Murciélago | body=coupe,roadster | years=2002-2010 | aliases=مورسيلاغو,LP640
+    eng 6.2 | fuel=petrol | cyl=12 | hp=580 | trans=MT,AMT | drive=AWD
+    eng 6.5 | fuel=petrol | cyl=12 | hp=640 | trans=MT,AMT | drive=AWD
+
+  model Gallardo | body=coupe,convertible | years=2003-2013 | aliases=جالاردو,غاياردو
+    eng 5.0 | fuel=petrol | cyl=10 | hp=500 | trans=MT,AMT | drive=AWD
+    eng 5.2 | fuel=petrol | cyl=10 | hp=560 | trans=MT,AMT | drive=AWD,RWD
+
+  model Aventador | body=coupe,roadster | years=2011-2022 | aliases=افنتادور,أفينتادور,Aventador S,Aventador SVJ
+    eng 6.5 | fuel=petrol | code=L539 | cyl=12 | hp=700 | trans=AMT | drive=AWD
+    eng 6.5 | fuel=petrol | code=L539 | cyl=12 | hp=740 | trans=AMT | drive=AWD
+    eng 6.5 | fuel=petrol | code=L539 | cyl=12 | hp=770 | trans=AMT | drive=AWD
+
+  model Huracán | body=coupe,convertible | years=2014-2024 | aliases=هوراكان,Huracan EVO,Huracan STO,Huracan Sterrato
+    eng 5.2 | fuel=petrol | cyl=10 | hp=610 | trans=DCT | drive=AWD,RWD
+    eng 5.2 | fuel=petrol | cyl=10 | hp=640 | trans=DCT | drive=AWD,RWD
+
+  model Urus | body=suv | years=2018- | aliases=اوروس,أوروس,يوروس
+    gen 1st gen | years=2018-2024 | label=Urus, Urus S and Urus Performante
+      eng 4.0 | fuel=petrol | cyl=8 | hp=650 | turbo=1 | trans=AT | drive=AWD
+      eng 4.0 | fuel=petrol | cyl=8 | hp=666 | turbo=1 | trans=AT | drive=AWD
+    gen SE | years=2025- | label=plug-in hybrid facelift
+      eng 4.0 | fuel=phev | cyl=8 | hp=800 | turbo=1 | trans=AT | drive=AWD
+
+  model Revuelto | body=coupe | years=2024- | aliases=ريفويلتو
+    eng 6.5 | fuel=phev | cyl=12 | hp=1015 | trans=DCT | drive=AWD
+
+  model Temerario | body=coupe | years=2025- | aliases=تيميراريو
+    eng 4.0 | fuel=phev | cyl=8 | hp=920 | turbo=1 | trans=DCT | drive=AWD
+
+# ---------------------------------------------------------------------------
+# Lancia
+# ---------------------------------------------------------------------------
+make Lancia | country=IT | ar=لانشيا | logo=lancia | regions=eu | years=1906- | aliases=لانشيا,لانسيا
+
+  model Ypsilon | body=hatchback | years=1996- | aliases=Y,ابسيلون,إبسيلون
+    gen 840 | years=1996-2003 | label=Lancia Y
+      eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.4 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    gen 843 | years=2003-2011
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    gen 846 | years=2011-2024 | label=5-door, sold only in Italy from 2017
+      eng 1.2 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+      eng 0.9 | fuel=petrol | code=TwinAir | cyl=2 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.0 | fuel=mhev | code=FireFly | cyl=3 | hp=70 | trans=MT | drive=FWD
+    gen 4th gen | years=2024- | label=Stellantis CMP platform, electric and mild hybrid
+      eng ev | fuel=ev | kw=115 | trans=SINGLE | drive=FWD
+      eng 1.2 | fuel=mhev | cyl=3 | hp=100 | turbo=1 | trans=DCT | drive=FWD
+
+  model Delta | body=hatchback | years=1979-2014 | aliases=دلتا,Delta HF Integrale,Delta Integrale
+    gen 831 | years=1979-1994 | label=1st generation, HF 4WD and Integrale rally homologation models
+      eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.5 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.6 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=AWD
+    gen 836 | years=1993-1999 | label=2nd generation
+      eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 844 | years=2008-2014 | label=3rd generation
+      eng 1.4 | fuel=petrol | code=T-Jet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 1.7 | fuel=petrol | cyl=4 | hp=200 | turbo=1 | trans=AT | drive=FWD
+      eng 1.6 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+      eng 1.9 | fuel=diesel | code=MultiJet | cyl=4 | hp=190 | turbo=1 | trans=MT,AT | drive=FWD
+      eng 2.0 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Thema | body=sedan,wagon | years=1984-2014 | aliases=ثيما
+    gen 834 | years=1984-1994 | label=1st generation, 8.32 with a Ferrari V8
+      eng 2.0 | fuel=petrol | cyl=4 | turbo=1 | trans=MT | drive=FWD
+      eng 2.8 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+      eng 2.9 | fuel=petrol | cyl=8 | trans=MT | drive=FWD
+      eng 2.5 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    gen 2011 | years=2011-2014 | body=sedan | label=rebadged Chrysler 300
+      eng 3.0 | fuel=diesel | cyl=6 | turbo=1 | trans=AT | drive=RWD
+      eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=RWD
+
+  model Y10 | body=hatchback | years=1985-1995 | aliases=Autobianchi Y10
+    eng 1.0 | fuel=petrol | code=FIRE | cyl=4 | trans=MT | drive=FWD
+    eng 1.1 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,CVT | drive=FWD
+    eng 1.3 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+
+  model Prisma | body=sedan | years=1982-1989
+
+  model Dedra | body=sedan,wagon | years=1989-1999 | aliases=ديدرا
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD,AWD
+    eng 1.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Kappa | body=sedan,wagon,coupe | years=1994-2001
+    eng 2.0 | fuel=petrol | cyl=5 | trans=MT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=5 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=MT,AT | drive=FWD
+    eng 2.4 | fuel=diesel | cyl=5 | turbo=1 | trans=MT | drive=FWD
+
+  model Lybra | body=sedan,wagon | years=1999-2005
+    eng 1.6 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 1.8 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=petrol | cyl=5 | trans=MT,AT | drive=FWD
+    eng 1.9 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 2.4 | fuel=diesel | code=JTD | cyl=5 | turbo=1 | trans=MT | drive=FWD
+
+  model Thesis | body=sedan | years=2002-2009
+    eng 2.0 | fuel=petrol | cyl=5 | turbo=1 | trans=AT | drive=FWD
+    eng 2.4 | fuel=petrol | cyl=5 | trans=MT,AT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 3.2 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+    eng 2.4 | fuel=diesel | code=JTD | cyl=5 | turbo=1 | trans=MT,AT | drive=FWD
+
+  model Zeta | body=minivan | years=1994-2002
+
+  model Phedra | body=minivan | years=2002-2010
+    eng 2.0 | fuel=petrol | cyl=4 | trans=MT | drive=FWD
+    eng 2.0 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT,AT | drive=FWD
+    eng 2.2 | fuel=diesel | code=JTD | cyl=4 | turbo=1 | trans=MT | drive=FWD
+    eng 3.0 | fuel=petrol | cyl=6 | trans=AT | drive=FWD
+
+  model Musa | body=minivan | years=2004-2012
+    eng 1.4 | fuel=petrol | code=FIRE | cyl=4 | trans=MT,AMT | drive=FWD
+    eng 1.3 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT,AMT | drive=FWD
+    eng 1.9 | fuel=diesel | code=MultiJet | cyl=4 | turbo=1 | trans=MT | drive=FWD
+
+  model Voyager | body=minivan | years=2011-2015 | aliases=Grand Voyager
+    eng 2.8 | fuel=diesel | cyl=4 | turbo=1 | trans=AT | drive=FWD
+    eng 3.6 | fuel=petrol | code=Pentastar | cyl=6 | trans=AT | drive=FWD
+
+  model Flavia | body=convertible | years=2012-2014
+    eng 2.4 | fuel=petrol | cyl=4 | trans=AT | drive=FWD
+
+# ---------------------------------------------------------------------------
+# Iveco (light commercial vehicles and trucks)
+# Heavy-truck engines above 10 litres (Cursor 10/11/13) are not listed because
+# the format caps displacement at 10.0.
+# ---------------------------------------------------------------------------
+make Iveco | country=IT | ar=إيفيكو | logo=iveco | regions=ly,mena,gcc,eu,af,latam,au,ru | years=1975- | aliases=إيفيكو,ايفيكو,ايفكو,إفيكو
+
+  model Daily | body=van,truck,bus | years=1978- | aliases=ديلي,ايفيكو ديلي,Turbo Daily,eDaily,Daily 4x4
+    eng 2.5 | fuel=diesel | code=8140 | cyl=4 | trans=MT | drive=RWD
+    eng 2.8 | fuel=diesel | code=8140 | cyl=4 | turbo=1 | trans=MT | drive=RWD,4WD
+    eng 2.3 | fuel=diesel | code=F1A | cyl=4 | turbo=1 | trans=MT,AMT,AT | drive=RWD
+    eng 3.0 | fuel=diesel | code=F1C | cyl=4 | turbo=1 | trans=MT,AMT,AT | drive=RWD,4WD
+    eng 3.0 | fuel=cng | code=F1C | cyl=4 | trans=MT,AT | drive=RWD
+    eng ev | fuel=ev | trans=SINGLE | drive=RWD
+
+  model Massif | body=suv,pickup | years=2008-2011 | aliases=ماسيف
+    eng 3.0 | fuel=diesel | code=F1C | cyl=4 | turbo=1 | trans=MT | drive=4WD
+
+  model Eurocargo | body=truck | years=1991- | aliases=يوروكارجو
+    eng 3.9 | fuel=diesel | cyl=4 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+    eng 5.9 | fuel=diesel | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+    eng 4.5 | fuel=diesel | code=Tector 5 | cyl=4 | turbo=1 | trans=MT,AMT | drive=RWD
+    eng 6.7 | fuel=diesel | code=Tector 7 | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+
+  model Stralis | body=truck | years=2002-2019 | aliases=ستراليس
+    eng 7.8 | fuel=diesel | code=Cursor 8 | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD
+    eng 8.7 | fuel=diesel | code=Cursor 9 | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD
+
+  model Trakker | body=truck | years=2004-2021 | aliases=تراكر
+    eng 7.8 | fuel=diesel | code=Cursor 8 | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+
+  model S-Way | body=truck | years=2019-
+    eng 8.7 | fuel=diesel | code=Cursor 9 | cyl=6 | turbo=1 | trans=AMT | drive=RWD
+    eng 8.7 | fuel=cng | code=Cursor 9 | cyl=6 | trans=AMT | drive=RWD
+
+  model X-Way | body=truck | years=2017-
+    eng 8.7 | fuel=diesel | code=Cursor 9 | cyl=6 | turbo=1 | trans=MT,AMT | drive=RWD,4WD
+
+  model T-Way | body=truck | years=2021-
+
+  model EuroTech | body=truck | years=1992-2002
+
+  model EuroStar | body=truck | years=1993-2002
+
+  model EuroTrakker | body=truck | years=1993-2004
+
+  model TurboStar | body=truck | years=1984-1993

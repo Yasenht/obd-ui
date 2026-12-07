@@ -14,6 +14,7 @@ import '../vehicle_diagnostic_history_screen.dart';
 import '../vehicle_image_editor.dart';
 import '../vehicle_health_record_screen.dart';
 import 'vehicle_overview.dart' show openMaintenanceCenter;
+import 'vehicle_specs_editor.dart';
 
 /// بطاقة المركبة النشطة في الرئيسية.
 ///
@@ -82,6 +83,10 @@ class _Strings {
   String get vinMismatch => _t('لا يطابق السيارة المتصلة', 'Differs from car');
   String get healthRecord => _t('سجل الصحة', 'Health record');
   String get diagnosticHistory => _t('سجل التشخيص', 'Diagnostic history');
+  String get specs => _t('المواصفات', 'Specifications');
+  String get addSpecs => _t('أضف المحرك والوقود وناقل الحركة',
+      'Add engine, fuel and transmission');
+  String get editSpecs => _t('تعديل المواصفات', 'Edit specifications');
 
   String sourceShort(OdometerSource source) => switch (source) {
         OdometerSource.ecu => 'ECU',
@@ -182,6 +187,7 @@ class _VehicleContent extends StatelessWidget {
             Text(vehicle.year?.toString() ?? '—', style: _valueStyle(context)),
       );
       final odometer = _OdometerTile(vehicleId: vehicle.id);
+      final specsSummary = vehicle.specs?.summary(english: s.en) ?? '';
       final vin = _VinTile(
         vin: vehicle.vin,
         fromDevice: vehicle.vinSource == 'device',
@@ -202,6 +208,7 @@ class _VehicleContent extends StatelessWidget {
             make: vehicle.make,
             model: vehicle.model,
             year: vehicle.year,
+            generation: vehicle.specs?.generation,
             height: imageHeight,
             onEdit: () => showVehicleImageOptions(
               context,
@@ -237,6 +244,27 @@ class _VehicleContent extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             vin,
           ],
+          const SizedBox(height: AppSpace.sm),
+          _SpecTile(
+            key: const ValueKey('vehicle-specs-tile'),
+            icon: Icons.tune_rounded,
+            label: s.specs,
+            semanticsLabel: s.editSpecs,
+            value: Text(
+              specsSummary.isEmpty ? s.addSpecs : specsSummary,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: specsSummary.isEmpty
+                  ? TextStyle(
+                      fontSize: AppFontSize.caption,
+                      color: Palette.of(context).textMuted)
+                  : _valueStyle(context)
+                      .copyWith(fontSize: AppFontSize.bodySmall),
+            ),
+            trailing: Icon(Icons.edit_outlined,
+                size: AppSizes.iconSm, color: Palette.of(context).textMuted),
+            onTap: () => showVehicleSpecsEditor(context),
+          ),
           const SizedBox(height: AppSpace.md),
           Row(
             children: [
@@ -377,6 +405,7 @@ class _SwapButton extends StatelessWidget {
 /// خانة معلومة واحدة: أيقونة + تسمية، ثم القيمة، ثم سطر اختياري.
 class _SpecTile extends StatelessWidget {
   const _SpecTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,

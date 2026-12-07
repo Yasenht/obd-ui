@@ -13,8 +13,12 @@ library;
 
 import 'dart:math' as math;
 
-import '../models/baseline.dart' show PreliminaryComparisonItem;
+import '../models/baseline.dart'
+    show PreliminaryComparisonItem, SensorConditionStats;
 import '../models/live_sample.dart';
+import '../models/sensor_anomaly.dart';
+import '../obd_pid_catalog.dart';
+import 'operating_condition.dart';
 import '../models/vehicle_health.dart';
 import '../models/vehicle_notification.dart';
 import 'dtc_change_detector.dart' show dtcStateRank;
@@ -220,6 +224,33 @@ class AlertThresholds {
     );
   }
 
+  /// حدود مقترحة بالذكاء الاصطناعي (على الخادم) — سياسة أمان: تُقبل فقط
+  /// ضمن النطاقات المسموحة والترتيب الصحيح، **ولا تُرخى حدود السلامة
+  /// الحرجة** أكثر من هامش صغير فوق الحد العام (حرارة المحرك والزيت
+  /// والجهد)، ولا تمس حدود الوقود (تفضيل المستخدم).
+  static AlertThresholds fromAiSuggestion(Object? raw,
+      {AlertThresholds base = const AlertThresholds()}) {
+    if (raw is! Map) return base;
+    final safe = Map<String, dynamic>.from(raw)
+      ..remove('lowFuelPct')
+      ..remove('criticalFuelPct');
+    final t = fromJson(safe, base: base);
+    return t.copyWith(
+      coolantWarnC: math.min(t.coolantWarnC, base.coolantWarnC + 5),
+      coolantHighC: math.min(t.coolantHighC, base.coolantHighC + 6),
+      coolantCriticalC: math.min(t.coolantCriticalC, base.coolantCriticalC + 5),
+      oilTempHighC: math.min(t.oilTempHighC, base.oilTempHighC + 5),
+      oilTempCriticalC: math.min(t.oilTempCriticalC, base.oilTempCriticalC + 5),
+      highVoltageV: math.min(t.highVoltageV, base.highVoltageV + 0.3),
+      chargingLowRunningV:
+          math.max(t.chargingLowRunningV, base.chargingLowRunningV - 0.4),
+      lowBatteryRestingV:
+          math.max(t.lowBatteryRestingV, base.lowBatteryRestingV - 0.3),
+      criticalBatteryRestingV: math.max(
+          t.criticalBatteryRestingV, base.criticalBatteryRestingV - 0.5),
+    );
+  }
+
   AlertThresholds copyWith({
     double? coolantHighC,
     double? lowBatteryRestingV,
@@ -288,41 +319,106 @@ String _fmt(num value, int digits) => value.toStringAsFixed(digits);
 /// الحالة الواحدة يُرسل فقط مرشّح القاعدة الأشد في كل لقطة، فيصل التصاعد
 /// (متوسط → مرتفع → حرج) دون تكرار.
 enum _LiveRule {
-  coolantWarn('coolant', NotificationSeverity.medium, 'sensor:coolant_warn'),
-  coolantHigh('coolant', NotificationSeverity.high, 'sensor:coolant_high'),
+  coolantWarn('coolant', NotificationSeverity.medium, 'sensor:coolant_warn',
+      HealthSensorKeys.coolant, SensorAnomalyType.aboveRange),
+  coolantHigh('coolant', NotificationSeverity.high, 'sensor:coolant_high',
+      HealthSensorKeys.coolant, SensorAnomalyType.aboveRange),
   coolantCritical(
-      'coolant', NotificationSeverity.critical, 'sensor:coolant_critical'),
+      'coolant',
+      NotificationSeverity.critical,
+      'sensor:coolant_critical',
+      HealthSensorKeys.coolant,
+      SensorAnomalyType.aboveRange),
   coolantRising(
-      'coolant_rise', NotificationSeverity.high, 'sensor:coolant_rising'),
+      'coolant_rise',
+      NotificationSeverity.high,
+      'sensor:coolant_rising',
+      HealthSensorKeys.coolant,
+      SensorAnomalyType.rapidIncrease),
   coolantSensorFault(
-      'coolant_sensor', NotificationSeverity.medium, 'sensor:coolant_sensor'),
+      'coolant_sensor',
+      NotificationSeverity.medium,
+      'sensor:coolant_sensor',
+      HealthSensorKeys.coolant,
+      SensorAnomalyType.invalid),
+  thermostat('thermostat', NotificationSeverity.low, 'sensor:thermostat',
+      HealthSensorKeys.coolant, SensorAnomalyType.belowRange),
   batteryLowResting('battery_resting', NotificationSeverity.medium,
-      'sensor:battery_low_resting'),
+      'sensor:battery_low_resting', null, SensorAnomalyType.belowRange),
   batteryCriticalResting('battery_resting', NotificationSeverity.high,
-      'sensor:battery_critical_resting'),
-  chargingLowRunning(
-      'charging_low', NotificationSeverity.high, 'charging:low_running'),
-  voltageHigh('voltage_high', NotificationSeverity.high, 'sensor:voltage_high'),
+      'sensor:battery_critical_resting', null, SensorAnomalyType.belowRange),
+  chargingLowRunning('charging_low', NotificationSeverity.high,
+      'charging:low_running', null, SensorAnomalyType.belowRange),
+  voltageHigh('voltage_high', NotificationSeverity.high, 'sensor:voltage_high',
+      null, SensorAnomalyType.aboveRange),
   voltageFluctuation('voltage_fluctuation', NotificationSeverity.medium,
-      'charging:fluctuation'),
-  fuelLow('fuel', NotificationSeverity.medium, 'sensor:fuel_low'),
-  fuelCritical('fuel', NotificationSeverity.high, 'sensor:fuel_critical'),
-  fuelDrop('fuel_drop', NotificationSeverity.medium, 'sensor:fuel_drop'),
-  oilHigh('oil_temp', NotificationSeverity.high, 'sensor:oil_temp_high'),
+      'charging:fluctuation', null, SensorAnomalyType.fluctuation),
+  fuelLow('fuel', NotificationSeverity.medium, 'sensor:fuel_low',
+      HealthSensorKeys.fuelLevel, SensorAnomalyType.belowRange),
+  fuelCritical('fuel', NotificationSeverity.high, 'sensor:fuel_critical',
+      HealthSensorKeys.fuelLevel, SensorAnomalyType.belowRange),
+  fuelDrop('fuel_drop', NotificationSeverity.medium, 'sensor:fuel_drop',
+      HealthSensorKeys.fuelLevel, SensorAnomalyType.rapidDecrease),
+  oilHigh('oil_temp', NotificationSeverity.high, 'sensor:oil_temp_high',
+      HealthSensorKeys.oilTemperature, SensorAnomalyType.aboveRange),
   oilCritical(
-      'oil_temp', NotificationSeverity.critical, 'sensor:oil_temp_critical'),
-  rpmOverRev('rpm_over', NotificationSeverity.high, 'sensor:rpm_over'),
-  idleHigh('idle_high', NotificationSeverity.medium, 'sensor:rpm_idle_high'),
+      'oil_temp',
+      NotificationSeverity.critical,
+      'sensor:oil_temp_critical',
+      HealthSensorKeys.oilTemperature,
+      SensorAnomalyType.aboveRange),
+  rpmOverRev('rpm_over', NotificationSeverity.high, 'sensor:rpm_over',
+      HealthSensorKeys.rpm, SensorAnomalyType.aboveRange),
+  idleHigh('idle_high', NotificationSeverity.medium, 'sensor:rpm_idle_high',
+      HealthSensorKeys.rpm, SensorAnomalyType.aboveRange),
   idleUnstable(
-      'idle_unstable', NotificationSeverity.medium, 'sensor:rpm_idle_unstable'),
-  fuelPressureZero(
-      'fuel_pressure', NotificationSeverity.high, 'sensor:fuel_pressure_zero');
+      'idle_unstable',
+      NotificationSeverity.medium,
+      'sensor:rpm_idle_unstable',
+      HealthSensorKeys.rpm,
+      SensorAnomalyType.fluctuation),
+  fuelPressureZero('fuel_pressure', NotificationSeverity.high,
+      'sensor:fuel_pressure_zero', null, SensorAnomalyType.belowRange),
+  fuelPressureUnstable('fuel_pressure_unstable', NotificationSeverity.low,
+      'sensor:fuel_pressure_unstable', null, SensorAnomalyType.fluctuation),
+  trimLean(
+      'fuel_trim_lean',
+      NotificationSeverity.medium,
+      'sensor:fuel_trim_lean',
+      HealthSensorKeys.ltft,
+      SensorAnomalyType.aboveRange),
+  trimLeanSevere(
+      'fuel_trim_lean',
+      NotificationSeverity.high,
+      'sensor:fuel_trim_lean_severe',
+      HealthSensorKeys.ltft,
+      SensorAnomalyType.aboveRange),
+  trimRich(
+      'fuel_trim_rich',
+      NotificationSeverity.medium,
+      'sensor:fuel_trim_rich',
+      HealthSensorKeys.ltft,
+      SensorAnomalyType.belowRange),
+  trimRichSevere(
+      'fuel_trim_rich',
+      NotificationSeverity.high,
+      'sensor:fuel_trim_rich_severe',
+      HealthSensorKeys.ltft,
+      SensorAnomalyType.belowRange),
+  mafNoFlow('maf_relation', NotificationSeverity.medium, 'sensor:maf_relation',
+      HealthSensorKeys.maf, SensorAnomalyType.relationship);
 
-  const _LiveRule(this.conditionKey, this.severity, this.dedupeKey);
+  const _LiveRule(this.conditionKey, this.severity, this.dedupeKey,
+      this.sensorKey, this.type);
 
   final String conditionKey;
   final NotificationSeverity severity;
   final String dedupeKey;
+
+  /// الحساس الأساسي للقاعدة؛ null = يُحدَّد وقت التقييم (مصدر الجهد أو مفتاح
+  /// ضغط الوقود المتاح).
+  final String? sensorKey;
+  final SensorAnomalyType type;
 
   static const Set<_LiveRule> voltageRules = <_LiveRule>{
     batteryLowResting,
@@ -331,6 +427,33 @@ enum _LiveRule {
     voltageHigh,
     voltageFluctuation,
   };
+
+  static _LiveRule? byDedupeKey(String key) {
+    for (final rule in values) {
+      if (rule.dedupeKey == key) return rule;
+    }
+    return null;
+  }
+}
+
+/// المفاتيح التي تُفحص بحثاً عن قيمة "عالقة": قيم تتغيّر طبيعياً مع الحمل،
+/// فثباتها التام مع تغيّر الدوران مريب. حرارة التبريد مستبعدة عمداً (تثبت
+/// طبيعياً عند حرارة التشغيل).
+const List<String> kFrozenWatchKeys = <String>[
+  HealthSensorKeys.maf,
+  HealthSensorKeys.map,
+  HealthSensorKeys.throttle,
+  HealthSensorKeys.engineLoad,
+  HealthSensorKeys.stft,
+  HealthSensorKeys.o2B1S1,
+];
+
+/// شذوذ لم يتأكد بعد (بدأ العدّ ولم يبلغ العدد المطلوب).
+class PotentialAnomaly {
+  const PotentialAnomaly(this.conditionKey, this.sensorKey, this.type);
+  final String conditionKey;
+  final String sensorKey;
+  final SensorAnomalyType type;
 }
 
 /// حالة زالت بتأكيد (هامش تخلّف + عدة قراءات) — يُعلَّم تنبيهها محلولاً.
@@ -354,10 +477,22 @@ class LiveAlertEvaluation {
   const LiveAlertEvaluation({
     this.candidates = const <VehicleNotification>[],
     this.recovered = const <RecoveredCondition>[],
+    this.potential = const <PotentialAnomaly>[],
+    this.activeConditions = const <String>{},
+    this.operatingCondition,
   });
 
   final List<VehicleNotification> candidates;
   final List<RecoveredCondition> recovered;
+
+  /// شذوذ محتمل: بدأ العدّ ولم يتأكد (حالة "قيد المراقبة" في الواجهة).
+  final List<PotentialAnomaly> potential;
+
+  /// كل الحالات النشطة الآن لهذه المركبة (بما فيها داخل هامش التخلّف).
+  final Set<String> activeConditions;
+
+  /// ظرف التشغيل المصنّف لهذه اللقطة (null إن تعذّر).
+  final OperatingCondition? operatingCondition;
 }
 
 class _Point {
@@ -387,6 +522,17 @@ class _LiveState {
   final Map<String, int> baselineCounters = <String, int>{};
   final Map<String, int> baselineExit = <String, int>{};
   final Set<String> baselineActive = <String>{};
+
+  /// القيمة المقبولة السابقة لكل حساس (للعرض: "القيمة السابقة").
+  final Map<String, double> previousAccepted = <String, double>{};
+
+  /// بداية ثبات القيمة لكل مفتاح مراقَب + مدى الدوران خلال الثبات.
+  final Map<String,
+          ({DateTime since, double value, double rpmMin, double rpmMax})>
+      frozen = <String,
+          ({DateTime since, double value, double rpmMin, double rpmMax})>{};
+  final Set<String> frozenActive = <String>{};
+  LiveSample? previousSample;
 }
 
 /// مقيّم حيّ بحالة لكل مركبة: يعدّ اللقطات المتتالية التي تحقق كل قاعدة.
@@ -409,7 +555,21 @@ class LiveAlertEvaluator {
     this.thresholds = const AlertThresholds(),
     this.maxSampleGap = const Duration(seconds: 30),
     this.thresholdsFor,
+    this.thresholdSourceFor,
   });
+
+  /// مصدر الحدود لكل مركبة (`generic`/`manufacturer`/`ai`/`user`) — يُرفق
+  /// بتفاصيل الشذوذ حتى يعرف المستخدم من أين جاء "النطاق المتوقع".
+  final String Function(String vehicleId)? thresholdSourceFor;
+
+  static const OperatingConditionClassifier _classifier =
+      OperatingConditionClassifier();
+
+  /// مدة الثبات التام التي تجعل القيمة "عالقة" (مع تغيّر الدوران).
+  static const Duration frozenAfter = Duration(seconds: 90);
+
+  /// مدة الدوران التي يُتوقع بعدها بلوغ حرارة التشغيل.
+  static const Duration warmUpExpected = Duration(minutes: 15);
 
   final AlertThresholds thresholds;
   final Duration maxSampleGap;
@@ -453,6 +613,26 @@ class LiveAlertEvaluator {
     }
   }
 
+  /// إعادة تسليح التعافي بعد إعادة الاتصال: الحالات التي ما زالت غير
+  /// محلولة في مركز الإشعارات تُعلَّم نشطة، فتُرصد عودتها للطبيعي بالقراءات
+  /// الجديدة (بدل أن تبقى معلّقة للأبد). مفاتيح مجهولة تُتجاهل.
+  void markActive(String vehicleId, Iterable<String> dedupeKeys) {
+    final state = _states.putIfAbsent(vehicleId, _LiveState.new);
+    for (final key in dedupeKeys) {
+      final rule = _LiveRule.byDedupeKey(key);
+      if (rule != null) {
+        state.active.add(rule);
+      } else if (key.startsWith('baseline:local:')) {
+        state.baselineActive.add(key.substring('baseline:local:'.length));
+      } else if (key.startsWith('sensor:implausible:')) {
+        state.dataQualityActive
+            .add(key.substring('sensor:implausible:'.length));
+      } else if (key.startsWith('sensor:frozen:')) {
+        state.frozenActive.add(key.substring('sensor:frozen:'.length));
+      }
+    }
+  }
+
   List<VehicleNotification> evaluate(String vehicleId, LiveSample sample) =>
       evaluateDetailed(vehicleId, sample).candidates;
 
@@ -475,6 +655,8 @@ class LiveAlertEvaluator {
       state.baselineCounters.clear();
       state.baselineExit.clear();
       state.runningSince = null;
+      state.frozen.clear();
+      state.previousSample = null;
     }
     state.lastAt = sample.at;
 
@@ -485,6 +667,12 @@ class LiveAlertEvaluator {
     final emitted = <_LiveRule>[];
     final recovered = <RecoveredCondition>[];
     final extras = <VehicleNotification>[];
+    final potentialRules = <_LiveRule>[];
+    final validatedSample = LiveSample(at: at, values: values);
+    final condition = _classifier
+        .classify(validatedSample, previous: state.previousSample)
+        .condition;
+    state.previousSample = validatedSample;
 
     /// [met]: الشرط متحقق (null = غير قابل للتقييم في هذه اللقطة).
     /// [cleared]: القيمة على الجانب الآمن من حد الخروج (للتعافي).
@@ -500,6 +688,7 @@ class LiveAlertEvaluator {
           emitted.add(rule);
           return true;
         }
+        if (!state.active.contains(rule)) potentialRules.add(rule);
         return false;
       }
       state.counters.remove(rule);
@@ -756,6 +945,105 @@ class LiveAlertEvaluator {
       note: 'عاد ضغط الوقود يُبلَّغ بقيمة موجبة.',
     );
 
+    // تذبذب ضغط الوقود في خمول ساخن مستقر (معامل اختلاف كبير) — حد محافظ.
+    final warmIdle = condition == OperatingCondition.idle &&
+        coolant != null &&
+        coolant >= 70 &&
+        speed != null &&
+        speed == 0;
+    final pressureWindow = _window(state, 'fuel_pressure', at,
+        warmIdle ? fuelPressure : null, _trendWindow,
+        clearOnNull: !warmIdle);
+    double? pressureCv;
+    if (warmIdle && pressureWindow.length >= 8) {
+      final ps = pressureWindow.map((p) => p.value).toList();
+      final mean = ps.reduce((a, b) => a + b) / ps.length;
+      if (mean > 0) {
+        final variance =
+            ps.map((v) => (v - mean) * (v - mean)).reduce((a, b) => a + b) /
+                ps.length;
+        pressureCv = math.sqrt(variance) / mean;
+      }
+    }
+    step(
+      _LiveRule.fuelPressureUnstable,
+      pressureCv == null ? null : pressureCv >= 0.25,
+      cleared: pressureCv == null ? null : pressureCv < 0.1,
+      need: 1,
+      note: 'استقر ضغط الوقود في الخمول.',
+    );
+
+    // ---- حرارة التشغيل لا تُبلَغ (منظّم حرارة عالق مفتوحاً غالباً) ----
+    final ambient = values[HealthSensorKeys.ambientAir];
+    final runningFor = engineRunning && state.runningSince != null
+        ? at.difference(state.runningSince!)
+        : Duration.zero;
+    step(
+      _LiveRule.thermostat,
+      coolant == null || !engineRunning
+          ? null
+          : runningFor >= warmUpExpected &&
+              coolant < 70 &&
+              (ambient == null || ambient > -15),
+      cleared: coolant == null ? null : coolant >= 75,
+      note: coolantNote,
+    );
+
+    // ---- تعديلات الوقود: فقط والمحرك ساخن وفي خمول/سير مستقر ----
+    final trimsEvaluable = engineRunning &&
+        coolant != null &&
+        coolant >= 70 &&
+        (condition == OperatingCondition.idle ||
+            condition == OperatingCondition.cruise);
+    final ltfts = <double>[
+      if (values[HealthSensorKeys.ltft] != null) values[HealthSensorKeys.ltft]!,
+      if (values[HealthSensorKeys.ltft2] != null)
+        values[HealthSensorKeys.ltft2]!,
+    ];
+    final sums = <double>[
+      if (values[HealthSensorKeys.ltft] != null)
+        values[HealthSensorKeys.ltft]! + (values[HealthSensorKeys.stft] ?? 0),
+      if (values[HealthSensorKeys.ltft2] != null)
+        values[HealthSensorKeys.ltft2]! + (values[HealthSensorKeys.stft2] ?? 0),
+    ];
+    final maxLtft = ltfts.isEmpty ? null : ltfts.reduce(math.max);
+    final minLtft = ltfts.isEmpty ? null : ltfts.reduce(math.min);
+    final maxSum = sums.isEmpty ? null : sums.reduce(math.max);
+    final minSum = sums.isEmpty ? null : sums.reduce(math.min);
+    bool? when(bool evaluable, double? v, bool Function(double) test) =>
+        !evaluable || v == null ? null : test(v);
+    final trimNote = 'عادت تعديلات الوقود إلى نطاق معتدل.';
+    step(_LiveRule.trimLeanSevere, when(trimsEvaluable, maxSum, (v) => v >= 25),
+        cleared: when(trimsEvaluable, maxSum, (v) => v < 15),
+        need: required + 2,
+        note: trimNote);
+    step(_LiveRule.trimLean, when(trimsEvaluable, maxLtft, (v) => v >= 15),
+        cleared: when(trimsEvaluable, maxLtft, (v) => v < 10),
+        need: required + 2,
+        note: trimNote);
+    step(
+        _LiveRule.trimRichSevere, when(trimsEvaluable, minSum, (v) => v <= -25),
+        cleared: when(trimsEvaluable, minSum, (v) => v > -15),
+        need: required + 2,
+        note: trimNote);
+    step(_LiveRule.trimRich, when(trimsEvaluable, minLtft, (v) => v <= -15),
+        cleared: when(trimsEvaluable, minLtft, (v) => v > -10),
+        need: required + 2,
+        note: trimNote);
+
+    // ---- علاقة غير متسقة: المحرك يدور وتدفق الهواء يُبلَّغ صفراً تقريباً ----
+    final maf = values[HealthSensorKeys.maf];
+    step(
+      _LiveRule.mafNoFlow,
+      maf == null || rpm == null ? null : rpm >= t.runningRpmMin && maf <= 0.5,
+      cleared: maf == null ? null : maf > 1.5,
+      note: 'عاد تدفق الهواء يُبلَّغ بقيم متسقة مع دوران المحرك.',
+    );
+
+    // ---- قيم عالقة: ثبات تام مع تغيّر الدوران ----
+    extras.addAll(_evaluateFrozen(state, vehicleId, at, values, rpm,
+        engineRunning, recovered, condition));
+
     // ---- انحراف عن خط الأساس المحلي لنفس ظرف التشغيل ----
     extras.addAll(_evaluateBaseline(
         state, vehicleId, at, baseline, required, t._recovery, recovered));
@@ -785,20 +1073,230 @@ class LiveAlertEvaluator {
         strongest[rule.conditionKey] = rule;
       }
     }
+    String sensorOf(_LiveRule rule) =>
+        rule.sensorKey ??
+        (_LiveRule.voltageRules.contains(rule)
+            ? (voltageKey ?? HealthSensorKeys.battery)
+            : (fuelPressureKey ?? HealthSensorKeys.fuelPressure));
+    final source = thresholdSourceFor?.call(vehicleId) ?? 'generic';
     final out = <VehicleNotification>[
       for (final rule in emitted)
         if (identical(strongest[rule.conditionKey], rule))
-          _build(rule, vehicleId, at, values, t,
-              voltageKey: voltageKey,
-              voltage: voltage,
-              coolantRise: coolantRise,
-              voltageRange: voltageRange,
-              fuelDrop: fuelDrop,
-              idleRange: idleRange,
-              fuelPressureKey: fuelPressureKey),
+          _withAnomaly(
+            _build(rule, vehicleId, at, values, t,
+                voltageKey: voltageKey,
+                voltage: voltage,
+                coolantRise: coolantRise,
+                voltageRange: voltageRange,
+                fuelDrop: fuelDrop,
+                idleRange: idleRange,
+                fuelPressureKey: fuelPressureKey,
+                trimValue: rule.type == SensorAnomalyType.aboveRange
+                    ? (rule == _LiveRule.trimLeanSevere ? maxSum : maxLtft)
+                    : (rule == _LiveRule.trimRichSevere ? minSum : minLtft),
+                pressureCv: pressureCv,
+                runningFor: runningFor),
+            rule: rule,
+            sensorKey: sensorOf(rule),
+            values: values,
+            state: state,
+            thresholds: t,
+            condition: condition,
+            rangeSource: source,
+          ),
       ...extras,
     ];
-    return LiveAlertEvaluation(candidates: out, recovered: recovered);
+    final potential = <PotentialAnomaly>[
+      for (final rule in potentialRules)
+        if (!state.active.any((r) => r.conditionKey == rule.conditionKey))
+          PotentialAnomaly(rule.conditionKey, sensorOf(rule), rule.type),
+    ];
+    return LiveAlertEvaluation(
+      candidates: out,
+      recovered: recovered,
+      potential: potential,
+      activeConditions: <String>{
+        for (final rule in state.active) rule.conditionKey,
+        for (final key in state.baselineActive) 'baseline:$key',
+        for (final key in state.dataQualityActive) 'data_quality:$key',
+        for (final key in state.frozenActive) 'frozen:$key',
+      },
+      operatingCondition: condition,
+    );
+  }
+
+  /// النطاق المتوقع لقاعدة (حد "الطبيعي" الذي تجاوزته القراءة) حين يُعرف.
+  static (double?, double?) _expectedRangeFor(
+      _LiveRule rule, AlertThresholds t, Map<String, double> values) {
+    switch (rule) {
+      case _LiveRule.coolantWarn:
+      case _LiveRule.coolantHigh:
+      case _LiveRule.coolantCritical:
+        return (null, t.coolantWarnC);
+      case _LiveRule.thermostat:
+        return (70, null);
+      case _LiveRule.batteryLowResting:
+      case _LiveRule.batteryCriticalResting:
+        return (t.lowBatteryRestingV, null);
+      case _LiveRule.chargingLowRunning:
+      case _LiveRule.voltageHigh:
+        return (t.chargingLowRunningV, t.highVoltageV);
+      case _LiveRule.fuelLow:
+      case _LiveRule.fuelCritical:
+        return (t.lowFuelPct, null);
+      case _LiveRule.oilHigh:
+      case _LiveRule.oilCritical:
+        return (null, t.oilTempHighC);
+      case _LiveRule.rpmOverRev:
+        return (null, t.overRevRpm);
+      case _LiveRule.idleHigh:
+        return (null, t.highIdleRpm);
+      case _LiveRule.trimLean:
+      case _LiveRule.trimRich:
+        return (-10, 10);
+      case _LiveRule.trimLeanSevere:
+      case _LiveRule.trimRichSevere:
+        return (-15, 15);
+      case _LiveRule.mafNoFlow:
+        return (1.5, null);
+      case _LiveRule.fuelPressureZero:
+        return (0.01, null);
+      case _LiveRule.coolantRising:
+      case _LiveRule.coolantSensorFault:
+      case _LiveRule.voltageFluctuation:
+      case _LiveRule.fuelDrop:
+      case _LiveRule.idleUnstable:
+      case _LiveRule.fuelPressureUnstable:
+        return (null, null);
+    }
+  }
+
+  static double? _deviationFrom(double? value, double? min, double? max) {
+    if (value == null) return null;
+    if (max != null && value > max) return value - max;
+    if (min != null && value < min) return min - value;
+    return null;
+  }
+
+  VehicleNotification _withAnomaly(
+    VehicleNotification n, {
+    required _LiveRule rule,
+    required String sensorKey,
+    required Map<String, double> values,
+    required _LiveState state,
+    required AlertThresholds thresholds,
+    required OperatingCondition condition,
+    required String rangeSource,
+  }) {
+    final (min, max) = _expectedRangeFor(rule, thresholds, values);
+    final current = n.sensorValue?.toDouble() ?? values[sensorKey];
+    return n.copyWith(
+      anomaly: SensorAnomalyDetails(
+        sensorKey: sensorKey,
+        type: rule.type,
+        pid: PidCatalog.byKey(sensorKey)?.pid,
+        expectedMin: min,
+        expectedMax: max,
+        previousValue: state.previousAccepted[sensorKey],
+        deviation: _deviationFrom(current, min, max),
+        operatingCondition: condition.label,
+        rangeSource: min == null && max == null
+            ? null
+            : (rule == _LiveRule.trimLean ||
+                    rule == _LiveRule.trimRich ||
+                    rule == _LiveRule.trimLeanSevere ||
+                    rule == _LiveRule.trimRichSevere ||
+                    rule == _LiveRule.mafNoFlow ||
+                    rule == _LiveRule.thermostat ||
+                    rule == _LiveRule.fuelPressureZero)
+                ? 'generic'
+                : rangeSource,
+      ),
+      relatedConditionKeys: dtcConditionKeysFor(rule.conditionKey),
+    );
+  }
+
+  /// قيم ثابتة تماماً لمدة [frozenAfter] بينما يتغيّر الدوران بوضوح (≥ 600
+  /// د/د) — "قيمة عالقة محتملة". لا يُحكم بعطل الحساس: قد يكون الإبلاغ نفسه.
+  List<VehicleNotification> _evaluateFrozen(
+    _LiveState state,
+    String vehicleId,
+    DateTime at,
+    Map<String, double> values,
+    double? rpm,
+    bool engineRunning,
+    List<RecoveredCondition> recovered,
+    OperatingCondition condition,
+  ) {
+    final out = <VehicleNotification>[];
+    for (final key in kFrozenWatchKeys) {
+      final value = values[key];
+      if (value == null) continue;
+      final track = state.frozen[key];
+      if (!engineRunning || rpm == null) {
+        state.frozen.remove(key);
+        continue;
+      }
+      if (track == null || track.value != value) {
+        state.frozen[key] = (since: at, value: value, rpmMin: rpm, rpmMax: rpm);
+        if (state.frozenActive.remove(key)) {
+          recovered.add(RecoveredCondition(
+            dedupeKey: 'sensor:frozen:$key',
+            conditionKey: 'frozen:$key',
+            note: 'عادت قيمة ${HealthSensorKeys.label(key)} تتغيّر.',
+          ));
+        }
+        continue;
+      }
+      final updated = (
+        since: track.since,
+        value: track.value,
+        rpmMin: math.min(track.rpmMin, rpm),
+        rpmMax: math.max(track.rpmMax, rpm),
+      );
+      state.frozen[key] = updated;
+      if (at.difference(updated.since) >= frozenAfter &&
+          updated.rpmMax - updated.rpmMin >= 600 &&
+          state.frozenActive.add(key)) {
+        out.add(_frozenCandidate(vehicleId, at, key, updated.value,
+            at.difference(updated.since), condition));
+      }
+    }
+    return out;
+  }
+
+  VehicleNotification _frozenCandidate(String vehicleId, DateTime at,
+      String key, double value, Duration span, OperatingCondition condition) {
+    final label = HealthSensorKeys.label(key);
+    final unit = HealthSensorKeys.unit(key);
+    return VehicleNotification(
+      id: _newId('frozen-$key', vehicleId, at),
+      vehicleId: vehicleId,
+      type: VehicleNotificationType.abnormalReading,
+      severity: NotificationSeverity.low,
+      title: 'قيمة ثابتة بشكل مريب: $label',
+      body: 'بقيت قراءة $label عند ${_fmt(value, 2)} $unit تماماً لمدة '
+          '${span.inSeconds} ثانية بينما تغيّر دوران المحرك بأكثر من 600 '
+          'د/د. هذه القراءة تتغيّر عادةً مع الحمل، فثباتها قد يعني أن القيمة '
+          'لا تُحدَّث (الحساس أو الإبلاغ عنه أو الاتصال) — ليس بالضرورة عطلاً '
+          'في الحساس نفسه.',
+      createdAt: at,
+      dedupeKey: 'sensor:frozen:$key',
+      origin: NotificationOrigin.local,
+      conditionKey: 'frozen:$key',
+      sensorValue: value,
+      sensorUnit: unit,
+      recommendation: 'راقب القراءة؛ إن استمر الثبات فاطلب فحص الحساس '
+          'وتوصيلاته.',
+      link: NotificationLink(kind: NotificationLinkKind.sensor, ref: key),
+      anomaly: SensorAnomalyDetails(
+        sensorKey: key,
+        type: SensorAnomalyType.frozen,
+        pid: PidCatalog.byKey(key)?.pid,
+        operatingCondition: condition.label,
+      ),
+      relatedConditionKeys: dtcConditionKeysFor('frozen:$key'),
+    );
   }
 
   /// القيم الصالحة فقط: خارج النطاق الفيزيائي أو قفزة غير معقولة خلال
@@ -817,6 +1315,7 @@ class LiveAlertEvaluator {
       state.outOfRange.remove(entry.key);
       final step = _maxStep[entry.key];
       final previous = state.lastAccepted[entry.key];
+      if (previous != null) state.previousAccepted[entry.key] = previous.value;
       state.lastAccepted[entry.key] = _Point(at, value);
       if (step != null &&
           previous != null &&
@@ -949,6 +1448,21 @@ class LiveAlertEvaluator {
           'المرتبط بهذا الحساس.',
       link: NotificationLink(
           kind: NotificationLinkKind.baseline, ref: item.sensorKey),
+      anomaly: SensorAnomalyDetails(
+        sensorKey: item.sensorKey,
+        type: SensorAnomalyType.baselineDeviation,
+        pid: PidCatalog.byKey(item.sensorKey)?.pid,
+        baselineValue: item.referenceMean,
+        expectedMin: item.referenceStdDev == null
+            ? null
+            : item.referenceMean - 2 * item.referenceStdDev!,
+        expectedMax: item.referenceStdDev == null
+            ? null
+            : item.referenceMean + 2 * item.referenceStdDev!,
+        deviation: z.abs(),
+        operatingCondition: item.condition.label,
+        rangeSource: 'baseline',
+      ),
     );
   }
 
@@ -971,6 +1485,14 @@ class LiveAlertEvaluator {
       conditionKey: 'data_quality:$key',
       recommendation: 'إن استمر ذلك فاطلب فحص الحساس وتوصيلاته.',
       link: NotificationLink(kind: NotificationLinkKind.sensor, ref: key),
+      anomaly: SensorAnomalyDetails(
+        sensorKey: key,
+        type: SensorAnomalyType.invalid,
+        pid: PidCatalog.byKey(key)?.pid,
+        expectedMin: plausibleRanges[key]?.$1,
+        expectedMax: plausibleRanges[key]?.$2,
+        rangeSource: 'generic',
+      ),
     );
   }
 
@@ -987,6 +1509,9 @@ class LiveAlertEvaluator {
     required double? fuelDrop,
     required double? idleRange,
     required String? fuelPressureKey,
+    double? trimValue,
+    double? pressureCv,
+    Duration runningFor = Duration.zero,
   }) {
     final required = t._required;
     final rpm = values[HealthSensorKeys.rpm];
@@ -1327,6 +1852,90 @@ class LiveAlertEvaluator {
           unit: 'kPa',
           link: NotificationLink(kind: NotificationLinkKind.sensor, ref: key),
         );
+      case _LiveRule.fuelPressureUnstable:
+        final key = fuelPressureKey ?? HealthSensorKeys.fuelPressure;
+        return make(
+          idPrefix: 'live-fuel-pressure-unstable',
+          type: VehicleNotificationType.abnormalReading,
+          title: 'تذبذب في ضغط الوقود',
+          body: 'في خمول مستقر والمحرك ساخن تذبذب ضغط الوقود المُبلَّغ بمعامل '
+              'اختلاف ${_fmt((pressureCv ?? 0) * 100, 0)}٪ خلال أقل من دقيقة. '
+              'الضغط في هذه الحالة يكون مستقراً عادةً؛ قد يرتبط التذبذب بمضخة '
+              'الوقود أو المنظّم أو الحساس — ويلزم فحص للتأكيد.',
+          system: 'نظام الوقود',
+          recommendation: 'إن صاحبه تقطّع أو ضعف في الأداء فاطلب فحص نظام '
+              'الوقود.',
+          value: values[key],
+          unit: 'kPa',
+          link: NotificationLink(kind: NotificationLinkKind.sensor, ref: key),
+        );
+      case _LiveRule.thermostat:
+        final coolant = values[HealthSensorKeys.coolant]!;
+        return make(
+          idPrefix: 'live-thermostat',
+          type: VehicleNotificationType.abnormalReading,
+          title: 'المحرك لا يبلغ حرارة التشغيل',
+          body: 'بعد ${runningFor.inMinutes} دقيقة من الدوران ما زالت حرارة '
+              'سائل التبريد ${_fmt(coolant, 0)}°م (أقل من 70°م). غالباً ما '
+              'يرتبط ذلك بمنظّم حرارة عالق مفتوحاً، وقد يزيد الاستهلاك ويضعف '
+              'التدفئة. الطقس البارد جداً والقيادة الخفيفة القصيرة قد يبطئان '
+              'الإحماء أيضاً.',
+          system: 'نظام تبريد المحرك',
+          recommendation: 'افحص منظّم الحرارة (الثرموستات) في الصيانة '
+              'القادمة.',
+          value: coolant,
+          unit: '°C',
+          link: const NotificationLink(
+              kind: NotificationLinkKind.sensor, ref: HealthSensorKeys.coolant),
+        );
+      case _LiveRule.trimLean:
+      case _LiveRule.trimLeanSevere:
+      case _LiveRule.trimRich:
+      case _LiveRule.trimRichSevere:
+        final lean =
+            rule == _LiveRule.trimLean || rule == _LiveRule.trimLeanSevere;
+        final severe = rule == _LiveRule.trimLeanSevere ||
+            rule == _LiveRule.trimRichSevere;
+        final value = trimValue ?? 0;
+        return make(
+          idPrefix: lean ? 'live-trim-lean' : 'live-trim-rich',
+          type: VehicleNotificationType.abnormalReading,
+          title: lean
+              ? 'تعديل الوقود يشير إلى خليط فقير'
+              : 'تعديل الوقود يشير إلى خليط غني',
+          body:
+              '${severe ? 'مجموع تعديل الوقود (قصير + طويل المدى)' : 'تعديل الوقود طويل المدى'} '
+              '${value >= 0 ? '+' : ''}${_fmt(value, 1)}٪ لعدة قراءات متتالية '
+              'والمحرك ساخن في ظرف مستقر. ${lean ? 'وحدة التحكم تضيف وقوداً '
+                  'باستمرار لتعويض هواء زائد أو وقود ناقص' : 'وحدة التحكم '
+                  'تُنقص الوقود باستمرار لتعويض وقود زائد أو هواء ناقص'}. '
+              'النطاق المعتدل عادةً ضمن ±10٪ (حد عام).',
+          system: 'نظام الوقود والهواء',
+          recommendation: lean
+              ? 'افحص تسريبات الهواء وحساس تدفق الهواء وضغط الوقود.'
+              : 'افحص البخاخات وحساس الأكسجين وضغط الوقود الزائد.',
+          value: value,
+          unit: '%',
+          link: const NotificationLink(
+              kind: NotificationLinkKind.sensor, ref: HealthSensorKeys.ltft),
+        );
+      case _LiveRule.mafNoFlow:
+        final maf = values[HealthSensorKeys.maf]!;
+        return make(
+          idPrefix: 'live-maf-relation',
+          type: VehicleNotificationType.abnormalReading,
+          title: 'تدفق الهواء لا يتسق مع دوران المحرك',
+          body: 'المحرك يدور (${_fmt(rpm ?? 0, 0)} د/د) بينما يُبلَّغ تدفق '
+              'الهواء ${_fmt(maf, 2)} غ/ث في $required قراءات متتالية — '
+              'المحرك الدائر يسحب هواءً دائماً. قد يكون الخلل في حساس MAF أو '
+              'توصيلاته أو في الإبلاغ عن القراءة.',
+          system: 'نظام الوقود والهواء',
+          recommendation: 'اطلب فحص حساس تدفق الهواء (MAF) وتوصيلاته.',
+          value: maf,
+          unit: 'g/s',
+          link: const NotificationLink(
+              kind: NotificationLinkKind.sensor, ref: HealthSensorKeys.maf),
+        );
     }
   }
 
@@ -1340,6 +1949,93 @@ class LiveAlertEvaluator {
     return 'مصدر الجهد: قياس جهاز OBD (المحوّل) على منفذ التشخيص '
         '(battery_v).';
   }
+}
+
+// ============================================================
+// التغيّر التدريجي عن خط الأساس (تدهور بطيء قبل ظهور كود عطل)
+// ============================================================
+
+/// نتيجة فحص الانحراف التدريجي.
+class BaselineDriftResult {
+  const BaselineDriftResult(this.candidates, this.driftingGroups);
+
+  final List<VehicleNotification> candidates;
+
+  /// مجموعات (حساس + ظرف تشغيل + طقس) تنحرف الآن — ما عداها يُعدّ متعافياً.
+  final Set<String> driftingGroups;
+}
+
+/// يقارن متوسط نافذة الجمع الحالية لخط الأساس بآخر مرجع **مُرسل ومجمّد**
+/// (لا يُحدَّث تلقائياً) — فالتدهور البطيء لا "يُطبَّع" داخل المرجع.
+///
+/// شروط الحد الأدنى من البيانات: [minSamples] في الطرفين وعلى يومين
+/// مختلفين على الأقل في المرجع؛ انحراف المتوسط ≥ [shiftSd] انحرافاً معيارياً
+/// من انحراف المرجع. لا حكم خطورة مرتفع: إشارة مبكرة فقط.
+BaselineDriftResult detectBaselineDrift({
+  required String vehicleId,
+  required List<SensorConditionStats> current,
+  required List<SensorConditionStats> reference,
+  required DateTime at,
+  int minSamples = 100,
+  double shiftSd = 2.5,
+}) {
+  final byGroup = <String, SensorConditionStats>{
+    for (final stats in reference) stats.groupKey: stats,
+  };
+  final out = <VehicleNotification>[];
+  final drifting = <String>{};
+  for (final now in current) {
+    final ref = byGroup[now.groupKey];
+    final sd = ref?.stdDev;
+    if (ref == null ||
+        sd == null ||
+        sd <= 0 ||
+        ref.count < minSamples ||
+        now.count < minSamples ||
+        ref.dayKeys.length < 2) {
+      continue;
+    }
+    final shift = (now.mean - ref.mean) / sd;
+    if (shift.abs() < shiftSd) continue;
+    drifting.add(now.groupKey);
+    final label = HealthSensorKeys.label(now.sensorKey);
+    final unit = HealthSensorKeys.unit(now.sensorKey);
+    final direction = shift > 0 ? 'ارتفع' : 'انخفض';
+    out.add(VehicleNotification(
+      id: _newId('drift-${now.groupKey}', vehicleId, at),
+      vehicleId: vehicleId,
+      type: VehicleNotificationType.baselineDeviation,
+      severity: NotificationSeverity.low,
+      title: 'تغيّر تدريجي: $label',
+      body: '$direction متوسط $label في ظرف "${now.condition.label}" إلى '
+          '${_fmt(now.mean, 1)} $unit مقابل ${_fmt(ref.mean, 1)} $unit في '
+          'المرجع المحفوظ لهذه المركبة (${_fmt(shift.abs(), 1)} انحراف معياري، '
+          '${now.count} قراءة حالية مقابل ${ref.count} مرجعية). تغيّر كهذا قد '
+          'يكون مؤشراً مبكراً قبل ظهور كود عطل، أو أثر صيانة أو ظروف مختلفة.',
+      createdAt: at,
+      dedupeKey: 'baseline:drift:${now.groupKey}',
+      origin: NotificationOrigin.local,
+      conditionKey: 'drift:${now.groupKey}',
+      sensorValue: now.mean,
+      sensorUnit: unit,
+      recommendation: 'تابع القراءة في الأيام القادمة، واذكر هذا التغيّر عند '
+          'الفحص الدوري.',
+      link: NotificationLink(
+          kind: NotificationLinkKind.baseline, ref: now.sensorKey),
+      anomaly: SensorAnomalyDetails(
+        sensorKey: now.sensorKey,
+        type: SensorAnomalyType.gradualChange,
+        pid: PidCatalog.byKey(now.sensorKey)?.pid,
+        baselineValue: ref.mean,
+        expectedMin: ref.mean - 2 * sd,
+        expectedMax: ref.mean + 2 * sd,
+        deviation: shift.abs(),
+        operatingCondition: now.condition.label,
+        rangeSource: 'baseline',
+      ),
+    ));
+  }
+  return BaselineDriftResult(out, drifting);
 }
 
 // ============================================================
@@ -1426,6 +2122,8 @@ class LocalAlertRules {
         system: assessment?.systemLabel,
         recommendation: assessment?.recommendation,
         odometerKm: odometerKm,
+        relatedConditionKeys:
+            (kDtcSensorConditions[code] ?? const <String>{}).toList(),
       );
     }
 
@@ -1520,6 +2218,8 @@ class LocalAlertRules {
       system: assessment?.systemLabel,
       recommendation: assessment?.recommendation,
       odometerKm: odometerKm,
+      relatedConditionKeys:
+          (kDtcSensorConditions[normalized] ?? const <String>{}).toList(),
     );
   }
 
