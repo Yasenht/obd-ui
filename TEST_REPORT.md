@@ -892,3 +892,78 @@ No other existing test was changed. The existing registration widget tests (`wid
 - Catalog parse time and memory on low-end phones. The parse runs in an isolate above 256 KB; it has not been profiled on a device.
 - English-locale rendering of the new screens (strings exist; no widget test).
 - **Native build:** not built in this session. No native, plugin or dependency changes were made; only an asset folder was added to `pubspec.yaml`.
+
+
+# Part 9 — Home screen hero card and connection transition (2026-12-10)
+
+Scope: `HOME_SCREEN_HERO_CARD_REDESIGN.md`. Changes: `CHANGELOG.md`. Motion spec: `ANIMATION_GUIDELINES.md` → Home connection transition.
+
+## 49. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues**. A whole-project analyze still reports the 8 pre-existing findings in the untracked `video_production/` folder; not touched. |
+| `dart format` (changed files) | Clean |
+| `flutter test` (full suite, final code) | **772 passed, 0 failed** (764 + 8 new) |
+| iOS Simulator build | `flutter run` is blocked: CocoaPods is not installed, and the iOS project still has CocoaPods integration. The app was therefore built with `xcodebuild` on `ios/Runner.xcodeproj`, using the Flutter-generated config, plus a **command-line-only** `IPHONEOS_DEPLOYMENT_TARGET=15.0`, because Xcode 27 rejects the project's 13.0. **BUILD SUCCEEDED.** No project or system file was changed. `ios/Flutter/Generated.xcconfig` was regenerated back to `lib/main.dart` afterwards. |
+| Android emulator | Not run. No AVD exists on this machine, and Gradle builds are left to the owner's terminal. |
+
+**New test file:** `test/home_hero_card_test.dart`, 8 widget tests. It uses a scripted `BleObdService` fake that emits the same status stream as the real service.
+
+| Test | Covers |
+|---|---|
+| connect → connecting → failed + Retry → connected | Real "connecting" state; duplicate taps send no second request; localized failure message and Retry; no false "connected"; a WelcomeFlightLayer appears; the image size is identical at mid-transition and at the end while the card rises; the card is removed at ~350 ms; repeated `connected` events do not replay; a drop restores the card with vehicle data intact |
+| interrupted transition | A drop mid-flight removes the layer and reverses safely; a reconnect collapses again |
+| sheet covers home | Connecting while a modal covers Home draws no flight over it; the final state is applied |
+| reduced motion | Fade only, no flight layer |
+| already connected at mount | No welcome card and no animation |
+| English LTR vs Arabic RTL | Placement mirrors (identity, action buttons, year/odometer order); the VIN stays LTR |
+| VIN copy | Clipboard text; message; check icon that reverts |
+| 320 pt phone | No overflow (this found a real 5 px overflow, fixed in §52) |
+
+## 50. iOS Simulator verification (simulated connection)
+
+Development preview `tool/dev_preview/home_hero_preview.dart` on the iPhone 17 Pro and iPad mini (A17 Pro) simulators, iOS 26.5, debug build. The **Bluetooth service and backend are simulated**; this is not a physical-device test.
+
+| Checked | Result |
+|---|---|
+| Arabic light: disconnected, connecting, failed + Retry, connected | Pass |
+| English light: disconnected, connected (mirrored layout) | Pass |
+| Arabic and English dark mode | Pass |
+| Connected but ECU silent → "الجهاز متصل" (warning tone) | Pass |
+| Drop connection → welcome card returns, data kept | Pass. The existing "unexpected disconnect" alert also raised the bell count. |
+| ~350 ms collapse toward the badge, vehicle card rising, image unchanged | Pass. Checked frame by frame at ×5 slow motion: about 1.9 s at ×5, so ~375 ms including capture granularity. |
+| VIN copy | Pass. Simulator clipboard = `KMHEC41BBBA229520`. |
+| Switch vehicle, Edit photo, Health History, Diagnostic History | Pass. Each opens its existing sheet or screen. |
+| iPad mini layout | Pass. Image capped at 300 pt; no clipping. |
+| Runtime log | No Flutter exceptions, overflows or assertions. Only `BLE scan failed (CBManagerStateUnsupported)` from existing scan code, which is expected on a simulator. |
+
+Captures are in `docs/screenshots/home_hero_card/` (01–12 plus two transition videos and a frame sheet). Capturing stopped at the owner's request. Reduced motion was verified by widget test only, not on the simulator.
+
+## 51. Existing tests adjusted
+
+| File | Change |
+|---|---|
+| `test/home_screen_test.dart` | New copy ("مرحباً بك في DriveScope", "الاتصال بالجهاز"). Still checks that Device Management opens, now from both the button and "إدارة الأجهزة". The identity is now nickname + "Toyota Camry" instead of the uppercase make line; added the edit-photo tooltip. |
+| `test/ui_design_system_test.dart` | New welcome copy. The "اختر مركبتك" line moved to the vehicle card's empty state ("حدّد مركبة مسجّلة"). |
+| `test/widget_test.dart` | New welcome title |
+
+No assertion was removed without an equivalent check.
+
+## 52. Defects found and fixed during this part
+
+| Found by | Problem | Fix |
+|---|---|---|
+| 320 pt test | The welcome actions row overflowed by 5 px | Below 300 pt the link moves under the button |
+| Simulator | "4 cyl" rendered as "cyl 4" inside Arabic text | Latin spec parts are rendered LTR |
+| Simulator | The welcome card's shadow was clipped into a hard rectangle | Clip only while animating, and only at the bottom edge |
+| Simulator | Year and odometer labels were not aligned | Tile content is top-aligned |
+| Slow-motion frames | `emphasized` made the 350 ms collapse look like a jump | New `AppMotion.move` (easeInOutCubic) |
+| Slow-motion frames | The flight layer could draw over a sheet or a pushed screen | No flight when Home is not the current route |
+
+## 53. Not verified / requires hardware
+
+- A real Freematics dongle connecting from the welcome card (`reconnectLastDevice()` path), and real ECU-silent detection.
+- Android rendering and frame timing (no emulator; no Gradle build from this session).
+- Frame rate on a physical device (`flutter run --profile`); the simulator ran a debug build.
+- An English UI beyond this card. The app has no language switch, and other sections remain Arabic.

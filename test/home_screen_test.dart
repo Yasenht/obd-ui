@@ -74,14 +74,16 @@ void main() {
     );
   }
 
-  testWidgets('removed sections are gone; connection button is unchanged',
+  testWidgets('removed sections are gone; connect button reaches the device',
       (tester) async {
     final controller = AppController();
     await pumpHome(tester, controller);
 
-    // البطاقة الترحيبية وزر «إدارة الاتصال» باقيان.
-    expect(find.text('مرحباً بك في مركز تشخيص سيارتك'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'إدارة الاتصال'), findsOneWidget);
+    // بطاقة الترحيب المدمجة: عنوان + شرح + زر «الاتصال بالجهاز».
+    expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
+    expect(find.text('صِل جهاز التشخيص لقراءة بيانات مركبتك.'), findsOneWidget);
+    expect(
+        find.widgetWithText(FilledButton, 'الاتصال بالجهاز'), findsOneWidget);
 
     // قسم الاتصال بالبلوتوث.
     expect(find.text('الاتصال بجهاز التشخيص'), findsNothing);
@@ -98,8 +100,17 @@ void main() {
     expect(find.text('لم يتم اختيار مركبة'), findsOneWidget);
     expect(find.byTooltip('اختيار مركبة'), findsOneWidget);
 
-    // زر «إدارة الاتصال» ما زال يفتح إدارة الجهاز.
-    await tester.tap(find.widgetWithText(FilledButton, 'إدارة الاتصال'));
+    // بلا جهاز معروف: «الاتصال بالجهاز» يفتح إدارة الجهاز (سير الاقتران).
+    await tester.tap(find.widgetWithText(FilledButton, 'الاتصال بالجهاز'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(DeviceManagementScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(DeviceManagementScreen))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // ورابط «إدارة الأجهزة» يفتحها أيضاً.
+    await tester.tap(find.text('إدارة الأجهزة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(DeviceManagementScreen), findsOneWidget);
@@ -115,11 +126,12 @@ void main() {
     controller.selectVehicle(camry());
     await pumpHome(tester, controller);
 
-    // الترويسة: الشركة المصنّعة + الموديل + الاسم المخصص.
-    expect(find.text('TOYOTA'), findsOneWidget);
-    expect(find.text('Camry'), findsOneWidget);
+    // الهوية فوق الصورة: الاسم المخصص بارز + الشركة والموديل تحته.
     expect(find.text('سيارة العائلة'), findsOneWidget);
+    expect(find.text('Toyota Camry'), findsOneWidget);
+    // زرّا الصورة: تبديل المركبة وتعديل الصورة.
     expect(find.byTooltip('تغيير المركبة'), findsOneWidget);
+    expect(find.byTooltip('تعديل صورة المركبة'), findsOneWidget);
     // المعلومات.
     expect(find.text('2019'), findsOneWidget);
     expect(find.text('4T1BF1FK5CU123456'), findsOneWidget);
@@ -188,7 +200,7 @@ void main() {
     await pumpHome(tester, controller, mode: ThemeMode.dark);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Camry'), findsOneWidget);
+    expect(find.text('Toyota Camry'), findsOneWidget);
     expect(find.text('4T1BF1FK5CU123456'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

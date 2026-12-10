@@ -51,6 +51,14 @@ The theme cross-fade on light/dark switch also respects the in-app option (`them
 | `emphasized` = easeInOutCubicEmphasized | Sheets, expand/collapse, ring fill |
 | `exit` = easeInCubic | Outgoing content |
 | `spring` = easeOutBack | Success check, favourite star, empty-state icon (small overshoot only) |
+| `move` = easeInOutCubic | On-screen movement from one place to another: the home welcome card collapsing into the connection badge while the vehicle card rises. Symmetric, so a short (~350 ms) move reads as motion and not as a jump. `emphasized` front-loads ~80 % of the travel. |
+
+**Home connection transition** (`lib/screens/home_widgets/home_connection.dart`, driven by `HomeScreen`):
+- One `AnimationController` (350 ms, `move`) drives everything: the welcome card's slot height collapses (so the vehicle card rises with its image size and crop unchanged), the card's visual layer flies from its own rect into the header badge's measured rect in the root `Overlay` (works in RTL and LTR at any size), the content fades, and the badge gets a small receive pulse at the end.
+- Triggered only by the real `ObdConnectionStatus.connected` transition. Repeated notifications are ignored because the target did not change. `animateTo` retargets from the current value, so a drop mid-flight reverses smoothly.
+- Losing the connection brings the card back with a reverse entrance; vehicle data stays visible.
+- When Home is not on screen (another tab, a sheet or a pushed screen on top), there is no flight: the final state is applied directly, so nothing is drawn over another screen.
+- Reduced motion: a 160 ms fade, then the slot collapses at once. No movement or scaling.
 
 `AppMotion.duration(context, d)` returns `Duration.zero` under reduced motion. `AppMotion.sheetStyle(context)` returns `AnimationStyle.noAnimation` under reduced motion.
 

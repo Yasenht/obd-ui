@@ -1,5 +1,48 @@
 # Changelog
 
+## [Unreleased] — Home screen hero card and connection transition (2026-12-10)
+
+Scope: `HOME_SCREEN_HERO_CARD_REDESIGN.md`. Tests: `TEST_REPORT.md` Part 9 (§49–§53).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean. The 8 whole-project findings are still the pre-existing ones in the untracked `video_production/` folder.
+- `flutter test` **772 passed, 0 failed** (764 before plus 8 new; 5 existing tests updated to the new copy and layout, see TEST_REPORT §51).
+- Ran on the **iOS Simulator** (iPhone 17 Pro and iPad mini, iOS 26.5) through a development-only preview with a **simulated** Bluetooth service. **Not tested with a real dongle, car or Android device.**
+
+### Changed
+- **Home header**: the connection badge shows the real lifecycle, localized: disconnected, searching/connecting/reconnecting, connection failed, connected. When Bluetooth is connected but the ECU does not answer (`VehicleLinkState.noResponse`/`standby`), it says "الجهاز متصل" / "Device connected" in the warning tone instead of claiming the vehicle is ready.
+- **Welcome card** (only while not connected): compact title, one-line explanation and a "الاتصال بالجهاز" / "Connect to Device" button.
+  - The button uses the existing flow: `reconnectLastDevice()` when a device is known, otherwise the Device Management pairing screen.
+  - While a request runs it shows the real connecting state and is disabled, so duplicate requests are impossible.
+  - On failure it shows a localized message and changes to "إعادة المحاولة" / "Retry".
+  - "إدارة الأجهزة" / "Manage devices" keeps the old entry point to Device Management.
+- **Vehicle card is now a full-bleed hero card**:
+  - edge-to-edge photo (existing custom/default/fallback image pipeline);
+  - bottom gradient for readability;
+  - nickname and make/model over the image (bottom-start: right in Arabic, left in English);
+  - square translucent "switch vehicle" and "edit photo" buttons (top-end; 40 pt visual, 48 pt touch target, press scale).
+- Below the image:
+  - year and odometer as two equal tiles, with values emphasized;
+  - full-width VIN (always LTR) with a copy button that turns into a check mark;
+  - a wrapping spec line `4 cyl · 2.0L · fuel · transmission · drive` (engine code included when recorded), with Latin parts kept LTR inside Arabic;
+  - the Health History and Diagnostic History buttons, unchanged.
+- **Connection transition** (~350 ms): see `ANIMATION_GUIDELINES.md` → Home connection transition.
+
+### Added
+- `lib/screens/home_widgets/home_connection.dart`: phase derivation, Arabic/English strings, header badge, collapse slot, overlay flight layer, badge pulse.
+- `AppMotion.move` curve token.
+- Optional, backward-compatible parameters:
+  - `StatusPill`: `label`, `color`, `semanticsLabel`;
+  - `VehicleImageCard`: `borderRadius`, `defaultImageFit`, `foreground`, `badgesOnTop`, plus English badge labels.
+- `tool/dev_preview/home_hero_preview.dart`: a **development-only** entrypoint, never imported by `lib/`. It provides a simulated BLE service, a mocked backend client (no data reaches the production API) and a DEV panel for connection states, language, theme, reduced motion and ×5 slow motion.
+- `test/home_hero_card_test.dart` (8 tests).
+- Simulator captures in `docs/screenshots/home_hero_card/`.
+
+### Notes
+- English: the app has no app-wide language switch (locale fixed to Arabic in `main.dart`). The new home strings follow the existing per-file `_Strings` pattern and render in English whenever the locale is `en`. Adding a user-facing language switch is a separate decision.
+- When the device is connected, the old contextual hero actions ("عرض الأعطال", "فحص شامل") no longer appear on Home, because the brief removes the card once connected. Both stay reachable from the Faults tab and the Tools hub.
+- The brand-logo tile is no longer part of the home vehicle card (the brief's layout has none). `VehicleBrandLogo` is unchanged and still used elsewhere.
+
 ## [Unreleased] — Vehicle catalog expansion, VIN decoding and new Add Vehicle flow (2026-12-07)
 
 Scope: `VEHICLE_CATALOG_EXPANSION_REQUIREMENTS.md`. Details:

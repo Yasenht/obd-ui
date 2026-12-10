@@ -500,9 +500,12 @@ void main() {
       final controller = AppController();
       await tester.pumpWidget(shell(controller));
       await tester.pump();
-      expect(find.text('مرحباً بك في مركز تشخيص سيارتك'), findsOneWidget);
-      expect(find.text('إدارة الاتصال'), findsOneWidget);
-      expect(find.textContaining('اختر مركبتك'), findsOneWidget);
+      // بطاقة الترحيب المدمجة (HOME_SCREEN_HERO_CARD_REDESIGN.md §7).
+      expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
+      expect(find.text('الاتصال بالجهاز'), findsOneWidget);
+      expect(find.text('إدارة الأجهزة'), findsOneWidget);
+      // بلا مركبة: بطاقة المركبة توجّه لاختيار مركبة.
+      expect(find.textContaining('حدّد مركبة مسجّلة'), findsOneWidget);
       controller.dispose();
     });
 

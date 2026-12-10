@@ -25,6 +25,10 @@ class VehicleImageCard extends StatefulWidget {
     this.height = 180,
     this.onEdit,
     this.repository,
+    this.borderRadius,
+    this.defaultImageFit = BoxFit.contain,
+    this.foreground,
+    this.badgesOnTop = false,
   });
 
   /// معرّف المركبة (بصيغة الخادم `id` أو `vehicle:<id>`).
@@ -42,6 +46,21 @@ class VehicleImageCard extends StatefulWidget {
 
   /// مستودع الصور؛ null = من `AppScope` إن وُجد (وإلا الافتراضية فقط).
   final VehicleImageRepository? repository;
+
+  /// زوايا الإطار؛ null = [AppRadius.lg] من كل الجهات. البطاقة البطل في
+  /// الرئيسية تمرّر [BorderRadius.zero] لأن البطاقة نفسها تقص الزوايا.
+  final BorderRadius? borderRadius;
+
+  /// ملاءمة الصورة الافتراضية (Wikimedia). الافتراضي [BoxFit.contain] يُظهر
+  /// السيارة كاملة؛ الصورة البطل تستخدم [BoxFit.cover] (قص دون تمطيط).
+  final BoxFit defaultImageFit;
+
+  /// طبقة فوق الصورة (تدرّج، هوية المركبة، أزرار) — أسفل الشارات.
+  final Widget? foreground;
+
+  /// شارات «صورة مخصصة/توضيحية» في الأعلى بدل الأسفل (لترك الأسفل لهوية
+  /// المركبة في الصورة البطل).
+  final bool badgesOnTop;
 
   @override
   State<VehicleImageCard> createState() => _VehicleImageCardState();
@@ -149,26 +168,30 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
     } else {
       content = _defaultImage(context, placeholder);
     }
+    final s = _ImageStrings.of(context);
     return Container(
       width: double.infinity,
       height: widget.height,
       decoration: BoxDecoration(
           color: palette.onPrimary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppRadius.lg)),
+          borderRadius:
+              widget.borderRadius ?? BorderRadius.circular(AppRadius.lg)),
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         MotionSwitcher(
             child: KeyedSubtree(
                 key: ValueKey(custom?.fileName ?? 'default'), child: content)),
+        if (widget.foreground != null) widget.foreground!,
         if (custom != null)
           PositionedDirectional(
             start: 8,
-            bottom: 8,
+            bottom: widget.badgesOnTop ? null : 8,
+            top: widget.badgesOnTop ? 8 : null,
             child: _Badge(
               icon: custom.syncState == VehicleImageSyncState.synced
                   ? Icons.cloud_done_outlined
                   : Icons.photo_outlined,
-              label: 'صورة مخصصة',
+              label: s.custom,
             ),
           ),
         if (widget.onEdit != null)
@@ -230,9 +253,10 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
         }
         final image = snapshot.data;
         if (image == null) return placeholder;
+        final s = _ImageStrings.of(context);
         return Stack(fit: StackFit.expand, children: [
           Image.network(image.thumbnail.toString(),
-              fit: BoxFit.contain,
+              fit: widget.defaultImageFit,
               width: double.infinity,
               height: widget.height,
               frameBuilder: (context, child, frame, synchronous) {
@@ -246,19 +270,20 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
           // الصورة تطابق الشركة والموديل؛ بلا تأكيد للسنة/الجيل تُعلَّم
           // «توضيحية» حتى لا تُعرض كأنها صورة هذا الإصدار بالضبط.
           if (!image.exactMatch)
-            const PositionedDirectional(
+            PositionedDirectional(
               start: 8,
-              bottom: 8,
+              bottom: widget.badgesOnTop ? null : 8,
+              top: widget.badgesOnTop ? 8 : null,
               child: _Badge(
                 icon: Icons.image_search_rounded,
-                label: 'صورة توضيحية للطراز',
+                label: s.illustrative,
               ),
             ),
           PositionedDirectional(
               end: 4,
               bottom: 4,
               child: IconButton.filledTonal(
-                tooltip: 'مصدر الصورة وترخيصها',
+                tooltip: s.source,
                 icon: const Icon(Icons.info_outline),
                 onPressed: () => showDialog<void>(
                     context: context,
@@ -279,6 +304,22 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
       },
     );
   }
+}
+
+/// نصوص الصورة بالعربية والإنجليزية (تتبع لغة التطبيق). نص حوار الترخيص
+/// باقٍ كما هو (بيانات المصدر نفسها).
+class _ImageStrings {
+  const _ImageStrings._(this.en);
+
+  final bool en;
+
+  static _ImageStrings of(BuildContext context) => _ImageStrings._(
+      Localizations.maybeLocaleOf(context)?.languageCode == 'en');
+
+  String get custom => en ? 'Custom photo' : 'صورة مخصصة';
+  String get illustrative =>
+      en ? 'Illustrative model photo' : 'صورة توضيحية للطراز';
+  String get source => en ? 'Photo source and license' : 'مصدر الصورة وترخيصها';
 }
 
 class _Badge extends StatelessWidget {

@@ -113,7 +113,7 @@ void main() {
     expect(navLabel('الأعطال'), findsOneWidget);
     expect(navLabel('السجل'), findsOneWidget);
     expect(navLabel('الإعدادات'), findsOneWidget);
-    expect(find.text('مرحباً بك في مركز تشخيص سيارتك'), findsOneWidget);
+    expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
 
     controller.dispose();
   });
