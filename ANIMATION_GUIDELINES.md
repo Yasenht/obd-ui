@@ -68,6 +68,14 @@ The theme cross-fade on light/dark switch also respects the in-app option (`them
 - Gauges reuse `LiveGauge`'s value tween (`value`). New favorite tiles use `MotionEntrance`. Maintenance counts use `AnimatedNumber`, progress uses `AnimatedProgressBar`, and buttons use `MotionPress`.
 - Reduced motion: no scale or fade; indicator taps jump.
 
+**Quick AI bar, AI tab and hero image** (`quick_ai_bar.dart`, `main_shell.dart`, `vehicle_card.dart`):
+- `QuickAIConversationBar` press: `MotionPress` 0.98 (button 0.9).
+- Bar → conversation: `_QuickAIRoute` fades, rises 6 % and scales 0.97 → 1 from the bottom over `page` (300 ms, `standard`), and reverses over `short` with `exit`. The composer gets focus after the route animation completes, so the keyboard doesn't overlap the motion.
+- Bottom navigation: the selected icon pops 0.82 → 1 (`spring`, `card`) alongside the existing indicator animation.
+- `HeaderHistoryButton`: `MotionPress` 0.9.
+- `VehicleHeroImageContainer`: height changes tween over `card` (`standard`).
+- Reduced motion: instant route, no icon pop, immediate size changes.
+
 `AppMotion.duration(context, d)` returns `Duration.zero` under reduced motion. `AppMotion.sheetStyle(context)` returns `AnimationStyle.noAnimation` under reduced motion.
 
 ---

@@ -111,7 +111,11 @@ void main() {
         of: find.byType(NavigationBar), matching: find.text(text));
     expect(navLabel('الرئيسية'), findsOneWidget);
     expect(navLabel('الأعطال'), findsOneWidget);
-    expect(navLabel('السجل'), findsOneWidget);
+    // AINavigationTab حلّ محل «السجل» في الشريط السفلي، والسجل انتقل إلى
+    // شريط الرئيسية (HeaderHistoryButton).
+    expect(navLabel('المساعد الذكي'), findsOneWidget);
+    expect(navLabel('السجل'), findsNothing);
+    expect(find.byKey(const ValueKey('header-history-button')), findsOneWidget);
     expect(navLabel('الإعدادات'), findsOneWidget);
     expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
 

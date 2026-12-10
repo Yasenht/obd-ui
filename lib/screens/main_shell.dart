@@ -5,17 +5,29 @@ import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import 'faults_screen.dart';
 import 'health_screen.dart';
-import 'history_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// وجهة تبويب واحدة (نظام تنقّل واحد يعرض كشريط سفلي أو شريط جانبي).
 class _ShellDestination {
-  const _ShellDestination(this.label, this.icon, this.selectedIcon);
+  const _ShellDestination(this.label, this.icon, this.selectedIcon,
+      {this.labelEn});
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// تسمية إنجليزية عند لغة en (null = العربية في اللغتين كما كانت).
+  final String? labelEn;
+
+  String labelFor(BuildContext context) =>
+      Localizations.maybeLocaleOf(context)?.languageCode == 'en'
+          ? labelEn ?? label
+          : label;
 }
+
+/// ترتيب تبويب المساعد الذكي (AINavigationTab).
+const int kAssistantTabIndex = 3;
 
 const List<_ShellDestination> _destinations = [
   _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded),
@@ -23,7 +35,11 @@ const List<_ShellDestination> _destinations = [
       'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded),
   _ShellDestination('الصحة', Icons.health_and_safety_outlined,
       Icons.health_and_safety_rounded),
-  _ShellDestination('السجل', Icons.history_rounded, Icons.history_rounded),
+  // AINavigationTab: حلّ محل «السجل» الذي انتقل إلى شريط الرئيسية
+  // (HeaderHistoryButton). شاشة السجل ومسارها وبياناتها باقية كما هي.
+  _ShellDestination(
+      'المساعد الذكي', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded,
+      labelEn: 'AI Assistant'),
   _ShellDestination(
       'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
 ];
@@ -52,6 +68,10 @@ class MainShell extends StatefulWidget {
 class MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   int _index = 0;
+
+  /// تبويب المساعد يُبنى عند أول زيارة فقط: لا طلبات محادثات/اقتراحات
+  /// للخادم عند الإقلاع لمن لا يفتحه.
+  bool _assistantVisited = false;
   late final AnimationController _transition = AnimationController(
     vsync: this,
     duration: AppMotion.page,
@@ -76,6 +96,7 @@ class MainShellState extends State<MainShell>
     setState(() {
       _direction = index > _index ? 1 : -1;
       _index = index;
+      if (index == kAssistantTabIndex) _assistantVisited = true;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       _transition.value = 1;
@@ -117,7 +138,19 @@ class MainShellState extends State<MainShell>
 
   Widget _icon(BuildContext context, int index, {required bool selected}) {
     final destination = _destinations[index];
-    final icon = Icon(selected ? destination.selectedIcon : destination.icon);
+    Widget icon = Icon(selected ? destination.selectedIcon : destination.icon);
+    // الأيقونة المختارة «تنبض» مرة واحدة عند الاختيار (مع حركة المؤشر).
+    if (selected && !AppMotion.reduced(context)) {
+      icon = TweenAnimationBuilder<double>(
+        key: ValueKey('nav-icon-pop-$index'),
+        tween: Tween<double>(begin: .82, end: 1),
+        duration: AppMotion.card,
+        curve: AppMotion.spring,
+        builder: (context, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: icon,
+      );
+    }
     if (index != 1) return icon;
     final count = context.controller.dtcCodes.length;
     return Semantics(
@@ -143,7 +176,12 @@ class MainShellState extends State<MainShell>
           _tab(0, const HomeScreen()),
           _tab(1, const FaultsScreen()),
           _tab(2, const HealthScreen()),
-          _tab(3, const HistoryScreen()),
+          _tab(
+            kAssistantTabIndex,
+            _assistantVisited
+                ? const VehicleAssistantScreen(source: 'navigation_tab')
+                : const SizedBox.shrink(),
+          ),
           _tab(4, const SettingsScreen()),
         ],
       ),
@@ -190,7 +228,7 @@ class MainShellState extends State<MainShell>
                         NavigationRailDestination(
                           icon: _icon(context, i, selected: false),
                           selectedIcon: _icon(context, i, selected: true),
-                          label: Text(_destinations[i].label),
+                          label: Text(_destinations[i].labelFor(context)),
                         ),
                     ],
                   ),
@@ -218,7 +256,7 @@ class MainShellState extends State<MainShell>
                   NavigationDestination(
                     icon: _icon(context, i, selected: false),
                     selectedIcon: _icon(context, i, selected: true),
-                    label: _destinations[i].label,
+                    label: _destinations[i].labelFor(context),
                   ),
               ],
             ),
@@ -232,6 +270,11 @@ class MainShellState extends State<MainShell>
 /// فتح تبويب الأعطال من أي شاشة (مثل زر «عرض الأعطال والتفاصيل» في الرئيسية).
 void openFaultsTab(BuildContext context) {
   MainShell.maybeOf(context)?.selectTab(1);
+}
+
+/// فتح تبويب المساعد الذكي (AINavigationTab) من أي شاشة.
+void openAssistantTab(BuildContext context) {
+  MainShell.maybeOf(context)?.selectTab(kAssistantTabIndex);
 }
 
 /// فتح تبويب الصحة من أي شاشة.

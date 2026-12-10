@@ -14,6 +14,7 @@ import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
 import '../ble_obd_service.dart';
 import 'home_widgets/home_connection.dart';
+import 'home_widgets/quick_ai_bar.dart';
 import 'home_widgets/vehicle_card.dart';
 import 'home_widgets/vehicle_overview.dart';
 import 'home_widgets/vehicle_overview_carousel.dart';
@@ -267,10 +268,18 @@ class _HomeScreenState extends State<HomeScreen>
             phase: phase,
             pulse: _badgePulse,
           ),
+          // HeaderHistoryButton بجوار الجرس (HeaderNotificationsButton =
+          // HomeNotificationBell): مساحتا لمس مستقلتان 48.
+          const HeaderHistoryButton(),
           const HomeNotificationBell(),
           const SizedBox(width: AppSpace.xs),
         ],
       ),
+      // QuickAIConversationBar ثابت فوق شريط التنقل: جسم الصفحة يتقلص بقدره
+      // فلا يغطي المحتوى ولا يتعارض مع سحب الدوّار. لا حقل كتابة هنا، فلا
+      // حاجة لإعادة التحجيم مع لوحة المفاتيح (الأوراق فوقها تديرها بنفسها).
+      resizeToAvoidBottomInset: false,
+      bottomNavigationBar: const QuickAIConversationBar(),
       body: RefreshIndicator(
         onRefresh: controller.scan,
         child: ListView(

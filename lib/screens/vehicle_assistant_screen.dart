@@ -631,7 +631,10 @@ class _IssueView extends StatelessWidget {
 // ============================================================
 
 class AssistantConversationScreen extends StatefulWidget {
-  const AssistantConversationScreen({super.key});
+  const AssistantConversationScreen({super.key, this.autofocus = false});
+
+  /// تركيز حقل الكتابة بعد اكتمال انتقال الفتح (من QuickAIConversationBar).
+  final bool autofocus;
 
   @override
   State<AssistantConversationScreen> createState() =>
@@ -659,7 +662,28 @@ class _AssistantConversationScreenState
       assistant.addListener(_onChange);
       final prefill = assistant.takePrefill();
       if (prefill != null) _input.text = prefill;
+      if (widget.autofocus) _focusAfterTransition();
     }
+  }
+
+  /// لوحة المفاتيح بعد انتهاء حركة الفتح (لا تتزاحم الحركتان).
+  void _focusAfterTransition() {
+    final animation = ModalRoute.of(context)?.animation;
+    void focus() {
+      if (mounted) _focus.requestFocus();
+    }
+
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => focus());
+      return;
+    }
+    void listener(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      animation.removeStatusListener(listener);
+      focus();
+    }
+
+    animation.addStatusListener(listener);
   }
 
   @override

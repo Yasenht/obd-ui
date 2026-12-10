@@ -9,23 +9,23 @@ Status values used below:
 - **Modified**: an existing component that changed.
 - **Reused**: an existing component used as is.
 
-Last updated: 2026-12-10 (`HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`, on top of `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
+Last updated: 2026-12-10 (`HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, on top of `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
 
 ---
 
 ## Home screen map
 
-The owner chose not to capture screenshots for this task, so this numbered diagram replaces the annotated screenshot. Numbers match the sections below. Arabic is the default (right to left); English mirrors left/right.
+The owner asked for no screenshots or videos, so this numbered diagram replaces the annotated screenshot. Numbers match the sections below. Arabic is the default (right to left); English mirrors left/right.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ ⑳ HomeNotificationBell   ⑲ HomeConnectionBadge   DriveScope │  ← AppBar
+│ ⑳ HomeNotificationBell ㉑ HeaderHistoryButton ⑲ HomeConnectionBadge  DriveScope │  ← AppBar
 ├──────────────────────────────────────────────┤
 │ ⑱ Welcome card (_DashboardHero)  — only while not connected  │
 │    [ home-connect-button ]   [ إدارة الأجهزة ]               │
 ├──────────────────────────────────────────────┤
 │ ⑰ HomeVehicleCard (full-bleed hero)                          │
-│   ┌ hero image ───────────────────────────────┐              │
+│   ┌ ㉒ VehicleHeroImage in ㉓ VehicleHeroImageContainer ┐     │
 │   │ ✎ ⇄ (_HeroAction ×2)        badge         │              │
 │   │                         nickname / make   │              │
 │   └───────────────────────────────────────────┘              │
@@ -45,6 +45,12 @@ The owner chose not to capture screenshots for this task, so this numbered diagr
 │   ② VehicleOverviewPageIndicator  ● ━━ ●                     │
 ├──────────────────────────────────────────────┤
 │ ⑭ ToolsHub (الأدوات)                                         │
+├──────────────────────────────────────────────┤
+│ ㉔ QuickAIConversationBar  (fixed, does not scroll)          │
+│   ㉕ icon ✦  ㉖ «اسأل عن سيارتك...»            ㉗ ↑ button    │
+├──────────────────────────────────────────────┤
+│ ㉘ BottomNavigationBar: الرئيسية · الأعطال · الصحة ·          │
+│    ㉙ AINavigationTab «المساعد الذكي» · الإعدادات             │
 └──────────────────────────────────────────────┘
 ```
 
@@ -196,3 +202,76 @@ Source: `lib/screens/home_widgets/vehicle_overview_carousel.dart`, unless stated
 - **Status:** Reused
 - **Source:** `lib/screens/home_widgets/vehicle_overview.dart`
 - **Responsibility:** Unread count; opens Notifications.
+
+---
+
+## AI entry points, header and navigation (`HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`)
+
+### ㉒ `VehicleHeroImage`
+- **Arabic / English:** صورة المركبة البطل / Vehicle hero image
+- **Status:** New. Extracted from `HomeVehicleCard`; the overlays and buttons are unchanged.
+- **Source:** `lib/screens/home_widgets/vehicle_card.dart`
+- **Location / parent:** Top of `HomeVehicleCard` (`_VehicleContent`).
+- **Responsibility:** The existing `VehicleImageCard` (custom photo → default image from the API → fallback icon), full card width with `BoxFit.cover`, bottom gradient, nickname and make/model, and the `hero-switch-vehicle` and `hero-edit-image` buttons.
+- **Services:** `VehicleImageRepository` and `VehicleImageService` (through `VehicleImageCard`).
+
+### ㉓ `VehicleHeroImageContainer`
+- **Arabic / English:** حاوية صورة المركبة المتجاوبة / Responsive vehicle image container
+- **Status:** New
+- **Responsibility:** Sets the image height from the real width and screen size instead of a fixed height.
+  - Aspect 3:2, larger than the previous 16:9. A 16:9 photo loses only about 8 % on each side, so the car body stays visible.
+  - Clamped between 200 pt and 40 % of the screen height, with an absolute cap of 380 pt.
+  - Size changes (rotation, window resize) animate over `AppMotion.card`; under Reduced Motion they apply at once.
+  - `heightFor(width, screenHeight)` is public, for tests.
+
+### ㉔ `QuickAIConversationBar`
+- **Arabic / English:** شريط محادثة الذكاء السريع / Quick AI conversation bar
+- **Status:** New
+- **Source:** `lib/screens/home_widgets/quick_ai_bar.dart`
+- **Location / parent:** `HomeScreen` `Scaffold.bottomNavigationBar`. It sits directly above the shell's `NavigationBar`, does not scroll, and the home list ends above it, so it covers no content and doesn't interfere with `VehicleOverviewCarousel` swipes. It respects the safe area on wide layouts without a bottom bar.
+- **Responsibility:** A pill-shaped input look («اسأل عن سيارتك...» / "Ask about your vehicle...") with a press scale.
+  - Tap → `openQuickAIConversation`:
+    - `assistant.prepare(source: 'home_quick_bar')` starts a new conversation for the selected vehicle; history is kept.
+    - It pushes the existing `AssistantConversationScreen(autofocus: true)` with a rise-and-fade transition; the composer is focused after the transition.
+  - With no vehicle selected, it opens `AINavigationTab` instead.
+  - Typing happens only in the assistant's own composer, so a message can't be lost or duplicated, and Home has no keyboard handling.
+- **Routes:** `_QuickAIRoute` → `AssistantConversationScreen`; or `openAssistantTab`.
+- **Services:** `AppController.assistant` (`VehicleAssistantController`), the existing backend-based AI. No new AI service.
+
+### ㉕ `QuickAIConversationIcon` · ㉖ `QuickAIConversationInput` · ㉗ `QuickAIConversationButton`
+- **Arabic / English:** أيقونة الذكاء / AI icon · نص الإدخال / Input placeholder · زر بدء المحادثة / Start conversation button
+- **Status:** New. Same file as ㉔.
+- **Responsibility:**
+  - ㉕ Sparkles icon (`Icons.auto_awesome_rounded`) in a tinted circle.
+  - ㉖ The placeholder text.
+  - ㉗ A 38 pt arrow-up button (48 pt touch target), key `quick-ai-conversation-button`; same action as the bar.
+
+### ㉑ `HeaderHistoryButton`
+- **Arabic / English:** زر السجل في الترويسة / Header history button
+- **Status:** New. History moved here from the bottom bar.
+- **Source:** `lib/screens/home_widgets/quick_ai_bar.dart`
+- **Location / parent:** `HomeScreen` AppBar actions, between `HomeConnectionBadge` and `HomeNotificationBell`.
+- **Responsibility:** Pushes the existing `HistoryScreen` (its own AppBar provides back), with a 48 pt target, press scale and tooltip «السجل» / "History". Key `header-history-button`. The screen, its data and services are unchanged.
+
+### ⑳ `HeaderNotificationsButton` → `HomeNotificationBell`
+- **Status:** Reused. The requested name maps to the existing `HomeNotificationBell` (`vehicle_overview.dart`).
+
+### ㉘ `BottomNavigationBar` → `MainShell`'s `NavigationBar`
+- **Arabic / English:** شريط التنقل السفلي / Bottom navigation bar
+- **Status:** Modified
+- **Source:** `lib/screens/main_shell.dart` (`_destinations`, `MainShellState`)
+- **Responsibility:** Same five-tab structure.
+  - Index 3 is now `AINavigationTab`.
+  - The selected icon pops (scale 0.82 → 1, `AppMotion.spring`, `card`) alongside the existing indicator animation; no pop under Reduced Motion.
+  - Back from any tab other than Home returns to Home.
+  - On wide screens the `NavigationRail` uses the same destinations.
+
+### ㉙ `AINavigationTab`
+- **Arabic / English:** تبويب المساعد الذكي / AI Assistant tab
+- **Status:** New
+- **Location / parent:** `MainShell`, index `kAssistantTabIndex` (3).
+- **Responsibility:** «المساعد الذكي» / "AI Assistant" with a sparkles icon (`auto_awesome_outlined` / `auto_awesome_rounded`). Shows the existing `VehicleAssistantScreen(source: 'navigation_tab')`; no duplicate screen or route.
+  - Built **lazily on first visit**, so no conversations or suggestions are requested from the backend at startup.
+  - `openAssistantTab(context)` selects it from anywhere.
+- **Services:** `VehicleAssistantController` through `AppController.assistant`.
+

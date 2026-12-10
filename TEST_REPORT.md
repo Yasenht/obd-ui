@@ -1025,3 +1025,62 @@ Two test-only timing issues were also handled. The carousel height animates one 
 - Favorite gauges with a real Freematics device and ECU (firmware v2 PIDs); only the v1 fake was used.
 - Android.
 - English rendering of the sensor labels and maintenance item titles. They come from Arabic-only catalogs, as elsewhere in the app.
+
+
+# Part 11 — Vehicle hero image, quick AI bar, History in header, AI tab (2026-12-10)
+
+Scope: `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`. Changes: `CHANGELOG.md`. Components: `UI_COMPONENT_REGISTRY.md`.
+
+## 58. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues** |
+| `dart format` (changed files) | Clean |
+| `flutter test` (full suite) | **786 passed, 0 failed** (779 + 7 new) |
+| iOS Simulator (iPhone 17 Pro, development preview, simulated BLE, `xcodebuild` as in §49) | Interactions confirmed through the Flutter widget inspector (DTD); details in §60. `get_runtime_errors`: **none**. System log: no exceptions, overflows or assertions. |
+| Screenshots / video / annotated screenshot | **Not produced** (owner's instruction). `UI_COMPONENT_REGISTRY.md` has the numbered text diagram. |
+
+**New test file:** `test/quick_ai_navigation_test.dart`, 7 widget tests.
+
+| Test | Covers |
+|---|---|
+| bar position | The bar sits directly above `NavigationBar` (gap < 16 pt); the home list ends above it; scrolling Home does not move it |
+| bar → assistant | Opens the existing `AssistantConversationScreen` (no second assistant screen); the composer has focus after the transition; selected vehicle context |
+| no vehicle | The bar opens the AI tab (select-a-vehicle state) instead |
+| AI tab | «المساعد الذكي» replaces «السجل»; the assistant is not built before its first visit; selected index 3; system back returns to Home |
+| header History | Opens `HistoryScreen`; back pops |
+| hero image | Height = `VehicleHeroImageContainer.heightFor` (3:2), larger than the old 16:9; tablet cap of 380 and the minimum of 200; switch and edit buttons kept |
+| English + dark + 320 pt | English placeholder, tab label and History tooltip; no overflow in the header or bar |
+
+**Existing test updated:** `test/widget_test.dart` now expects the «المساعد الذكي» tab and the header History button instead of a «السجل» tab.
+
+## 59. Requirements status
+
+| Requirement | Status |
+|---|---|
+| Larger, responsive hero image; no distortion; overlays, buttons, custom and API images kept | Verified in widget tests. How the crop looks on real photos was not checked visually (no captures). |
+| Fixed AI bar above navigation; no overlap; safe area; carousel unaffected | Verified (widget tests; mounted on device) |
+| Opens the existing assistant with the vehicle context, focus, and history kept | Verified (widget tests and device) |
+| Direct text entry on Home | Not implemented by design: the brief allows it but doesn't require it, and typing in the assistant's own composer avoids lost or duplicated messages and keyboard conflicts on Home |
+| Keyboard behavior | No keyboard on Home. The conversation screen focuses after its transition (tested). |
+| History moved to the header; History screen and data preserved | Verified (widget tests and device) |
+| AI tab replaces History; same assistant; back behavior | Verified (widget tests and device) |
+| RTL/LTR, light/dark, sizes, no overflow | Widget tests (Arabic 390 pt, English dark 320 pt) |
+| Animations (bar press, route transition, tab icon pop, History press, image size) | Implemented with `AppMotion` tokens; Reduced Motion respected. Smoothness on device not measured. |
+
+## 60. Simulator interaction log (no captures)
+
+Each step was confirmed by the widgets present in the live tree. The inspector returns the tree one request late, so every step was read twice.
+
+1. At launch: `QuickAIConversationBar`, `HeaderHistoryButton`, `HomeNotificationBell`, `VehicleHeroImage` / `VehicleHeroImageContainer` and `VehicleOverviewCarousel` mounted; `VehicleAssistantScreen` **not** built (lazy).
+2. Tapped the bar → `AssistantConversationScreen` present.
+3. AppBar back → it is gone.
+4. Tapped the AI tab → `VehicleAssistantScreen` built.
+5. Tapped Home, then the header History button → `HistoryScreen` present.
+
+## 61. Not verified / requires hardware
+
+- How the larger crop looks on real custom and API photos; frame rate on a phone; Android.
+- The assistant conversation against the real backend (the preview mocks the backend).
+- English bottom-navigation labels other than "AI Assistant": the app's other tab labels are Arabic-only, as before.

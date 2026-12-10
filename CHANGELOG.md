@@ -1,5 +1,33 @@
 # Changelog
 
+## [Unreleased] — Vehicle hero image, quick AI bar, History in header, AI tab (2026-12-10)
+
+Scope: `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉑–㉙). Tests: `TEST_REPORT.md` Part 11 (§58–§61).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **786 passed, 0 failed** (779 + 7 new; 1 existing test updated to the new navigation).
+- iOS Simulator (development preview, simulated BLE). Each interaction was confirmed through the Flutter widget inspector, with no runtime errors:
+  - the quick bar opens the existing conversation screen;
+  - back returns to Home;
+  - the AI tab builds on its first tap;
+  - the header History button opens History.
+- **No screenshots or video** (owner's instruction). **Not tested on a phone or on Android.**
+
+### Added
+- `QuickAIConversationBar`: a fixed «اسأل عن سيارتك...» / "Ask about your vehicle..." bar directly above the bottom navigation on Home, with sparkles icon, placeholder and arrow-up button (`QuickAIConversationIcon`, `QuickAIConversationInput`, `QuickAIConversationButton`) and a press scale.
+  - A tap starts a new conversation for the selected vehicle (`assistant.prepare`) and opens the **existing** `AssistantConversationScreen` with a rise-and-fade transition, focusing the composer once the transition ends.
+  - With no vehicle selected, it opens the AI tab.
+  - There is no typing on Home itself, so nothing can be lost or duplicated, and Home needs no keyboard handling.
+  - No new AI service; the backend-based AI architecture is unchanged.
+- `AINavigationTab`: «المساعد الذكي» / "AI Assistant" with a sparkles icon replaces «السجل» at tab 3. It shows the existing `VehicleAssistantScreen`, built **on first visit only**, so no backend requests are made at startup. `openAssistantTab()` selects it from anywhere.
+- `HeaderHistoryButton`: History moved to the Home app bar next to the bell. It opens the existing `HistoryScreen`; the screen, its data and services are unchanged.
+- `VehicleHeroImage` and `VehicleHeroImageContainer`: the hero photo is taller.
+  - It is sized responsively at 3:2 (was 16:9), clamped between 200 pt and 40 % of the screen height (380 pt max), and size changes animate.
+  - Custom and API images, overlays and buttons are unchanged.
+- `AssistantConversationScreen(autofocus:)`: an optional parameter, off by default.
+- Selected bottom-navigation icons pop gently (0.82 → 1) with the existing indicator animation; not under Reduced Motion.
+
 ## [Unreleased] — Home vehicle overview carousel (2026-12-10)
 
 Scope: `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`. Component names: `UI_COMPONENT_REGISTRY.md` (new). Tests: `TEST_REPORT.md` Part 10 (§54–§57).

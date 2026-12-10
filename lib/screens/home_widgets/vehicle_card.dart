@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -179,10 +181,6 @@ class _VehicleContent extends StatelessWidget {
     final controller = context.controller;
     final s = _Strings.of(context);
     return LayoutBuilder(builder: (context, constraints) {
-      final width = constraints.maxWidth;
-      // صورة أفقية عريضة (~16:9) بحدود معقولة للهواتف الصغيرة واللوحية.
-      final imageHeight = (width * 0.56).clamp(176.0, 300.0);
-
       final year = _SpecTile(
         icon: Icons.event_available_rounded,
         label: s.year,
@@ -201,38 +199,7 @@ class _VehicleContent extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          VehicleImageCard(
-            vehicleId: vehicle.id,
-            make: vehicle.make,
-            model: vehicle.model,
-            year: vehicle.year,
-            generation: vehicle.specs?.generation,
-            height: imageHeight,
-            borderRadius: BorderRadius.zero,
-            defaultImageFit: BoxFit.cover,
-            badgesOnTop: true,
-            foreground: _HeroForeground(
-              identity: _Header(vehicle: vehicle),
-              actions: [
-                _HeroAction(
-                  key: const ValueKey('hero-switch-vehicle'),
-                  icon: Icons.swap_horiz_rounded,
-                  tooltip: s.changeVehicle,
-                  onPressed: onSelectVehicle,
-                ),
-                _HeroAction(
-                  key: const ValueKey('hero-edit-image'),
-                  icon: Icons.edit_outlined,
-                  tooltip: s.editImage,
-                  onPressed: () => showVehicleImageOptions(
-                    context,
-                    vehicleKey: 'vehicle:${vehicle.id.trim()}',
-                    vehicleName: vehicle.name,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          VehicleHeroImage(vehicle: vehicle, onSelectVehicle: onSelectVehicle),
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.lg),
@@ -310,6 +277,95 @@ class _VehicleContent extends StatelessWidget {
             ),
           ),
         ],
+      );
+    });
+  }
+}
+
+/// VehicleHeroImage — صورة المركبة البطل: نفس [VehicleImageCard] (صورة
+/// مخصصة ← افتراضية من API ← بديل) مع التدرّج والهوية وزرّي التبديل والتعديل،
+/// داخل [VehicleHeroImageContainer] المتجاوب.
+class VehicleHeroImage extends StatelessWidget {
+  const VehicleHeroImage({
+    super.key,
+    required this.vehicle,
+    required this.onSelectVehicle,
+  });
+
+  final VehicleDetailsRecord vehicle;
+  final VoidCallback onSelectVehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _Strings.of(context);
+    return VehicleHeroImageContainer(
+      builder: (context, height) => VehicleImageCard(
+        vehicleId: vehicle.id,
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        generation: vehicle.specs?.generation,
+        height: height,
+        borderRadius: BorderRadius.zero,
+        defaultImageFit: BoxFit.cover,
+        badgesOnTop: true,
+        foreground: _HeroForeground(
+          identity: _Header(vehicle: vehicle),
+          actions: [
+            _HeroAction(
+              key: const ValueKey('hero-switch-vehicle'),
+              icon: Icons.swap_horiz_rounded,
+              tooltip: s.changeVehicle,
+              onPressed: onSelectVehicle,
+            ),
+            _HeroAction(
+              key: const ValueKey('hero-edit-image'),
+              icon: Icons.edit_outlined,
+              tooltip: s.editImage,
+              onPressed: () => showVehicleImageOptions(
+                context,
+                vehicleKey: 'vehicle:${vehicle.id.trim()}',
+                vehicleName: vehicle.name,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// VehicleHeroImageContainer — ارتفاع الصورة من العرض الفعلي والشاشة بدل
+/// ارتفاع ثابت: نسبة 3:2 (أكبر من 16:9 السابقة، وتقص 16:9 بنحو 8% من كل
+/// جانب فقط — هيكل السيارة يبقى ظاهراً)، بحد أدنى 200 وأقصى 40% من ارتفاع
+/// الشاشة (380 على اللوحي) حتى لا تطغى على المحتوى. تغيّر المساحة (تدوير،
+/// نافذة) ينتقل بنعومة، وفوراً عند تقليل الحركة.
+class VehicleHeroImageContainer extends StatelessWidget {
+  const VehicleHeroImageContainer({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, double height) builder;
+
+  static const double aspectRatio = 3 / 2;
+  static const double minHeight = 200;
+  static const double maxHeight = 380;
+  static const double maxScreenFraction = .40;
+
+  /// الارتفاع المعتمد لعرض [width] وارتفاع شاشة [screenHeight].
+  static double heightFor(double width, double screenHeight) {
+    final cap = math.min(maxHeight, screenHeight * maxScreenFraction);
+    return (width / aspectRatio).clamp(minHeight, math.max(minHeight, cap));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    return LayoutBuilder(builder: (context, constraints) {
+      final target = heightFor(constraints.maxWidth, screenHeight);
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: target),
+        duration: AppMotion.duration(context, AppMotion.card),
+        curve: AppMotion.standard,
+        builder: (context, height, _) => builder(context, height),
       );
     });
   }
