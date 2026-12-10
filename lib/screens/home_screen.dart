@@ -16,6 +16,7 @@ import '../ble_obd_service.dart';
 import 'home_widgets/home_connection.dart';
 import 'home_widgets/vehicle_card.dart';
 import 'home_widgets/vehicle_overview.dart';
+import 'home_widgets/vehicle_overview_carousel.dart';
 import '../models/vehicle_catalog_data.dart';
 import '../models/vehicle_specs.dart';
 import '../services/vehicle_catalog.dart';
@@ -318,7 +319,8 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            const MotionEntrance(index: 2, child: VehicleOverviewCard()),
+            // VehicleOverviewCarousel: المفضلة • حالة المركبة • الصيانة.
+            const MotionEntrance(index: 2, child: VehicleOverviewCarousel()),
             const SizedBox(height: AppSpace.xl),
             const SectionHeader(
                 title: 'الأدوات',

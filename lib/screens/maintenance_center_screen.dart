@@ -638,6 +638,49 @@ String _lastServiceText(MaintenancePlanItem item) {
   return 'آخر صيانة: ${parts.join(' • ')}';
 }
 
+// ---- واجهة عامة لملخص الرئيسية (MaintenanceOverviewPage) ----
+// تفوّض إلى دوال هذه الشاشة نفسها: نفس الألوان والأيقونات والنصوص دون تكرار.
+
+/// لون حالة الاستحقاق كما في مركز الصيانة.
+Color maintenanceStateColor(MaintenanceDueState state, Palette palette) =>
+    _stateColor(state, palette);
+
+/// أيقونة حالة الاستحقاق كما في مركز الصيانة.
+IconData maintenanceStateIcon(MaintenanceDueState state) => _stateIcon(state);
+
+/// أيقونة فئة البند كما في مركز الصيانة.
+IconData maintenanceCategoryIcon(MaintenanceCategory category) =>
+    _categoryIcon(category);
+
+/// المتبقي/المتأخر حسب الأساس الذي حدّد الحالة (مسافة أو زمن)، أو null إن
+/// لم يُحسب بموثوقية. [english] للواجهة الإنجليزية في الرئيسية.
+String? maintenanceRemainingText(MaintenanceDueStatus status,
+    {bool english = false}) {
+  final byTime = status.basis == MaintenanceDueBasis.time;
+  if (!english) {
+    return byTime
+        ? _remainingDaysText(status) ?? _remainingKmText(status)
+        : _remainingKmText(status) ?? _remainingDaysText(status);
+  }
+  String? km() {
+    final remaining = status.remainingKm;
+    if (remaining == null) return null;
+    if (remaining.round() == 0) return 'Due at current odometer';
+    final text = '${formatMaintenanceKm(remaining.abs())} km';
+    return remaining > 0 ? '$text left' : '$text overdue';
+  }
+
+  String? days() {
+    final d = status.remainingDays;
+    if (d == null) return null;
+    if (d == 0) return 'Due today';
+    final text = '${d.abs()} ${d.abs() == 1 ? 'day' : 'days'}';
+    return d > 0 ? '$text left' : '$text overdue';
+  }
+
+  return byTime ? days() ?? km() : km() ?? days();
+}
+
 Color _stateColor(MaintenanceDueState state, Palette palette) {
   switch (state) {
     case MaintenanceDueState.overdue:

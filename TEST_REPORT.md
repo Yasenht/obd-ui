@@ -967,3 +967,61 @@ No assertion was removed without an equivalent check.
 - Android rendering and frame timing (no emulator; no Gradle build from this session).
 - Frame rate on a physical device (`flutter run --profile`); the simulator ran a debug build.
 - An English UI beyond this card. The app has no language switch, and other sections remain Arabic.
+
+
+# Part 10 — Home vehicle overview carousel (2026-12-10)
+
+Scope: `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`. Changes: `CHANGELOG.md`. Component names: `UI_COMPONENT_REGISTRY.md`.
+
+## 54. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues** |
+| `dart format` (changed files) | Clean |
+| `flutter test` (full suite) | **779 passed, 0 failed** (772 + 7 new) |
+| iOS Simulator (iPhone 17 Pro, development preview, simulated BLE, built with `xcodebuild` as in §49) | Launched; scrolled and swiped the home screen several times. Flutter inspector (DTD) `get_runtime_errors`: **none**. System log: no exceptions, overflows or assertions. The widget tree contained `VehicleOverviewCarousel`, all three pages, `VehicleOverviewPageIndicator` and `ViewMoreMaintenanceButton`. The «تفاصيل الاتصال والفحص» expandable was absent. |
+| Screenshots / video / annotated screenshot | **Not captured.** The owner chose "No captures" for this task. `UI_COMPONENT_REGISTRY.md` has a numbered text diagram instead. Which page the blind swipes landed on could not be confirmed on the device. |
+
+**New test file:** `test/vehicle_overview_carousel_test.dart`, 7 widget tests. It uses a v1-firmware fake device for live RPM and the in-memory Maintenance Center store.
+
+| Test | Covers |
+|---|---|
+| structure | Carousel below the vehicle card; page order; health card unchanged without «تفاصيل الاتصال والفحص»; indicator navigation; fling swipe lands on the expected page index |
+| empty favorites | `FavoriteGaugesEmptyState`; `OpenLiveDataButton` opens Live Data |
+| favorite gauges | Live RPM 1726 with «تحديث مباشر»; after disconnect it shows «آخر قراءة» plus "not collecting" and is never live; removing a favorite with the star returns the empty state |
+| maintenance | Counts 1 / 1 / 1; the unknown item has its own note and is not counted as healthy; priority order overdue → upcoming; «متأخر 3,500 كم»; View More opens `MaintenanceCenterScreen` |
+| vehicle switch | Maintenance items from the previous vehicle are not shown |
+| English + dark + 320 pt | English labels and remaining text; no overflow on any page (this found the stat-row overflow fixed in §56) |
+| reduced motion | Indicator tap jumps straight to the page |
+
+## 55. Requirements status
+
+| Requirement | Status |
+|---|---|
+| Three pages in order, swipe and snap, animated indicator, no auto-rotation | Verified (widget tests) |
+| Favorites from the existing system; Live Data's gauge reused; real-time updates; add and remove; empty state; Live Data button | Verified (widget tests, simulated device) |
+| No duplicate polling, timers or subscriptions | By design: reads `AppController` only. The 5 s UI clock refreshes labels and sends no requests. |
+| Unavailable vs stale vs historical, never stale-as-live | Verified for live, last reading and unavailable. Stale («قديمة») reuses the existing Live Data rule. |
+| Health page preserved | Reused `VehicleOverviewCard`; only the requested removal and a label-overflow fix |
+| Maintenance categories, counts, priority, progress, sync, no fabricated or unknown-as-healthy items, View More | Verified |
+| Remove "Connection Details" (and "Scan") | The expandable was removed. The «الفحص الشامل» Tools tile was kept by the owner's choice. |
+| RTL/LTR, light/dark, screen sizes, no overflow | Verified in widget tests (Arabic light, English dark, 320 pt and 390 pt) |
+| Component naming plus registry | `UI_COMPONENT_REGISTRY.md` |
+| Screenshots, annotated screenshot, video | Not produced, at the owner's request |
+
+## 56. Defects found and fixed
+
+| Found by | Problem | Fix |
+|---|---|---|
+| 320 pt English dark test | `VehicleOverviewCard` stat rows overflowed by 12–36 px (labels could not shrink). It was hidden before because the card sat below the fold in the old narrow test. | Labels are `Flexible` with an ellipsis |
+| Carousel tests | Seeding maintenance inside `runAsync` deadlocked against the controller's own load in the fake-async zone | The test awaits the in-memory store directly |
+
+Two test-only timing issues were also handled. The carousel height animates one frame after a page settles, so the tests pump frame by frame. This is not an app defect.
+
+## 57. Not verified / requires hardware
+
+- How the carousel looks on a device (no captures by request), and its frame rate (`flutter run --profile` on a phone).
+- Favorite gauges with a real Freematics device and ECU (firmware v2 PIDs); only the v1 fake was used.
+- Android.
+- English rendering of the sensor labels and maintenance item titles. They come from Arabic-only catalogs, as elsewhere in the app.

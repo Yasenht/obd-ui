@@ -1,5 +1,41 @@
 # Changelog
 
+## [Unreleased] — Home vehicle overview carousel (2026-12-10)
+
+Scope: `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`. Component names: `UI_COMPONENT_REGISTRY.md` (new). Tests: `TEST_REPORT.md` Part 10 (§54–§57).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **779 passed, 0 failed** (772 + 7 new).
+- iOS Simulator: a smoke run with scrolling and swipes, and **no runtime errors** in the Flutter inspector or the system log. At the owner's request **no screenshots or video** were captured, so visual checks were not done on device; layout and behavior are covered by widget tests. **Not tested with a real dongle or Android.**
+
+### Added
+- `VehicleOverviewCarousel` below the vehicle card. It has three swipeable pages: favorite gauges, vehicle status, and maintenance.
+  - Pages snap. Neighboring pages scale to 94 % and fade while moving. The height follows the swipe between pages.
+  - The `VehicleOverviewPageIndicator` is animated and tappable.
+  - There is no auto-rotation. Reduced Motion is respected.
+- `FavoriteLiveGaugesPage` shows the Live Data favorites with Live Data's own gauge, using the centralized live collection only (no new polling, timers or subscriptions).
+  - States: live, «قديمة» (stale), «آخر قراءة» (last reading: previous session or collection stopped), and «غير متاحة» (unavailable).
+  - Includes `FavoriteGaugesEmptyState` and `OpenLiveDataButton`.
+- `MaintenanceOverviewPage` uses the Maintenance Center's own classification.
+  - `OverdueMaintenanceSummary` covers overdue and due-now; `UpcomingMaintenanceSummary` and `HealthyMaintenanceSummary` follow.
+  - Items with "not enough data" are never counted as healthy.
+  - `MaintenanceItemCard` shows up to 3 items, overdue first, with progress only when it was calculated.
+  - `ViewMoreMaintenanceButton` («عرض المزيد») opens the existing center.
+  - Data from another vehicle is never shown.
+- Shared helpers, instead of duplicated logic:
+  - `FavoriteSensorGaugeCard` and `LiveDataScreen.orderedFavorites` in `live_data_screen.dart`;
+  - `maintenanceStateColor`, `maintenanceStateIcon`, `maintenanceCategoryIcon` and `maintenanceRemainingText` (Arabic and English) in `maintenance_center_screen.dart`.
+- `UI_COMPONENT_REGISTRY.md` documents the home components by technical name.
+
+### Changed
+- `VehicleHealthStatusPage` reuses `VehicleOverviewCard` unchanged, except:
+  - The «تفاصيل الاتصال والفحص» expandable is removed from Home (§6; the owner chose to remove only this one). Its data stays in Device Management, History and Baseline.
+  - Stat labels shrink with an ellipsis, fixing an overflow on 320 pt phones found by the new tests.
+- «الفحص الشامل» stays in Tools, by the owner's choice.
+- The Live Data screen shares the favorites ordering helper.
+- A favorite with no value now says «غير متاحة — لا جمع حي الآن» when live collection is off, instead of «لم يُقرأ بعد».
+
 ## [Unreleased] — Home screen hero card and connection transition (2026-12-10)
 
 Scope: `HOME_SCREEN_HERO_CARD_REDESIGN.md`. Tests: `TEST_REPORT.md` Part 9 (§49–§53).

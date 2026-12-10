@@ -60,6 +60,14 @@ The theme cross-fade on light/dark switch also respects the in-app option (`them
 - When Home is not on screen (another tab, a sheet or a pushed screen on top), there is no flight: the final state is applied directly, so nothing is drawn over another screen.
 - Reduced motion: a 160 ms fade, then the slot collapses at once. No movement or scaling.
 
+**Home vehicle overview carousel** (`lib/screens/home_widgets/vehicle_overview_carousel.dart`):
+- `PageView` with snapping. No auto-rotation.
+- Neighboring pages scale to 94 % and fade to 60 % (`easeOut` on distance), so cards separate mid-swipe and sit flush at rest.
+- The carousel height is interpolated between the measured heights of the two pages while swiping. When a settled page's content changes, the height animates over `card` (260 ms).
+- The indicator pill width and color follow the page position continuously. A tap animates over `page` (300 ms, `move`).
+- Gauges reuse `LiveGauge`'s value tween (`value`). New favorite tiles use `MotionEntrance`. Maintenance counts use `AnimatedNumber`, progress uses `AnimatedProgressBar`, and buttons use `MotionPress`.
+- Reduced motion: no scale or fade; indicator taps jump.
+
 `AppMotion.duration(context, d)` returns `Duration.zero` under reduced motion. `AppMotion.sheetStyle(context)` returns `AnimationStyle.noAnimation` under reduced motion.
 
 ---
