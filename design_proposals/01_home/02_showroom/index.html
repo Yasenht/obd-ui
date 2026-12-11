@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriveScope — الرئيسية — صالة العرض</title>
+<script>
+  document.documentElement.dataset.theme = location.hash === '#dark' ? 'dark' : 'light';
+  document.fonts.ready.then(() => document.documentElement.setAttribute(
+    'data-page-height', Math.ceil(document.body.getBoundingClientRect().height)));
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=apps,bluetooth_disabled,bluetooth_searching,build,chevron_right,content_copy,developer_board,edit,error,event_available,expand_more,forum,health_and_safety,history,home,image,manage_search,notifications,photo_camera,picture_as_pdf,radar,settings,speed,swap_horiz,tune,warning&display=block" rel="stylesheet">
+<style>
+/* ───────────── Tokens ───────────── */
+:root {
+  --font-display: "Outfit", "Noto Kufi Arabic", sans-serif;   /* Latin → Outfit, Arabic falls through to Kufi */
+  --font-kufi: "Noto Kufi Arabic", "Outfit", sans-serif;
+  --font-body: "Tajawal", sans-serif;
+  --font-data: "Outfit", "Tajawal", sans-serif;
+
+  --r-sheet: 28px; --r-group: 18px; --r-button: 16px; --r-tile: 10px; --r-pill: 999px;
+  --gutter: 20px; --inset: 16px;
+}
+:root[data-theme="light"] {
+  --page: #F3F4F4;
+  --sheet: #F3F4F4;
+  --group: #FFFFFF;
+  --ink: #061E29;
+  --ink-2: #52666E;          /* 5.5:1 on page, 6.0:1 on white */
+  --primary: #1D546D;        /* petrol */
+  --on-primary: #FFFFFF;
+  --sage: #5F9598;           /* rings / icons only (3.05–3.4:1) */
+  --tint: #E4ECEE;           /* petrol tile tint */
+  --tint-ink: #1D546D;
+  --neutral-tint: #EDF0F1;
+  --neutral-ink: #52666E;
+  --warn: #8A4F00;           /* 5.8:1 on warn-tint */
+  --warn-tint: #FCEFD9;
+  --warn-strong: #9A5800;    /* badge fill, white text 5.6:1 */
+  --rule: rgba(6, 30, 41, .10);
+  --rule-strong: rgba(6, 30, 41, .16);
+  --chip: rgba(255, 255, 255, .86);
+  --chip-line: rgba(6, 30, 41, .12);
+  --nav: #FFFFFF;
+  --ring-track: #5F9598;
+  --sheet-shadow: 0 -10px 30px rgba(6, 30, 41, .07);
+  --sheet-edge: transparent;
+
+  /* studio */
+  --cove: linear-gradient(180deg, #FFFFFF 0%, #F9FAFA 34%, #EEF2F2 58%, #E6EBEC 74%, #E9EEEE 100%);
+  --pool: radial-gradient(48% 11% at 50% 72.5%, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 100%);
+  --spot: none;
+  --model-ink: rgba(29, 84, 109, .13);
+
+  /* car (stand-in for the user's photo: same paint in both themes) */
+  --car-body: #C9D3D7;
+  --car-body-2: #71868D;
+  --car-glass: #17323F;
+  --car-line: rgba(6, 30, 41, .30);
+  --car-tire: #0B1A21;
+  --car-rim: #AFBCC1;
+  --car-light-front: #F6F7F2;
+  --car-light-rear: #A3332F;
+  --car-shadow: rgba(6, 30, 41, .55);
+  --car-outline: rgba(6, 30, 41, .28);
+  --car-well: #13232A;
+  --refl: .13;
+}
+:root[data-theme="dark"] {
+  --page: #061E29;
+  --sheet: #0C2A38;
+  --group: #12384A;
+  --ink: #F3F4F4;
+  --ink-2: #9DB3B9;          /* 5.7:1 on group, 6.8:1 on sheet */
+  --primary: #7FB7BA;        /* lifted accent */
+  --on-primary: #061E29;     /* 7.7:1 */
+  --sage: #7FB7BA;
+  --tint: rgba(127, 183, 186, .16);
+  --tint-ink: #8FC3C6;
+  --neutral-tint: rgba(157, 179, 185, .14);
+  --neutral-ink: #A9BEC3;
+  --warn: #F0B35A;           /* 6.7:1 on group */
+  --warn-tint: rgba(240, 179, 90, .15);
+  --warn-strong: #F0B35A;
+  --rule: rgba(243, 244, 244, .09);
+  --rule-strong: rgba(243, 244, 244, .16);
+  --chip: rgba(12, 42, 56, .78);
+  --chip-line: rgba(243, 244, 244, .14);
+  --nav: #0C2A38;
+  --ring-track: #7FB7BA;
+  --sheet-shadow: 0 -14px 36px rgba(0, 0, 0, .35);
+  --sheet-edge: rgba(243, 244, 244, .09);
+
+  --cove: linear-gradient(180deg, #051A23 0%, #061E29 40%, #08242F 64%, #0A2733 76%, #061E29 100%);
+  --pool: radial-gradient(46% 12% at 50% 72.5%, rgba(127, 183, 186, .30), rgba(127, 183, 186, 0) 100%);
+  --spot: radial-gradient(42% 46% at 50% 34%, rgba(127, 183, 186, .10), rgba(127, 183, 186, 0) 100%);
+  --model-ink: rgba(127, 183, 186, .10);
+
+  --car-line: rgba(6, 30, 41, .34);
+  --car-shadow: rgba(0, 0, 0, .75);
+  --car-outline: rgba(6, 30, 41, .40);
+  --car-well: #08141A;
+  --car-body: #C9D3D7;
+  --car-body-2: #71868D;
+  --car-glass: #102733;
+  --car-tire: #050E12;
+  --car-rim: #AFBCC1;
+  --car-light-front: #F6F7F2;
+  --car-light-rear: #B83B36;
+  --refl: .10;
+}
+
+/* ───────────── Base ───────────── */
+html { background: var(--page); }
+body {
+  margin: 0 0 0 auto; width: 390px;
+  background: var(--sheet); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+::selection { background: var(--primary); color: var(--on-primary); }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.ms {
+  font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal;
+  font-size: 22px; line-height: 1; display: inline-block; white-space: nowrap; direction: ltr;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  -webkit-font-feature-settings: "liga"; flex: none;
+}
+.ms.fill { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24; }
+[dir="rtl"] .ms.dir { transform: scaleX(-1); }   /* directional glyphs mirror in RTL */
+
+/* ───────────── Hero / studio ───────────── */
+.hero {
+  position: relative; overflow: hidden;
+  background: var(--spot), var(--pool), var(--cove);
+  padding-bottom: 52px;                 /* room the sheet overlaps */
+}
+.statusbar {
+  height: 47px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 30px 0 26px; font-family: var(--font-data); font-weight: 600; font-size: 16px;
+  color: var(--ink); position: relative; z-index: 2;
+}
+.statusbar .sys { display: flex; align-items: center; gap: 6px; direction: ltr; }
+.statusbar svg { display: block; }
+.statusbar .batt-num { font-size: 13px; font-weight: 600; }
+
+.appbar {
+  height: 52px; display: flex; align-items: center; justify-content: space-between;
+  padding-inline: var(--gutter) 10px; position: relative; z-index: 2;
+}
+.wordmark { font-family: var(--font-display); font-weight: 600; font-size: 21px; letter-spacing: -.01em; direction: ltr; color: var(--ink); }
+.appbar-end { display: flex; align-items: center; gap: 2px; }
+.conn {
+  min-height: 44px; display: flex; align-items: center;
+}
+.conn span.pill {
+  height: 32px; display: inline-flex; align-items: center; gap: 6px;
+  padding-inline: 10px 12px; border-radius: var(--r-pill);
+  background: var(--chip); box-shadow: inset 0 0 0 1px var(--chip-line);
+  font-size: 13px; font-weight: 700; color: var(--ink-2);
+}
+.conn .ms { font-size: 18px; color: var(--ink-2); }
+.bell { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.bell .ms { font-size: 25px; color: var(--ink); }
+.badge {
+  position: absolute; top: 4px; inset-inline-end: -1px;
+  min-width: 19px; height: 19px; padding: 0 5px; border-radius: var(--r-pill);
+  background: var(--warn-strong); color: #FFFFFF; font-family: var(--font-data);
+  font-size: 12px; font-weight: 700; line-height: 19px; text-align: center;
+  box-shadow: 0 0 0 2px var(--page);
+}
+:root[data-theme="dark"] .badge { color: #061E29; }
+:root[data-theme="dark"] .brand-tile { background: #12384A; color: #E6EEEF; box-shadow: inset 0 0 0 1px var(--chip-line); }
+
+.ident {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-inline: var(--gutter) var(--gutter); margin-top: 6px; position: relative; z-index: 2;
+}
+.ident-main { display: flex; align-items: center; gap: 12px; }
+.brand-tile {
+  width: 52px; height: 52px; border-radius: 14px; flex: none;
+  background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--chip-line), 0 2px 6px rgba(6, 30, 41, .06);
+  display: grid; place-items: center;
+  font-family: "Outfit", sans-serif; font-weight: 800; font-style: italic; font-size: 9.5px;
+  letter-spacing: .02em; color: #0B2C3D; direction: ltr;
+}
+.ident-text { display: flex; flex-direction: column; }
+.nick { font-family: var(--font-kufi); font-weight: 700; font-size: 22px; line-height: 1.25; }
+.make { font-family: var(--font-data); font-weight: 500; font-size: 14px; color: var(--ink-2); direction: ltr; text-align: right; }
+.photo-ctl { display: flex; align-items: center; gap: 6px; }
+.photo-chip {
+  height: 28px; display: inline-flex; align-items: center; gap: 5px; padding-inline: 9px 11px;
+  border-radius: var(--r-pill); background: var(--chip); box-shadow: inset 0 0 0 1px var(--chip-line);
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+}
+.photo-chip .ms { font-size: 16px; }
+.photo-edit {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--chip); box-shadow: inset 0 0 0 1px var(--chip-line), 0 2px 8px rgba(6, 30, 41, .08);
+  color: var(--primary);
+}
+.photo-edit .ms { font-size: 21px; }
+
+.stage { position: relative; height: 262px; margin-top: 2px; }
+.model {
+  position: absolute; inset-inline: 0; top: 2px; text-align: center; direction: ltr;
+  font-family: "Outfit", sans-serif; font-weight: 800; font-size: 112px; line-height: 1;
+  letter-spacing: -.035em; color: var(--model-ink); user-select: none; white-space: nowrap;
+}
+.car-wrap { position: absolute; left: 50%; top: 64px; width: 384px; transform: translateX(-50%); }
+.car { display: block; width: 100%; height: auto; overflow: visible; }
+.car .car-body { stroke: var(--car-outline); stroke-width: 1.2; }
+.car .car-sheen { pointer-events: none; }
+.car-reflection { opacity: var(--refl); }
+
+.hero-ctl {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-inline: calc(var(--gutter) + 4px) var(--gutter); margin-top: -6px; position: relative; z-index: 2;
+}
+.dots { display: flex; gap: 6px; align-items: center; }
+.dots i { display: block; width: 6px; height: 6px; border-radius: 3px; background: var(--ink); opacity: .22; }
+.dots i.on { width: 20px; background: var(--primary); opacity: 1; }
+.switch {
+  height: 44px; display: inline-flex; align-items: center; gap: 7px; padding-inline: 14px 16px;
+  border-radius: var(--r-pill); background: var(--chip); box-shadow: inset 0 0 0 1px var(--chip-line);
+  font-weight: 700; font-size: 14.5px; color: var(--ink);
+}
+.switch .ms { font-size: 20px; color: var(--primary); }
+
+/* ───────────── Sheet ───────────── */
+.sheet {
+  position: relative; z-index: 3; margin-top: -40px;
+  background: var(--sheet); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--sheet-shadow), inset 0 1px 0 var(--sheet-edge);
+  padding-top: 10px;
+}
+.grabber { width: 38px; height: 5px; border-radius: 3px; background: var(--rule-strong); margin: 0 auto 18px; }
+
+.lead { padding-inline: var(--gutter); }
+.greet { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.status-line {
+  font-family: var(--font-kufi); font-weight: 600; font-size: 19px; line-height: 1.6;
+  margin-top: 4px; text-wrap: balance;
+}
+.btn-primary {
+  margin-top: 16px; width: 100%; height: 54px; border-radius: var(--r-button);
+  background: var(--primary); color: var(--on-primary);
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  font-weight: 700; font-size: 16.5px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 6px 16px -8px rgba(29, 84, 109, .55);
+}
+:root[data-theme="dark"] .btn-primary { box-shadow: 0 6px 18px -10px rgba(127, 183, 186, .5); }
+.btn-primary .ms { font-size: 22px; }
+
+/* spec ribbon */
+.specs { margin-top: 28px; padding-inline: var(--gutter); }
+.block-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.block-title { font-family: var(--font-kufi); font-weight: 700; font-size: 17px; line-height: 1.4; }
+.text-btn {
+  min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding-inline: 8px;
+  margin-inline-end: -8px; font-weight: 700; font-size: 14.5px; color: var(--primary);
+}
+.text-btn .ms { font-size: 19px; }
+.ribbon { display: flex; border-top: 1px solid var(--rule); }
+.ribbon + .ribbon { border-top: 1px solid var(--rule); }
+.cell { position: relative; flex: 1 1 auto; padding: 12px 0 12px; min-width: 0; }
+.cell + .cell { padding-inline-start: 11px; }
+.cell:not(:last-child) { padding-inline-end: 8px; }
+.cell + .cell::before {
+  content: ""; position: absolute; inset-inline-start: 0; top: 16px; bottom: 16px; width: 1px; background: var(--rule-strong);
+}
+.ribbon.major .cell { padding-block: 14px 14px; }
+.ribbon.major .cell:first-child { flex: 1.4 1 auto; }
+.v { font-family: var(--font-data); font-weight: 600; font-size: 15.5px; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v.ar { font-family: var(--font-body); font-weight: 700; font-size: 15.5px; }
+.ribbon.major .v { font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+.v .unit { font-family: var(--font-body); font-weight: 700; font-size: 14px; margin-inline-start: 3px; }
+.k { font-size: 12px; font-weight: 500; color: var(--ink-2); margin-top: 3px; line-height: 1.3; white-space: nowrap; }
+.odo { display: flex; align-items: center; gap: 7px; }
+.src {
+  height: 22px; display: inline-flex; align-items: center; padding-inline: 8px; border-radius: var(--r-pill);
+  background: var(--neutral-tint); color: var(--neutral-ink); font-size: 12px; font-weight: 700; font-family: var(--font-body);
+}
+.vin {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding-block: 4px;
+}
+.vin-k { font-size: 13px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.vin-v { font-family: var(--font-data); font-weight: 500; font-size: 15px; letter-spacing: .07em; font-variant-numeric: tabular-nums; }
+.vin-main { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.icon-btn { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--primary); margin-inline-end: -10px; }
+.icon-btn .ms { font-size: 20px; }
+
+/* sections + inset grouped lists */
+.section { margin-top: 32px; }
+.section-head { padding-inline: var(--gutter); margin-bottom: 10px; }
+.section-title { font-family: var(--font-kufi); font-weight: 700; font-size: 19px; line-height: 1.4; }
+.section-sub { font-size: 13.5px; font-weight: 500; color: var(--ink-2); margin-top: 1px; }
+.group {
+  margin-inline: var(--inset); background: var(--group); border-radius: var(--r-group);
+  overflow: hidden;
+}
+:root[data-theme="dark"] .group { box-shadow: inset 0 0 0 1px rgba(243, 244, 244, .05); }
+.group + .group { margin-top: 12px; }
+.row {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  min-height: 56px; padding-inline: 14px 10px; width: 100%; text-align: start;
+}
+.row + .row::before {
+  content: ""; position: absolute; top: 0; inset-inline-start: 58px; inset-inline-end: 0; height: 1px; background: var(--rule);
+}
+.tile {
+  width: 32px; height: 32px; border-radius: var(--r-tile); flex: none;
+  display: grid; place-items: center; background: var(--neutral-tint); color: var(--neutral-ink);
+}
+.tile .ms { font-size: 19px; }
+.tile.petrol { background: var(--tint); color: var(--tint-ink); }
+.tile.warn { background: var(--warn-tint); color: var(--warn); }
+.row-body { flex: 1; min-width: 0; }
+.row-title { font-weight: 700; font-size: 15.5px; line-height: 1.35; }
+.row-sub { font-size: 13px; font-weight: 500; color: var(--ink-2); line-height: 1.4; margin-top: 1px; }
+.val { font-size: 13.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.val.warn {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding-inline: 8px 10px;
+  border-radius: var(--r-pill); background: var(--warn-tint); color: var(--warn); font-weight: 700;
+}
+.val.warn .ms { font-size: 16px; }
+.chev { font-size: 22px; color: var(--ink-2); opacity: .75; }
+
+/* health row */
+.health { min-height: 92px; gap: 14px; padding-block: 12px; }
+.health + .row::before { inset-inline-start: 14px; }
+.ring { position: relative; width: 66px; height: 66px; flex: none; }
+.ring svg { display: block; }
+.ring-label {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+  font-size: 12px; font-weight: 800; line-height: 1.1; color: var(--ink);
+}
+.health .row-title { font-size: 16px; }
+
+.disclose .tile { background: transparent; color: var(--ink-2); }
+
+/* record pair */
+.pair { display: flex; margin-inline: var(--inset); margin-top: 12px; background: var(--group); border-radius: var(--r-group); overflow: hidden; }
+:root[data-theme="dark"] .pair { box-shadow: inset 0 0 0 1px rgba(243, 244, 244, .05); }
+.pair button {
+  flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-weight: 700; font-size: 14.5px; color: var(--ink); position: relative;
+}
+.pair button + button::before { content: ""; position: absolute; inset-inline-start: 0; top: 12px; bottom: 12px; width: 1px; background: var(--rule-strong); }
+.pair .ms { font-size: 20px; color: var(--primary); }
+
+/* tools */
+.tools .row { min-height: 64px; padding-block: 10px; }
+.tools .row + .row::before { inset-inline-start: 64px; }
+.tools .tile { width: 38px; height: 38px; }
+.tools .tile .ms { font-size: 21px; }
+
+/* nav */
+.nav {
+  margin-top: 36px; background: var(--nav); border-top: 1px solid var(--rule);
+  display: flex; padding-top: 7px;
+}
+.nav a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-height: 52px; text-decoration: none; color: var(--ink-2); font-size: 12.5px; font-weight: 500;
+}
+.nav a .ms { font-size: 25px; }
+.nav a[aria-current="page"] { color: var(--primary); font-weight: 800; }
+.home-ind { background: var(--nav); height: 34px; display: grid; place-items: center; }
+.home-ind i { width: 134px; height: 5px; border-radius: 3px; background: var(--ink); opacity: .9; }
+
+/* press feedback (documented in notes; not visible in a static render) */
+button, .nav a { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+button:active, .nav a:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ═════════ HERO: the showroom ═════════ -->
+<header class="hero">
+  <div class="statusbar" aria-hidden="true">
+    <span>2:11</span>
+    <span class="sys">
+      <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".3"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0L8 11.5Z" fill="currentColor"/><path d="M3.4 6.8a6.5 6.5 0 0 1 9.2 0l-1.4 1.4a4.5 4.5 0 0 0-6.4 0L3.4 6.8Z" fill="currentColor"/><path d="M1.1 4.5a9.8 9.8 0 0 1 13.8 0l-1.4 1.4a7.8 7.8 0 0 0-11 0L1.1 4.5Z" fill="currentColor"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="4.6" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4a2 2 0 0 0 0-4Z" fill="currentColor" opacity=".4"/></svg>
+      <span class="batt-num">22%</span>
+    </span>
+  </div>
+
+  <div class="appbar">
+    <span class="wordmark">DriveScope</span>
+    <div class="appbar-end">
+      <button class="conn" aria-label="حالة الاتصال: غير متصل — إدارة الجهاز">
+        <span class="pill"><span class="ms" aria-hidden="true">bluetooth_disabled</span>غير متصل</span>
+      </button>
+      <button class="bell" aria-label="الإشعارات، 7 غير مقروءة">
+        <span class="ms" aria-hidden="true">notifications</span>
+        <span class="badge" aria-hidden="true">7</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="ident">
+    <div class="ident-main">
+      <div class="brand-tile" aria-hidden="true">HYUNDAI</div>
+      <div class="ident-text">
+        <h1 class="nick">بوي</h1>
+        <bdi class="make" dir="ltr">HYUNDAI Sonata</bdi>
+      </div>
+    </div>
+    <div class="photo-ctl">
+      <span class="photo-chip"><span class="ms" aria-hidden="true">image</span>صورة مخصصة</span>
+      <button class="photo-edit" aria-label="تعديل صورة المركبة"><span class="ms" aria-hidden="true">photo_camera</span></button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="model" aria-hidden="true">Sonata</div>
+    <div class="car-wrap">
+      <svg class="car" viewBox="0 0 640 292" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="صورة المركبة: HYUNDAI Sonata">
+        <defs>
+          <linearGradient id="carBodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--car-body)"/>
+            <stop offset="1" stop-color="var(--car-body-2, var(--car-body))"/>
+          </linearGradient>
+          <filter id="carShadowBlur" x="-10%" y="-200%" width="120%" height="500%">
+            <feGaussianBlur stdDeviation="6"/>
+          </filter>
+          <linearGradient id="carSheen" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".0"/>
+            <stop offset=".44" stop-color="#fff" stop-opacity=".0"/>
+            <stop offset=".54" stop-color="#fff" stop-opacity=".55"/>
+            <stop offset=".6" stop-color="#fff" stop-opacity=".08"/>
+            <stop offset=".84" stop-color="#061E29" stop-opacity=".0"/>
+            <stop offset="1" stop-color="#061E29" stop-opacity=".28"/>
+          </linearGradient>
+          <filter id="contactBlur" x="-10%" y="-300%" width="120%" height="700%">
+            <feGaussianBlur stdDeviation="2.2"/>
+          </filter>
+          <linearGradient id="reflFade" x1="0" y1="212" x2="0" y2="292" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+            <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <mask id="reflMask" maskUnits="userSpaceOnUse" x="0" y="212" width="640" height="80">
+            <rect x="0" y="212" width="640" height="80" fill="url(#reflFade)"/>
+          </mask>
+        </defs>
+        <!-- floor reflection of the car (showroom gloss) -->
+        <g class="car-reflection" mask="url(#reflMask)">
+          <use href="#carModel" transform="matrix(-1 0 0 -1 640 424)"/>
+        </g>
+        <g transform="translate(640 0) scale(-1 1)">
+          <ellipse class="car-shadow" cx="326" cy="214" rx="292" ry="9" fill="var(--car-shadow)" filter="url(#carShadowBlur)"/>
+          <!-- soft contact shadows under the tyres -->
+          <ellipse cx="156" cy="211" rx="44" ry="3.2" fill="var(--car-shadow)" filter="url(#contactBlur)"/>
+          <ellipse cx="492" cy="211" rx="44" ry="3.2" fill="var(--car-shadow)" filter="url(#contactBlur)"/>
+          <g id="carModel">
+            <!-- wheel wells (dark arches behind the tyres) -->
+            <path class="car-well" fill="var(--car-well)" d="M102 172 A54 54 0 0 1 210 172 Z"/>
+            <path class="car-well" fill="var(--car-well)" d="M436 172 A56 56 0 0 1 548 172 Z"/>
+            <!-- body -->
+            <path class="car-body" fill="url(#carBodyGrad)"
+              d="M44 160 C38 150 38 134 46 124 L56 116 C80 108 120 104 160 102
+                 C200 84 230 62 262 54 C300 46 350 45 378 50 C410 60 440 84 462 100
+                 C510 104 560 110 590 118 C606 124 614 134 614 146 L612 162
+                 C610 168 604 172 596 172 L548 172 A56 56 0 0 0 436 172 L210 172
+                 A54 54 0 0 0 102 172 L60 172 C50 172 44 168 44 160 Z"/>
+            <!-- studio sheen: soft highlight along the shoulder, darker rocker -->
+            <path class="car-sheen" fill="url(#carSheen)"
+              d="M44 160 C38 150 38 134 46 124 L56 116 C80 108 120 104 160 102
+                 C200 84 230 62 262 54 C300 46 350 45 378 50 C410 60 440 84 462 100
+                 C510 104 560 110 590 118 C606 124 614 134 614 146 L612 162
+                 C610 168 604 172 596 172 L548 172 A56 56 0 0 0 436 172 L210 172
+                 A54 54 0 0 0 102 172 L60 172 C50 172 44 168 44 160 Z"/>
+            <!-- glass -->
+            <path class="car-glass" fill="var(--car-glass)"
+              d="M178 104 C210 86 236 68 266 60 C300 53 346 52 372 56 C398 66 420 82 440 100 L178 104 Z"/>
+            <path class="car-pillar" fill="url(#carBodyGrad)" d="M318 53 L331 53 L333 103 L320 103 Z"/>
+            <!-- details -->
+            <g class="car-line" fill="none" stroke="var(--car-line)" stroke-width="1.6" stroke-linecap="round">
+              <path d="M72 126 C200 118 420 112 600 126"/>
+              <path d="M224 105 C217 122 214 150 216 170"/>
+              <path d="M326 104 L328 170"/>
+              <path d="M436 103 C432 125 430 150 432 168"/>
+            </g>
+            <rect class="car-handle" x="282" y="118" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+            <rect class="car-handle" x="398" y="116" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+            <path class="car-mirror" fill="url(#carBodyGrad)" d="M436 94 C446 88 456 89 458 98 L442 101 Z"/>
+            <path class="car-light-front" fill="var(--car-light-front)" d="M584 117 C598 120 608 127 611 134 L588 130 Z"/>
+            <path class="car-light-rear" fill="var(--car-light-rear)" d="M46 124 L72 119 L74 129 L44 134 Z"/>
+            <!-- wheels -->
+            <g class="car-wheel">
+              <circle cx="156" cy="170" r="42" fill="var(--car-tire)"/>
+              <circle cx="156" cy="170" r="28" fill="var(--car-rim)"/>
+              <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+                <path d="M156 146 L156 194"/><path d="M134 158 L178 182"/><path d="M134 182 L178 158"/>
+              </g>
+              <circle cx="156" cy="170" r="7" fill="var(--car-tire)"/>
+            </g>
+            <g class="car-wheel">
+              <circle cx="492" cy="170" r="42" fill="var(--car-tire)"/>
+              <circle cx="492" cy="170" r="28" fill="var(--car-rim)"/>
+              <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+                <path d="M492 146 L492 194"/><path d="M470 158 L514 182"/><path d="M470 182 L514 158"/>
+              </g>
+              <circle cx="492" cy="170" r="7" fill="var(--car-tire)"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="hero-ctl">
+    <div class="dots" role="img" aria-label="المركبة 1 في المرآب"><i class="on"></i><i></i></div>
+    <button class="switch"><span class="ms" aria-hidden="true">swap_horiz</span>تبديل المركبة</button>
+  </div>
+</header>
+
+<!-- ═════════ SHEET ═════════ -->
+<main class="sheet">
+  <div class="grabber" aria-hidden="true"></div>
+
+  <section class="lead" aria-label="الحالة">
+    <p class="greet">مرحباً بك في مركز تشخيص سيارتك</p>
+    <p class="status-line">اتصل بجهاز التشخيص لقراءة حالة المركبة.</p>
+    <button class="btn-primary"><span class="ms" aria-hidden="true">bluetooth_searching</span>إدارة الاتصال</button>
+  </section>
+
+  <section class="specs" aria-label="المواصفات">
+    <div class="block-head">
+      <h2 class="block-title">المواصفات</h2>
+      <button class="text-btn"><span class="ms" aria-hidden="true">edit</span>تعديل</button>
+    </div>
+    <div class="ribbon major">
+      <div class="cell">
+        <div class="odo"><span class="v">129,204<span class="unit">كم</span></span><span class="src">يدوي</span></div>
+        <div class="k">عدّاد المسافة</div>
+      </div>
+      <div class="cell"><div class="v"><bdi dir="ltr">2011</bdi></div><div class="k">سنة الصنع</div></div>
+      <div class="cell"><div class="v"><bdi dir="ltr">2.0L</bdi></div><div class="k">المحرك</div></div>
+    </div>
+    <div class="ribbon">
+      <div class="cell"><div class="v"><bdi dir="ltr">4 cyl</bdi></div><div class="k">الأسطوانات</div></div>
+      <div class="cell"><div class="v ar">بنزين</div><div class="k">الوقود</div></div>
+      <div class="cell"><div class="v ar">أوتوماتيك</div><div class="k">ناقل الحركة</div></div>
+      <div class="cell"><div class="v"><bdi dir="ltr">FWD</bdi></div><div class="k">الدفع</div></div>
+      <div class="cell"><div class="v"><bdi dir="ltr">YF</bdi></div><div class="k">الجيل</div></div>
+    </div>
+    <div class="vin">
+      <div class="vin-main">
+        <span class="vin-k">رقم الهيكل</span>
+        <bdi class="vin-v" dir="ltr">KMHEC41BBBA229520</bdi>
+      </div>
+      <button class="icon-btn" aria-label="نسخ رقم الهيكل"><span class="ms" aria-hidden="true">content_copy</span></button>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="st">
+    <div class="section-head">
+      <h2 class="section-title" id="st">حالة المركبة</h2>
+      <p class="section-sub">ملخص من آخر بيانات فعلية</p>
+    </div>
+    <div class="group">
+      <button class="row health">
+        <span class="ring" aria-hidden="true">
+          <svg width="66" height="66" viewBox="0 0 66 66">
+            <circle cx="33" cy="33" r="28" fill="none" stroke="var(--ring-track)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 7.2" opacity=".9"/>
+          </svg>
+          <span class="ring-label">غير كافٍ</span>
+        </span>
+        <span class="row-body">
+          <span class="row-title" style="display:block">درجة الصحة</span>
+          <span class="row-sub" style="display:block">تظهر من 100 بعد قراءة بيانات كافية</span>
+        </span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile" aria-hidden="true"><span class="ms">error</span></span>
+        <span class="row-body row-title">الأعطال</span>
+        <span class="val">لم تُقرأ بعد</span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile" aria-hidden="true"><span class="ms">build</span></span>
+        <span class="row-body row-title">الصيانة</span>
+        <span class="val">لا خطة بعد</span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile warn" aria-hidden="true"><span class="ms">notifications</span></span>
+        <span class="row-body row-title">التنبيهات</span>
+        <span class="val warn"><span class="ms" aria-hidden="true">warning</span>7 غير مقروءة</span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile" aria-hidden="true"><span class="ms">radar</span></span>
+        <span class="row-body row-title">المراقبة</span>
+        <span class="val">بانتظار الاتصال</span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row disclose" aria-expanded="false">
+        <span class="tile" aria-hidden="true"><span class="ms">tune</span></span>
+        <span class="row-body">
+          <span class="row-title" style="display:block">تفاصيل الاتصال والفحص</span>
+          <span class="row-sub" style="display:block">البلوتوث، الفيرموير، آخر فحص، خط الأساس</span>
+        </span>
+        <span class="ms chev" aria-hidden="true">expand_more</span>
+      </button>
+    </div>
+
+    <div class="pair">
+      <button><span class="ms" aria-hidden="true">health_and_safety</span>سجل الصحة</button>
+      <button><span class="ms" aria-hidden="true">history</span>سجل التشخيص</button>
+    </div>
+  </section>
+
+  <section class="section tools" aria-labelledby="tl">
+    <div class="section-head">
+      <h2 class="section-title" id="tl">الأدوات</h2>
+    </div>
+    <div class="group">
+      <button class="row">
+        <span class="tile petrol" aria-hidden="true"><span class="ms">manage_search</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">الفحص الشامل</span><span class="row-sub" style="display:block">كل الأنظمة والأكواد</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile petrol" aria-hidden="true"><span class="ms">speed</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">البيانات الحية</span><span class="row-sub" style="display:block">قراءات ومقاييس مباشرة</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile petrol" aria-hidden="true"><span class="ms">forum</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">المساعد الذكي للمركبة</span><span class="row-sub" style="display:block">اسأل عن حالة مركبتك</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile petrol" aria-hidden="true"><span class="ms">event_available</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">مركز الصيانة</span><span class="row-sub" style="display:block">المستحق والقادم</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile petrol" aria-hidden="true"><span class="ms">picture_as_pdf</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">مركز التقارير</span><span class="row-sub" style="display:block">PDF للمشاركة</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile petrol" aria-hidden="true"><span class="ms">developer_board</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">إدارة الجهاز</span><span class="row-sub" style="display:block">Bluetooth والبروتوكول</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+      <button class="row">
+        <span class="tile" aria-hidden="true"><span class="ms">apps</span></span>
+        <span class="row-body"><span class="row-title" style="display:block">المزيد من الأدوات</span><span class="row-sub" style="display:block">أنظمة المركبة، الرحلات، خط الأساس و3 أخرى</span></span>
+        <span class="ms dir chev" aria-hidden="true">chevron_right</span>
+      </button>
+    </div>
+  </section>
+
+  <nav class="nav" aria-label="التنقل الرئيسي">
+    <a href="#" aria-current="page"><span class="ms fill" aria-hidden="true">home</span>الرئيسية</a>
+    <a href="#"><span class="ms" aria-hidden="true">warning</span>الأعطال</a>
+    <a href="#"><span class="ms" aria-hidden="true">health_and_safety</span>الصحة</a>
+    <a href="#"><span class="ms" aria-hidden="true">history</span>السجل</a>
+    <a href="#"><span class="ms" aria-hidden="true">settings</span>الإعدادات</a>
+  </nav>
+  <div class="home-ind" aria-hidden="true"><i></i></div>
+</main>
+</body>
+</html>

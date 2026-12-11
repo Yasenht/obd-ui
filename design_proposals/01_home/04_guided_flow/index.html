@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>DriveScope — الرئيسية (المسار الموجّه)</title>
+<script>
+  document.documentElement.dataset.theme = location.hash === '#dark' ? 'dark' : 'light';
+  document.fonts.ready.then(() => document.documentElement.setAttribute(
+    'data-page-height', Math.ceil(document.body.getBoundingClientRect().height)));
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0&display=block">
+<style>
+/* ───────── Tokens ───────── */
+:root {
+  /* palette — colorhunt 6367FF / 8494FF / C9BEFF / FFDBFD */
+  --violet: #6367FF;
+  --periwinkle: #8494FF;
+  --lavender: #C9BEFF;
+  --blush: #FFDBFD;
+
+  --r-card: 24px;
+  --r-group: 16px;
+  --r-pill: 999px;
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --font: "Readex Pro", system-ui, sans-serif;
+}
+
+[data-theme="light"] {
+  --page: #F6F4FF;
+  --ink: #1F1D5A;
+  --ink-2: #575580;              /* ≥4.78:1 on bare mesh, ≥5.9:1 on glass */
+  --ink-3: rgba(31, 29, 90, .38);/* decorative only */
+  --primary: #6367FF;            /* fills, icons (≥3.7:1 on glass) */
+  --primary-fill: #575BF4;       /* behind white text: 5.0:1 */
+  --on-primary: #FFFFFF;
+  --primary-text: #4B4FD6;       /* violet text on glass: ≥5.4:1 */
+  --primary-tint: rgba(99, 103, 255, .09);
+  --primary-tint-2: rgba(99, 103, 255, .16);
+
+  --glass: rgba(255, 255, 255, .62);
+  --glass-strong: rgba(255, 255, 255, .80);
+  --glass-edge: rgba(255, 255, 255, .92);
+  --glass-rim: rgba(80, 76, 190, .07);
+  --shadow-hi: 0 22px 48px -22px rgba(76, 70, 200, .38), 0 2px 6px -2px rgba(76, 70, 200, .10);
+  --shadow-lo: 0 12px 28px -18px rgba(76, 70, 200, .26);
+  --hairline: rgba(31, 29, 90, .08);
+  --well: rgba(31, 29, 90, .045);
+  --node-bg: #F8F6FF;
+  --rail: #C9BEFF;
+
+  --warn-bg: rgba(255, 238, 204, .82);
+  --warn-edge: rgba(255, 214, 140, .9);
+  --warn-ink: #7A4A00;
+  --warn-icon-bg: #FFDFA3;
+  --warn-icon: #8A5300;
+
+  --nick-bg: #FFDBFD;
+  --nick-ink: #5A1F57;
+
+  --photo-bg-1: rgba(255, 255, 255, .70);
+  --photo-bg-2: rgba(201, 190, 255, .38);
+  --floor: rgba(122, 111, 224, .42);
+
+  --car-body: #FBFAFF;
+  --car-body-2: #C8C1F5;
+  --car-glass: #2D2A66;
+  --car-line: rgba(31, 29, 90, .26);
+  --car-tire: #23214C;
+  --car-rim: #DAD6F6;
+  --car-light-front: #FFF1C4;
+  --car-light-rear: #EE5E86;
+  --car-shadow: #6F63D8;
+
+  --mesh:
+    radial-gradient(520px 420px at 105% -4%, rgba(255, 219, 253, .95), transparent 70%),
+    radial-gradient(560px 460px at -20% 10%, rgba(201, 190, 255, .70), transparent 72%),
+    radial-gradient(480px 420px at 115% 34%, rgba(132, 148, 255, .22), transparent 70%),
+    radial-gradient(520px 520px at -15% 52%, rgba(255, 219, 253, .70), transparent 72%),
+    radial-gradient(560px 480px at 110% 72%, rgba(201, 190, 255, .62), transparent 72%),
+    radial-gradient(520px 460px at -10% 92%, rgba(132, 148, 255, .20), transparent 70%),
+    radial-gradient(480px 420px at 100% 104%, rgba(255, 219, 253, .80), transparent 70%);
+  --noise-opacity: .05;
+}
+
+[data-theme="dark"] {
+  --page: #12112B;
+  --ink: #F1EFFF;
+  --ink-2: #B4B1D9;              /* ≥6.0:1 on glass over glow */
+  --ink-3: rgba(241, 239, 255, .30);
+  --primary: #8C8FFF;
+  --primary-fill: #8C8FFF;
+  --on-primary: #14123A;         /* 6.4:1 */
+  --primary-text: #A9ABFF;       /* ≥5.9:1 */
+  --primary-tint: rgba(140, 143, 255, .12);
+  --primary-tint-2: rgba(140, 143, 255, .20);
+
+  --glass: rgba(255, 255, 255, .06);
+  --glass-strong: rgba(30, 29, 62, .78);
+  --glass-edge: rgba(255, 255, 255, .10);
+  --glass-rim: rgba(0, 0, 0, 0);
+  --shadow-hi: 0 24px 50px -24px rgba(0, 0, 0, .70), 0 0 0 0 transparent;
+  --shadow-lo: 0 14px 30px -20px rgba(0, 0, 0, .55);
+  --hairline: rgba(255, 255, 255, .08);
+  --well: rgba(255, 255, 255, .05);
+  --node-bg: #1F1E3D;
+  --rail: rgba(140, 143, 255, .32);
+
+  --warn-bg: rgba(255, 190, 92, .10);
+  --warn-edge: rgba(255, 190, 92, .26);
+  --warn-ink: #FFD08A;
+  --warn-icon-bg: rgba(255, 190, 92, .18);
+  --warn-icon: #FFC266;
+
+  --nick-bg: rgba(255, 219, 253, .14);
+  --nick-ink: #FFDBFD;
+
+  --photo-bg-1: rgba(255, 255, 255, .03);
+  --photo-bg-2: rgba(140, 143, 255, .14);
+  --floor: rgba(99, 103, 255, .55);
+
+  --car-body: #4C4A94;
+  --car-body-2: #23215A;
+  --car-glass: #0C0B22;
+  --car-line: rgba(241, 239, 255, .20);
+  --car-tire: #0A0918;
+  --car-rim: #8A87C8;
+  --car-light-front: #FFF1C2;
+  --car-light-rear: #FF7FA3;
+  --car-shadow: #4E52E8;
+
+  --mesh:
+    radial-gradient(520px 420px at 108% -6%, rgba(99, 103, 255, .40), transparent 70%),
+    radial-gradient(540px 460px at -22% 12%, rgba(255, 219, 253, .13), transparent 72%),
+    radial-gradient(500px 440px at 115% 38%, rgba(132, 148, 255, .14), transparent 70%),
+    radial-gradient(520px 520px at -18% 56%, rgba(99, 103, 255, .22), transparent 72%),
+    radial-gradient(520px 460px at 112% 76%, rgba(255, 219, 253, .10), transparent 72%),
+    radial-gradient(520px 460px at -10% 98%, rgba(99, 103, 255, .20), transparent 70%);
+  --noise-opacity: .06;
+}
+
+/* ───────── Page contract ───────── */
+html { background: var(--page); }
+body {
+  margin: 0 0 0 auto;
+  width: 390px;
+  position: relative;
+  isolation: isolate;
+  background: var(--mesh), var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* fine grain so the large blurred blobs never band */
+body::before {
+  content: "";
+  position: absolute; inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--noise-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .6 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+::selection { background: var(--primary-tint-2); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+* { box-sizing: border-box; }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+bdi.ltr, .ltr { direction: ltr; unicode-bidi: isolate; }
+
+.ms {
+  font-family: "Material Symbols Rounded";
+  font-weight: 400;
+  font-style: normal;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  direction: ltr;
+  -webkit-font-feature-settings: "liga";
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  display: inline-block;
+  flex: none;
+  user-select: none;
+}
+
+/* ───────── Material: glass ───────── */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-radius: var(--r-card);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--glass-rim), var(--shadow-lo);
+}
+.glass.raised { box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--glass-rim), var(--shadow-hi); }
+
+.press { transition: transform 160ms var(--ease-out); }
+.press:active { transform: scale(.97); }
+
+main { padding: 0 16px; }
+section + section { margin-top: 32px; }
+
+/* ───────── Status bar ───────── */
+.statusbar {
+  height: 50px;
+  padding: 14px 26px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 16px; font-weight: 600; color: var(--ink);
+}
+.statusbar .icons { display: flex; align-items: center; gap: 6px; direction: ltr; }
+.statusbar .batt { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; }
+
+/* ───────── App bar ───────── */
+.appbar {
+  height: 60px;
+  padding: 0 16px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.wordmark { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); }
+.appbar .end { display: flex; align-items: center; gap: 4px; }
+.conn-chip {
+  min-height: 44px; padding: 0 4px;
+  display: inline-flex; align-items: center;
+  text-decoration: none;
+}
+.conn-chip span.inner {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 12px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--glass-rim);
+  font-size: 13px; font-weight: 500; color: var(--ink-2);
+}
+.conn-chip .ms { font-size: 18px; }
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  position: relative; color: var(--ink);
+}
+.badge {
+  position: absolute; top: 4px; left: calc(50% + 3px);
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--primary-fill); color: var(--on-primary);
+  font-size: 11.5px; font-weight: 600; line-height: 18px; text-align: center;
+  box-shadow: 0 0 0 2px var(--page);
+}
+
+/* ───────── Greeting ───────── */
+.greeting { padding: 10px 4px 0; }
+.greeting h1 {
+  font-size: 38px; line-height: 1.15; font-weight: 300; letter-spacing: -0.01em;
+}
+.greeting h1 .line2 {
+  display: block; margin-top: 6px;
+  font-size: 24px; line-height: 1.3; font-weight: 300; color: var(--ink-2);
+}
+
+/* ───────── Assistant card ───────── */
+.assistant { margin-top: 22px; padding: 20px; }
+.assistant .who { display: flex; align-items: center; gap: 10px; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 30% 25%, #FFFFFF 0%, var(--blush) 45%, var(--lavender) 100%);
+  color: #4B4FD6;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.8);
+}
+[data-theme="dark"] .avatar {
+  background: radial-gradient(circle at 30% 25%, rgba(255,219,253,.55) 0%, rgba(140,143,255,.55) 60%, rgba(99,103,255,.45) 100%);
+  color: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+}
+.avatar .ms { font-size: 20px; }
+.assistant .name { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.assistant .msg {
+  margin-top: 14px;
+  font-size: 18px; line-height: 1.65; font-weight: 400; color: var(--ink);
+  text-wrap: pretty;
+}
+.btn-primary {
+  margin-top: 18px;
+  width: 100%; height: 52px;
+  border-radius: var(--r-pill);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--primary-fill); color: var(--on-primary);
+  font-size: 16px; font-weight: 500;
+  box-shadow: 0 10px 22px -10px rgba(87, 91, 244, .65), inset 0 1px 0 rgba(255,255,255,.22);
+}
+[data-theme="dark"] .btn-primary { box-shadow: 0 10px 24px -12px rgba(140, 143, 255, .55), inset 0 1px 0 rgba(255,255,255,.35); }
+.btn-primary .ms { font-size: 22px; }
+
+/* ───────── Steps rail (signature) ───────── */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px 12px; }
+.section-head h2 { font-size: 22px; line-height: 1.3; font-weight: 300; letter-spacing: -0.005em; }
+.section-head .sub { margin-top: 2px; font-size: 13px; color: var(--ink-2); }
+
+.steps-sec { margin-top: 26px; }
+.rail { position: relative; padding: 8px; }
+.rail::before, .rail::after {
+  content: ""; position: absolute; width: 2px; border-radius: 2px;
+  inset-inline-start: calc(8px + 12px + 21px);
+}
+/* track: node 1 centre → node 3 centre (rows are 72px) */
+.rail::before { top: calc(8px + 36px); height: 144px; background: var(--rail); }
+/* the leg you are on now: from the current node toward the next one */
+.rail::after {
+  top: calc(8px + 36px); height: 72px;
+  background: linear-gradient(to bottom, var(--primary) 0%, var(--primary) 30%, var(--rail) 100%);
+}
+.step {
+  position: relative; z-index: 1;
+  min-height: 72px;
+  display: grid; grid-template-columns: 44px 1fr 24px; align-items: center; gap: 12px;
+  padding: 0 12px;
+  border-radius: var(--r-group);
+  text-align: start; width: 100%;
+}
+.step.current {
+  background: var(--primary-tint);
+  box-shadow: inset 0 0 0 1px var(--primary-tint-2);
+}
+.node {
+  justify-self: center;
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums;
+  background: var(--node-bg);
+}
+.step.current .node {
+  width: 38px; height: 38px;
+  background: var(--primary-fill); color: var(--on-primary);
+  font-size: 16px;
+  box-shadow: 0 0 0 6px var(--primary-tint-2), 0 8px 20px -4px rgba(99, 103, 255, .55);
+}
+[data-theme="dark"] .step.current .node { box-shadow: 0 0 0 6px rgba(140,143,255,.16), 0 0 22px 2px rgba(140, 143, 255, .45); }
+.step.next .node { color: var(--primary-text); box-shadow: inset 0 0 0 1.5px var(--primary); }
+[data-theme="dark"] .step.next .node { box-shadow: inset 0 0 0 1.5px var(--periwinkle); }
+.step.later .node { color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--rail); }
+.step .t { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; line-height: 1.35; }
+.step .s { margin-top: 3px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.step.current .s { color: var(--primary-text); }
+.now-tag {
+  height: 22px; padding: 0 9px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center;
+  background: var(--primary-fill); color: var(--on-primary);
+  font-size: 12px; font-weight: 500;
+}
+.step .chev { color: var(--ink-2); font-size: 22px; }
+.step.current .chev { color: var(--primary-text); }
+
+/* ───────── Vehicle card ───────── */
+.vehicle { padding: 16px 16px 16px; }
+.veh-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 0; }
+.brand-tile {
+  width: 72px; height: 52px; border-radius: var(--r-group); flex: none;
+  display: grid; place-items: center;
+  background: var(--glass-strong);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ink);
+}
+.veh-name { flex: 1; min-width: 0; }
+.veh-name .model { display: flex; align-items: center; gap: 8px; font-size: 22px; line-height: 1.25; font-weight: 400; }
+.nick {
+  height: 24px; padding: 0 10px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center;
+  background: var(--nick-bg); color: var(--nick-ink);
+  font-size: 13px; font-weight: 500;
+}
+.veh-name .brand { font-size: 13px; color: var(--ink-2); letter-spacing: .01em; }
+.btn-ghost {
+  height: 44px; padding: 0 14px 0 12px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--primary-tint); color: var(--primary-text);
+  font-size: 14px; font-weight: 500;
+}
+.btn-ghost .ms { font-size: 20px; }
+
+.photo {
+  position: relative; margin-top: 14px;
+  height: 172px; border-radius: var(--r-group);
+  background:
+    radial-gradient(70% 38% at 50% 88%, var(--floor), transparent 70%),
+    linear-gradient(180deg, var(--photo-bg-1), var(--photo-bg-2));
+  overflow: hidden;
+}
+.photo svg.car { position: absolute; width: 300px; height: auto; left: 50%; bottom: 10px; transform: translateX(-50%); }
+.photo-chip {
+  position: absolute; top: 10px; inset-inline-start: 10px;
+  height: 28px; padding: 0 10px 0 12px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 5px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+}
+.photo-chip .ms { font-size: 16px; }
+.photo-edit {
+  position: absolute; top: 4px; inset-inline-end: 4px;
+  height: 44px; padding: 6px; display: inline-flex; align-items: center;
+}
+.photo-edit .inner {
+  height: 32px; padding: 0 12px 0 10px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 6px 14px -8px rgba(40, 36, 120, .45);
+  color: var(--primary-text); font-size: 13px; font-weight: 500;
+}
+.photo-edit .ms { font-size: 18px; }
+
+.facts { margin-top: 6px; padding: 0 4px; }
+.fact {
+  display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 8px;
+  min-height: 52px; padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.fact:last-child { border-bottom: 0; }
+.fact dt { font-size: 13.5px; color: var(--ink-2); }
+.fact dd { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.src-chip {
+  height: 24px; padding: 0 8px 0 9px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--well); color: var(--ink-2);
+  font-size: 12px; font-weight: 500;
+}
+.src-chip .ms { font-size: 15px; }
+.fact .act { width: 44px; height: 44px; display: grid; place-items: center; color: var(--primary-text); border-radius: 50%; }
+.fact .act .ms { font-size: 20px; }
+.fact.specs { grid-template-columns: 1fr auto; grid-template-areas: "dt act" "dd dd"; row-gap: 2px; padding: 4px 0 14px; }
+.fact.specs dt { grid-area: dt; }
+.fact.specs dd { grid-area: dd; }
+.fact.specs .act { grid-area: act; }
+.chip-break { flex-basis: 100%; height: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  height: 28px; padding: 0 10px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 13px; font-weight: 400; color: var(--ink);
+}
+.vin { font-size: 14.5px; font-weight: 400; letter-spacing: .04em; }
+
+.veh-actions { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-soft {
+  height: 48px; border-radius: var(--r-group);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--well); color: var(--ink);
+  font-size: 14.5px; font-weight: 500;
+}
+.btn-soft .ms { font-size: 20px; color: var(--primary-text); }
+
+/* ───────── Vehicle status ───────── */
+.attn {
+  display: grid; grid-template-columns: 44px 1fr auto 22px; align-items: center; gap: 12px;
+  min-height: 72px; padding: 0 16px;
+  width: 100%; text-align: start;
+  border-radius: var(--r-card);
+  background: var(--warn-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: inset 0 0 0 1px var(--warn-edge), 0 14px 30px -20px rgba(150, 95, 0, .35);
+}
+[data-theme="dark"] .attn { box-shadow: inset 0 0 0 1px var(--warn-edge), 0 14px 30px -20px rgba(0,0,0,.6); }
+.attn .ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--warn-icon-bg); color: var(--warn-icon); }
+.attn .t { font-size: 15.5px; font-weight: 500; }
+.attn .v { font-size: 14px; font-weight: 500; color: var(--warn-ink); display: inline-flex; align-items: center; gap: 4px; }
+.attn .chev { color: var(--warn-ink); }
+
+.status-list { margin-top: 10px; padding: 6px 0; }
+.row {
+  display: grid; grid-template-columns: 40px 1fr auto 22px; align-items: center; gap: 12px;
+  min-height: 60px; padding: 0 16px; width: 100%; text-align: start;
+}
+.row + .row { border-top: 1px solid var(--hairline); }
+.row .ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--well); color: var(--ink-2); }
+.row .ic .ms { font-size: 21px; }
+.row .t { font-size: 15px; font-weight: 500; }
+.row .v { font-size: 13.5px; color: var(--ink-2); }
+.row .chev { color: var(--ink-2); }
+
+.health {
+  margin-top: 10px; padding: 14px 16px;
+  display: grid; grid-template-columns: 76px 1fr 22px; align-items: center; gap: 14px;
+  width: 100%; text-align: start;
+}
+.ring { position: relative; width: 76px; height: 76px; }
+.ring svg { position: absolute; inset: 0; }
+.ring .val { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.health .t { font-size: 15.5px; font-weight: 500; }
+.health .s { margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.health .unlock { margin-top: 6px; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; color: var(--primary-text); }
+.health .unlock .ms { font-size: 16px; }
+.health .chev { color: var(--ink-2); }
+
+.details {
+  margin-top: 10px; padding: 0 16px;
+  min-height: 64px; width: 100%; text-align: start;
+  display: grid; grid-template-columns: 40px 1fr 24px; align-items: center; gap: 12px;
+  border-radius: var(--r-group);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--glass-rim);
+}
+.details .ic { width: 40px; height: 40px; display: grid; place-items: center; color: var(--ink-2); }
+.details .t { font-size: 14.5px; font-weight: 500; }
+.details .s { font-size: 13px; color: var(--ink-2); }
+.details .chev { color: var(--ink-2); }
+
+/* ───────── Tools ───────── */
+.tools { padding: 4px 0 0; overflow: hidden; }
+.tool-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.tool {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  padding: 16px 16px 16px; text-align: start;
+}
+.tool:nth-child(odd) { border-inline-end: 1px solid var(--hairline); }
+.tool:nth-child(n+3) { border-top: 1px solid var(--hairline); }
+.tool .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-tint); color: var(--primary-text); }
+.tool .ic .ms { font-size: 21px; }
+.tool.ai .ic { background: linear-gradient(140deg, var(--blush), var(--lavender)); color: #4B4FD6; }
+[data-theme="dark"] .tool.ai .ic { background: linear-gradient(140deg, rgba(255,219,253,.30), rgba(140,143,255,.34)); color: #FFFFFF; }
+.tool .t { font-size: 14.5px; font-weight: 500; line-height: 1.35; }
+.tool .s { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+.more {
+  display: grid; grid-template-columns: 40px 1fr 22px; gap: 10px; align-items: center;
+  width: 100%; min-height: 60px; padding: 0 14px; text-align: start;
+  border-top: 1px solid var(--hairline);
+}
+.more .ic { width: 40px; height: 40px; display: grid; place-items: center; color: var(--primary-text); }
+.more .t { font-size: 14.5px; font-weight: 500; color: var(--primary-text); }
+.more .s { font-size: 12.5px; color: var(--ink-2); }
+.more .chev { color: var(--primary-text); }
+
+/* ───────── Dock: ask bar + nav ───────── */
+.dock { margin-top: 28px; }
+.ask {
+  margin: 0 16px;
+  height: 58px; border-radius: var(--r-pill);
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 8px 0 18px; padding-inline-start: 8px;
+  width: calc(100% - 32px); text-align: start;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 0 0 1px var(--glass-rim), var(--shadow-hi);
+}
+.ask .spark {
+  width: 42px; height: 42px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--primary-fill); color: var(--on-primary);
+}
+.ask .spark .ms { font-size: 21px; }
+.ask .ph { flex: 1; font-size: 15px; color: var(--ink-2); }
+.ask .tail { color: var(--ink-2); padding-inline-end: 10px; }
+
+.nav {
+  margin-top: 12px;
+  padding: 8px 8px 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 -10px 30px -22px rgba(76, 70, 200, .35);
+}
+[data-theme="dark"] .nav { box-shadow: inset 0 1px 0 var(--glass-edge), 0 -10px 30px -18px rgba(0,0,0,.6); }
+.nav ul { display: grid; grid-template-columns: repeat(5, 1fr); }
+.nav a {
+  min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--ink-2); text-decoration: none; font-size: 12.5px; font-weight: 500;
+}
+.nav a .ms { font-size: 24px; }
+.nav a[aria-current="page"] { color: var(--primary-text); }
+.nav a[aria-current="page"] .ms { color: var(--primary); }
+.nav .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--primary); margin-top: 1px; }
+.nav .nodot { height: 4px; margin-top: 1px; }
+.home-ind { height: 30px; display: grid; place-items: center; }
+.home-ind i { width: 134px; height: 5px; border-radius: 3px; background: var(--ink); opacity: .9; }
+.nav-wrap { background: var(--glass-strong); }
+
+/* ───────── Motion (documented; demo classes are NOT on the page at render time) ───────── */
+@keyframes msg-reveal { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
+@keyframes rail-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.demo-motion .assistant .msg { animation: msg-reveal 300ms var(--ease-out) both; }
+.demo-motion .rail::after { transform-origin: top; animation: rail-fill 400ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  .press, .press:active { transition: none; transform: none; }
+  .demo-motion .assistant .msg { animation: none; }
+  .demo-motion .rail::after { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Status bar -->
+<div class="statusbar" aria-hidden="true">
+  <span class="ltr">2:11</span>
+  <span class="icons">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1.2-1.3C14 1.6 11.4.5 8.5.5S3 1.6 1 3.5l1.2 1.3C3.9 3.2 6.1 2.3 8.5 2.3Z"/><path d="M8.5 5.6c1.5 0 2.9.6 3.9 1.5l1.2-1.3C12.3 4.6 10.5 3.8 8.5 3.8s-3.8.8-5.1 2l1.2 1.3c1-.9 2.4-1.5 3.9-1.5Z"/><path d="M8.5 9 10.9 6.5 C10.3 6 9.4 5.6 8.5 5.6S6.7 6 6.1 6.5Z" transform="translate(0 2.2)"/></svg>
+    <span class="batt">
+      <span>22</span>
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="4.6" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" fill="currentColor" opacity=".45"/></svg>
+    </span>
+  </span>
+</div>
+
+<!-- App bar -->
+<header class="appbar">
+  <span class="wordmark ltr">DriveScope</span>
+  <div class="end">
+    <a class="conn-chip press" href="#device-management" aria-label="حالة الاتصال: غير متصل، افتح إدارة الجهاز">
+      <span class="inner"><span class="ms" aria-hidden="true">bluetooth_disabled</span>غير متصل</span>
+    </a>
+    <button class="icon-btn press" aria-label="الإشعارات، 7 غير مقروءة">
+      <span class="ms" aria-hidden="true">notifications</span>
+      <span class="badge" aria-hidden="true">7</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- Greeting -->
+  <div class="greeting">
+    <h1>مرحباً بك<span class="line2">مركز تشخيص سيارتك</span></h1>
+  </div>
+
+  <!-- Assistant -->
+  <section class="assistant glass raised" aria-label="رسالة المساعد الذكي">
+    <div class="who">
+      <span class="avatar" aria-hidden="true"><span class="ms">auto_awesome</span></span>
+      <span class="name">المساعد الذكي</span>
+    </div>
+    <p class="msg">أحتاج إلى اتصال جهاز التشخيص لأقرأ حالة <bdi>Sonata</bdi>، ثم أخبرك بما يحتاج انتباهك أولاً.</p>
+    <button class="btn-primary press">
+      <span class="ms" aria-hidden="true">bluetooth_searching</span>
+      إدارة الاتصال
+    </button>
+  </section>
+
+  <!-- Signature: guided steps -->
+  <section class="steps-sec" aria-labelledby="steps-h">
+    <div class="section-head"><h2 id="steps-h">ابدأ في 3 خطوات</h2></div>
+    <ol class="rail glass">
+      <li>
+        <button class="step current press" aria-current="step">
+          <span class="node" aria-hidden="true">1</span>
+          <span>
+            <span class="t">اتصل بجهاز التشخيص <span class="now-tag">الآن</span></span>
+            <span class="s" style="display:block">عبر البلوتوث، من إدارة الاتصال</span>
+          </span>
+          <span class="ms chev" aria-hidden="true">chevron_left</span>
+        </button>
+      </li>
+      <li>
+        <button class="step next press">
+          <span class="node" aria-hidden="true">2</span>
+          <span>
+            <span class="t">اقرأ أكواد الأعطال</span>
+            <span class="s" style="display:block">التالية، بعد الاتصال</span>
+          </span>
+          <span class="ms chev" aria-hidden="true">chevron_left</span>
+        </button>
+      </li>
+      <li>
+        <button class="step later press">
+          <span class="node" aria-hidden="true">3</span>
+          <span>
+            <span class="t">احصل على تقييم الصحة</span>
+            <span class="s" style="display:block">بعد قراءة الأعطال</span>
+          </span>
+          <span class="ms chev" aria-hidden="true">chevron_left</span>
+        </button>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Vehicle -->
+  <section class="vehicle glass" aria-label="المركبة">
+    <div class="veh-head">
+      <span class="brand-tile ltr" aria-hidden="true">HYUNDAI</span>
+      <div class="veh-name">
+        <div class="model"><bdi>Sonata</bdi><span class="nick" aria-label="اللقب">بوي</span></div>
+        <div class="brand ltr" style="text-align:right">HYUNDAI</div>
+      </div>
+      <button class="btn-ghost press" aria-label="تبديل المركبة">
+        <span class="ms" aria-hidden="true">swap_horiz</span>تبديل
+      </button>
+    </div>
+
+    <div class="photo">
+      <span class="photo-chip"><span class="ms" aria-hidden="true">image</span>صورة مخصصة</span>
+      <button class="photo-edit press" aria-label="تعديل صورة المركبة">
+        <span class="inner"><span class="ms" aria-hidden="true">photo_camera</span>تعديل</span>
+      </button>
+      <svg class="car" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="صورة المركبة">
+        <defs>
+          <linearGradient id="carBodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--car-body)"/>
+            <stop offset="1" stop-color="var(--car-body-2, var(--car-body))"/>
+          </linearGradient>
+          <filter id="carShadowBlur" x="-10%" y="-200%" width="120%" height="500%">
+            <feGaussianBlur stdDeviation="6"/>
+          </filter>
+        </defs>
+        <g transform="translate(640 0) scale(-1 1)">
+          <ellipse class="car-shadow" cx="326" cy="214" rx="292" ry="9" fill="var(--car-shadow)" filter="url(#carShadowBlur)" opacity=".55"/>
+          <path class="car-body" fill="url(#carBodyGrad)" stroke="var(--car-line)" stroke-width="1.2"
+            d="M44 160 C38 150 38 134 46 124 L56 116 C80 108 120 104 160 102
+               C200 84 230 62 262 54 C300 46 350 45 378 50 C410 60 440 84 462 100
+               C510 104 560 110 590 118 C606 124 614 134 614 146 L612 162
+               C610 168 604 172 596 172 L548 172 A56 56 0 0 0 436 172 L210 172
+               A54 54 0 0 0 102 172 L60 172 C50 172 44 168 44 160 Z"/>
+          <path class="car-glass" fill="var(--car-glass)"
+            d="M178 104 C210 86 236 68 266 60 C300 53 346 52 372 56 C398 66 420 82 440 100 L178 104 Z"/>
+          <path class="car-pillar" fill="url(#carBodyGrad)" d="M318 53 L331 53 L333 103 L320 103 Z"/>
+          <g class="car-line" fill="none" stroke="var(--car-line)" stroke-width="1.6" stroke-linecap="round">
+            <path d="M72 126 C200 118 420 112 600 126"/>
+            <path d="M224 105 C217 122 214 150 216 170"/>
+            <path d="M326 104 L328 170"/>
+            <path d="M436 103 C432 125 430 150 432 168"/>
+          </g>
+          <rect class="car-handle" x="282" y="118" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+          <rect class="car-handle" x="398" y="116" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+          <path class="car-mirror" fill="url(#carBodyGrad)" d="M436 94 C446 88 456 89 458 98 L442 101 Z"/>
+          <path class="car-light-front" fill="var(--car-light-front)" d="M584 117 C598 120 608 127 611 134 L588 130 Z"/>
+          <path class="car-light-rear" fill="var(--car-light-rear)" d="M46 124 L72 119 L74 129 L44 134 Z"/>
+          <g class="car-wheel">
+            <circle cx="156" cy="170" r="42" fill="var(--car-tire)"/>
+            <circle cx="156" cy="170" r="28" fill="var(--car-rim)"/>
+            <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+              <path d="M156 146 L156 194"/><path d="M134 158 L178 182"/><path d="M134 182 L178 158"/>
+            </g>
+            <circle cx="156" cy="170" r="7" fill="var(--car-tire)"/>
+          </g>
+          <g class="car-wheel">
+            <circle cx="492" cy="170" r="42" fill="var(--car-tire)"/>
+            <circle cx="492" cy="170" r="28" fill="var(--car-rim)"/>
+            <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+              <path d="M492 146 L492 194"/><path d="M470 158 L514 182"/><path d="M470 182 L514 158"/>
+            </g>
+            <circle cx="492" cy="170" r="7" fill="var(--car-tire)"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <dl class="facts">
+      <div class="fact">
+        <dt>عداد المسافة</dt>
+        <dd><bdi class="ltr">129,204</bdi> كم <span class="src-chip"><span class="ms" aria-hidden="true">edit_note</span>يدوي</span></dd>
+        <span></span>
+      </div>
+      <div class="fact">
+        <dt>سنة الصنع</dt>
+        <dd><bdi class="ltr">2011</bdi></dd>
+        <span></span>
+      </div>
+      <div class="fact specs">
+        <dt>المواصفات</dt>
+        <dd>
+          <ul class="chips">
+            <li class="chip"><bdi>4 cyl</bdi></li>
+            <li class="chip"><bdi>2.0L</bdi></li>
+            <li class="chip"><bdi>YF</bdi></li>
+            <li class="chip-break" aria-hidden="true"></li>
+            <li class="chip">بنزين</li>
+            <li class="chip">أوتوماتيك</li>
+            <li class="chip"><bdi>FWD</bdi></li>
+          </ul>
+        </dd>
+        <button class="act press" aria-label="تعديل المواصفات"><span class="ms" aria-hidden="true">edit</span></button>
+      </div>
+      <div class="fact">
+        <dt>رقم الهيكل</dt>
+        <dd><bdi class="vin" dir="ltr">KMHEC41BBBA229520</bdi></dd>
+        <button class="act press" aria-label="نسخ رقم الهيكل"><span class="ms" aria-hidden="true">content_copy</span></button>
+      </div>
+    </dl>
+
+    <div class="veh-actions">
+      <button class="btn-soft press"><span class="ms" aria-hidden="true">health_and_safety</span>سجل الصحة</button>
+      <button class="btn-soft press"><span class="ms" aria-hidden="true">history</span>سجل التشخيص</button>
+    </div>
+  </section>
+
+  <!-- Vehicle status -->
+  <section aria-labelledby="status-h">
+    <div class="section-head">
+      <div>
+        <h2 id="status-h">حالة المركبة</h2>
+        <p class="sub">ملخص من آخر بيانات فعلية</p>
+      </div>
+    </div>
+
+    <button class="attn press" aria-label="التنبيهات: 7 غير مقروءة">
+      <span class="ic"><span class="ms" aria-hidden="true">notifications_active</span></span>
+      <span class="t">التنبيهات</span>
+      <span class="v"><span class="ms" aria-hidden="true" style="font-size:17px">error</span>7 غير مقروءة</span>
+      <span class="ms chev" aria-hidden="true">chevron_left</span>
+    </button>
+
+    <div class="status-list glass">
+      <button class="row press">
+        <span class="ic"><span class="ms" aria-hidden="true">car_repair</span></span>
+        <span class="t">الأعطال</span>
+        <span class="v">لم تُقرأ بعد</span>
+        <span class="ms chev" aria-hidden="true">chevron_left</span>
+      </button>
+      <button class="row press">
+        <span class="ic"><span class="ms" aria-hidden="true">build</span></span>
+        <span class="t">الصيانة</span>
+        <span class="v">لا خطة بعد</span>
+        <span class="ms chev" aria-hidden="true">chevron_left</span>
+      </button>
+      <button class="row press">
+        <span class="ic"><span class="ms" aria-hidden="true">sensors</span></span>
+        <span class="t">المراقبة</span>
+        <span class="v">البلوتوث غير متصل</span>
+        <span class="ms chev" aria-hidden="true">chevron_left</span>
+      </button>
+    </div>
+
+    <button class="health glass press" aria-label="تقييم الصحة: غير كافٍ، يظهر بعد الخطوة 3">
+      <span class="ring" aria-hidden="true">
+        <svg viewBox="0 0 76 76">
+          <circle cx="38" cy="38" r="33" fill="none" stroke="var(--rail)" stroke-width="5" stroke-dasharray="2.2 5.3" stroke-linecap="round"/>
+        </svg>
+        <span class="val">غير كافٍ</span>
+      </span>
+      <span>
+        <span class="t" style="display:block">تقييم الصحة</span>
+        <span class="s" style="display:block">يحتاج بيانات من قراءة فعلية ليُحسب من 100</span>
+        <span class="unlock"><span class="ms" aria-hidden="true">lock_open</span>يظهر بعد الخطوة 3</span>
+      </span>
+      <span class="ms chev" aria-hidden="true">chevron_left</span>
+    </button>
+
+    <button class="details press" aria-expanded="false">
+      <span class="ic"><span class="ms" aria-hidden="true">settings_bluetooth</span></span>
+      <span>
+        <span class="t" style="display:block">تفاصيل الاتصال والفحص</span>
+        <span class="s" style="display:block">غير متصل</span>
+      </span>
+      <span class="ms chev" aria-hidden="true">expand_more</span>
+    </button>
+  </section>
+
+  <!-- Tools -->
+  <section aria-labelledby="tools-h">
+    <div class="section-head"><h2 id="tools-h">الأدوات</h2></div>
+    <div class="tools glass">
+      <div class="tool-grid">
+        <button class="tool press"><span class="ic"><span class="ms" aria-hidden="true">troubleshoot</span></span><span><span class="t" style="display:block">الفحص الشامل</span><span class="s" style="display:block">كل الأنظمة والأكواد</span></span></button>
+        <button class="tool press"><span class="ic"><span class="ms" aria-hidden="true">speed</span></span><span><span class="t" style="display:block">البيانات الحية</span><span class="s" style="display:block">قراءات ومقاييس مباشرة</span></span></button>
+        <button class="tool ai press"><span class="ic"><span class="ms" aria-hidden="true">auto_awesome</span></span><span><span class="t" style="display:block">المساعد الذكي للمركبة</span><span class="s" style="display:block">اسأل عن حالة مركبتك</span></span></button>
+        <button class="tool press"><span class="ic"><span class="ms" aria-hidden="true">home_repair_service</span></span><span><span class="t" style="display:block">مركز الصيانة</span><span class="s" style="display:block">المستحق والقادم</span></span></button>
+        <button class="tool press"><span class="ic"><span class="ms" aria-hidden="true">picture_as_pdf</span></span><span><span class="t" style="display:block">مركز التقارير</span><span class="s" style="display:block"><bdi>PDF</bdi> للمشاركة</span></span></button>
+        <button class="tool press"><span class="ic"><span class="ms" aria-hidden="true">settings_bluetooth</span></span><span><span class="t" style="display:block">إدارة الجهاز</span><span class="s" style="display:block"><bdi>Bluetooth</bdi> والبروتوكول</span></span></button>
+      </div>
+      <button class="more press">
+        <span class="ic"><span class="ms" aria-hidden="true">apps</span></span>
+        <span>
+          <span class="t" style="display:block">المزيد من الأدوات</span>
+          <span class="s" style="display:block">أنظمة المركبة، الرحلات، خط الأساس وغيرها</span>
+        </span>
+        <span class="ms chev" aria-hidden="true">chevron_left</span>
+      </button>
+    </div>
+  </section>
+</main>
+
+<!-- Dock: ask the assistant + bottom navigation -->
+<div class="dock">
+  <button class="ask press" aria-label="اسأل المساعد الذكي عن مركبتك">
+    <span class="spark" aria-hidden="true"><span class="ms">auto_awesome</span></span>
+    <span class="ph">اسأل عن مركبتك…</span>
+  </button>
+  <nav class="nav" aria-label="التنقل الرئيسي">
+    <ul>
+      <li><a href="#home" aria-current="page"><span class="ms" aria-hidden="true">home</span>الرئيسية<span class="dot" aria-hidden="true"></span></a></li>
+      <li><a href="#faults"><span class="ms" aria-hidden="true">car_repair</span>الأعطال<span class="nodot"></span></a></li>
+      <li><a href="#health"><span class="ms" aria-hidden="true">monitor_heart</span>الصحة<span class="nodot"></span></a></li>
+      <li><a href="#history"><span class="ms" aria-hidden="true">history</span>السجل<span class="nodot"></span></a></li>
+      <li><a href="#settings"><span class="ms" aria-hidden="true">settings</span>الإعدادات<span class="nodot"></span></a></li>
+    </ul>
+    <div class="home-ind" aria-hidden="true"><i></i></div>
+  </nav>
+</div>
+
+</body>
+</html>
