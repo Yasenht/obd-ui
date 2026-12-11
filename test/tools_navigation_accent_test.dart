@@ -1,0 +1,341 @@
+// أدوات الرئيسية، شاشة كل الأدوات، تبويب «الأدوات»، ولون الإبراز
+// (TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md).
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:drive_scope/controllers/app_controller.dart';
+import 'package:drive_scope/controllers/app_scope.dart';
+import 'package:drive_scope/data/local_health_repository.dart';
+import 'package:drive_scope/data/remote_health_repository.dart';
+import 'package:drive_scope/models/vehicle_management.dart';
+import 'package:drive_scope/screens/all_tools_screen.dart';
+import 'package:drive_scope/screens/diagnostic_scanner_screen.dart';
+import 'package:drive_scope/screens/home_widgets/home_quick_tools.dart';
+import 'package:drive_scope/screens/home_widgets/vehicle_overview.dart';
+import 'package:drive_scope/screens/main_shell.dart';
+import 'package:drive_scope/screens/trips_screen.dart';
+import 'package:drive_scope/theme/app_colors.dart';
+import 'package:drive_scope/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+RemoteHealthRecordRepository _emptyRemote() =>
+    RemoteHealthRecordRepository(client: MockClient((request) async {
+      if (request.url.path.endsWith('/profile')) {
+        return http.Response('', 404);
+      }
+      return http.Response(
+          jsonEncode({
+            'status': true,
+            'data': {'results': []}
+          }),
+          200);
+    }));
+
+double _luminance(Color c) {
+  double f(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+}
+
+/// نسبة تباين WCAG 2.x.
+double _contrast(Color a, Color b) {
+  final la = _luminance(a), lb = _luminance(b);
+  final hi = math.max(la, lb), lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('ar');
+    await initializeDateFormatting('en');
+  });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<(AppController, RemoteHealthRecordRepository)> setup(
+    WidgetTester tester, {
+    Locale locale = const Locale('ar'),
+    ThemeMode mode = ThemeMode.light,
+    Size size = const Size(390, 1600),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final remote = _emptyRemote();
+    final controller = AppController(
+      healthRepository: LocalHealthRecordRepository(),
+      remoteHealthRepository: remote,
+    );
+    final now = DateTime.utc(2026);
+    controller.selectVehicle(Vehicle(
+      id: 'veh_t',
+      vin: 'KMHEC41BBBA229520',
+      vehicleName: 'بوي',
+      make: 'Hyundai',
+      model: 'Sonata',
+      year: 2011,
+      createdAt: now,
+      updatedAt: now,
+    ));
+    final rtl = locale.languageCode == 'ar';
+    await tester.pumpWidget(AppScope(
+      controller: controller,
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: mode,
+        locale: locale,
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => Directionality(
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const MainShell(),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 700));
+    return (controller, remote);
+  }
+
+  Future<void> teardown(WidgetTester tester, AppController controller,
+      RemoteHealthRecordRepository remote) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+    controller.dispose();
+    remote.dispose();
+  }
+
+  Future<void> frames(WidgetTester tester, {int count = 10}) async {
+    for (var i = 0; i < count; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  }
+
+  NavigationBar navBar(WidgetTester tester) =>
+      tester.widget<NavigationBar>(find.byType(NavigationBar));
+
+  testWidgets(
+      'home shows exactly three tools in order: scan, maintenance, trips',
+      (tester) async {
+    final (controller, remote) = await setup(tester);
+    final section = find.byType(HomeQuickToolsSection);
+    await tester.ensureVisible(section);
+    await frames(tester);
+    final cards =
+        find.descendant(of: section, matching: find.byType(QuickToolCard));
+    expect(cards, findsNWidgets(3));
+    final ids = [
+      for (final card in tester.widgetList<QuickToolCard>(cards)) card.tool.id
+    ];
+    expect(ids, [
+      AppToolIds.comprehensiveScan,
+      AppToolIds.maintenanceCenter,
+      AppToolIds.trips,
+    ]);
+    expect(find.byType(ComprehensiveScanToolCard), findsOneWidget);
+    expect(find.byType(MaintenanceCenterToolCard), findsOneWidget);
+    expect(find.byType(TripsToolCard), findsOneWidget);
+    // RTL: الأول في اليمين.
+    final xs = [
+      for (final e in cards.evaluate())
+        tester.getCenter(find.byWidget(e.widget)).dx
+    ];
+    expect(xs[0], greaterThan(xs[1]));
+    expect(xs[1], greaterThan(xs[2]));
+    // لا أدوات أخرى في القسم.
+    expect(find.descendant(of: section, matching: find.text('البيانات الحية')),
+        findsNothing);
+    expect(find.byKey(const ValueKey('view-all-tools-button')), findsOneWidget);
+
+    // بطاقة «الفحص الشامل» تفتح شاشته الموجودة.
+    await tester.tap(find.byType(ComprehensiveScanToolCard));
+    await frames(tester);
+    expect(find.byType(DiagnosticScannerScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets(
+      'View More and the Tools tab open the same AllToolsScreen with all 12 '
+      'tools', (tester) async {
+    final (controller, remote) = await setup(tester);
+    expect(find.text('الأدوات'), findsWidgets);
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('view-all-tools-button')));
+    await frames(tester);
+    await tester.tap(find.byKey(const ValueKey('view-all-tools-button')));
+    await frames(tester);
+    expect(navBar(tester).selectedIndex, kToolsTabIndex);
+    expect(find.byType(AllToolsScreen), findsOneWidget);
+    final items = find.byWidgetPredicate((w) =>
+        w is KeyedSubtree &&
+        w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith('tool-grid-item:'));
+    expect(items, findsNWidgets(12));
+
+    // التبويب نفسه من الشريط: نفس الشاشة (نسخة واحدة في الشجرة).
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('الرئيسية')));
+    await frames(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('الأدوات')));
+    await frames(tester);
+    expect(navBar(tester).selectedIndex, kToolsTabIndex);
+    expect(find.byType(AllToolsScreen, skipOffstage: false), findsOneWidget);
+
+    // «الرحلات» من الشبكة تفتح شاشتها الموجودة.
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('tool-grid-item:trips')),
+        matching: find.text('الرحلات')));
+    await frames(tester);
+    expect(find.byType(TripsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets('Tools tab sits right after Faults; AI tab and History kept',
+      (tester) async {
+    final (controller, remote) = await setup(tester);
+    final labels = [
+      for (final d in navBar(tester).destinations)
+        (d as NavigationDestination).label
+    ];
+    expect(labels, [
+      'الرئيسية',
+      'الأعطال',
+      'الأدوات',
+      'الصحة',
+      'المساعد الذكي',
+      'الإعدادات',
+    ]);
+    expect(kToolsTabIndex, kFaultsTabIndex + 1);
+    expect(find.byKey(const ValueKey('header-history-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-ai-conversation-bar')),
+        findsOneWidget);
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets('all 12 tools build their existing screens (no new tools)',
+      (tester) async {
+    final (controller, remote) = await setup(tester);
+    final context = tester.element(find.byType(HomeQuickToolsSection));
+    final tools = appTools(context);
+    expect(tools, hasLength(12));
+    expect(tools.map((t) => t.id).toSet(), hasLength(12));
+    final types = [for (final tool in tools) tool.builder().runtimeType];
+    expect(types.toSet(), hasLength(12));
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets(
+      'narrow 320pt: six tabs show only the selected label; no overflow',
+      (tester) async {
+    final (controller, remote) =
+        await setup(tester, size: const Size(320, 640), mode: ThemeMode.dark);
+    expect(navBar(tester).labelBehavior,
+        NavigationDestinationLabelBehavior.onlyShowSelected);
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets('English LTR labels for the tab, section and View More',
+      (tester) async {
+    final (controller, remote) =
+        await setup(tester, locale: const Locale('en'));
+    expect(
+        find.descendant(
+            of: find.byType(NavigationBar), matching: find.text('Tools')),
+        findsOneWidget);
+    expect(navBar(tester).labelBehavior,
+        NavigationDestinationLabelBehavior.alwaysShow);
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('view-all-tools-button')));
+    expect(find.text('View More'), findsWidgets);
+    expect(find.text('Comprehensive Scan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  group('AppAccentColor', () {
+    test('centralized tokens drive the action components in both themes', () {
+      for (final (theme, accent) in [
+        (AppTheme.light(), AppAccentColor.light),
+        (AppTheme.dark(), AppAccentColor.dark),
+      ]) {
+        final filled = theme.filledButtonTheme.style!;
+        expect(filled.backgroundColor!.resolve({}), accent.accentColor);
+        expect(filled.foregroundColor!.resolve({}), accent.onAccentColor);
+        final elevated = theme.elevatedButtonTheme.style!;
+        expect(elevated.backgroundColor!.resolve({}), accent.accentColor);
+        expect(elevated.backgroundColor!.resolve({WidgetState.pressed}),
+            accent.accentPressedColor);
+        expect(elevated.backgroundColor!.resolve({WidgetState.disabled}),
+            accent.accentDisabledColor);
+        expect(theme.navigationBarTheme.indicatorColor,
+            accent.accentContainerColor);
+        expect(theme.switchTheme.trackColor!.resolve({WidgetState.selected}),
+            accent.accentControlColor);
+        expect(theme.floatingActionButtonTheme.backgroundColor,
+            accent.accentColor);
+        // اللون الأساسي للهوية لم يُستبدل.
+        expect(
+            theme.colorScheme.primary,
+            theme.brightness == Brightness.dark
+                ? AppColors.oliveLight
+                : AppColors.olive);
+      }
+      expect(AppAccentColor.base, const Color(0xFFFE7743));
+    });
+
+    test('semantic status colors are unchanged', () {
+      expect(AppColors.error, const Color(0xFFB84A4A));
+      expect(AppColors.warning, const Color(0xFF9A6414));
+      expect(AppColors.success, const Color(0xFF3A7D5C));
+      expect(AppColors.errorOnDark, const Color(0xFFF08A8A));
+      expect(AppColors.warningOnDark, const Color(0xFFE8B464));
+      expect(AppColors.successOnDark, const Color(0xFF7CC9A0));
+      expect(AppTheme.light().colorScheme.error, AppColors.error);
+    });
+
+    test('WCAG contrast of accent pairs', () {
+      const light = AppAccentColor.light;
+      const dark = AppAccentColor.dark;
+      // نص فوق التعبئة (AA نص عادي).
+      expect(_contrast(light.onAccentColor, light.accentColor),
+          greaterThanOrEqualTo(4.5));
+      // نص/أيقونة الإبراز فوق الخلفيات.
+      expect(_contrast(light.accentForegroundColor, AppColors.lightCard),
+          greaterThanOrEqualTo(4.5));
+      expect(_contrast(light.accentForegroundColor, AppColors.lightBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(_contrast(dark.accentForegroundColor, AppColors.darkBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(_contrast(dark.accentForegroundColor, AppColors.darkCard),
+          greaterThanOrEqualTo(4.5));
+      // الأيقونة المختارة فوق مؤشر التنقل (≥ 3:1 لغير النص).
+      expect(_contrast(light.accentForegroundColor, light.accentContainerColor),
+          greaterThanOrEqualTo(3));
+      expect(_contrast(dark.accentForegroundColor, dark.accentContainerColor),
+          greaterThanOrEqualTo(3));
+      // عناصر التحكم المختارة مقابل السطح، ورمزها فوقها.
+      expect(_contrast(light.accentControlColor, AppColors.lightCard),
+          greaterThanOrEqualTo(3));
+      expect(_contrast(light.onAccentControlColor, light.accentControlColor),
+          greaterThanOrEqualTo(4.5));
+      expect(_contrast(dark.accentControlColor, AppColors.darkCard),
+          greaterThanOrEqualTo(3));
+      expect(_contrast(dark.onAccentControlColor, dark.accentControlColor),
+          greaterThanOrEqualTo(4.5));
+    });
+  });
+}

@@ -14,6 +14,7 @@ import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
 import '../ble_obd_service.dart';
 import 'home_widgets/home_connection.dart';
+import 'home_widgets/home_quick_tools.dart';
 import 'home_widgets/quick_ai_bar.dart';
 import 'home_widgets/vehicle_card.dart';
 import 'home_widgets/vehicle_overview.dart';
@@ -331,12 +332,9 @@ class _HomeScreenState extends State<HomeScreen>
             // VehicleOverviewCarousel: المفضلة • حالة المركبة • الصيانة.
             const MotionEntrance(index: 2, child: VehicleOverviewCarousel()),
             const SizedBox(height: AppSpace.xl),
-            const SectionHeader(
-                title: 'الأدوات',
-                subtitle: 'الأكثر استخداماً أولاً — والبقية في «المزيد»',
-                icon: Icons.apps_rounded),
-            const SizedBox(height: AppSpace.sm + 2),
-            const MotionEntrance(index: 3, child: ToolsHub()),
+            // HomeQuickToolsSection: الفحص الشامل • الصيانة • الرحلات + «عرض
+            // المزيد» (كل الأدوات في تبويب «الأدوات»).
+            const MotionEntrance(index: 3, child: HomeQuickToolsSection()),
             const SizedBox(height: AppSpace.lg),
           ],
         ),
@@ -1407,6 +1405,7 @@ class _DashboardHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = HomeConnectionStrings.of(context);
+    final accent = AppAccentColor.of(context);
     final busy = phase == HomeConnectionPhase.connecting;
     final failed = phase == HomeConnectionPhase.failed;
     const onHero = Colors.white;
@@ -1533,11 +1532,14 @@ class _DashboardHero extends StatelessWidget {
             final connectButton = MotionPress(
               child: FilledButton.icon(
                 key: const ValueKey('home-connect-button'),
+                // الإجراء الأساسي للبطاقة بلون الإبراز (AppAccentColor)؛
+                // أثناء الاتصال يبقى بلونه (عملية جارية، لا «معطّل»).
                 style: FilledButton.styleFrom(
-                  backgroundColor: onHero,
-                  foregroundColor: AppColors.oliveDark,
-                  disabledBackgroundColor: onHero.withValues(alpha: 0.82),
-                  disabledForegroundColor: AppColors.oliveDark,
+                  backgroundColor: accent.accentColor,
+                  foregroundColor: accent.onAccentColor,
+                  disabledBackgroundColor:
+                      accent.accentColor.withValues(alpha: 0.82),
+                  disabledForegroundColor: accent.onAccentColor,
                   minimumSize: const Size.fromHeight(46),
                   shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.mdAll),
@@ -1553,10 +1555,10 @@ class _DashboardHero extends StatelessWidget {
                         onConnect?.call();
                       },
                 icon: busy
-                    ? const SizedBox.square(
+                    ? SizedBox.square(
                         dimension: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.2, color: AppColors.oliveDark),
+                            strokeWidth: 2.2, color: accent.onAccentColor),
                       )
                     : Icon(
                         failed

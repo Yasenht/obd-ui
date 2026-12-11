@@ -357,7 +357,12 @@ void main() {
       await goToPage(tester, page);
       expect(tester.takeException(), isNull);
     }
-    expect(find.text('View More'), findsOneWidget);
+    // «View More» الخاص بالصيانة (الرئيسية فيها أيضاً زر الأدوات).
+    expect(
+        find.descendant(
+            of: find.byType(ViewMoreMaintenanceButton),
+            matching: find.text('View More')),
+        findsOneWidget);
     expect(find.text('Needs action'), findsOneWidget);
     expect(find.textContaining('km overdue'), findsOneWidget);
     await teardown(tester, controller, remote);

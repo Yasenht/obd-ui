@@ -259,128 +259,200 @@ class _OverviewStat extends StatelessWidget {
   }
 }
 
-/// أدوات الوصول السريع إلى الميزات (§16.1 "Quick Access").
-///
-/// الأدوات الأكثر استخداماً تظهر أولاً، والبقية خلف «المزيد من الأدوات»
-/// حتى لا تزدحم الرئيسية. البلاطات بارتفاع يتبع المحتوى (لا قصّ للنص).
+/// أداة واحدة من أدوات التطبيق الاثنتي عشرة (المصدر الوحيد لقائمة الأدوات:
+/// شبكة كل الأدوات [ToolsHub] وأدوات الرئيسية المختارة HomeQuickToolsSection).
+class AppToolEntry {
+  const AppToolEntry({
+    required this.id,
+    required this.icon,
+    required this.titleAr,
+    required this.titleEn,
+    required this.subtitleAr,
+    required this.subtitleEn,
+    required this.builder,
+    this.badge,
+  });
+
+  /// معرّف ثابت (للاختبارات واختيار أدوات الرئيسية).
+  final String id;
+  final IconData icon;
+  final String titleAr;
+  final String titleEn;
+  final String subtitleAr;
+  final String subtitleEn;
+  final Widget Function() builder;
+
+  /// شارة عددية (التنبيهات غير المقروءة).
+  final int? badge;
+
+  bool _en(BuildContext context) =>
+      Localizations.maybeLocaleOf(context)?.languageCode == 'en';
+  String title(BuildContext context) => _en(context) ? titleEn : titleAr;
+  String subtitle(BuildContext context) =>
+      _en(context) ? subtitleEn : subtitleAr;
+
+  /// يفتح الأداة بمسارها الموجود.
+  void open(BuildContext context) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => builder()));
+}
+
+/// معرّفات الأدوات المستخدمة خارج الشبكة.
+abstract final class AppToolIds {
+  static const comprehensiveScan = 'comprehensive_scan';
+  static const maintenanceCenter = 'maintenance_center';
+  static const trips = 'trips';
+}
+
+/// كل أدوات التطبيق (12) بترتيبها المعتاد — نفس الشاشات والمسارات التي كانت
+/// في شبكة «الأدوات» و«المزيد من الأدوات».
+List<AppToolEntry> appTools(BuildContext context) {
+  final controller = context.controller;
+  final vehicleId = controller.healthVehicleId;
+  final unread = vehicleId == null
+      ? controller.notificationCenter.unreadCount
+      : controller.notificationCenter.unreadFor(vehicleId);
+  return <AppToolEntry>[
+    AppToolEntry(
+      id: AppToolIds.comprehensiveScan,
+      icon: Icons.manage_search_rounded,
+      titleAr: 'الفحص الشامل',
+      titleEn: 'Comprehensive Scan',
+      subtitleAr: 'كل الأنظمة والأكواد',
+      subtitleEn: 'All systems and codes',
+      builder: () => const DiagnosticScannerScreen(),
+    ),
+    AppToolEntry(
+      id: 'live_data',
+      icon: Icons.speed_rounded,
+      titleAr: 'البيانات الحية',
+      titleEn: 'Live Data',
+      subtitleAr: 'قراءات ومقاييس مباشرة',
+      subtitleEn: 'Real-time readings',
+      builder: () => const LiveDataScreen(),
+    ),
+    AppToolEntry(
+      id: 'ai_assistant',
+      icon: Icons.forum_rounded,
+      titleAr: 'المساعد الذكي للمركبة',
+      titleEn: 'AI Vehicle Assistant',
+      subtitleAr: 'اسأل عن حالة مركبتك',
+      subtitleEn: 'Ask about your vehicle',
+      builder: () => const VehicleAssistantScreen(source: 'vehicle_dashboard'),
+    ),
+    AppToolEntry(
+      id: AppToolIds.maintenanceCenter,
+      icon: Icons.build_rounded,
+      titleAr: 'مركز الصيانة',
+      titleEn: 'Maintenance Center',
+      subtitleAr: 'المستحق والقادم',
+      subtitleEn: 'Due and upcoming',
+      builder: () => _MaintenanceRoute(controller: controller),
+    ),
+    AppToolEntry(
+      id: 'reports',
+      icon: Icons.picture_as_pdf_rounded,
+      titleAr: 'مركز التقارير',
+      titleEn: 'Reports',
+      subtitleAr: 'PDF للمشاركة',
+      subtitleEn: 'PDF to share',
+      builder: () => const ReportsCenterScreen(),
+    ),
+    AppToolEntry(
+      id: 'device_management',
+      icon: Icons.developer_board_rounded,
+      titleAr: 'إدارة الجهاز',
+      titleEn: 'Device Management',
+      subtitleAr: 'Bluetooth والبروتوكول',
+      subtitleEn: 'Bluetooth and protocol',
+      builder: () => const DeviceManagementScreen(),
+    ),
+    AppToolEntry(
+      id: 'vehicle_systems',
+      icon: Icons.account_tree_outlined,
+      titleAr: 'أنظمة المركبة',
+      titleEn: 'Vehicle Systems',
+      subtitleAr: 'حالة كل نظام',
+      subtitleEn: 'Status of each system',
+      builder: () => const VehicleSystemsScreen(),
+    ),
+    AppToolEntry(
+      id: AppToolIds.trips,
+      icon: Icons.route_rounded,
+      titleAr: 'الرحلات',
+      titleEn: 'Trips',
+      subtitleAr: 'سجل القيادة',
+      subtitleEn: 'Driving log',
+      builder: () => TripsScreen(
+          controller: controller.tripLog,
+          vehicleLabel: controller.vehicleDetails?.name),
+    ),
+    AppToolEntry(
+      id: 'baseline',
+      icon: Icons.timeline_rounded,
+      titleAr: 'خط الأساس',
+      titleEn: 'Baseline',
+      subtitleAr: 'المرجع الصحي',
+      subtitleEn: 'Health reference',
+      builder: () => BaselineScreen(
+          controller: controller.baseline,
+          vehicleLabel: controller.vehicleDetails?.name),
+    ),
+    AppToolEntry(
+      id: 'notifications',
+      icon: Icons.notifications_rounded,
+      titleAr: 'التنبيهات',
+      titleEn: 'Notifications',
+      subtitleAr: unread == 0 ? 'لا جديد' : '$unread غير مقروءة',
+      subtitleEn: unread == 0 ? 'Nothing new' : '$unread unread',
+      badge: unread,
+      builder: () => buildNotificationsScreen(controller),
+    ),
+    AppToolEntry(
+      id: 'ai_analysis',
+      icon: Icons.psychology_alt_rounded,
+      titleAr: 'التحليل الذكي للجلسات',
+      titleEn: 'AI Session Analysis',
+      subtitleAr: 'مقارنة وتحليل',
+      subtitleEn: 'Compare and analyze',
+      builder: () => const AiAnalysisScreen(),
+    ),
+    AppToolEntry(
+      id: 'sync',
+      icon: Icons.cloud_sync_rounded,
+      titleAr: 'المزامنة مع الخادم',
+      titleEn: 'Server Sync',
+      subtitleAr: 'ما ينتظر الإرسال',
+      subtitleEn: 'Pending uploads',
+      builder: () => const SyncStatusScreen(),
+    ),
+  ];
+}
+
+/// ToolsHub (= AllToolsGrid) — شبكة كل أدوات التطبيق الاثنتي عشرة، متجاوبة
+/// (أعمدة حسب العرض)، كل أداة [ActionTile] (= ToolGridItem) بضغط متحرك.
+/// تُعرض في AllToolsScreen (تبويب «الأدوات»). البلاطات بارتفاع يتبع المحتوى.
 class ToolsHub extends StatelessWidget {
   const ToolsHub({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.controller;
-    final vehicleId = controller.healthVehicleId;
-    final unread = vehicleId == null
-        ? controller.notificationCenter.unreadCount
-        : controller.notificationCenter.unreadFor(vehicleId);
-    final primary = <(IconData, String, String, Widget Function())>[
-      (
-        Icons.manage_search_rounded,
-        'الفحص الشامل',
-        'كل الأنظمة والأكواد',
-        () => const DiagnosticScannerScreen()
-      ),
-      (
-        Icons.speed_rounded,
-        'البيانات الحية',
-        'قراءات ومقاييس مباشرة',
-        () => const LiveDataScreen()
-      ),
-      (
-        Icons.forum_rounded,
-        'المساعد الذكي للمركبة',
-        'اسأل عن حالة مركبتك',
-        () => const VehicleAssistantScreen(source: 'vehicle_dashboard')
-      ),
-      (
-        Icons.build_rounded,
-        'مركز الصيانة',
-        'المستحق والقادم',
-        () => _MaintenanceRoute(controller: controller)
-      ),
-      (
-        Icons.picture_as_pdf_rounded,
-        'مركز التقارير',
-        'PDF للمشاركة',
-        () => const ReportsCenterScreen()
-      ),
-      (
-        Icons.developer_board_rounded,
-        'إدارة الجهاز',
-        'Bluetooth والبروتوكول',
-        () => const DeviceManagementScreen()
-      ),
-    ];
-    final more = <(IconData, String, String, Widget Function())>[
-      (
-        Icons.account_tree_outlined,
-        'أنظمة المركبة',
-        'حالة كل نظام',
-        () => const VehicleSystemsScreen()
-      ),
-      (
-        Icons.route_rounded,
-        'الرحلات',
-        'سجل القيادة',
-        () => TripsScreen(
-            controller: controller.tripLog,
-            vehicleLabel: controller.vehicleDetails?.name)
-      ),
-      (
-        Icons.timeline_rounded,
-        'خط الأساس',
-        'المرجع الصحي',
-        () => BaselineScreen(
-            controller: controller.baseline,
-            vehicleLabel: controller.vehicleDetails?.name)
-      ),
-      (
-        Icons.notifications_rounded,
-        'التنبيهات',
-        unread == 0 ? 'لا جديد' : '$unread غير مقروءة',
-        () => buildNotificationsScreen(controller)
-      ),
-      (
-        Icons.psychology_alt_rounded,
-        'التحليل الذكي للجلسات',
-        'مقارنة وتحليل',
-        () => const AiAnalysisScreen()
-      ),
-      (
-        Icons.cloud_sync_rounded,
-        'المزامنة مع الخادم',
-        'ما ينتظر الإرسال',
-        () => const SyncStatusScreen()
-      ),
-    ];
-    Widget grid(List<(IconData, String, String, Widget Function())> tools) =>
-        AdaptiveTileGrid(
-          minTileWidth: 104,
-          maxColumns: 6,
-          children: [
-            for (final tool in tools)
-              ActionTile(
-                icon: tool.$1,
-                title: tool.$2,
-                subtitle: tool.$3,
-                centered: true,
-                badge: tool.$2 == 'التنبيهات' ? unread : null,
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => tool.$4())),
-              ),
-          ],
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final tools = appTools(context);
+    return AdaptiveTileGrid(
+      minTileWidth: 104,
+      maxColumns: 6,
       children: [
-        grid(primary),
-        const SizedBox(height: AppSpace.xs),
-        MotionExpandable(
-          title: 'المزيد من الأدوات',
-          subtitle: 'الأنظمة، الرحلات، خط الأساس، التنبيهات، التحليل، المزامنة',
-          icon: Icons.apps_rounded,
-          child: grid(more),
-        ),
+        for (final tool in tools)
+          KeyedSubtree(
+            key: ValueKey('tool-grid-item:${tool.id}'),
+            child: ActionTile(
+              icon: tool.icon,
+              title: tool.title(context),
+              subtitle: tool.subtitle(context),
+              centered: true,
+              badge: tool.badge,
+              onTap: () => tool.open(context),
+            ),
+          ),
       ],
     );
   }
@@ -512,7 +584,7 @@ void openNotificationLink(BuildContext context, NotificationLink link) {
       break;
     case NotificationLinkKind.healthScore:
       navigator.popUntil((route) => route.isFirst);
-      MainShell.maybeOf(context)?.selectTab(2);
+      openHealthTab(context);
       return;
   }
   navigator.push(MaterialPageRoute<void>(builder: (_) => target!));

@@ -9,7 +9,7 @@ Status values used below:
 - **Modified**: an existing component that changed.
 - **Reused**: an existing component used as is.
 
-Last updated: 2026-12-10 (`HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, on top of `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
+Last updated: 2026-12-10 (`TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
 
 ---
 
@@ -44,13 +44,16 @@ The owner asked for no screenshots or videos, so this numbered diagram replaces 
 │   └───────────────────────────────────────────┘              │
 │   ② VehicleOverviewPageIndicator  ● ━━ ●                     │
 ├──────────────────────────────────────────────┤
-│ ⑭ ToolsHub (الأدوات)                                         │
+│ ㉚ HomeQuickToolsSection: ㉛ QuickToolCard ×3                 │
+│    (ComprehensiveScan · MaintenanceCenter · Trips)           │
+│    ㉜ ViewAllToolsButton «عرض المزيد» → Tools tab            │
 ├──────────────────────────────────────────────┤
 │ ㉔ QuickAIConversationBar  (fixed, does not scroll)          │
 │   ㉕ icon ✦  ㉖ «اسأل عن سيارتك...»            ㉗ ↑ button    │
 ├──────────────────────────────────────────────┤
-│ ㉘ BottomNavigationBar: الرئيسية · الأعطال · الصحة ·          │
-│    ㉙ AINavigationTab «المساعد الذكي» · الإعدادات             │
+│ ㉘ BottomNavigationBar: الرئيسية · الأعطال ·                   │
+│    ㉝ ToolsNavigationTab «الأدوات» (→ ㉞ AllToolsScreen) ·      │
+│    الصحة · ㉙ AINavigationTab «المساعد الذكي» · الإعدادات      │
 └──────────────────────────────────────────────┘
 ```
 
@@ -173,11 +176,11 @@ Source: `lib/screens/home_widgets/vehicle_overview_carousel.dart`, unless stated
 
 ## Other home components
 
-### ⑭ `ToolsHub`
-- **Arabic / English:** الأدوات / Tools
-- **Status:** Reused (unchanged)
+### ⑭ `ToolsHub` (= `AllToolsGrid`)
+- **Arabic / English:** شبكة كل الأدوات / All tools grid
+- **Status:** Modified (tools task). It is no longer on Home.
 - **Source:** `lib/screens/home_widgets/vehicle_overview.dart`
-- **Responsibility:** Quick-access grid. «الفحص الشامل» (comprehensive scan) stays here by the owner's choice.
+- **Responsibility:** A responsive `AdaptiveTileGrid` of all 12 tools from `appTools()`, each an `ActionTile` (= `ToolGridItem`, reused, with press scale). Keys `tool-grid-item:<id>`. The former «المزيد من الأدوات» expandable is replaced by showing all 12. Shown inside ㉞ `AllToolsScreen`.
 
 ### ⑰ `HomeVehicleCard`
 - **Arabic / English:** بطاقة المركبة / Vehicle card
@@ -274,4 +277,70 @@ Source: `lib/screens/home_widgets/vehicle_overview_carousel.dart`, unless stated
   - Built **lazily on first visit**, so no conversations or suggestions are requested from the backend at startup.
   - `openAssistantTab(context)` selects it from anywhere.
 - **Services:** `VehicleAssistantController` through `AppController.assistant`.
+
+---
+
+## Tools, navigation and accent (`TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`)
+
+### The 12 tools (`appTools()` / `AppToolEntry`, `lib/screens/home_widgets/vehicle_overview.dart`)
+
+This is the single source of the tool list. Each entry opens its existing screen through `AppToolEntry.open`.
+
+| # | id | Arabic | English | Screen |
+|---|---|---|---|---|
+| 1 | `comprehensive_scan` | الفحص الشامل | Comprehensive Scan | `DiagnosticScannerScreen` |
+| 2 | `live_data` | البيانات الحية | Live Data | `LiveDataScreen` |
+| 3 | `ai_assistant` | المساعد الذكي للمركبة | AI Vehicle Assistant | `VehicleAssistantScreen(source: 'vehicle_dashboard')` |
+| 4 | `maintenance_center` | مركز الصيانة | Maintenance Center | `MaintenanceCenterScreen` (`_MaintenanceRoute`) |
+| 5 | `reports` | مركز التقارير | Reports | `ReportsCenterScreen` |
+| 6 | `device_management` | إدارة الجهاز | Device Management | `DeviceManagementScreen` |
+| 7 | `vehicle_systems` | أنظمة المركبة | Vehicle Systems | `VehicleSystemsScreen` |
+| 8 | `trips` | الرحلات | Trips | `TripsScreen` |
+| 9 | `baseline` | خط الأساس | Baseline | `BaselineScreen` |
+| 10 | `notifications` | التنبيهات | Notifications | `NotificationsScreen` (`buildNotificationsScreen`), with unread badge |
+| 11 | `ai_analysis` | التحليل الذكي للجلسات | AI Session Analysis | `AiAnalysisScreen` |
+| 12 | `sync` | المزامنة مع الخادم | Server Sync | `SyncStatusScreen` |
+
+### ㉚ `HomeQuickToolsSection`
+- **Arabic / English:** أدوات الرئيسية / Home quick tools
+- **Status:** New. Replaces the full grid on Home.
+- **Source:** `lib/screens/home_widgets/home_quick_tools.dart`
+- **Location / parent:** `HomeScreen` list, after `VehicleOverviewCarousel`.
+- **Responsibility:** Section header plus three equal-height cards in this order: `ComprehensiveScanToolCard` → `MaintenanceCenterToolCard` → `TripsToolCard` (`featuredToolIds`), then `ViewAllToolsButton`.
+
+### ㉛ `QuickToolCard` · `ComprehensiveScanToolCard` · `MaintenanceCenterToolCard` · `TripsToolCard`
+- **Arabic / English:** بطاقة أداة مميزة / Featured tool card (scan, maintenance, trips)
+- **Status:** New. The three named cards are thin wrappers around `QuickToolCard`.
+- **Responsibility:** Accent icon (`accentForegroundColor` on `accentContainerColor`), title and subtitle (two lines each, ellipsis), card border, press scale 0.96. Keys `quick-tool:<id>`. A tap opens the tool's existing screen.
+
+### ㉜ `ViewAllToolsButton`
+- **Arabic / English:** زر عرض كل الأدوات / View all tools button
+- **Status:** New
+- **Responsibility:** «عرض المزيد» / "View More": an accent outlined button (`accentForegroundColor` text, `accentBorderColor` border, press scale). Calls `openToolsTab(context)`, which switches to ㉝, so there is no second All Tools screen. Key `view-all-tools-button`.
+
+### ㉝ `ToolsNavigationTab`
+- **Arabic / English:** تبويب الأدوات / Tools tab
+- **Status:** New
+- **Source:** `lib/screens/main_shell.dart` (`kToolsTabIndex = 2`, directly after `kFaultsTabIndex = 1`)
+- **Responsibility:** «الأدوات» / "Tools", icon `grid_view_outlined` / `grid_view_rounded`. Shows ㉞.
+  - Tab order: Home, Faults, Tools, Health (`kHealthTabIndex = 3`), AI Assistant (`kAssistantTabIndex = 4`), Settings (5).
+  - **Six-tab spacing:** when a tab would get under 64 pt (e.g. 320 pt phones), `labelBehavior` becomes `onlyShowSelected`. Icons and 48 pt targets stay; unselected labels are hidden visually but still read by screen readers. On 390–402 pt phones all labels show.
+  - The selected icon pops with the accent indicator.
+- **Routes:** `openToolsTab`, `openFaultsTab`, `openHealthTab`, `openAssistantTab` use the named indexes; there are no hard-coded numbers in screens.
+
+### ㉞ `AllToolsScreen`
+- **Arabic / English:** شاشة كل الأدوات / All tools screen
+- **Status:** New (there was no existing one)
+- **Source:** `lib/screens/all_tools_screen.dart`
+- **Location / parent:** `MainShell` tab ㉝; also reached from ㉜.
+- **Responsibility:** AppBar «الأدوات» / "Tools", a one-line description, and ⑭ `ToolsHub` (all 12) with an entrance animation.
+
+### `AppAccentColor`
+- **Arabic / English:** لون الإبراز المركزي / Centralized accent color
+- **Status:** New
+- **Source:** `lib/theme/app_colors.dart`; applied in `lib/theme/app_theme.dart`.
+- **Responsibility:** The single source for the action accent (tokens, values, rationale and contrast in `DESIGN_SYSTEM.md` §1.1a).
+  - Theme-level: filled/elevated buttons, FAB, switch, checkbox, radio, slider, navigation bar/rail indicator and selected icon/label, tab indicator, selected segments and chips.
+  - Component-level: the welcome «الاتصال بالجهاز» button, `QuickAIConversationButton`, `ViewAllToolsButton`, `ViewMoreMaintenanceButton`, the active `VehicleOverviewPageIndicator` pill, and the `QuickToolCard` icons.
+  - `colorScheme.primary`, the semantic status colors and the dark surfaces are unchanged.
 

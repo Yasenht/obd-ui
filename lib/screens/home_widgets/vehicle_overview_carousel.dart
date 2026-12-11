@@ -356,6 +356,8 @@ class VehicleOverviewPageIndicator extends StatelessWidget {
     final palette = Palette.of(context);
     final s = _Strings.of(context);
     final inactive = palette.border.withValues(alpha: palette.isDark ? .9 : 1);
+    // المؤشر النشط بلون الإبراز (AppAccentColor) — ≥ 3:1 في الوضعين.
+    final accent = AppAccentColor.of(context).accentForegroundColor;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -380,7 +382,7 @@ class VehicleOverviewPageIndicator extends StatelessWidget {
                       width: 8 + 18 * t,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: Color.lerp(inactive, palette.onPrimary, t),
+                        color: Color.lerp(inactive, accent, t),
                         borderRadius: AppRadius.pillAll,
                       ),
                     ),
@@ -975,10 +977,13 @@ class ViewMoreMaintenanceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = _Strings.of(context);
+    final accent = AppAccentColor.of(context);
     return MotionPress(
       child: OutlinedButton(
         key: const ValueKey('view-more-maintenance-button'),
         style: OutlinedButton.styleFrom(
+          foregroundColor: accent.accentForegroundColor,
+          side: BorderSide(color: accent.accentBorderColor, width: 1.2),
           minimumSize: const Size.fromHeight(44),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),

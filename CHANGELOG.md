@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — Home tools, All Tools screen, Tools tab and accent color (2026-12-10)
+
+Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉚–㉞, `AppAccentColor`). Color: `DESIGN_SYSTEM.md` §1.1a. Tests: `TEST_REPORT.md` Part 12 (§62–§65).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **795 passed, 0 failed** (786 + 9 new; 2 existing tests updated for the new tab order and the second "View More").
+- iOS Simulator: confirmed through the widget inspector (Home section with three tools, All Tools with 12) with no runtime errors.
+- **No images, screenshots or recordings** (brief §11). **Not tested on a phone or Android.**
+
+### Added
+- `HomeQuickToolsSection` on Home: `ComprehensiveScanToolCard`, `MaintenanceCenterToolCard` and `TripsToolCard` (`QuickToolCard`), plus `ViewAllToolsButton` («عرض المزيد»), which switches to the Tools tab.
+- `AllToolsScreen` showing all 12 existing tools (`ToolsHub` grid), and `ToolsNavigationTab` («الأدوات», grid icon) directly after Faults. One screen serves both entry points.
+- `appTools()` / `AppToolEntry`: a single bilingual list of the 12 tools used by Home and the grid, so nothing is duplicated.
+- `AppAccentColor`: the centralized vibrant accent **#FE7743**, researched on Color Hunt, with tokens (`accentColor`, `accentPressedColor`, `accentContainerColor`, `onAccentColor`, `accentForegroundColor`, `accentControlColor`/`onAccentControlColor`, `accentDisabledColor`/`onAccentDisabledColor`, `accentBorderColor`) and contrast verified in tests.
+- Named tab indexes (`kFaultsTabIndex`, `kToolsTabIndex`, `kHealthTabIndex`, `kAssistantTabIndex`) and `openToolsTab()`; English labels for every tab.
+
+### Changed
+- The theme's action and selection components (filled/elevated buttons, FAB, switch, checkbox, radio, slider, navigation indicators and selected labels, tab indicator, selected segments and chips) use the accent instead of the slate `primary`.
+  - The welcome «الاتصال بالجهاز» button, the quick AI send button, both "View More" buttons and the carousel's active indicator also use it.
+  - `primary`, the semantic status colors and the dark surfaces are unchanged.
+- Home no longer shows the full tools grid, and the «المزيد من الأدوات» expandable is gone; all 12 tools are in the Tools tab.
+- Bottom navigation has six tabs. Below 64 pt per tab (e.g. 320 pt phones) only the selected label is shown.
+- The health-score notification link now uses `openHealthTab` instead of index 2.
+
 ## [Unreleased] — Vehicle hero image, quick AI bar, History in header, AI tab (2026-12-10)
 
 Scope: `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉑–㉙). Tests: `TEST_REPORT.md` Part 11 (§58–§61).

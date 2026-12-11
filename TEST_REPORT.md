@@ -1084,3 +1084,69 @@ Each step was confirmed by the widgets present in the live tree. The inspector r
 - How the larger crop looks on real custom and API photos; frame rate on a phone; Android.
 - The assistant conversation against the real backend (the preview mocks the backend).
 - English bottom-navigation labels other than "AI Assistant": the app's other tab labels are Arabic-only, as before.
+
+
+# Part 12 — Home tools, All Tools screen, Tools tab and accent color (2026-12-10)
+
+Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Color documentation: `DESIGN_SYSTEM.md` §1.1a.
+
+## 62. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues** |
+| `dart format` (the 12 changed files) | Clean. A whole-tree check still flags older files outside this task, which were left untouched. |
+| `flutter test` (full suite) | **795 passed, 0 failed** (786 + 9 new) |
+| Color research | Color Hunt read as text in the built-in browser (palette codes taken from page links). No images captured. |
+| iOS Simulator (iPhone 17 Pro, development preview, `xcodebuild` as in §49) | Widget inspector: `AllToolsScreen` contains `ToolsHub` with **12** distinct `tool-grid-item` keys. After scrolling Home, `HomeQuickToolsSection` shows **3** `QuickToolCard`s (scan, maintenance, trips) and `ViewAllToolsButton`. `get_runtime_errors`: **none**. System log: no exceptions or overflows. |
+| Images / screenshots / video | **None** (brief §11). Colors and layout on device were not visually inspected. |
+
+**New test file:** `test/tools_navigation_accent_test.dart`, 9 tests.
+
+| Test | Covers |
+|---|---|
+| home tools | Exactly 3 `QuickToolCard`s in order (scan → maintenance → trips, right to left in RTL); no other tool in the section; the scan card opens `DiagnosticScannerScreen` |
+| View More and Tools tab | Both select `kToolsTabIndex` and show the single `AllToolsScreen` with 12 grid items; Trips opens `TripsScreen` |
+| tab order | Home, Faults, Tools, Health, AI Assistant, Settings; Tools directly after Faults; header History and the quick AI bar kept |
+| 12 tools | 12 unique ids, each building a distinct existing screen type |
+| 320 pt dark | `onlyShowSelected` labels; no overflow |
+| English | "Tools", "View More", "Comprehensive Scan"; all labels shown at 390 pt |
+| accent wiring | Filled/elevated (rest, pressed, disabled), nav indicator, switch, FAB use `AppAccentColor` in both themes; `colorScheme.primary` unchanged |
+| semantic colors | error/warning/success light and dark values unchanged |
+| contrast | All accent pairs meet AA (text 4.5:1, non-text 3:1); values in §63 |
+
+**Existing tests updated:**
+- `ui_design_system_test.dart`: Settings is now tab 5.
+- `vehicle_overview_carousel_test.dart`: Home has two "View More" buttons, so the check targets the maintenance one.
+
+## 63. Contrast verification (WCAG 2.x)
+
+| Pair | Ratio | Requirement |
+|---|---|---|
+| navy `#27374D` on accent `#FE7743` | 4.56 | AA text ✓ |
+| white on accent (not used) | 2.65 | fails, which is why white is not used |
+| `#B8461A` on white / `#F5F7FA` | 5.34 / 4.98 | AA text ✓ |
+| `#FE7743` on `#172432` / `#27374D` | 5.94 / 4.56 | AA text ✓ |
+| selected icon on indicator (light / dark) | 4.68 / 3.28 | non-text 3:1 ✓ |
+| control `#B8461A` on card + white glyph | 5.34 / 5.34 | non-text 3:1 / text ✓ |
+| dark control `#FE7743` on card + navy glyph | 4.56 / 4.56 | ✓ |
+| pressed `#F06A38` + navy | 3.92 | transient pressed state only |
+
+## 64. Requirements status
+
+| Requirement | Status |
+|---|---|
+| Home shows only Comprehensive Scan, Maintenance Center and Trips, in order | Verified (tests and device tree) |
+| View More → All Tools (12), with a smooth transition and press feedback | Verified; the tab transition and `MotionPress` reuse existing motion |
+| All 12 existing tools listed and functional | 12 ids and distinct screens verified; Scan and Trips opened in tests; other tools use the same unchanged routes |
+| Tools tab next to Faults; same screen as View More; AI tab, History and quick bar kept | Verified |
+| Six-tab spacing and accessibility | `onlyShowSelected` below 64 pt per tab; 48 pt targets |
+| Vibrant accent from Color Hunt, centralized tokens, selective use, semantic colors kept | Verified (tokens and theme tests; documented) |
+| RTL/LTR, light/dark, sizes | Widget tests: Arabic 390, English 390, dark 320 |
+| Visual inspection inside the emulator | Not possible without captures; functional checks were done through the inspector instead |
+
+## 65. Not verified / limitations
+
+- How the orange looks next to real vehicle photos and dark surfaces on a device (no captures by instruction).
+- Frame rate on a phone; Android.
+- Other screens' explicit button colors (styles set per screen) were not changed by design. Theme defaults now give their filled and elevated buttons the accent.

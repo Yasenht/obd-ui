@@ -76,6 +76,11 @@ The theme cross-fade on light/dark switch also respects the in-app option (`them
 - `VehicleHeroImageContainer`: height changes tween over `card` (`standard`).
 - Reduced motion: instant route, no icon pop, immediate size changes.
 
+**Tools** (`home_quick_tools.dart`, `all_tools_screen.dart`):
+- `QuickToolCard` press: `MotionPress` 0.96; `ViewAllToolsButton` press 0.97.
+- "View More" and the Tools tab use the existing tab transition (2.5 % slide plus fade, `page`). The grid enters with `MotionEntrance`. The accent navigation indicator and selected-icon pop use `card`.
+- Reduced motion: immediate tab switch, no entrance or pop.
+
 `AppMotion.duration(context, d)` returns `Duration.zero` under reduced motion. `AppMotion.sheetStyle(context)` returns `AnimationStyle.noAnimation` under reduced motion.
 
 ---

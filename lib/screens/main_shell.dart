@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../controllers/app_scope.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import 'all_tools_screen.dart';
 import 'faults_screen.dart';
 import 'health_screen.dart';
 import 'home_screen.dart';
@@ -26,22 +27,37 @@ class _ShellDestination {
           : label;
 }
 
-/// ترتيب تبويب المساعد الذكي (AINavigationTab).
-const int kAssistantTabIndex = 3;
+/// ترتيب التبويبات (مصدر واحد — لا أرقام ثابتة في الشاشات).
+const int kFaultsTabIndex = 1;
+
+/// ToolsNavigationTab: بجوار «الأعطال» مباشرة.
+const int kToolsTabIndex = 2;
+const int kHealthTabIndex = 3;
+
+/// AINavigationTab.
+const int kAssistantTabIndex = 4;
 
 const List<_ShellDestination> _destinations = [
-  _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded),
+  _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded,
+      labelEn: 'Home'),
   _ShellDestination(
-      'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded),
+      'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded,
+      labelEn: 'Faults'),
+  // ToolsNavigationTab: شبكة كل الأدوات (AllToolsScreen).
+  _ShellDestination(
+      'الأدوات', Icons.grid_view_outlined, Icons.grid_view_rounded,
+      labelEn: 'Tools'),
   _ShellDestination('الصحة', Icons.health_and_safety_outlined,
-      Icons.health_and_safety_rounded),
+      Icons.health_and_safety_rounded,
+      labelEn: 'Health'),
   // AINavigationTab: حلّ محل «السجل» الذي انتقل إلى شريط الرئيسية
   // (HeaderHistoryButton). شاشة السجل ومسارها وبياناتها باقية كما هي.
   _ShellDestination(
       'المساعد الذكي', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded,
       labelEn: 'AI Assistant'),
   _ShellDestination(
-      'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
+      'الإعدادات', Icons.settings_outlined, Icons.settings_rounded,
+      labelEn: 'Settings'),
 ];
 
 /// الهيكل الرئيسي: خمسة تبويبات مع حماية حالة الشاشات عبر IndexedStack
@@ -151,7 +167,7 @@ class MainShellState extends State<MainShell>
         child: icon,
       );
     }
-    if (index != 1) return icon;
+    if (index != kFaultsTabIndex) return icon;
     final count = context.controller.dtcCodes.length;
     return Semantics(
       label: count == 0 ? null : '$count أكواد أعطال',
@@ -174,15 +190,16 @@ class MainShellState extends State<MainShell>
         index: _index,
         children: [
           _tab(0, const HomeScreen()),
-          _tab(1, const FaultsScreen()),
-          _tab(2, const HealthScreen()),
+          _tab(kFaultsTabIndex, const FaultsScreen()),
+          _tab(kToolsTabIndex, const AllToolsScreen()),
+          _tab(kHealthTabIndex, const HealthScreen()),
           _tab(
             kAssistantTabIndex,
             _assistantVisited
                 ? const VehicleAssistantScreen(source: 'navigation_tab')
                 : const SizedBox.shrink(),
           ),
-          _tab(4, const SettingsScreen()),
+          _tab(5, const SettingsScreen()),
         ],
       ),
       builder: (context, child) {
@@ -251,6 +268,12 @@ class MainShellState extends State<MainShell>
               // ارتفاع يتسع مع تكبير الخط حتى لا تُقص التسميات.
               height: 66 + (textScale - 1).clamp(0, 1) * 26,
               animationDuration: AppMotion.duration(context, AppMotion.card),
+              // ستة تبويبات: على الهواتف الضيقة (< 64 لكل تبويب) تظهر تسمية
+              // المختار فقط — لا تسميات متزاحمة أو مقصوصة، والأيقونات
+              // ومساحات اللمس كاملة، وقارئ الشاشة يقرأ كل التسميات.
+              labelBehavior: constraints.maxWidth / _destinations.length < 64
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
               destinations: [
                 for (var i = 0; i < _destinations.length; i++)
                   NavigationDestination(
@@ -269,7 +292,13 @@ class MainShellState extends State<MainShell>
 
 /// فتح تبويب الأعطال من أي شاشة (مثل زر «عرض الأعطال والتفاصيل» في الرئيسية).
 void openFaultsTab(BuildContext context) {
-  MainShell.maybeOf(context)?.selectTab(1);
+  MainShell.maybeOf(context)?.selectTab(kFaultsTabIndex);
+}
+
+/// فتح تبويب الأدوات (ToolsNavigationTab → AllToolsScreen) من أي شاشة —
+/// مسار «عرض المزيد» في الرئيسية.
+void openToolsTab(BuildContext context) {
+  MainShell.maybeOf(context)?.selectTab(kToolsTabIndex);
 }
 
 /// فتح تبويب المساعد الذكي (AINavigationTab) من أي شاشة.
@@ -279,5 +308,5 @@ void openAssistantTab(BuildContext context) {
 
 /// فتح تبويب الصحة من أي شاشة.
 void openHealthTab(BuildContext context) {
-  MainShell.maybeOf(context)?.selectTab(2);
+  MainShell.maybeOf(context)?.selectTab(kHealthTabIndex);
 }

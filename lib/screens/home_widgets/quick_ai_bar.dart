@@ -211,7 +211,7 @@ class QuickAIConversationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = Palette.of(context);
+    final accent = AppAccentColor.of(context);
     return MotionPress(
       scale: .9,
       child: IconButton(
@@ -223,9 +223,9 @@ class QuickAIConversationButton extends StatelessWidget {
           minimumSize: const Size.square(38),
           padding: EdgeInsets.zero,
           tapTargetSize: MaterialTapTargetSize.padded,
-          backgroundColor:
-              palette.isDark ? AppColors.oliveLight : AppColors.primary,
-          foregroundColor: palette.isDark ? AppColors.oliveDark : Colors.white,
+          // إجراء بدء المحادثة بلون الإبراز المركزي.
+          backgroundColor: accent.accentColor,
+          foregroundColor: accent.onAccentColor,
         ),
         icon: const Icon(Icons.arrow_upward_rounded, size: AppSizes.iconMd),
       ),

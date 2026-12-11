@@ -474,7 +474,8 @@ void main() {
       await tester.tap(find.text('الإعدادات'));
       await tester.pumpAndSettle();
       final state = tester.state<MainShellState>(find.byType(MainShell));
-      expect(state.currentIndex, 4);
+      // الإعدادات آخر تبويب (بعد إضافة «الأدوات» بجوار «الأعطال»).
+      expect(state.currentIndex, 5);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
