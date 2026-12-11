@@ -650,6 +650,13 @@ class BleObdService {
 
   Stream<String> get debugLogs => _debugLogController.stream;
 
+  static final RegExp _coordinate =
+      RegExp(r'^(#[A-Za-z0-9]{1,6}:)?-?\d{1,3}\.\d{5,}$');
+
+  /// ردود الموقع (LAT/LNG: رقم بست منازل عشرية) لا تُكتب في السجل.
+  static String redactLocation(String response) =>
+      _coordinate.hasMatch(response.trim()) ? '[location]' : response;
+
   void appLog(String message) => _log(message);
 
   void _log(String message) {
@@ -1375,7 +1382,7 @@ class BleObdService {
       stats.responses++;
       stats.lastResponseAt = DateTime.now();
       stats._recordLatency(DateTime.now().difference(started));
-      _log('BLE RX: ${jsonEncode(response)}');
+      _log('BLE RX: ${jsonEncode(redactLocation(response))}');
       if (!_rawResponses.isClosed) _rawResponses.add(response);
       _observeVehicleLink(item.command, response);
       return response;
@@ -1453,7 +1460,8 @@ class BleObdService {
 
     if (completer == null || completer.isCompleted) {
       stats.staleDiscarded++;
-      _log('BLE RX (بلا طلب نشط، أُهمل): ${jsonEncode(frame)}');
+      _log('BLE RX (بلا طلب نشط، أُهمل): '
+          '${jsonEncode(redactLocation(frame))}');
       return;
     }
 

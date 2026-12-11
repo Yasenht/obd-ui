@@ -2240,11 +2240,17 @@ class LocalAlertRules {
     required List<MaintenanceAlertItem> items,
     double? upcomingKm,
     int? upcomingDays,
+    bool estimatedMileage = false,
   }) {
     final now = _now();
     final out = <VehicleNotification>[];
     for (final item in items) {
       final km = item.remainingKm;
+      // المسافة المتبقية محسوبة من عداد تقديري (رحلات مسجّلة) لا من قراءة
+      // مؤكدة: يُذكر ذلك في النص، ومفتاح منع التكرار لا يتغير.
+      final basis = estimatedMileage && km != null
+          ? ' المسافة محسوبة من عداد تقديري.'
+          : '';
       final days = item.remainingDays;
       final link = NotificationLink(
         kind: NotificationLinkKind.maintenance,
@@ -2263,7 +2269,7 @@ class LocalAlertRules {
           title: 'صيانة متأخرة: ${item.title}',
           body: 'تجاوز موعد "${item.title}"'
               '${details.isEmpty ? '' : ' (${details.join('، ')})'}. '
-              'يُنصح بإجرائها وتسجيلها في سجل الصيانة.',
+              'يُنصح بإجرائها وتسجيلها في سجل الصيانة.$basis',
           createdAt: now,
           dedupeKey: 'maint:${item.itemId}:overdue',
           origin: NotificationOrigin.local,
@@ -2307,8 +2313,8 @@ class LocalAlertRules {
             ? 'حان موعد الصيانة: ${item.title}'
             : 'صيانة قادمة: ${item.title}',
         body: dueNow
-            ? 'حان موعد "${item.title}"$detailText.'
-            : 'يقترب موعد "${item.title}"$detailText.',
+            ? 'حان موعد "${item.title}"$detailText.$basis'
+            : 'يقترب موعد "${item.title}"$detailText.$basis',
         createdAt: now,
         dedupeKey: 'maint:${item.itemId}:${dueNow ? 'due_now' : 'upcoming'}',
         origin: NotificationOrigin.local,

@@ -8,6 +8,7 @@ import '../controllers/app_scope.dart';
 import '../models/vehicle_health.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import 'diagnostic_common.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/health_chart.dart';
@@ -43,7 +44,8 @@ class HealthScreen extends StatelessWidget {
             tooltip: 'خيارات سجل الصحة',
             onSelected: (value) async {
               if (value == 'methodology') {
-                _showMethodology(context, controller);
+                showPageInformation(context, PageInfo.health,
+                    extra: () => _methodology(controller));
               } else if (value == 'delete') {
                 await _confirmDelete(context, controller);
               }
@@ -59,6 +61,8 @@ class HealthScreen extends StatelessWidget {
               ),
             ],
           ),
+          PageInformationButton(
+              page: PageInfo.health, extra: () => _methodology(controller)),
           const SizedBox(width: 4),
         ],
       ),
@@ -374,56 +378,23 @@ class HealthScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _ScanSessions(scans: controller.healthScans),
-          const SizedBox(height: 20),
-          _LimitationsCard(assessment: assessment),
-          const SizedBox(height: 12),
-          Text(
-            'سجل الصحة محفوظ محلياً على هذا الجهاز افتراضياً. '
-            'يمكن حذفه نهائياً من قائمة الخيارات أعلى الشاشة.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: AppFontSize.micro,
-                color: palette.textMuted,
-                height: 1.5),
-          ),
         ],
       ),
     );
   }
 
-  void _showMethodology(BuildContext context, AppController controller) {
+  /// منهجية التقييم الحالي وقيوده (تتغير مع بياناته).
+  static List<PageInfoSection> _methodology(AppController controller) {
     final assessment = controller.healthAssessment;
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('المنهجية والقيود'),
-        content: SingleChildScrollView(
-          child: Text(
-            <String>[
-              if (assessment != null) assessment.methodology,
-              '',
-              'مصادر البيانات:',
-              '• ردود ECU عبر OBD-II (أكواد، MIL، جاهزية، قراءات PID).',
-              '• جهد البطارية من جسر OBD إن ردّ به الجهاز.',
-              '• سجل الصيانة إدخال مستخدم وليس قياساً من المركبة.',
-              '',
-              'قيود صريحة:',
-              if (assessment != null)
-                ...assessment.limitations.map((item) => '• $item'),
-              '• التعلّم الآلي غير مستخدم؛ لا توجد نماذج تنبؤية مُتحقَّقة.',
-            ].where((line) => line.isNotEmpty).join('\n'),
-            style:
-                const TextStyle(height: 1.6, fontSize: AppFontSize.bodySmall),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق'),
-          ),
-        ],
-      ),
-    );
+    if (assessment == null) return const <PageInfoSection>[];
+    return <PageInfoSection>[
+      PageInfoSection('المنهجية', <String>[assessment.methodology]),
+      PageInfoSection('حدود التقييم', <String>[
+        ...assessment.limitations,
+        'تعلّم آلي مستخدم: ${assessment.machineLearningUsed ? 'نعم' : 'لا'}. '
+            'لا توجد نماذج تنبؤية مُتحقَّقة، ولا تُقدَّر تواريخ فشل المكوّنات.',
+      ]),
+    ];
   }
 
   Future<void> _confirmDelete(
@@ -1899,69 +1870,6 @@ class _ScanSessions extends StatelessWidget {
                 TextStyle(fontSize: AppFontSize.tick, color: palette.textMuted),
           ),
       ],
-    );
-  }
-}
-
-class _LimitationsCard extends StatelessWidget {
-  const _LimitationsCard({required this.assessment});
-
-  final VehicleHealthAssessment assessment;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: palette.onPrimary),
-              const SizedBox(width: 6),
-              Text(
-                'حدود التقييم',
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  fontWeight: FontWeight.w700,
-                  color: palette.text,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ...assessment.limitations.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                '• $item',
-                style: TextStyle(
-                  fontSize: AppFontSize.micro,
-                  height: 1.45,
-                  color: palette.textMuted,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'تعلّم آلي مستخدم: ${assessment.machineLearningUsed ? 'نعم' : 'لا'} — '
-            'لا تُقدَّر تواريخ فشل المكوّنات.',
-            style: TextStyle(
-              fontSize: AppFontSize.tick,
-              fontWeight: FontWeight.w600,
-              color: palette.textMuted,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

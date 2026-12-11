@@ -16,6 +16,7 @@ import '../obd_pid_catalog.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import '../widgets/health_chart.dart';
 import '../widgets/live_gauge.dart';
 import 'home_widgets/vehicle_overview.dart'
@@ -164,6 +165,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
                   : null,
             ),
           ),
+          const PageInformationButton(page: PageInfo.liveData),
           const SizedBox(width: 6),
         ],
         bottom: PreferredSize(
@@ -272,16 +274,15 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         controller.liveSupportedPids.isNotEmpty) {
       add(_SupportedPidsSection(controller: controller, values: values));
     }
-    if (controller.connected && controller.firmwareV2) {
+    if (controller.connected &&
+        controller.firmwareV2 &&
+        controller.livePausedPids.isNotEmpty) {
       final paused = controller.livePausedPids.toList()..sort();
       add(_NoteCard(
         icon: Icons.info_outline_rounded,
         color: Palette.of(context).textMuted,
-        text: 'تُقرأ فقط القيم التي تعلن المركبة دعمها. ضغط زيت المحرك وحرارة '
-            'ناقل الحركة وضغط الإطارات ليست ضمن قراءات OBD-II القياسية، '
-            'فتُغطّى بأكواد الأعطال المرتبطة بها.'
-            '${paused.isEmpty ? '' : '\nمؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
-                '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.'}',
+        text: 'قيم مؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
+            '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.',
       ));
     }
 

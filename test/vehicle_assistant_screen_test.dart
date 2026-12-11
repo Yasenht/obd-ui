@@ -324,7 +324,18 @@ void main() {
         'لماذا زاد استهلاك الوقود؟');
     Finder all(String text) => find.text(text, skipOffstage: false);
     Finder some(String text) => find.textContaining(text, skipOffstage: false);
+    // الافتراضي مختصر: الخلاصة وبطاقة العطل والتنبيه فقط.
     expect(all('الأسباب المحتملة'), findsOneWidget);
+    expect(all('P0171'), findsWidgets);
+    expect(all('البيانات غير كافية'), findsOneWidget);
+    expect(some('معرفة عامة'), findsNothing);
+    expect(some('اختبار دخان لكشف تسرب الهواء'), findsNothing);
+
+    // كل التفاصيل محفوظة خلف زر واحد.
+    await tester.ensureVisible(find.text('التفاصيل والأدلة'));
+    await tester.pump();
+    await tester.tap(find.text('التفاصيل والأدلة'));
+    await _settle(tester);
     expect(find.byType(Table, skipOffstage: false), findsOneWidget);
     expect(some('سبب محتمل — غير مؤكد'), findsOneWidget);
     expect(some('معرفة عامة'), findsOneWidget);

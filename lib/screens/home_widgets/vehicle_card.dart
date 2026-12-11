@@ -11,6 +11,7 @@ import '../../models/vehicle_specs.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_motion.dart';
 import '../../widgets/common.dart';
+import '../../widgets/odometer_sync_widgets.dart';
 import '../../widgets/vehicle_brand_logo.dart';
 import '../../widgets/vehicle_image_card.dart';
 import '../vehicle_diagnostic_history_screen.dart';
@@ -760,11 +761,20 @@ class _OdometerTile extends StatelessWidget {
                   style: TextStyle(
                       fontSize: AppFontSize.micro, color: palette.textMuted),
                 )
-              : _SourceChip(
-                  source: reading.source,
-                  label: s.sourceShort(reading.source),
-                  tooltip: '${s.sourceLong(reading.source)} • '
-                      '${formatRecordTime(reading.recordedAt.toLocal())}',
+              : Row(
+                  children: [
+                    Flexible(
+                      child: _SourceChip(
+                        source: reading.source,
+                        label: s.sourceShort(reading.source),
+                        tooltip: '${s.sourceLong(reading.source)} • '
+                            '${formatRecordTime(reading.recordedAt.toLocal())}',
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    OdometerSyncStatusIndicator(
+                        vehicleId: maintenance.vehicleId, compact: true),
+                  ],
                 ),
         );
       },

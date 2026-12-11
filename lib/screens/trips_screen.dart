@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
-import '../models/odometer.dart';
 import '../models/trip.dart';
 import '../services/operating_condition.dart';
 import '../services/trip_log_controller.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
+import 'trip_details_cards.dart';
 import 'vehicle_assistant_screen.dart';
 
 /// شاشة سجل الرحلات (المواصفة §14).
@@ -40,6 +41,7 @@ class TripsScreen extends StatelessWidget {
                     : () => controller.load(controller.vehicleId),
                 icon: const Icon(Icons.refresh_rounded),
               ),
+            const PageInformationButton(page: PageInfo.trips),
             const SizedBox(width: 4),
           ],
         ),
@@ -59,8 +61,6 @@ class TripsScreen extends StatelessWidget {
             message: 'اختر مركبة أو سجّلها أولاً لعرض رحلاتها وتسجيل '
                 'رحلات جديدة.',
           ),
-          SizedBox(height: 8),
-          _LimitationsCard(maxGapSeconds: 10),
         ],
       );
     }
@@ -143,6 +143,7 @@ class TripsScreen extends StatelessWidget {
             index: 1,
             child: _AutoRecordCard(controller: controller),
           ),
+          TripRouteConsentCard(vehicleId: controller.vehicleId!),
           if (trips.isNotEmpty) ...[
             const SizedBox(height: 12),
             MotionEntrance(
@@ -177,21 +178,22 @@ class TripsScreen extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 8),
-          _LimitationsCard(maxGapSeconds: controller.maxGap.inSeconds),
         ],
       ),
     );
   }
 
   Future<void> _confirmDelete(BuildContext context, TripSummary trip) async {
+    final counted = tripCountedInOdometer(context, trip) ?? 0;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('حذف الرحلة؟'),
         content: Text(
           'ستُحذف رحلة ${formatRecordTime(trip.startedAt.toLocal())} من هذا '
-          'الجهاز نهائياً.',
+          'الجهاز نهائياً.'
+          '${counted > 0 ? ' وتُطرح مسافتها (${counted.toStringAsFixed(1)} كم) '
+              'من عداد المركبة التقديري.' : ''}',
         ),
         actions: [
           TextButton(
@@ -704,8 +706,6 @@ Color completenessColor(TripCompleteness completeness, BuildContext context) {
 // تفاصيل الرحلة (ورقة سفلية)
 // ============================================================
 
-const String _unavailable = 'غير متاح';
-
 Future<void> showTripDetails(BuildContext context, TripSummary trip) {
   return showModalBottomSheet<void>(
     context: context,
@@ -720,15 +720,21 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           children: [
-            Text(
-              formatRecordTime(trip.startedAt.toLocal()),
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: AppFontSize.title,
-                color: palette.text,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    formatRecordTime(trip.startedAt.toLocal()),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.title,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+                const PageInformationButton(page: PageInfo.trips),
+              ],
             ),
-            const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: CompletenessChip(completeness: trip.completeness),
@@ -769,26 +775,31 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                 ),
               ),
             ),
-            _DetailSection(title: 'الوقت', rows: [
-              _DetailRow('البداية', formatRecordTime(trip.startedAt.toLocal())),
-              _DetailRow(
+            TripSummaryCard(trip: trip),
+            TripRouteSection(trip: trip),
+            TripOdometerSummaryCard(trip: trip),
+            TripFuelSummaryCard(trip: trip),
+            TripDataCompletenessIndicator(trip: trip),
+            TripDetailSection(title: 'الوقت', rows: [
+              TripDetailRow('البداية', formatRecordTime(trip.startedAt.toLocal())),
+              TripDetailRow(
                 'النهاية',
                 trip.endedAt == null
                     ? null
                     : formatRecordTime(trip.endedAt!.toLocal()),
                 reason: 'الرحلة ما زالت قيد التسجيل.',
               ),
-              _DetailRow('سبب الانتهاء', trip.endReason.label),
-              _DetailRow('المدة', formatTripDuration(trip.durationSeconds)),
-              _DetailRow(
+              TripDetailRow('سبب الانتهاء', trip.endReason.label),
+              TripDetailRow('المدة', formatTripDuration(trip.durationSeconds)),
+              TripDetailRow(
                   'زمن تشغيل المحرك', formatTripDuration(trip.engineRunSeconds),
                   note: 'من الفترات المغطاة بقراءات دوران المحرك فقط.'),
-              _DetailRow('زمن الحركة', formatTripDuration(trip.movingSeconds)),
-              _DetailRow('زمن الخمول', formatTripDuration(trip.idleSeconds),
+              TripDetailRow('زمن الحركة', formatTripDuration(trip.movingSeconds)),
+              TripDetailRow('زمن الخمول', formatTripDuration(trip.idleSeconds),
                   note: 'المحرك يعمل والسرعة ≤ 0.5 كم/س.'),
             ]),
-            _DetailSection(title: 'المسافة والسرعة', rows: [
-              _DetailRow(
+            TripDetailSection(title: 'المسافة والسرعة', rows: [
+              TripDetailRow(
                 'المسافة',
                 trip.distanceKm == null
                     ? null
@@ -798,7 +809,7 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                     '${formatPercent(trip.distanceCoverageRatio)} من مدة '
                     'الرحلة.',
               ),
-              _DetailRow(
+              TripDetailRow(
                 'متوسط السرعة',
                 trip.averageSpeedKph == null
                     ? null
@@ -806,7 +817,7 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                 reason: 'لم تُستلم قراءات سرعة متتالية ضمن الفجوة المسموحة.',
                 note: 'متوسط زمني خلال الفترات المرصودة ويشمل التوقفات.',
               ),
-              _DetailRow(
+              TripDetailRow(
                 'السرعة القصوى',
                 trip.maxSpeedKph == null
                     ? null
@@ -814,16 +825,15 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                 reason: 'لم تُستلم أي قراءة سرعة.',
               ),
             ]),
-            _DetailSection(title: 'الوقود', rows: _fuelRows(trip)),
-            _DetailSection(title: 'حرارة المحرك', rows: [
-              _DetailRow(
+            TripDetailSection(title: 'حرارة المحرك', rows: [
+              TripDetailRow(
                 'أقصى حرارة لسائل التبريد',
                 trip.coolantMaxC == null
                     ? null
                     : '${trip.coolantMaxC!.round()} °م',
                 reason: 'لم تُستلم قراءات حرارة سائل التبريد.',
               ),
-              _DetailRow(
+              TripDetailRow(
                 'متوسط حرارة سائل التبريد',
                 trip.coolantAvgC == null
                     ? null
@@ -832,31 +842,12 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                 note: 'متوسط القراءات المستلمة.',
               ),
             ]),
-            _DetailSection(title: 'عداد المسافة', rows: [
-              _DetailRow(
-                'عند البداية',
-                _odometerText(trip.odometerStartKm, trip.odometerStartSource),
-                reason: 'لم تتوفر قراءة عداد حديثة عند بداية الرحلة.',
-              ),
-              _DetailRow(
-                'عند النهاية',
-                _odometerText(trip.odometerEndKm, trip.odometerEndSource),
-                reason: 'لم تتوفر قراءة عداد حديثة عند نهاية الرحلة.',
-              ),
-            ]),
             _ConditionsSection(trip: trip),
             _DtcSection(trip: trip),
-            _DetailSection(title: 'الموقع الجغرافي (GPS)', rows: [
-              _DetailRow(
-                'المسار',
-                trip.gpsAvailable ? 'متاح' : null,
-                reason: trip.gpsNote,
-              ),
-            ]),
-            _DetailSection(title: 'جودة البيانات', rows: [
-              _DetailRow('عدد القراءات', '${trip.sampleCount}'),
-              _DetailRow('الفجوات غير المحتسبة', '${trip.gapCount}'),
-              _DetailRow('تغطية القراءات', formatPercent(trip.coverageRatio),
+            TripDetailSection(title: 'جودة البيانات', rows: [
+              TripDetailRow('عدد القراءات', '${trip.sampleCount}'),
+              TripDetailRow('الفجوات غير المحتسبة', '${trip.gapCount}'),
+              TripDetailRow('تغطية القراءات', formatPercent(trip.coverageRatio),
                   note: 'نسبة مدة الرحلة المغطاة بقراءات متتالية.'),
             ]),
           ],
@@ -864,183 +855,6 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
       );
     },
   );
-}
-
-List<_DetailRow> _fuelRows(TripSummary trip) {
-  final rows = <_DetailRow>[
-    _DetailRow(
-      'الوقود المستهلك',
-      trip.fuelUsedL == null ? null : '${trip.fuelUsedL!.toStringAsFixed(2)} ل',
-      reason: 'لم تُبلغ وحدة التحكم عن معدل استهلاك الوقود (PID 015E).',
-      note: trip.fuelUsedL == null || trip.fuelCoverageRatio == null
-          ? null
-          : 'من تكامل معدل الوقود المُبلَّغ — يغطي '
-              '${formatPercent(trip.fuelCoverageRatio!)} من مدة الرحلة.',
-    ),
-  ];
-  if (trip.fuelUsedL == null) {
-    rows.add(_DetailRow(
-      'تقدير الوقود (تقدير)',
-      trip.fuelEstimateL == null
-          ? null
-          : '≈ ${trip.fuelEstimateL!.toStringAsFixed(2)} ل',
-      reason: 'لم تتوفر قراءات تدفق الهواء (MAF) لحساب تقدير.',
-      note: trip.fuelEstimateL == null
-          ? null
-          : 'تقدير منخفض الثقة من تدفق الهواء MAF بافتراض بنزين بنسبة '
-              '${TripMethods.gasolineAfr}:1 وكثافة '
-              '${TripMethods.gasolineDensityKgPerL} كغ/ل — ليس قياساً'
-              '${trip.fuelCoverageRatio == null ? '' : '، يغطي ${formatPercent(trip.fuelCoverageRatio!)} من مدة الرحلة'}.',
-      estimate: trip.fuelEstimateL != null,
-    ));
-  }
-  return rows;
-}
-
-String? _odometerText(double? km, String? source) {
-  if (km == null) return null;
-  final sourceLabel = OdometerSource.values
-      .where((item) => item.name == source)
-      .map((item) => item.label)
-      .firstOrNull;
-  return sourceLabel == null
-      ? '${km.toStringAsFixed(1)} كم'
-      : '${km.toStringAsFixed(1)} كم ($sourceLabel)';
-}
-
-class _DetailRow {
-  const _DetailRow(
-    this.label,
-    this.value, {
-    this.reason,
-    this.note,
-    this.estimate = false,
-  });
-
-  final String label;
-  final String? value;
-
-  /// سبب عدم التوفر (يُعرض عندما [value] == null).
-  final String? reason;
-
-  /// ملاحظة منهجية تُعرض مع القيمة المتاحة.
-  final String? note;
-  final bool estimate;
-}
-
-class _DetailSection extends StatelessWidget {
-  const _DetailSection({required this.title, required this.rows});
-
-  final String title;
-  final List<_DetailRow> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(kRadiusSmall),
-          border: Border.all(color: palette.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: AppFontSize.bodySmall,
-                color: palette.text,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ...rows.map((row) => _DetailRowView(row: row)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailRowView extends StatelessWidget {
-  const _DetailRowView({required this.row});
-
-  final _DetailRow row;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final available = row.value != null;
-    final caption = available ? row.note : row.reason;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  row.label,
-                  style: TextStyle(
-                      fontSize: AppFontSize.bodySmall,
-                      color: palette.textMuted),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (row.estimate) ...[
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: AppColors.warning.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: const Text(
-                    'تقدير',
-                    style: TextStyle(
-                      fontSize: AppFontSize.micro,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.warning,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  row.value ?? _unavailable,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: AppFontSize.bodySmall,
-                    fontWeight: FontWeight.w700,
-                    color: available ? palette.text : palette.textMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (caption != null && caption.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                caption,
-                style: TextStyle(
-                  fontSize: AppFontSize.micro,
-                  color: palette.textMuted,
-                  height: 1.4,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ConditionsSection extends StatelessWidget {
@@ -1052,18 +866,18 @@ class _ConditionsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final entries = trip.conditionSeconds.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return _DetailSection(
+    return TripDetailSection(
       title: 'ظروف التشغيل',
       rows: entries.isEmpty
           ? const [
-              _DetailRow(
+              TripDetailRow(
                 'التوزيع',
                 null,
                 reason: 'لا توجد فترات مغطاة كافية لتصنيف ظروف التشغيل.',
               ),
             ]
           : entries
-              .map((entry) => _DetailRow(
+              .map((entry) => TripDetailRow(
                     OperatingCondition.values
                             .where((item) => item.name == entry.key)
                             .map((item) => item.label)
@@ -1151,72 +965,6 @@ class _DtcSection extends StatelessWidget {
 // ============================================================
 // بطاقات مساعدة
 // ============================================================
-
-class _LimitationsCard extends StatelessWidget {
-  const _LimitationsCard({required this.maxGapSeconds});
-
-  final int maxGapSeconds;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final items = <String>[
-      'لا يتوفر موقع GPS من الجهاز للتطبيق في هذا الإصدار — لا تُسجَّل '
-          'مسارات جغرافية.',
-      'تُسجَّل الرحلات فقط أثناء اتصال الهاتف بالجهاز وتفعيل القراءة الحية؛ '
-          'ما يحدث خارج الاتصال لا يُرصد.',
-      'البرنامج الثابت للجهاز لا يخزّن الرحلات حالياً لاسترجاعها لاحقاً من '
-          'التطبيق.',
-      'المسافة محسوبة من تكامل قراءات السرعة وليست من عداد المركبة، والفجوات '
-          'الأطول من $maxGapSeconds ث لا تُحتسب.',
-      'الوقود المستهلك يُعرض فقط إن أبلغت وحدة التحكم عن معدل الوقود؛ وإلا '
-          'يُعرض تقدير منخفض الثقة من MAF بافتراض بنزين.',
-      'لا تُعرض الرحلات الجزئية أو ذات البيانات غير الكافية كرحلات مكتملة.',
-    ];
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: palette.onPrimary),
-              const SizedBox(width: 6),
-              Text(
-                'حدود تسجيل الرحلات',
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  fontWeight: FontWeight.w700,
-                  color: palette.text,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ...items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                '• $item',
-                style: TextStyle(
-                  fontSize: AppFontSize.micro,
-                  height: 1.45,
-                  color: palette.textMuted,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _NoticeBanner extends StatelessWidget {
   const _NoticeBanner({required this.message, this.onDismiss});

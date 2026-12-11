@@ -22,6 +22,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/assistant_components.dart';
 import '../widgets/assistant_markdown.dart';
+import '../widgets/ai_assistant_response_renderer.dart';
 import '../widgets/common.dart';
 import 'assistant_navigation.dart';
 import 'diagnostic_common.dart';
@@ -1105,7 +1106,6 @@ class _AssistantBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final s = AssistantStrings.of(context);
-    final controller = context.controller;
     final waiting = message.status == AssistantMessageStatus.pending ||
         (message.status == AssistantMessageStatus.streaming &&
             message.content.isEmpty);
@@ -1113,6 +1113,9 @@ class _AssistantBubble extends StatelessWidget {
         message.dataSufficiency == AssistantDataSufficiency.insufficient ||
             message.dataSufficiency == AssistantDataSufficiency.none;
     final done = message.status == AssistantMessageStatus.completed;
+    final finished =
+        done || message.status == AssistantMessageStatus.incomplete;
+    final mode = AIResponseDetailMode.forQuestion(question);
     final children = <Widget>[
       Row(
         children: [
@@ -1155,9 +1158,12 @@ class _AssistantBubble extends StatelessWidget {
         ),
       ]);
     } else {
-      if (message.content.isNotEmpty) {
-        children.add(AssistantMarkdown(message.content));
-      }
+      children.add(AIAssistantResponseRenderer(
+        message: message,
+        mode: mode,
+        essential: finished ? _essential(context, insufficient) : const [],
+        details: finished ? _details(context) : const [],
+      ));
       if (message.status == AssistantMessageStatus.streaming) {
         children.addAll([
           const SizedBox(height: 4),
@@ -1201,113 +1207,26 @@ class _AssistantBubble extends StatelessWidget {
       ));
     }
 
-    if (done || message.status == AssistantMessageStatus.incomplete) {
-      if (insufficient) {
-        children.add(Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: DiagNotice(
-            title: s.en ? 'Insufficient data' : 'البيانات غير كافية',
-            message: s.en
-                ? 'This answer is based on incomplete information. See the limitations and recommended tests below.'
-                : 'هذه الإجابة مبنية على معلومات ناقصة. راجع الحدود والفحوصات المقترحة أدناه.',
-            icon: Icons.data_array_rounded,
-            color: AppColors.warning,
-          ),
-        ));
-      }
-      if (message.sections.isNotEmpty) {
-        children.add(const SizedBox(height: 8));
-        children.addAll([
-          for (final section in message.sections)
-            AssistantSectionView(section: section),
-        ]);
-      }
-      final components = <Widget>[
-        for (final card in message.dtcCards)
-          AssistantDtcCardView(
-            card: card,
-            onOpen: () => openAssistantSource(
-                context,
-                AssistantSource(
-                    rawType: 'dtc',
-                    type: AssistantSourceType.dtc,
-                    code: card.code)),
-          ),
-        for (final card in message.sensorCards)
-          AssistantSensorCardView(
-            card: card,
-            onOpen: () => showAssistantSensorChart(context, card.key),
-          ),
-        for (final card in message.maintenanceCards)
-          AssistantMaintenanceCardView(
-            card: card,
-            onOpen: () => openAssistantSource(
-                context,
-                AssistantSource(
-                    rawType: 'maintenance',
-                    type: AssistantSourceType.maintenanceRecord,
-                    id: card.id)),
-          ),
-        for (final chart in message.charts) AssistantChartView(chart: chart),
-        if (message.healthSummary != null)
-          AssistantHealthSummaryView(
-            summary: message.healthSummary!,
-            onOpen: () => openAssistantSource(
-                context,
-                const AssistantSource(
-                    rawType: 'health_score',
-                    type: AssistantSourceType.healthScore)),
-          ),
-      ];
-      if (components.isNotEmpty) {
-        children.add(const SizedBox(height: 8));
-        children.addAll(components);
-      }
-      if (message.recommendedTests.isNotEmpty) {
-        children.add(_ListBlock(
-            title: s.recommendedTests,
-            icon: Icons.checklist_rounded,
-            items: message.recommendedTests));
-      }
-      if (message.limitations.isNotEmpty) {
-        children.add(_ListBlock(
-            title: s.limitations,
-            icon: Icons.info_outline_rounded,
-            items: message.limitations));
-      }
-      if (message.sources.isNotEmpty) {
-        children.add(_SourcesBlock(message: message, controller: controller));
-      }
+    if (finished) {
       if (message.suggestedActions.isNotEmpty) {
         children.add(_ActionsBlock(actions: message.suggestedActions));
       }
-      if (message.followUpQuestions.isNotEmpty) {
+      // سؤال متابعة واحد ظاهر (والبقية ضمن التفاصيل)، وطلب التفصيل صريح.
+      final followUps = <Widget>[
+        for (final text in message.followUpQuestions.take(1))
+          _followUpChip(text),
+        if (isLast && done && mode == AIResponseDetailMode.concise)
+          ActionChip(
+            avatar: const Icon(Icons.notes_rounded, size: 16),
+            label: Text(s.askDetail,
+                style: const TextStyle(fontSize: AppFontSize.caption)),
+            onPressed: () => onFollowUp(s.askDetailPrompt),
+          ),
+      ];
+      if (followUps.isNotEmpty) {
         children.add(Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.followUps,
-                  style: TextStyle(
-                      fontSize: AppFontSize.caption,
-                      fontWeight: FontWeight.w800,
-                      color: palette.textMuted)),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final text in message.followUpQuestions)
-                    ActionChip(
-                      label: Text(text,
-                          style:
-                              const TextStyle(fontSize: AppFontSize.caption)),
-                      onPressed: () => onFollowUp(text),
-                    ),
-                ],
-              ),
-            ],
-          ),
+          child: Wrap(spacing: 6, runSpacing: 6, children: followUps),
         ));
       }
       children.add(const SizedBox(height: 8));
@@ -1338,6 +1257,128 @@ class _AssistantBubble extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _followUpChip(String text) => ActionChip(
+        label:
+            Text(text, style: const TextStyle(fontSize: AppFontSize.caption)),
+        onPressed: () => onFollowUp(text),
+      );
+
+  static const int _visibleMaintenance = 3;
+
+  Widget _maintenanceCard(
+          BuildContext context, AssistantMaintenanceCard card) =>
+      AssistantMaintenanceCardView(
+        card: card,
+        onOpen: () => openAssistantSource(
+            context,
+            AssistantSource(
+                rawType: 'maintenance',
+                type: AssistantSourceType.maintenanceRecord,
+                id: card.id)),
+      );
+
+  /// ما يظهر دائماً مع الخلاصة: نقص البيانات، الأعطال (كلها)، وأقرب الصيانات.
+  List<Widget> _essential(BuildContext context, bool insufficient) {
+    final s = AssistantStrings.of(context);
+    final cards = <Widget>[
+      for (final card in message.dtcCards)
+        AssistantDtcCardView(
+          card: card,
+          onOpen: () => openAssistantSource(
+              context,
+              AssistantSource(
+                  rawType: 'dtc',
+                  type: AssistantSourceType.dtc,
+                  code: card.code)),
+        ),
+      for (final card in message.maintenanceCards.take(_visibleMaintenance))
+        _maintenanceCard(context, card),
+    ];
+    return <Widget>[
+      if (insufficient)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: DiagNotice(
+            title: s.en ? 'Insufficient data' : 'البيانات غير كافية',
+            message: s.en
+                ? 'Open the details for limitations and recommended tests.'
+                : 'افتح التفاصيل لمعرفة الحدود والفحوصات المقترحة.',
+            icon: Icons.data_array_rounded,
+            color: AppColors.warning,
+          ),
+        ),
+      if (cards.isNotEmpty) ...[const SizedBox(height: 8), ...cards],
+    ];
+  }
+
+  /// كل ما سوى الخلاصة — محفوظ كاملاً خلف «التفاصيل والأدلة».
+  List<Widget> _details(BuildContext context) {
+    final palette = Palette.of(context);
+    final s = AssistantStrings.of(context);
+    final components = <Widget>[
+      for (final card in message.maintenanceCards.skip(_visibleMaintenance))
+        _maintenanceCard(context, card),
+      for (final card in message.sensorCards)
+        AssistantSensorCardView(
+          card: card,
+          onOpen: () => showAssistantSensorChart(context, card.key),
+        ),
+      for (final chart in message.charts) AssistantChartView(chart: chart),
+      if (message.healthSummary != null)
+        AssistantHealthSummaryView(
+          summary: message.healthSummary!,
+          onOpen: () => openAssistantSource(
+              context,
+              const AssistantSource(
+                  rawType: 'health_score',
+                  type: AssistantSourceType.healthScore)),
+        ),
+    ];
+    return <Widget>[
+      if (message.sections.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        for (final section in message.sections)
+          AssistantSectionView(section: section),
+      ],
+      if (components.isNotEmpty) ...[const SizedBox(height: 8), ...components],
+      if (message.recommendedTests.isNotEmpty)
+        _ListBlock(
+            title: s.recommendedTests,
+            icon: Icons.checklist_rounded,
+            items: message.recommendedTests),
+      if (message.limitations.isNotEmpty)
+        _ListBlock(
+            title: s.limitations,
+            icon: Icons.info_outline_rounded,
+            items: message.limitations),
+      if (message.sources.isNotEmpty)
+        _SourcesBlock(message: message, controller: context.controller),
+      if (message.followUpQuestions.length > 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.followUps,
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption,
+                      fontWeight: FontWeight.w800,
+                      color: palette.textMuted)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final text in message.followUpQuestions.skip(1))
+                    _followUpChip(text),
+                ],
+              ),
+            ],
+          ),
+        ),
+    ];
   }
 }
 

@@ -1,5 +1,81 @@
 # Changelog
 
+## [Unreleased] — Concise fault cards and shorter AI answers (2026-12-11)
+
+Scope: `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`. Design: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md`. Tests: `TEST_REPORT.md` Part 15 (§76–§80). Server work and Gemini prompts: `AI_DIAGNOSTICS_AND_ASSISTANT_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **1,042 passed, 0 failed** (981 + 61 new; 1 existing test updated for the required behaviour).
+- iOS Simulator: scripted faults with simulated data, read from the log, no runtime errors.
+- **No images, screenshots or recordings.** **Not tested with a real car, an Android phone or the production server.**
+
+### Added
+- `DiagnosticFaultCard`: one short card per fault and ECU, with the likely cause, suspected component, next step, repair, and when to replace.
+- Built-in guidance for about 30 families of standard codes, so cards stay useful when the AI service is down.
+- A short summary when faults may share one cause.
+- Vehicle evidence (status, ECU, freeze frame, history) in the analysis request, without the VIN.
+- «التفاصيل والأدلة» and «اشرح أكثر» in assistant answers.
+
+### Changed
+- The same code in two ECUs is now two cards.
+- Fault status badges are neutral; colour shows severity only.
+- Assistant answers show a short answer first. Safety warnings and fault codes are never folded away.
+- Fault details open with a summary; the full explanation and lists are folded.
+- Analysis is not requested again while the evidence is unchanged.
+
+### Fixed
+- A slow, older analysis could replace a newer one.
+
+## [Unreleased] — Trip routes, trip telemetry, automatic finish and page information (2026-12-11)
+
+Scope: `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`. Design: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md` (㊸–㊿). Tests: `TEST_REPORT.md` Part 14 (§71–§75). Server work: `TRIP_ROUTE_AND_TELEMETRY_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **981 passed, 0 failed** (878 + 103 new; 3 existing tests updated for required behaviour).
+- iOS Simulator: scripted trip with simulated device replies, read from the log, no runtime errors.
+- **Firmware unchanged and not flashed.** **No images, screenshots or recordings.** **Not tested with a real device, car or Android phone.**
+
+### Added
+- Trip route recording from the Freematics device's own location (existing Bluetooth commands), with the user's consent; off until turned on in Trips.
+- «عرض المسار» / "View Route": the recorded route with start and end, zoom, pan and fit. Gaps are left empty.
+- Optional OpenStreetMap street map behind the route, with separate consent and no new dependency.
+- Start and end odometer, tank level before and after, fuel used and L/100 km in trip details, plus a data-completeness panel.
+- `PageInformationButton`: explanations moved from the bottom of 10 pages into one button in the app bar.
+
+### Changed
+- A short Bluetooth dropout no longer ends a trip; 2 minutes without readings does. Disconnecting on purpose ends it at once.
+- A trip now ends when the car stops answering (key off). Before, battery-only readings kept it open.
+- The end odometer is now start + distance when the car does not report its own.
+- The air-flow fuel estimate is no longer shown for diesel, electric or gas vehicles.
+- Replies with coordinates are masked in the Bluetooth log.
+
+## [Unreleased] — Smart Welcome Back and automatic odometer synchronization (2026-12-11)
+
+Scope: `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`. Design: `ODOMETER_SYNCHRONIZATION_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉟–㊷). Tests: `TEST_REPORT.md` Part 13 (§66–§70). Server work: `ODOMETER_SYNCHRONIZATION_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **878 passed, 0 failed** (795 + 83 new; no existing test changed).
+- iOS Simulator: scripted scenario with simulated data, read from the log, no runtime errors.
+- **No images, screenshots or recordings.** **Not tested on a phone, Android, a real Freematics device or the production server.**
+
+### Added
+- Every completed, valid trip adds its distance to the vehicle's odometer exactly once (`OdometerSynchronizationService`), including after restarts, repeated events, late trips and offline use.
+- Odometer update history and sync status in the Maintenance Center; a sync icon next to the Home odometer when something is waiting, failed or conflicting.
+- Conflict handling: an automatic or server reading below a confirmed one is not applied without the user.
+- Readings and trips from other devices are read from the existing endpoints.
+- `SmartWelcomeBackCard` on Home after 48 hours away, with context-aware Arabic and English messages.
+
+### Changed
+- **Automatic trip recording is now on by default.** A choice already saved in Trips is kept.
+- Lowering the odometer by more than 10 km in the existing dialog now asks for confirmation and a reason; values above 2,000,000 km are rejected.
+- Deleting a trip subtracts its distance while it still counts, and the dialog says so. Trip details show what was added.
+- Maintenance alerts say when the distance comes from an estimated odometer.
+- Live ECU odometer readings are sent every 1 km or 10 min instead of every sample, so they cannot crowd trips out of the offline queue.
+- The first launch also adds saved trips that ended after the last confirmed reading.
+
 ## [Unreleased] — Home tools, All Tools screen, Tools tab and accent color (2026-12-10)
 
 Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉚–㉞, `AppAccentColor`). Color: `DESIGN_SYSTEM.md` §1.1a. Tests: `TEST_REPORT.md` Part 12 (§62–§65).

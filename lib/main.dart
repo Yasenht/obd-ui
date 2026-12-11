@@ -77,7 +77,12 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
         hapticsEnabled: controller.hapticsEnabled,
         child: Directionality(
           textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+          // لمس الشاشة (في أي شاشة) نشاط فعلي؛ لا يعترض اللمسات.
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => controller.userActivity.recordInteraction(),
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
       home: _showSplash ? const SplashScreen() : _BootShell(),
@@ -112,6 +117,11 @@ class _BootShellState extends State<_BootShell> {
       // المعروضة لا تدّعي أنها نشطة إن لم يسمح النظام بذلك).
       _lifecycle =
           AppLifecycleListener(onStateChange: controller.onAppLifecycleChanged);
+      // فتح التطبيق أمام المستخدم (لا تشغيل في الخلفية).
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) {
+        unawaited(controller.userActivity.onForeground());
+      }
       _alertsSub = controller.inAppAlerts.listen(_showInAppAlert);
       _openSub = controller.notificationOpenRequests.listen(_openNotification);
       controller.notificationCenter.addListener(_syncCriticalBanner);

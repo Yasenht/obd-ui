@@ -459,16 +459,21 @@ class ToolsHub extends StatelessWidget {
 }
 
 /// فتح مركز الصيانة للمركبة النشطة (ومنه تحديث عداد المسافة يدوياً).
-void openMaintenanceCenter(BuildContext context) {
+/// [updateOdometer] يفتح حوار تحديث العداد مباشرة.
+void openMaintenanceCenter(BuildContext context,
+    {bool updateOdometer = false}) {
   final controller = context.controller;
   Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _MaintenanceRoute(controller: controller)));
+      builder: (_) => _MaintenanceRoute(
+          controller: controller, updateOdometer: updateOdometer)));
 }
 
 /// شاشة الصيانة تعيد البناء مع AppController حتى يظهر السجل الجديد فوراً.
 class _MaintenanceRoute extends StatelessWidget {
-  const _MaintenanceRoute({required this.controller});
+  const _MaintenanceRoute(
+      {required this.controller, this.updateOdometer = false});
   final AppController controller;
+  final bool updateOdometer;
 
   @override
   Widget build(BuildContext context) {
@@ -478,6 +483,7 @@ class _MaintenanceRoute extends StatelessWidget {
         final vehicleId = controller.maintenanceCenter.vehicleId;
         return MaintenanceCenterScreen(
           controller: controller.maintenanceCenter,
+          updateOdometerOnOpen: updateOdometer,
           history: controller.healthMaintenance
               .where((record) => record.vehicleId == vehicleId)
               .toList(),

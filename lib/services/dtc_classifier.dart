@@ -51,6 +51,17 @@ HealthSystem dtcSystemFor(String code) {
 
 bool isCoolingDtc(String code) => _coolingCodes.contains(code.toUpperCase());
 
+final RegExp _genericDtc = RegExp(r'^[PCBU][0-3][0-9A-F]{3}$');
+
+/// كود خاص بالشركة الصانعة (SAE J2012): معناه يختلف بين الشركات، فلا يُعرض له
+/// وصف عام. P1xxx وP30xx–P33xx، وC/B/U من 1xxx و2xxx.
+bool isManufacturerSpecificDtc(String code) {
+  final value = code.trim().toUpperCase();
+  if (!_genericDtc.hasMatch(value)) return false;
+  if (value.startsWith('P')) return RegExp(r'^P(1|3[0-3])').hasMatch(value);
+  return value[1] == '1' || value[1] == '2';
+}
+
 /// P03xx: أكواد الاشتعال الخاطئ (Misfire).
 bool isMisfireDtc(String code) => _misfirePattern.hasMatch(code.toUpperCase());
 

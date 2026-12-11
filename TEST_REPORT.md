@@ -1150,3 +1150,205 @@ Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Color documentation:
 - How the orange looks next to real vehicle photos and dark surfaces on a device (no captures by instruction).
 - Frame rate on a phone; Android.
 - Other screens' explicit button colors (styles set per screen) were not changed by design. Theme defaults now give their filled and elevated buttons the accent.
+
+---
+
+# Part 13 — Smart Welcome Back and odometer synchronization (2026-12-11)
+
+Scope: `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`. All trips, absences and ECU readings below are **simulated**.
+
+## 66. Executed tests
+
+| Command | Result |
+|---|---|
+| `flutter analyze --no-pub lib test tool/dev_preview` | No issues |
+| `flutter test --no-pub` | **878 passed, 0 failed** (795 existing + 83 new; none of the existing ones changed) |
+
+| New file | Tests | Covers |
+|---|---|---|
+| `test/odometer_synchronization_test.dart` | 41 | Adding, duplicates, crashes, corrections, ECU, several devices, history, maintenance |
+| `test/odometer_sync_integration_test.dart` | 18 | Real `AppController`: trip → odometer → outbox → mock server; automatic recording default and saved choice; dialogs and history UI |
+| `test/smart_welcome_back_test.dart` | 24 | Activity tracking, messages, card, layouts |
+
+**Do the tests catch mistakes?** Four deliberate errors were introduced and reverted. Three were caught at once; the fourth (a deleted trip returning) showed a weak test, which was strengthened and now catches it. One error also made the app loop, so a guard was added in `setTripEstimate`.
+
+## 67. Required scenarios
+
+| Scenario | Result |
+|---|---|
+| Return before / after 48 h; no repeat; dismissal | Passed (tests + simulator) |
+| Manual odometer update; vehicle details action | Passed |
+| One trip, several trips, duplicate completion | Passed (tests + simulator) |
+| Repeated API requests (503 then retry) | Passed: one idempotency key, value unchanged |
+| Restart during processing; interrupted trip | Passed |
+| Offline trip, then reconnect | Passed |
+| Late and out-of-order trips | Passed |
+| Manual reference corrections | Passed |
+| Direct ECU readings | Passed with simulated readings |
+| No initial reading | Passed |
+| Editing / deleting a processed trip | Passed (service level; the app has no trip editor) |
+| Several devices | Passed against a mock server only |
+| Switching vehicles | Passed |
+| Maintenance recalculation; no duplicate alert | Passed |
+| RTL / LTR, light / dark, 320–1024 pt, text ×1.6 | Passed, no overflow |
+| Kilometers / miles | **Not applicable:** the app has no miles setting |
+| Regression | All 795 existing tests pass |
+
+## 68. Simulator run (iPhone 17 Pro, no captures)
+
+Development preview with `PREVIEW_SCENARIO=odometer`, read from the device log:
+
+| Step | Observed |
+|---|---|
+| Away 47 h / 49 h | Card absent / shown (370×206 pt) |
+| Arabic and English, light and dark | Card and texts correct; "Later" mirrors; 48 pt high |
+| Later | Card gone |
+| Update odometer | Maintenance Center with the dialog open |
+| 3 km simulated trip | 129,204 → 129,207 km, estimated |
+| Same trip completed 3 more times | Still 129,207 km |
+| Relaunch | 129,207 km; card not repeated |
+| Exceptions or overflows | 0 |
+
+## 69. Defects found and fixed during the work
+
+- At launch the welcome message could be written before the vehicle was restored. It now waits for the data.
+- Live ECU readings queued one upload per sample and could push trips out of the 300-item queue. Now every 1 km or 10 min.
+- An automatic reading arriving while the history was loading could overwrite it. It is now skipped.
+
+## 70. Not verified
+
+- A real Freematics device, vehicle or drive; Android; a physical phone.
+- The production server: no request was sent to it.
+- How the card looks: no captures by instruction, so position, size and text were checked from the log instead.
+
+---
+
+# Part 14 — Trip routes, telemetry, automatic finish, page information (2026-12-11)
+
+Scope: `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`. All device replies, positions, fuel and trips are **simulated**.
+
+## 71. Executed tests
+
+| Command | Result |
+|---|---|
+| `flutter analyze --no-pub lib test tool/dev_preview` | No issues |
+| `flutter test --no-pub` | **981 passed, 0 failed** (878 existing + 103 new) |
+
+| New file | Tests | Covers |
+|---|---|---|
+| `test/trip_route_telemetry_test.dart` | 49 | Filter, storage, GNSS, consent, odometer, fuel, finish rules, full trips through `AppController` |
+| `test/street_map_test.dart` | 22 | Tile positions, consent, cache, limits, offline, layout |
+| `test/trip_route_ui_test.dart` | 32 | Map, markers, details, consent, information button on 10 pages |
+
+Three existing tests were updated for required behaviour: two notes that moved into the information button, and the end odometer, which is now calculated.
+
+Six deliberate errors (ignoring consent, battery keeping a trip open, accepting jumps, diesel estimate, logging coordinates, ending on a blip) were each caught, then reverted.
+
+## 72. Required scenarios
+
+| Area | Result |
+|---|---|
+| Route: record, save in steps, show, markers, no signal, lost signal, invalid, duplicate, long (6,000 points) | Passed |
+| Odometer: start, end, manual, missing, ECU, applied once | Passed |
+| Fuel: levels, consumption, unsupported, missing, refuelling, estimate | Passed |
+| Finish: normal, disconnect, short dropout, confirmed loss, ECU silence, repeated events, app closed, offline | Passed |
+| Interface: details, map, information buttons, RTL/LTR, light/dark, 320–1024 pt, text ×1.6 | Passed |
+| Phone location | **Not applicable:** not added |
+| Upload after reconnect | Covered by Part 13; unchanged |
+
+## 73. Simulator run (iPhone 17 Pro, no captures)
+
+Development preview with `PREVIEW_SCENARIO=trip`, read from the device log:
+
+| Step | Observed |
+|---|---|
+| 45 s trip | 0.74 km, 9 route points, 0 gaps, odometer 129,210.61 → 129,211.35, fuel 65 → 60% |
+| Map in Arabic light, Arabic dark, English dark | 402×643 pt; information button left in Arabic, right in English; 48 pt |
+| Trip details | Odometer and fuel cards shown, route button active |
+| 20 s dropout, then readings return | Same trip continues, one gap |
+| No readings for 130 s | Saved as partial, `connectionLost` |
+| Relaunch | Trips and route (10 points) still there |
+| Exceptions or overflows | 0 |
+| Coordinates in the log | None |
+
+**Street map** (`PREVIEW_SCENARIO=map`, real OpenStreetMap service, one ordinary view): nothing requested before consent; then 12 tiles drawn in light and dark, credit visible, no failures.
+
+## 74. Defects found and fixed during the work
+
+- The map credit overlapped the buttons on a 320 pt screen.
+- Closing the map without using "fit" caused an error.
+- The start marker could sit under the fit button, and round-trip labels could overlap or leave the screen.
+- Existing: battery-only readings kept a trip open with the key off.
+
+## 75. Not verified
+
+- Real location reception from the Freematics device, a real drive, Android, a physical phone.
+- The production server: no request was sent to it.
+- How the screens look: no captures by instruction, so positions, sizes and text were checked from the log.
+
+---
+
+# Part 15 — Concise fault cards and AI answers (2026-12-11)
+
+Scope: `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`. All faults, readings and AI answers are **simulated**.
+
+## 76. Executed tests
+
+| Command | Result |
+|---|---|
+| `flutter analyze --no-pub lib test tool/dev_preview` | No issues |
+| `flutter test --no-pub` | **1,042 passed, 0 failed** (981 existing + 61 new) |
+
+| New file | Covers |
+|---|---|
+| `test/dtc_fault_insight_test.dart` | Grouping, association, severity, components, repair rules, related faults, saved results, request, fallback |
+| `test/ai_response_condenser_test.dart` | Short answer, safety, multiple codes, request for detail |
+| `test/diagnostic_fault_card_test.dart` | Cards, details, layout, offline, duplicate requests, critical alerts |
+
+One existing test was updated: assistant evidence is now behind «التفاصيل والأدلة», so the test opens it first. All its checks remain.
+
+Twelve deliberate errors (lowering a critical fault, merging ECUs, repeating requests, hiding a safety warning, unconditional replacement, and others) were each caught, then reverted.
+
+## 77. Required scenarios
+
+| Area | Result |
+|---|---|
+| Single and multiple codes; stored, pending, permanent, confirmed, intermittent | Passed |
+| Manufacturer-specific and unknown codes | Passed |
+| Same code in two ECUs; correct association | Passed |
+| Severity, inspection, cleaning, repair, conditional replacement | Passed |
+| Related faults, and no invented relation | Passed |
+| Missing context, server errors, offline | Passed |
+| Duplicate requests and late answers | Passed |
+| Old saved results | Passed |
+| Critical alert while the AI service is down | Passed |
+| Short assistant answers, several codes, "more detail" | Passed |
+| Maintenance answers | Layout only; the answer text comes from the server |
+| RTL/LTR, light/dark, 320 pt, text ×1.6 | Passed |
+
+## 78. Simulator run (iPhone 17 Pro, no captures)
+
+`PREVIEW_SCENARIO=faults`, read from the device log:
+
+| Step | Observed |
+|---|---|
+| Scan: P0171 (two ECUs), P0174, P0217, P1234 | All read; critical alert for P0217 |
+| AI service down | Cards shown with initial guidance |
+| AI service back | Cards updated; P0217 stays critical although the server said "low" |
+| Same faults again | 0 new requests |
+| Arabic and English, light and dark | Cards 370 pt wide, 356–374 pt tall |
+| Details of P0171 from ECU 7E9 | Correct ECU shown |
+| Long assistant answer | Folded; evidence hidden until opened |
+| Exceptions or overflows | 0 |
+
+## 79. Defects found and fixed during the work
+
+- A refresh during a slow analysis could wait for an answer that was then discarded. Found in review, before testing.
+- Existing: a slow, older analysis could replace a newer one.
+
+## 80. Not verified
+
+- The production server: no analysis request was sent to it.
+- Real Gemini answers with the new prompts.
+- A real car, the Freematics device, Android, a physical phone.
+- How the cards look: no captures by instruction.

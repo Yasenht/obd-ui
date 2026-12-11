@@ -9,7 +9,7 @@ Status values used below:
 - **Modified**: an existing component that changed.
 - **Reused**: an existing component used as is.
 
-Last updated: 2026-12-10 (`TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
+Last updated: 2026-12-11 (`AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`, on top of `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`, on top of `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`, on top of `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
 
 ---
 
@@ -23,6 +23,9 @@ The owner asked for no screenshots or videos, so this numbered diagram replaces 
 ├──────────────────────────────────────────────┤
 │ ⑱ Welcome card (_DashboardHero)  — only while not connected  │
 │    [ home-connect-button ]   [ إدارة الأجهزة ]               │
+├──────────────────────────────────────────────┤
+│ ㉟ SmartWelcomeBackCard — only after 48 h away               │
+│    [ ㊱ تحديث العداد ]  [ ㊲ بيانات السيارة ]   ㊳ لاحقاً      │
 ├──────────────────────────────────────────────┤
 │ ⑰ HomeVehicleCard (full-bleed hero)                          │
 │   ┌ ㉒ VehicleHeroImage in ㉓ VehicleHeroImageContainer ┐     │
@@ -344,3 +347,157 @@ This is the single source of the tool list. Each entry opens its existing screen
   - Component-level: the welcome «الاتصال بالجهاز» button, `QuickAIConversationButton`, `ViewAllToolsButton`, `ViewMoreMaintenanceButton`, the active `VehicleOverviewPageIndicator` pill, and the `QuickToolCard` icons.
   - `colorScheme.primary`, the semantic status colors and the dark surfaces are unchanged.
 
+---
+
+## Welcome Back and odometer synchronization (2026-12-11)
+
+Full behaviour: `ODOMETER_SYNCHRONIZATION_IMPLEMENTATION.md`.
+
+### ㉟ `SmartWelcomeBackCard`
+- **Arabic / English:** بطاقة العودة / Welcome back card
+- **Status:** New
+- **Source:** `lib/screens/home_widgets/smart_welcome_back_card.dart`
+- **Location / parent:** `HomeScreen` list, above `HomeVehicleCard`. Takes no space when there is no message. Key `smart-welcome-back-card`.
+- **Responsibility:** Title, message, last odometer line and three actions. Opens (260 ms) and closes (200 ms) with height and fade; instant under Reduced Motion.
+- **Services / data:** `UserLastActiveTracker`, `WelcomeBackMessageService`, `AppController.canShowWelcomeBack` / `welcomeBackContext`.
+
+### ㊱ `UpdateOdometerButton`
+- **Status:** New. Opens the **existing** odometer dialog in the Maintenance Center (`openMaintenanceCenter(context, updateOdometer: true)`). Accent-filled when the message asks for a reading, outlined otherwise. Key `welcome-back-odometer`.
+
+### ㊲ `UpdateVehicleDetailsButton`
+- **Status:** New. Opens the **existing** `showVehicleSpecsEditor`. Key `welcome-back-vehicle`.
+
+### ㊳ `DismissWelcomeBackButton`
+- **Status:** New. «لاحقاً» / "Later". Key `welcome-back-later`.
+
+### ㊴ `OdometerSyncStatusIndicator`
+- **Arabic / English:** حالة مزامنة العداد / Odometer sync status
+- **Status:** New
+- **Source:** `lib/widgets/odometer_sync_widgets.dart`
+- **Location:** Maintenance Center odometer card (icon + text); Home odometer tile (icon only, when waiting, failed or conflicting).
+- **Services / data:** `AppController.odometerSyncState`, from the existing outbox.
+
+### ㊵ `OdometerUpdateHistory`
+- **Arabic / English:** سجل تحديثات العداد / Odometer update history
+- **Status:** New
+- **Source:** `lib/widgets/odometer_sync_widgets.dart`; opened by `showOdometerUpdateHistory` from the button `odometer-history`.
+- **Responsibility:** Every change with value, difference, cause, time, reason and sync status; the conflict notice with `odometer-conflict-keep`.
+
+### ㊶ `_OdometerDecreaseDialog`
+- **Arabic / English:** تأكيد إنقاص العداد / Confirm odometer decrease
+- **Status:** New
+- **Source:** `lib/screens/maintenance_center_screen.dart`. Key `odometer-decrease-confirm`.
+
+### ㊷ Services (no UI)
+
+| Identifier | Source | Responsibility |
+|---|---|---|
+| `OdometerSynchronizationService` | `lib/services/odometer_synchronization_service.dart` | Adds trips to the odometer once; audit history; conflicts |
+| `MaintenanceOdometerSyncHandler` | same file | Reads and writes the existing Maintenance Center history |
+| `TripOdometerUpdateHandler` | `lib/services/trip_odometer_update_handler.dart` | Validates a finished trip |
+| `OdometerConflictResolver` | `lib/services/odometer_conflict_resolver.dart` | Reference, coverage and conflict rules |
+| `OdometerLedger`, `OdometerLedgerStore` | `lib/models/odometer_ledger.dart`, `lib/data/odometer_ledger_store.dart` | Persistent applied-trip records and history |
+| `OdometerReadingSource` (brief) | existing `OdometerSource`, `lib/models/odometer.dart` | **Reused**; not duplicated |
+| `UserLastActiveTracker`, `WelcomeBackPolicy` | `lib/services/user_last_active_tracker.dart` | Real user activity; 48 h threshold |
+| `WelcomeBackMessageService` | `lib/services/welcome_back_message_service.dart` | Message templates |
+
+---
+
+## Trip route, trip details and page information (2026-12-11)
+
+Full behaviour: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md`.
+
+### ㊸ `TripRouteScreen` · `TripRouteMap`
+- **Arabic / English:** مسار الرحلة / Trip route
+- **Status:** New
+- **Source:** `lib/screens/trip_route_screen.dart`; opened by `openTripRoute`.
+- **Responsibility:** Draws the recorded route to scale, with zoom and pan, a scale bar, distance, duration and a note when the route has gaps. North is up; it does not mirror in Arabic. Clear empty state when there is no route.
+- **Data:** `TripRouteTrackingService.loadRoute`.
+
+### ㊹ `TripStartMarker` · `TripEndMarker` · `FitTripRouteButton`
+- **Status:** New. Same file. Markers stay the same size while zooming. Key `fit-trip-route`.
+
+### `TripStreetLayer` · `TripStreetToggle`
+- **Arabic / English:** خريطة الشوارع / Street map
+- **Status:** New. `lib/screens/trip_street_layer.dart`, `lib/screens/trip_route_screen.dart`. Keys `trip-street-toggle`, `trip-street-consent`.
+- **Responsibility:** Street tiles behind the route, inverted to gray in Dark Mode, with the credit line always visible. Service: `StreetTileService` (`lib/services/street_tile_service.dart`).
+
+### ㊺ `ViewTripRouteButton`
+- **Arabic / English:** عرض المسار / View Route
+- **Status:** New. `lib/screens/trip_details_cards.dart`, inside `TripRouteSection`. Disabled, with the reason, when there is no route. Key `view-trip-route`.
+
+### ㊻ `TripSummaryCard` · `TripOdometerSummaryCard` · `TripFuelSummaryCard`
+- **Status:** New. `lib/screens/trip_details_cards.dart`, in `showTripDetails`.
+- **Responsibility:** Distance, time and speed; start and end odometer and what was added; tank level before and after, fuel used, average.
+
+### ㊼ `TripDataCompletenessIndicator` · `TripSyncStatusIndicator`
+- **Status:** New. Same file. Recording, end reason, route, fuel and upload state.
+
+### ㊽ `TripRouteConsentCard`
+- **Arabic / English:** تسجيل مسار الرحلات / Trip route recording
+- **Status:** New. Same file; shown in Trips under automatic recording. Keys `trip-route-switch`, `trip-route-consent`, `trip-route-delete-all`.
+
+### ㊾ `PageInformationButton` · `PageInformationSheet` · `PageOperationPolicyContent`
+- **Arabic / English:** معلومات الصفحة / About this page
+- **Status:** New. `lib/widgets/page_information.dart`. Key `page-info:<page>`; pages listed in `PageInfo`.
+- **Responsibility:** Last action in the app bar (left in Arabic). Page content in Arabic and English; `extra` adds sections from live data (Vehicle Health).
+
+### ㊿ Services (no UI)
+
+| Identifier | Source | Responsibility |
+|---|---|---|
+| `FreematicsGNSSService` | `lib/services/freematics_gnss_service.dart` | Reads the device's location |
+| `TripRouteTrackingService`, `TripRouteFilter` | `lib/services/trip_route_tracking_service.dart` | Consent, sampling, filtering, saving |
+| `TripLocationPoint`, `TripRoute`, `TripRoutePolicy` | `lib/models/trip_location.dart` | Point, gaps, rules |
+| `TripRouteStorage` | `lib/data/trip_route_storage.dart` | Route files |
+| `TripFuelConsumptionCalculator` | `lib/services/trip_fuel_consumption_calculator.dart` | Liters and L/100 km |
+| `TripDisconnectHandler` | `lib/services/trip_disconnect_handler.dart` | Confirms lost contact |
+| `TripFinalizationHandler` (brief) | existing `TripLogController._finalize` | **Reused** |
+| `TripTerminationReason` (brief) | existing `TripEndReason` | **Reused**, two values added |
+
+---
+
+## Fault cards and AI answers (2026-12-11)
+
+Full behaviour: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Cards are in `lib/widgets/diagnostic_fault_card.dart` unless stated.
+
+```
+┌ DiagnosticFaultCard ─────────────────────────┐
+│ FaultCodeHeader      P0171  name           › │
+│ FaultSeverityBadge · FaultStatusBadge · ECU  │
+│ FaultBriefDescription (≤ 2 sentences)        │
+│ FaultLikelyCauses                            │
+│ SuspectedComponentSection                    │
+│ ┌ FaultRecommendedAction ─ next step ──────┐ │
+│ └──────────────────────────────────────────┘ │
+│ FaultRepairRecommendation                    │
+│ FaultDetailsExpandButton «تفاصيل تقنية»    ⌄ │
+└──────────────────────────────────────────────┘
+```
+
+| Identifier | Arabic label | Status | Responsibility |
+|---|---|---|---|
+| `DiagnosticFaultCard` | — | New | One card per code and ECU. `embedded` inside another card; `showHeader: false` in the details screen |
+| `FaultCodeHeader` | — | New | Code (tap to copy) and name |
+| `FaultSeverityBadge` | حرج، خطورة مرتفعة، تحذير، معلومة، خطورة غير محددة | New | Severity: icon, text and colour |
+| `FaultStatusBadge` | مخزّن، معلّق، دائم… | New | Status, always neutral |
+| `FaultBriefDescription` | — | New | Short explanation |
+| `FaultLikelyCauses` | السبب المرجّح | New | At most two causes |
+| `SuspectedComponentSection` | المكوّن المشتبه به | New | At most two components |
+| `FaultRecommendedAction` | الخطوة التالية | New | Tinted box; red for "stop driving" |
+| `FaultRepairRecommendation` | الإصلاح، الاستبدال | New | Repair, and the condition for replacing |
+| `RelatedFaultsSummary` | قد تكون أعطالاً مرتبطة | New | Above the cards, at most two groups |
+| `FaultDetailsExpandButton` | تفاصيل تقنية | New | All original analysis fields |
+| `AIAssistantResponseRenderer` | التفاصيل والأدلة | New | `lib/widgets/ai_assistant_response_renderer.dart`. Short answer, the rest folded |
+| `AssistantDtcCardView` | — | Modified | Adds cause, component and next step when sent |
+| `FaultDetailsScreen` | — | Modified | Summary first; `ecuId` picks the ECU |
+
+| Service (no UI) | Source |
+|---|---|
+| `DTCAnalysisResponseMapper` | `lib/services/dtc_analysis_response_mapper.dart` |
+| `DtcComponentGuide` | `lib/services/dtc_component_guide.dart` |
+| `RelatedFaultsAnalyzer` | `lib/services/related_faults_analyzer.dart` |
+| `AIResponseCondenser` | `lib/services/ai_response_condenser.dart` |
+| `AIResponseDetailMode` | `lib/models/ai_assistant.dart` |
+| `FaultObservation`, `FaultInsight` | `lib/models/fault_insight.dart` |
+| `DtcAnalysisContext` | `lib/models/dtc_analysis_context.dart` |

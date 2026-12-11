@@ -16,6 +16,7 @@ import '../ble_obd_service.dart';
 import 'home_widgets/home_connection.dart';
 import 'home_widgets/home_quick_tools.dart';
 import 'home_widgets/quick_ai_bar.dart';
+import 'home_widgets/smart_welcome_back_card.dart';
 import 'home_widgets/vehicle_card.dart';
 import 'home_widgets/vehicle_overview.dart';
 import 'home_widgets/vehicle_overview_carousel.dart';
@@ -322,6 +323,8 @@ class _HomeScreenState extends State<HomeScreen>
               ),
               const SizedBox(height: AppSpace.md),
             ],
+            // SmartWelcomeBackCard: بعد غياب 48 ساعة فقط؛ وإلا بلا مساحة.
+            const SmartWelcomeBackCard(),
             MotionEntrance(
               index: 1,
               child: HomeVehicleCard(

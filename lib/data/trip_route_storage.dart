@@ -1,0 +1,157 @@
+/// تخزين نقاط مسار كل رحلة في ملف خاص بالتطبيق (إلحاق فقط).
+///
+/// ملف لكل رحلة داخل مجلد مركبتها: النقاط تُلحق أثناء الرحلة، فلا تضيع عند
+/// إغلاق مفاجئ، ولا يُعاد كتابة ملف كبير مع كل دفعة ولا تُحمَّل الرحلة كلها
+/// في الذاكرة. سطر أخير ناقص (انقطاع أثناء الكتابة) يُتجاهل وحده.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import '../models/trip_location.dart';
+
+abstract class TripRouteStorage {
+  Future<void> append(
+      String vehicleId, String tripId, List<TripLocationPoint> points);
+  Future<List<TripLocationPoint>> read(String vehicleId, String tripId);
+  Future<void> delete(String vehicleId, String tripId);
+
+  /// حذف كل مسارات مركبة (نهائي).
+  Future<void> deleteVehicle(String vehicleId);
+
+  /// حذف مسارات لم تعد رحلاتها محفوظة.
+  Future<void> retainOnly(String vehicleId, Set<String> tripIds);
+}
+
+/// معرّف رحلة آمن كاسم ملف (بلا مسارات).
+bool isSafeTripId(String id) => RegExp(r'^[A-Za-z0-9_\-]{1,120}$').hasMatch(id);
+
+List<TripLocationPoint> decodeTripRoute(String content) {
+  final points = <TripLocationPoint>[];
+  for (final line in const LineSplitter().convert(content)) {
+    if (line.isEmpty) continue;
+    Object? raw;
+    try {
+      raw = jsonDecode(line);
+    } on FormatException {
+      continue;
+    }
+    final point = TripLocationPoint.fromRow(raw);
+    // الترتيب الزمني شرط: ما يعود إلى الخلف يُتجاهل (تكرار أو تلف).
+    if (point == null ||
+        (points.isNotEmpty && !point.at.isAfter(points.last.at))) {
+      continue;
+    }
+    points.add(point);
+  }
+  return points;
+}
+
+String encodeTripRoute(List<TripLocationPoint> points) =>
+    points.map((point) => '${jsonEncode(point.toRow())}\n').join();
+
+class FileTripRouteStorage implements TripRouteStorage {
+  FileTripRouteStorage({Future<Directory> Function()? baseDirectory})
+      : _baseDirectory = baseDirectory ?? getApplicationSupportDirectory;
+
+  final Future<Directory> Function() _baseDirectory;
+  Future<void> _queue = Future<void>.value();
+
+  Future<Directory> _vehicleDirectory(String vehicleId) async {
+    final name = base64Url.encode(utf8.encode(vehicleId)).replaceAll('=', '');
+    return Directory('${(await _baseDirectory()).path}/trip_routes/$name');
+  }
+
+  Future<File> _file(String vehicleId, String tripId) async {
+    if (!isSafeTripId(tripId)) {
+      throw ArgumentError.value(tripId, 'tripId', 'unsafe trip id');
+    }
+    return File('${(await _vehicleDirectory(vehicleId)).path}/$tripId.jsonl');
+  }
+
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final run = _queue.then((_) => action());
+    _queue = run.then((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  @override
+  Future<void> append(
+          String vehicleId, String tripId, List<TripLocationPoint> points) =>
+      _serialize(() async {
+        if (points.isEmpty) return;
+        final file = await _file(vehicleId, tripId);
+        await file.parent.create(recursive: true);
+        await file.writeAsString(encodeTripRoute(points),
+            mode: FileMode.append, flush: true);
+      });
+
+  @override
+  Future<List<TripLocationPoint>> read(String vehicleId, String tripId) =>
+      _serialize(() async {
+        final file = await _file(vehicleId, tripId);
+        if (!await file.exists()) return const <TripLocationPoint>[];
+        return decodeTripRoute(
+            utf8.decode(await file.readAsBytes(), allowMalformed: true));
+      });
+
+  @override
+  Future<void> delete(String vehicleId, String tripId) => _serialize(() async {
+        final file = await _file(vehicleId, tripId);
+        if (await file.exists()) await file.delete();
+      });
+
+  @override
+  Future<void> deleteVehicle(String vehicleId) => _serialize(() async {
+        final dir = await _vehicleDirectory(vehicleId);
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+
+  @override
+  Future<void> retainOnly(String vehicleId, Set<String> tripIds) =>
+      _serialize(() async {
+        final dir = await _vehicleDirectory(vehicleId);
+        if (!await dir.exists()) return;
+        await for (final entry in dir.list()) {
+          final name = entry.uri.pathSegments.last;
+          if (entry is! File || !name.endsWith('.jsonl')) continue;
+          if (!tripIds.contains(name.substring(0, name.length - 6))) {
+            await entry.delete();
+          }
+        }
+      });
+}
+
+/// في الذاكرة (للاختبارات).
+class MemoryTripRouteStorage implements TripRouteStorage {
+  final Map<String, String> files = <String, String>{};
+
+  static String _key(String vehicleId, String tripId) => '$vehicleId/$tripId';
+
+  @override
+  Future<void> append(
+      String vehicleId, String tripId, List<TripLocationPoint> points) async {
+    final key = _key(vehicleId, tripId);
+    files[key] = '${files[key] ?? ''}${encodeTripRoute(points)}';
+  }
+
+  @override
+  Future<List<TripLocationPoint>> read(String vehicleId, String tripId) async =>
+      decodeTripRoute(files[_key(vehicleId, tripId)] ?? '');
+
+  @override
+  Future<void> delete(String vehicleId, String tripId) async =>
+      files.remove(_key(vehicleId, tripId));
+
+  @override
+  Future<void> deleteVehicle(String vehicleId) async =>
+      files.removeWhere((key, _) => key.startsWith('$vehicleId/'));
+
+  @override
+  Future<void> retainOnly(String vehicleId, Set<String> tripIds) async =>
+      files.removeWhere((key, _) =>
+          key.startsWith('$vehicleId/') &&
+          !tripIds.contains(key.substring(vehicleId.length + 1)));
+}

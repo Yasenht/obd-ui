@@ -318,8 +318,18 @@ void main() {
       final trip = recorder.stop(at(40), TripEndReason.userStopped);
       expect(trip.odometerStartKm, 1000);
       expect(trip.odometerStartSource, 'manual');
-      expect(trip.odometerEndKm, isNull);
-      expect(trip.odometerDeltaKm, isNull);
+      // عداد النهاية = عداد البداية + مسافة الرحلة (0.4 كم)، كتقدير.
+      expect(trip.odometerEndKm, closeTo(1000 + trip.distanceKm!, 1e-9));
+      expect(trip.odometerEndSource, 'estimated');
+
+      final unknown = started();
+      for (var s = 0; s <= 40; s++) {
+        unknown.addSample(sample(s, speed: 36, rpm: 1500));
+      }
+      final noOdometer = unknown.stop(at(40), TripEndReason.userStopped);
+      expect(noOdometer.odometerStartKm, isNull);
+      expect(noOdometer.odometerEndKm, isNull);
+      expect(noOdometer.odometerDeltaKm, isNull);
 
       final ecu = started();
       for (var s = 0; s <= 40; s++) {

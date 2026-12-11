@@ -76,6 +76,7 @@ class TripRecorder {
     String vehicleId,
     DateTime at, {
     OdometerReading? odometer,
+    String? fuelType,
     String? id,
   }) {
     if (isActive) {
@@ -88,7 +89,8 @@ class TripRecorder {
       startedAtMs: startMs,
     )
       ..odoStartKm = odometer?.km
-      ..odoStartSource = odometer?.source.name;
+      ..odoStartSource = odometer?.source.name
+      ..fuelType = fuelType;
     _offCheckpoint = null;
     _engineOffSinceMs = null;
     _finished = false;
@@ -137,6 +139,8 @@ class TripRecorder {
     if (fuelRate != null) state.fuelRate.add(atMs, fuelRate, _maxGapMs);
     final maf = _bounded(sample[HealthSensorKeys.maf], 0, 700);
     if (maf != null) state.maf.add(atMs, maf, _maxGapMs);
+    final fuelLevel = _bounded(sample[HealthSensorKeys.fuelLevel], 0, 100);
+    if (fuelLevel != null) state.addFuelLevel(fuelLevel);
     final coolant = _bounded(sample[HealthSensorKeys.coolant], -60, 250);
     if (coolant != null) {
       state.coolantMax = state.coolantMax == null
@@ -304,7 +308,8 @@ class TripRecorder {
     // البداية/النهاية (ضمن الفجوة القصوى) — وإلا تبقى null.
     var odoStartKm = state.odoStartKm;
     var odoStartSource = state.odoStartSource;
-    if (odoStartKm == null &&
+    // قراءة ECU عند البداية أوثق من قيمة محفوظة يدوية أو تقديرية.
+    if (odoStartSource != OdometerSource.ecu.name &&
         state.odoSampleFirstKm != null &&
         state.odoSampleFirstAtMs! - state.startedAtMs <= _maxGapMs) {
       odoStartKm = state.odoSampleFirstKm;
@@ -320,6 +325,10 @@ class TripRecorder {
           (endMs - state.odoSampleLastAtMs!).abs() <= _maxGapMs) {
         odoEndKm = state.odoSampleLastKm;
         odoEndSource = OdometerSource.ecu.name;
+      } else if (odoStartKm != null && distanceKm != null) {
+        // عداد البداية + مسافة الرحلة.
+        odoEndKm = odoStartKm + distanceKm;
+        odoEndSource = OdometerSource.estimated.name;
       }
     }
 
@@ -333,6 +342,7 @@ class TripRecorder {
       speedReadings: speed.readings,
       distanceCoverageRatio: distanceCoverage,
       endReason: reason,
+      stoppedBeforeEnd: (speed.lastValue ?? double.infinity) <= movingSpeedKph,
     );
 
     return TripSummary(
@@ -361,6 +371,10 @@ class TripRecorder {
       fuelEstimateL: fuelEstimate,
       fuelEstimateMethod: fuelEstimateMethod,
       fuelCoverageRatio: fuelCoverage,
+      fuelType: state.fuelType,
+      fuelStartPct: _TripState.median(state.fuelFirst),
+      fuelEndPct: _TripState.median(state.fuelLast),
+      refuelDetected: state.refuel,
       sampleCount: state.sampleCount,
       gapCount: state.gapCount,
       coverageRatio: coverage,
@@ -378,7 +392,7 @@ class TripRecorder {
       completeness: assessment.completeness,
       completenessReasons: List<String>.unmodifiable(assessment.reasons),
       gpsAvailable: false,
-      gpsNote: TripMethods.gpsUnavailableNote,
+      gpsNote: TripMethods.gpsNotRecordedNote,
     );
   }
 
@@ -395,6 +409,7 @@ class TripRecorder {
     required int speedReadings,
     required double distanceCoverageRatio,
     required TripEndReason? endReason,
+    bool stoppedBeforeEnd = false,
   }) {
     final insufficient = <String>[
       if (sampleCount < minSamples)
@@ -418,7 +433,11 @@ class TripRecorder {
       else if (distanceCoverageRatio < minCoverage)
         'قراءات السرعة تغطي ${pct(distanceCoverageRatio)} فقط من مدة '
             'الرحلة — المسافة الفعلية قد تكون أكبر.',
-      if (endReason != null && endReason.impliesPartial)
+      // صمت المركبة وهي متوقفة = أُطفئ المفتاح؛ وهي تتحرك = جزء مفقود.
+      if (endReason != null &&
+          (endReason.impliesPartial ||
+              (endReason == TripEndReason.ecuConnectionLost &&
+                  !stoppedBeforeEnd)))
         'انتهى التسجيل: ${endReason.label}.',
     ];
     if (partial.isNotEmpty) {
@@ -595,6 +614,41 @@ class _TripState {
   int idleMs = 0;
   int engineRunMs = 0;
 
+  String? fuelType;
+
+  /// أول وآخر قراءات مستوى الخزان: الوسيط يتجاوز اهتزاز الوقود.
+  static const int _fuelWindow = 5;
+
+  /// ارتفاع بهذا القدر فوق أدنى مستوى = تزوّد بالوقود لا اهتزاز.
+  static const double _refuelRise = 8;
+  List<double> fuelFirst = <double>[];
+  List<double> fuelLast = <double>[];
+  double? fuelMin;
+  bool refuel = false;
+
+  void addFuelLevel(double value) {
+    if (fuelFirst.length < _fuelWindow) fuelFirst.add(value);
+    fuelLast.add(value);
+    if (fuelLast.length > _fuelWindow) fuelLast.removeAt(0);
+    if (fuelLast.length < _fuelWindow) return;
+    final level = median(fuelLast)!;
+    final low = fuelMin;
+    if (low == null || level < low) {
+      fuelMin = level;
+    } else if (level - low >= _refuelRise) {
+      refuel = true;
+    }
+  }
+
+  static double? median(List<double> values) {
+    if (values.isEmpty) return null;
+    final sorted = [...values]..sort();
+    final middle = sorted.length ~/ 2;
+    return sorted.length.isOdd
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+
   double? coolantMax;
   double coolantSum = 0;
   int coolantCount = 0;
@@ -624,6 +678,11 @@ class _TripState {
         'fuelRate': fuelRate.toJson(),
         'maf': maf.toJson(),
         'maxSpeed': maxSpeed,
+        if (fuelType != null) 'fuelType': fuelType,
+        if (fuelFirst.isNotEmpty) 'fuelFirst': fuelFirst,
+        if (fuelLast.isNotEmpty) 'fuelLast': fuelLast,
+        if (fuelMin != null) 'fuelMin': fuelMin,
+        if (refuel) 'refuel': true,
         'movingMs': movingMs,
         'idleMs': idleMs,
         'engineRunMs': engineRunMs,
@@ -685,6 +744,11 @@ class _TripState {
       ..fuelRate = fuelRate
       ..maf = maf
       ..maxSpeed = _finite(raw['maxSpeed'])
+      ..fuelType = raw['fuelType'] is String ? raw['fuelType'] as String : null
+      ..fuelFirst = _finiteList(raw['fuelFirst'])
+      ..fuelLast = _finiteList(raw['fuelLast'])
+      ..fuelMin = _finite(raw['fuelMin'])
+      ..refuel = raw['refuel'] == true
       ..movingMs = _nonNegativeInt(raw['movingMs']) ?? 0
       ..idleMs = _nonNegativeInt(raw['idleMs']) ?? 0
       ..engineRunMs = _nonNegativeInt(raw['engineRunMs']) ?? 0
@@ -712,4 +776,10 @@ class _TripState {
 
   static double? _finite(Object? value) =>
       value is num && value.isFinite ? value.toDouble() : null;
+
+  static List<double> _finiteList(Object? value) => <double>[
+        if (value is List)
+          for (final item in value)
+            if (_finite(item) case final double number) number,
+      ];
 }
