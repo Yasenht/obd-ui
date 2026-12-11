@@ -11,6 +11,7 @@ import '../services/operating_condition.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import '../widgets/health_chart.dart';
 import 'vehicle_assistant_screen.dart';
 
@@ -64,6 +65,7 @@ class BaselineScreen extends StatelessWidget {
               icon: const Icon(Icons.refresh_rounded),
             ),
           ),
+          const PageInformationButton(page: PageInfo.baseline),
           const SizedBox(width: 4),
         ],
       ),
@@ -160,8 +162,6 @@ class BaselineScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         MotionEntrance(index: 3, child: _ActionsCard(controller: controller)),
-        const SizedBox(height: 12),
-        const MotionEntrance(index: 4, child: _NotesCard()),
       ],
     );
     // سحب للتحديث من الخادم (نفس إجراء زر التحديث أعلى الشاشة).
@@ -1074,64 +1074,6 @@ class _ActionsCard extends StatelessWidget {
 // ============================================================
 // (هـ) ملاحظات
 // ============================================================
-
-class _NotesCard extends StatelessWidget {
-  const _NotesCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: palette.onPrimary),
-              const SizedBox(width: 6),
-              Text(
-                'ملاحظات مهمة',
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  fontWeight: FontWeight.w700,
-                  color: palette.text,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const _Bullet(
-            text: 'الانحراف عن خط الأساس ليس عطلاً مؤكداً؛ يلزم فحص فني '
-                'للتأكيد.',
-          ),
-          const _Bullet(
-            text: 'خط الأساس معلوماتي: يُنشئه الخادم ويحفظ نسخه السابقة، '
-                'والتطبيق يجمع القراءات ويرسلها ويعرض النتائج فقط.',
-          ),
-          const _Bullet(
-            text: 'لا تُقارن قراءات من ظروف تشغيل مختلفة (تشغيل بارد مقابل '
-                'سير ثابت مثلاً).',
-          ),
-          const _Bullet(
-            text: 'تُستبعد القيم غير المعقولة فيزيائياً، ولا تُعتمد قراءات '
-                'وقت وجود أكواد أعطال مرجعاً سليماً دون تقييم.',
-          ),
-          const _Bullet(
-            text: 'الإرسال يبدأ نافذة جمع جديدة ولا يستبدل خط الأساس تلقائياً، '
-                'حتى لا يُطبَّع التدهور التدريجي.',
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 // ============================================================
 // عناصر مساعدة

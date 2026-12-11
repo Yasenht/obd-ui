@@ -100,6 +100,14 @@ class AssistantStrings {
       'It may have been deleted or belongs to another vehicle.');
   String get liveUnavailableTitle =>
       _t('البيانات الحية غير متاحة', 'Live data unavailable');
+  String get moreDetails => _t('التفاصيل والأدلة', 'Details and evidence');
+  String get askDetail => _t('اشرح أكثر', 'Explain more');
+  String get askDetailPrompt => _t('اشرح إجابتك السابقة بالتفصيل.',
+      'Explain your previous answer in detail.');
+  String get likelyCause => _t('السبب المرجّح', 'Likely cause');
+  String get suspectedComponent =>
+      _t('المكوّن المشتبه به', 'Suspected component');
+  String get nextStep => _t('الخطوة التالية', 'Next step');
   String get retry => _t('إعادة المحاولة', 'Retry');
   String get regenerate => _t('إعادة التوليد', 'Regenerate');
   String get copy => _t('نسخ', 'Copy');
@@ -641,6 +649,29 @@ class AssistantDtcCardView extends StatelessWidget {
             Text(card.description!,
                 style: TextStyle(
                     fontSize: AppFontSize.caption, color: palette.textMuted)),
+          for (final (label, value) in <(String, String?)>[
+            (s.likelyCause, card.likelyCause),
+            (s.suspectedComponent, card.suspectedComponent),
+            (s.nextStep, card.nextAction),
+          ])
+            if (value != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: '$label: ',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: palette.textMuted)),
+                    TextSpan(text: value),
+                  ]),
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption,
+                      color: palette.text,
+                      height: 1.45),
+                ),
+              ),
           if (card.ecu != null ||
               card.occurrences != null ||
               card.lastSeen != null)

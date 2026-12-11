@@ -616,6 +616,9 @@ class AssistantDtcCard {
     this.lastSeen,
     this.occurrences,
     this.recordId,
+    this.likelyCause,
+    this.suspectedComponent,
+    this.nextAction,
   });
 
   final String code;
@@ -629,6 +632,11 @@ class AssistantDtcCard {
   final DateTime? lastSeen;
   final int? occurrences;
   final String? recordId;
+
+  /// حقول مختصرة اختيارية لكل كود (سبب مرجّح، مكوّن مشتبه به، خطوة تالية).
+  final String? likelyCause;
+  final String? suspectedComponent;
+  final String? nextAction;
 
   static AssistantDtcCard? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -648,6 +656,9 @@ class AssistantDtcCard {
       occurrences:
           _nonNegativeInt(map['occurrences'] ?? _pick(map, 'occurrenceCount')),
       recordId: _str(_pick(map, 'recordId') ?? map['id']),
+      likelyCause: _str(_pick(map, 'likelyCause')),
+      suspectedComponent: _str(_pick(map, 'suspectedComponent')),
+      nextAction: _str(_pick(map, 'nextAction')),
     );
   }
 }
@@ -1446,6 +1457,25 @@ class AssistantAttachment {
       AssistantAttachmentRef(type: type, id: id, label: label);
 }
 
+/// مستوى تفصيل رد المساعد: مختصر افتراضياً، ومفصّل حين يطلب المستخدم ذلك.
+enum AIResponseDetailMode {
+  concise,
+  detailed;
+
+  static final RegExp _wantsDetail = RegExp(
+    r'بالتفصيل|بتفصيل|تفصيلي|مفصّل|مفصل|تفاصيل\s+أكثر|مزيد(?:اً|ا)?\s+من\s+(?:ال)?(?:تفاصيل|شرح)'
+    r'|اشرح\s+(?:لي\s+)?أكثر|وضّح\s+أكثر|وضح\s+أكثر|خطوة\s+بخطوة|توسّع|توسع'
+    r'|\bin\s+(?:more\s+)?detail\b|\bmore\s+details?\b|\bdetailed\b|\belaborate\b'
+    r'|\bexplain\s+(?:it\s+|this\s+)?(?:more|further|fully)\b|\bstep[\s-]by[\s-]step\b'
+    r'|\bfull\s+explanation\b',
+    caseSensitive: false,
+  );
+
+  /// من نص السؤال نفسه («اشرح بالتفصيل»، "in detail"…).
+  static AIResponseDetailMode forQuestion(String? question) =>
+      question != null && _wantsDetail.hasMatch(question) ? detailed : concise;
+}
+
 /// طلب رسالة جديدة (الحمولة المرسلة إلى الخادم — §16، §19.4).
 class AssistantMessageRequest {
   AssistantMessageRequest({
@@ -1457,7 +1487,9 @@ class AssistantMessageRequest {
     this.source,
     this.attachments = const <AssistantAttachment>[],
     this.liveDataUnavailableReason,
-  }) : message = message.trim() {
+    AIResponseDetailMode? detailMode,
+  })  : message = message.trim(),
+        detailMode = detailMode ?? AIResponseDetailMode.forQuestion(message) {
     if (!vehicleId.startsWith('vehicle:') || vehicleId.length <= 8) {
       throw ArgumentError('vehicleId must be a registered vehicle id');
     }
@@ -1496,6 +1528,9 @@ class AssistantMessageRequest {
   /// سبب عدم توفر البيانات الحية (لا اتصال بالمركبة…)، إن لم تُرفق لقطة.
   final String? liveDataUnavailableReason;
 
+  /// مستوى التفصيل المطلوب من الخادم (يُستنتج من السؤال).
+  final AIResponseDetailMode detailMode;
+
   Map<String, dynamic> toJson() {
     List<String> idsOf(AssistantAttachmentType type) => <String>[
           for (final item in attachments)
@@ -1526,6 +1561,7 @@ class AssistantMessageRequest {
       'requestId': requestId,
       'message': message,
       'language': language,
+      'responseMode': detailMode.name,
       'context': <String, dynamic>{
         if (source != null) 'source': source,
         'diagnosticSessionIds':

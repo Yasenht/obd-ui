@@ -4,12 +4,15 @@ import 'package:printing/printing.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
-import '../models/diagnostic_scan.dart';
 import '../models/dtc_analysis.dart';
-import '../models/vehicle_health.dart';
+import '../models/fault_insight.dart';
+import '../services/concise_text.dart';
+import '../services/dtc_analysis_response_mapper.dart';
+import '../services/related_faults_analyzer.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/diagnostic_fault_card.dart';
 import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
 import 'vehicle_assistant_screen.dart';
@@ -205,6 +208,32 @@ class FaultsScreen extends StatelessWidget {
       );
     }
 
+    // بطاقة لكل ملاحظة (كود + وحدة تحكم)، الأشد خطورة أولاً.
+    final en = FaultStrings.of(context).en;
+    final mapper = DTCAnalysisResponseMapper(en: en);
+    final observations = controller.faultObservations;
+    final insights = <FaultInsight>[
+      for (final observation in observations)
+        mapper.map(
+          observation,
+          analysis: analysis,
+          loading: controller.dtcAnalysisLoading,
+          unavailable: controller.dtcAnalysisError != null,
+        ),
+    ];
+    final order = <FaultInsight, int>{
+      for (var i = 0; i < insights.length; i++) insights[i]: i,
+    };
+    insights.sort((a, b) {
+      final bySeverity = b.severity.index.compareTo(a.severity.index);
+      return bySeverity != 0 ? bySeverity : order[a]! - order[b]!;
+    });
+    final related = RelatedFaultsAnalyzer.analyze(
+      observations,
+      server: analysis?.relatedFaults ?? const <RelatedFaultGroup>[],
+      en: en,
+    );
+
     return RefreshIndicator(
       onRefresh: () => controller.readDtc(),
       child: ListView(
@@ -236,24 +265,25 @@ class FaultsScreen extends StatelessWidget {
           ],
 
           const SizedBox(height: 4),
-          ...codes.map((code) {
-            return MotionEntrance(
-                key: ValueKey(code),
-                child: _FaultTile(
-                  code: code,
-                  entries: controller.dtcEntries(code),
-                  fault: analysis?.faultForCode(code),
-                  analysisLoading: controller.dtcAnalysisLoading,
-                  analysisFailed: controller.dtcAnalysisError != null,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => FaultDetailsScreen(code: code),
-                      ),
-                    );
-                  },
-                ));
-          }),
+          RelatedFaultsSummary(groups: related),
+          for (final item in insights)
+            MotionEntrance(
+              key: ValueKey('fault-${item.observation.id}'),
+              child: DiagnosticFaultCard(
+                insight: item,
+                fault: analysis?.faultForObservation(item.observation),
+                footer: _failureNote(
+                    context, analysis?.faultForObservation(item.observation)),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FaultDetailsScreen(
+                      code: item.code,
+                      ecuId: item.observation.ecuId,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
           // §11: سؤال المساعد عن الأعطال الحالية مع تقرير الفحص.
           AskAssistantButton(
@@ -275,6 +305,19 @@ class FaultsScreen extends StatelessWidget {
           const _ExportReportSection(),
         ],
       ),
+    );
+  }
+
+  /// سبب فشل تحليل كود بعينه كما أرسله الخادم (بصيغة مفهومة).
+  Widget? _failureNote(BuildContext context, DtcFault? fault) {
+    if (fault == null || !fault.failed) return null;
+    return _StatusLine(
+      icon: Icons.error_outline_rounded,
+      color: Palette.of(context).error,
+      text: FriendlyError.from(fault.error?.isNotEmpty == true
+              ? fault.error!
+              : 'تعذر تحليل رمز العطل')
+          .message,
     );
   }
 
@@ -330,7 +373,7 @@ class _AnalysisHeader extends StatelessWidget {
                     if (analysis.description.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(
-                        analysis.description,
+                        conciseText(analysis.description, maxChars: 140),
                         style: TextStyle(
                           fontSize: AppFontSize.caption,
                           color: palette.textMuted,
@@ -401,191 +444,9 @@ class _AnalysisErrorCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm + 2),
       child: ErrorBanner(
-        message: 'تعذر شرح الأكواد الآن: $message',
+        message: 'التحليل الذكي غير متاح مؤقتاً. الأكواد معروضة مع إرشاد '
+            'مبدئي: $message',
         onRetry: onRetry,
-      ),
-    );
-  }
-}
-
-// ============================================================
-/// بطاقة عطل واحدة: كود + بيانات الاستجابة لكل كود.
-/// ============================================================
-
-class _FaultTile extends StatelessWidget {
-  const _FaultTile({
-    required this.code,
-    required this.fault,
-    this.entries = const <ScannedDtc>[],
-    required this.analysisLoading,
-    required this.analysisFailed,
-    required this.onTap,
-  });
-
-  final String code;
-  final DtcFault? fault;
-
-  /// حالة الكود كما أبلغ بها ECU (مخزّن/معلّق/دائم) ووحدة التحكم المبلّغة.
-  final List<ScannedDtc> entries;
-  final bool analysisLoading;
-  final bool analysisFailed;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final data = fault;
-    final useEnglishName = data?.nameEn?.isNotEmpty == true;
-    final headline = useEnglishName
-        ? data!.nameEn!
-        : (data?.title?.isNotEmpty == true ? data!.title! : code);
-
-    // الإفصاح التدريجي: الكود + اسم مفهوم + الخطورة + سطر شرح بسيط أولاً،
-    // والحقول التقنية (النظام، النسبة، الحالة، الثقة) خلف «تفاصيل تقنية».
-    final plain = data?.meaning?.isNotEmpty == true
-        ? data!.meaning!
-        : data?.description?.isNotEmpty == true
-            ? data!.description!
-            : null;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm + 2),
-      child: Semantics(
-        button: true,
-        label: 'كود $code: $headline',
-        hint: 'فتح تفاصيل العطل',
-        child: MotionPress(
-          scale: .985,
-          child: Card(
-            margin: EdgeInsets.zero,
-            child: InkWell(
-              onTap: () {
-                AppHaptics.selection(context);
-                onTap();
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpace.lg - 2),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        DtcCodeBadge(code: code),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: Text(
-                            headline,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: AppFontSize.body,
-                              color: palette.text,
-                            ),
-                            textDirection:
-                                useEnglishName ? TextDirection.ltr : null,
-                          ),
-                        ),
-                        Icon(Icons.chevron_right_rounded,
-                            color: palette.textMuted, size: 20),
-                      ],
-                    ),
-                    if (plain != null) ...[
-                      const SizedBox(height: AppSpace.sm - 2),
-                      Text(
-                        plain,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.bodySmall,
-                          color: palette.text,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpace.sm),
-                    Wrap(
-                        spacing: AppSpace.sm - 2,
-                        runSpacing: AppSpace.xs,
-                        children: [
-                          if (data != null && !data.failed)
-                            SeverityTag(
-                                severity: data.severity,
-                                percentage: data.severityPercentage),
-                          for (final entry in entries)
-                            DiagTag(
-                              label: '${entry.state.label}'
-                                  '${entry.ecuId.isEmpty ? '' : ' • ECU ${entry.ecuId}'}'
-                                  '${entry.sourceMode == 'UDS19' ? ' • UDS' : ''}',
-                              color: palette.textMuted,
-                              icon: Icons.memory_rounded,
-                            ),
-                        ]),
-                    if (data == null) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      _StatusLine(
-                        icon: analysisFailed
-                            ? Icons.error_outline_rounded
-                            : Icons.hourglass_top_rounded,
-                        color: analysisFailed
-                            ? palette.warning
-                            : palette.textMuted,
-                        text: analysisFailed
-                            ? 'تعذر جلب تفاصيل هذا الكود من خدمة التحليل.'
-                            : analysisLoading
-                                ? 'جارٍ جلب التفاصيل من الخدمة...'
-                                : 'لم تُرجع الخدمة تفاصيل لهذا الكود.',
-                      ),
-                    ] else if (data.failed) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      _StatusLine(
-                        icon: Icons.error_outline_rounded,
-                        color: palette.error,
-                        text: FriendlyError.from(data.error?.isNotEmpty == true
-                                ? data.error!
-                                : 'تعذر تحليل رمز العطل')
-                            .message,
-                      ),
-                    ] else
-                      MotionExpandable(
-                        title: 'تفاصيل تقنية',
-                        icon: Icons.data_object_rounded,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // كل حقل معروض كما ورد من الاستجابة (بلا حقول مضافة).
-                            if (data.title?.isNotEmpty == true)
-                              _FieldLine(label: 'العنوان', value: data.title!),
-                            if (data.description?.isNotEmpty == true)
-                              _FieldLine(
-                                  label: 'الوصف', value: data.description!),
-                            if (data.system?.isNotEmpty == true)
-                              _FieldLine(label: 'النظام', value: data.system!),
-                            if (data.severity?.isNotEmpty == true)
-                              _FieldLine(
-                                  label: 'الخطورة', value: data.severity!),
-                            if (data.severityPercentage != null)
-                              _FieldLine(
-                                label: 'نسبة الخطورة',
-                                value:
-                                    '${data.severityPercentage!.toStringAsFixed(0)}%',
-                              ),
-                            if (data.status?.isNotEmpty == true)
-                              _FieldLine(label: 'الحالة', value: data.status!),
-                            if (data.confidence != null)
-                              _FieldLine(
-                                label: 'الثقة',
-                                value:
-                                    '${(data.confidence! * 100).toStringAsFixed(0)}%',
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -617,48 +478,6 @@ class _StatusLine extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// سطر «التسمية: القيمة» — يعرض حقل الاستجابة بقيمته.
-class _FieldLine extends StatelessWidget {
-  const _FieldLine({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 96,
-            child: Text(
-              '$label:',
-              style: TextStyle(
-                fontSize: AppFontSize.micro,
-                color: palette.textMuted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: AppFontSize.caption,
-                color: palette.text,
-                height: 1.45,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -6,14 +6,17 @@ import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
 import '../models/diagnostic_scan.dart';
+import '../models/fault_insight.dart';
 import '../models/dtc_analysis.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_health.dart';
 import '../obd_frames.dart';
 import '../services/diagnostic_scan_service.dart';
+import '../services/dtc_analysis_response_mapper.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/diagnostic_fault_card.dart';
 import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
@@ -75,15 +78,6 @@ bool _stepRead(ComprehensiveScanResult r, String id) {
 
 /// نفس قاعدة التنبيهات المحلية للأعطال الحرجة في المتحكم.
 bool _isCriticalFault(DtcFault fault) => AppController.isCriticalFault(fault);
-
-Color _dtcStateColor(DtcState state, Palette palette) => switch (state) {
-      DtcState.permanent ||
-      DtcState.stored ||
-      DtcState.confirmed =>
-        AppColors.error,
-      DtcState.pending || DtcState.intermittent => AppColors.warning,
-      DtcState.historical || DtcState.unknown => palette.textMuted,
-    };
 
 Color _stepStatusColor(ScanStepStatus status, Palette palette) =>
     switch (status) {
@@ -1087,94 +1081,54 @@ class _ScannedFaultTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.controller;
     final palette = Palette.of(context);
-    final fault = c.dtcAnalysis?.faultForCode(code);
-    final valid = fault != null && !fault.failed ? fault : null;
-    final headline = valid?.title?.isNotEmpty == true
-        ? valid!.title!
-        : valid?.nameEn?.isNotEmpty == true
-            ? valid!.nameEn!
-            : null;
+    final analysis = c.dtcAnalysis;
+    final mapper = DTCAnalysisResponseMapper(en: FaultStrings.of(context).en);
 
-    Widget severityLine() {
-      if (valid != null && valid.severity?.isNotEmpty == true) {
-        final pct = valid.severityPercentage;
-        return DiagTag(
-          label: 'الخطورة: ${valid.severity}'
-              '${pct == null ? '' : ' (${pct.toStringAsFixed(0)}%)'}',
-          color: _isCriticalFault(valid) ? AppColors.error : AppColors.warning,
-          icon: Icons.speed_rounded,
-        );
-      }
-      final text = c.dtcAnalysisLoading
-          ? 'جارٍ جلب الخطورة من خدمة التحليل...'
+    Widget footer(FaultObservation item) {
+      final fault = analysis?.faultForObservation(item);
+      final sources = <String>{
+        for (final entry in item.entries)
+          if (entry.sourceMode.isNotEmpty) _sourceLabel(entry.sourceMode),
+      };
+      final pct = fault?.severityPercentage;
+      final text = fault != null && !fault.failed
+          ? fault.severity?.isNotEmpty == true
+              ? 'الخطورة حسب الخدمة: ${fault.severity}'
+                  '${pct == null ? '' : ' (${pct.toStringAsFixed(0)}%)'}'
+              : 'لم تُرجع الخدمة خطورة لهذا الكود.'
           : fault?.failed == true
               ? 'تعذر تحليل هذا الكود.'
-              : c.dtcAnalysis == null
-                  ? 'الخطورة غير متاحة — اطلب تحليل الأكواد.'
-                  : 'لم تُرجع الخدمة خطورة لهذا الكود.';
-      return Text(text,
-          style:
-              TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted));
+              : null;
+      return Text(
+        [
+          _ecuLabel(item.ecuId),
+          ...sources,
+          if (text != null) text,
+        ].join(' • '),
+        style: TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted),
+      );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(kRadiusSmall),
-          onTap: () => _push(context, FaultDetailsScreen(code: code)),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    DtcCodeBadge(code: code, compact: true),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        headline ?? 'اضغط لعرض التفاصيل',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.caption,
-                          fontWeight: headline == null
-                              ? FontWeight.w500
-                              : FontWeight.w700,
-                          color: headline == null
-                              ? palette.textMuted
-                              : palette.text,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded,
-                        color: palette.textMuted, size: 18),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final entry in entries)
-                      DiagTag(
-                        label: '${entry.state.label} • '
-                            '${_ecuLabel(entry.ecuId)}'
-                            '${entry.sourceMode.isEmpty ? '' : ' • ${_sourceLabel(entry.sourceMode)}'}',
-                        color: _dtcStateColor(entry.state, palette),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                severityLine(),
-              ],
+    // الكود نفسه من وحدتين = بطاقتان (لا تُدمج الملاحظات).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in FaultObservation.group(entries, ecus: ecus))
+          DiagnosticFaultCard(
+            insight: mapper.map(
+              item,
+              analysis: analysis,
+              loading: c.dtcAnalysisLoading,
+              unavailable: c.dtcAnalysisError != null,
             ),
+            embedded: true,
+            showDetails: false,
+            margin: const EdgeInsets.only(bottom: 8),
+            footer: footer(item),
+            onTap: () => _push(
+                context, FaultDetailsScreen(code: code, ecuId: item.ecuId)),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -1851,7 +1805,8 @@ class _AnalysisActionCard extends StatelessWidget {
           SizedBox(
             height: 44,
             child: ElevatedButton.icon(
-              onPressed: enabled ? () => c.analyzeDtcCodes(codes) : null,
+              onPressed:
+                  enabled ? () => c.analyzeDtcCodes(codes, force: true) : null,
               icon: const Icon(Icons.auto_awesome_rounded, size: 19),
               label: Text(analysis == null && c.dtcAnalysisError == null
                   ? 'طلب تحليل الأكواد'

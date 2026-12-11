@@ -6,13 +6,16 @@ import '../controllers/app_scope.dart';
 import '../data/remote_health_repository.dart';
 import '../models.dart';
 import '../models/dtc_analysis.dart';
+import '../models/fault_insight.dart';
 import '../models/vehicle_health.dart';
+import '../services/dtc_analysis_response_mapper.dart';
 import '../services/dtc_analysis_service.dart';
 import '../services/report_service.dart';
 import '../services/record_ai_analysis.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/diagnostic_fault_card.dart';
 import 'ai_analysis_screen.dart';
 import 'diagnostic_common.dart';
 import 'vehicle_assistant_screen.dart';
@@ -481,6 +484,16 @@ class _DiagnosticRecordDetailsScreenState
     }
   }
 
+  /// خلاصة عطل من تحليل محفوظ (قديم أو جديد) — بلا طلب شبكة.
+  FaultInsight _savedInsight(Map<dynamic, dynamic> raw) {
+    final fault = DtcFault.fromJson(Map<String, dynamic>.from(raw));
+    return DTCAnalysisResponseMapper(en: FaultStrings.of(context).en).mapFault(
+      FaultObservation(code: fault.code),
+      fault: fault.failed ? null : fault,
+      source: fault.failed ? FaultInsightSource.unavailable : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _record;
@@ -549,6 +562,13 @@ class _DiagnosticRecordDetailsScreenState
                               '${fault['code'] ?? ''} • ${fault['title'] ?? fault['error'] ?? ''}'),
                           subtitle: Text('${fault['severity'] ?? ''}'),
                           children: [
+                            // الخلاصة أولاً، ثم كل الحقول المحفوظة كما هي.
+                            DiagnosticFaultCard(
+                              insight: _savedInsight(fault),
+                              embedded: true,
+                              showDetails: false,
+                              margin: const EdgeInsets.all(AppSpace.sm),
+                            ),
                             for (final key in [
                               'description',
                               'meaning',

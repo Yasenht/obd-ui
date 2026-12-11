@@ -73,7 +73,7 @@ The status columns are:
 | Individual wheel speeds | | | | | ✔ | | | ABS module data, manufacturer-specific. |
 | Hybrid/EV battery | ✔ (PID 5B) | ✔ | | | ✔ (detailed) | | | |
 | DPF / EGR / EVAP status | ✔ (PIDs and readiness) | ✔ | | | | | | |
-| GPS in the app | | | ✔ (not done) | | | | | The device has GNSS (`LAT`/`LNG` commands), but the app does not poll it yet. Future work. |
+| GPS in the app | | | ✔ (not done) | | | | | The app reads `LAT`/`LNG` (plus `SAT`/`SPD`/`ALT`/`CRS`) during trips, after the user agrees; see `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md`. Reception on the real device is not tested yet. |
 | Accelerometer in the app | ✔ (`ACC`, `GF`) | | | | | | | Not used by the app yet. |
 | On-device trip logging and retrieval | | | ✔ (not done) | | | | | Logs go to SD in Freematics binary format. BLE file transfer is not implemented. |
 | Continuous background monitoring on phone | | | | ✔ (background BLE) | | | | Needs OS background modes and a plugin. Not implemented. |

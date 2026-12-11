@@ -387,6 +387,7 @@ class MaintenanceCenterController extends ChangeNotifier {
     if (!reading.km.isFinite || reading.km < 0) {
       return _fail('قراءة العداد يجب أن تكون رقماً غير سالب.');
     }
+    if (reading.km > kMaxOdometerKm) return _failImplausible();
     try {
       final snapshot = await _store.load(id);
       await _store.saveOdometerHistory(
@@ -412,6 +413,7 @@ class MaintenanceCenterController extends ChangeNotifier {
     if (!reading.km.isFinite || reading.km < 0) {
       return _fail('قراءة العداد يجب أن تكون رقماً غير سالب.');
     }
+    if (reading.km > kMaxOdometerKm) return _failImplausible();
 
     final history = [..._odometerHistory];
     final latest = history.isEmpty ? null : history.last;
@@ -462,6 +464,57 @@ class MaintenanceCenterController extends ChangeNotifier {
     }
   }
 
+  /// سجل قراءات أي مركبة: من الذاكرة للمركبة المحمّلة، ومن التخزين لغيرها.
+  /// null أثناء تحميل المركبة نفسها (السجل غير معروف بعد، لا «فارغ»).
+  Future<List<OdometerReading>?> odometerHistoryFor(String vehicleId) async {
+    if (vehicleId == _vehicleId) return _loading ? null : _odometerHistory;
+    final stored = await _store.loadOdometerHistory(vehicleId);
+    // اختيرت المركبة أثناء القراءة: نسختها في الذاكرة هي المرجع.
+    if (vehicleId == _vehicleId) return _loading ? null : _odometerHistory;
+    return stored.readings;
+  }
+
+  /// يثبّت القراءة المحسوبة من الرحلات بعد القراءة المرجعية [since]: تحل محل
+  /// أي قراءة محسوبة سابقة بعد المرجع نفسه (لا تتراكم فوقها)، وnull يزيلها.
+  ///
+  /// آمنة للتكرار: النداء نفسه مرتين لا يغيّر شيئاً. القراءات المؤكدة (ECU
+  /// واليدوية) لا تُمس. يعيد true إن تغيّر السجل.
+  Future<bool> setTripEstimate(
+    String vehicleId, {
+    required DateTime since,
+    OdometerReading? estimate,
+  }) async {
+    // المركبة المحمّلة تُعدَّل في الذاكرة مباشرة (بلا انتظار بين القراءة
+    // والكتابة)، وغيرها في التخزين فقط.
+    final active = vehicleId == _vehicleId;
+    if (active && _loading) return false;
+    // تقدير أقدم من مرجعه لا يُستبدل لاحقاً (فيتراكم): يُرفض من الأصل.
+    if (estimate != null && estimate.recordedAt.isBefore(since)) return false;
+    final history = active
+        ? _odometerHistory
+        : (await _store.loadOdometerHistory(vehicleId)).readings;
+    if (!active && vehicleId == _vehicleId) return false;
+    bool stale(OdometerReading reading) =>
+        reading.isTripAccumulated && !reading.recordedAt.isBefore(since);
+    final current = history.where(stale).toList();
+    if (estimate == null
+        ? current.isEmpty
+        : current.length == 1 && current.single.sameAs(estimate)) {
+      return false;
+    }
+    final kept = history.where((reading) => !stale(reading)).toList();
+    final next = estimate == null
+        ? List<OdometerReading>.unmodifiable(kept)
+        : _insertOdometer(kept, estimate);
+    if (active) {
+      _odometerHistory = next;
+      _recompute();
+      _notify();
+    }
+    await _store.saveOdometerHistory(vehicleId, next);
+    return true;
+  }
+
   bool _sameDay(DateTime a, DateTime b) {
     final utc = _clock().isUtc;
     final x = utc ? a.toUtc() : a.toLocal();
@@ -502,6 +555,9 @@ class MaintenanceCenterController extends ChangeNotifier {
     _notify();
     return false;
   }
+
+  bool _failImplausible() => _fail('قراءة العداد أكبر من الحد المعقول '
+      '(${formatMaintenanceKm(kMaxOdometerKm)} كم) — تحقّق منها.');
 
   Future<bool> _commitItems(
     String vehicleId,

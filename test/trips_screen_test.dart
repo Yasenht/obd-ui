@@ -48,7 +48,13 @@ void main() {
 
     expect(find.text('سجل الرحلات'), findsOneWidget);
     expect(find.text('لم تُختر مركبة'), findsOneWidget);
-    expect(find.text('حدود تسجيل الرحلات'), findsOneWidget);
+    // شرح التسجيل انتقل من أسفل الصفحة إلى زر المعلومات في الشريط.
+    expect(find.textContaining('تُسجَّل الرحلات فقط'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('page-info:trips')));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الرحلات'), findsOneWidget);
+    expect(find.textContaining('تُسجَّل الرحلات فقط أثناء اتصال الهاتف'),
+        findsOneWidget);
     controller.dispose();
   });
 

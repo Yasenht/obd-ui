@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Design board</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=block" rel="stylesheet">
+<style>
+  :root { --bg: #E9ECEF; --ink: #16191D; --muted: #4E5660; --rule: #C9CED4; }
+  html { background: var(--bg); }
+  body { margin: 0; width: 1000px; background: var(--bg); color: var(--ink);
+         font-family: 'IBM Plex Sans Arabic', sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { padding: 48px 52px 44px; }
+  header { display: grid; grid-template-columns: auto 1fr; gap: 0 22px; align-items: end;
+           border-bottom: 1px solid var(--rule); padding-bottom: 24px; }
+  .num { font-size: 92px; line-height: .8; font-weight: 700; letter-spacing: -2px; }
+  h1 { margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2; }
+  .en { font-size: 15px; color: var(--muted); font-weight: 500; margin-top: 2px; direction: ltr; text-align: right; }
+  .concept { grid-column: 1 / -1; margin: 16px 0 0; font-size: 17px; line-height: 1.7; color: #2B3138; max-width: 820px; }
+  .phones { display: flex; gap: 56px; justify-content: center; margin-top: 34px; align-items: flex-start; }
+  figure { margin: 0; width: 390px; }
+  figcaption { font-size: 15px; font-weight: 600; margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
+  figcaption small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .phone { position: relative; width: 390px; border-radius: 46px; overflow: hidden;
+           box-shadow: 0 0 0 10px #101215, 0 0 0 11px #2C3036, 0 30px 60px -20px rgba(16,18,21,.45); }
+  .phone img { display: block; width: 390px; height: auto; }
+  .fold { position: absolute; inset-inline: 0; top: 844px; border-top: 2px dashed rgba(255,64,64,.9); }
+  .legend { grid-column: 1 / -1; margin: 10px 0 0; font-size: 14px; color: var(--muted);
+            display: flex; align-items: center; gap: 10px; }
+  .legend i { width: 34px; border-top: 2px dashed rgba(255,64,64,.9); }
+  footer { margin-top: 44px; border-top: 1px solid var(--rule); padding-top: 22px;
+           display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: start; }
+  .label { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
+  .swatches { display: flex; gap: 12px; }
+  .sw { width: 112px; }
+  .chip { height: 54px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  .hex { direction: ltr; text-align: right; font-size: 13px; margin-top: 6px; font-weight: 600; }
+  .fonts { font-size: 15px; line-height: 1.8; text-align: start; }
+  .fonts div { direction: ltr; text-align: right; }
+</style>
+<script>
+  const p = new URLSearchParams(location.hash.slice(1));
+  window.B = Object.fromEntries(p.entries());
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="num" id="num"></div>
+    <div><h1 id="name"></h1><div class="en" id="en"></div></div>
+    <p class="concept" id="concept"></p>
+    <p class="legend"><i></i>الخط الأحمر المتقطّع: آخر ما يظهر على الشاشة قبل التمرير</p>
+  </header>
+  <div class="phones" id="phones"></div>
+  <footer>
+    <div><div class="label">الألوان (colorhunt)</div><div class="swatches" id="sw"></div></div>
+    <div><div class="label">الخطوط</div><div class="fonts" id="fonts"></div></div>
+  </footer>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  $('num').textContent = B.n; $('name').textContent = B.name; $('en').textContent = B.en;
+  $('concept').textContent = B.concept;
+  const modes = B.primary === 'dark' ? ['dark', 'light'] : ['light', 'dark'];
+  const label = { dark: 'الوضع الداكن', light: 'الوضع الفاتح' };
+  $('phones').innerHTML = modes.map((m, i) => `
+    <figure><figcaption>${label[m]} ${i === 0 ? '<small>(الأساسي)</small>' : ''}</figcaption>
+      <div class="phone"><img src="../${B.d}/${m}.png" alt="">
+        <div class="fold"></div></div></figure>`).join('');
+  $('sw').innerHTML = B.pal.split(',').map(h => `
+    <div class="sw"><div class="chip" style="background:#${h}"></div><div class="hex">#${h.toUpperCase()}</div></div>`).join('');
+  $('fonts').innerHTML = B.fonts.split('|').map(f => `<div>${f}</div>`).join('');
+  Promise.all([document.fonts.ready, ...[...document.images].map(im => im.decode().catch(() => {}))])
+    .then(() => document.documentElement.setAttribute('data-page-height',
+      Math.ceil(document.body.getBoundingClientRect().height)));
+</script>
+</body>
+</html>

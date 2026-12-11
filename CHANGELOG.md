@@ -1,5 +1,213 @@
 # Changelog
 
+## [Unreleased] — Concise fault cards and shorter AI answers (2026-12-11)
+
+Scope: `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`. Design: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md`. Tests: `TEST_REPORT.md` Part 15 (§76–§80). Server work and Gemini prompts: `AI_DIAGNOSTICS_AND_ASSISTANT_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **1,042 passed, 0 failed** (981 + 61 new; 1 existing test updated for the required behaviour).
+- iOS Simulator: scripted faults with simulated data, read from the log, no runtime errors.
+- **No images, screenshots or recordings.** **Not tested with a real car, an Android phone or the production server.**
+
+### Added
+- `DiagnosticFaultCard`: one short card per fault and ECU, with the likely cause, suspected component, next step, repair, and when to replace.
+- Built-in guidance for about 30 families of standard codes, so cards stay useful when the AI service is down.
+- A short summary when faults may share one cause.
+- Vehicle evidence (status, ECU, freeze frame, history) in the analysis request, without the VIN.
+- «التفاصيل والأدلة» and «اشرح أكثر» in assistant answers.
+
+### Changed
+- The same code in two ECUs is now two cards.
+- Fault status badges are neutral; colour shows severity only.
+- Assistant answers show a short answer first. Safety warnings and fault codes are never folded away.
+- Fault details open with a summary; the full explanation and lists are folded.
+- Analysis is not requested again while the evidence is unchanged.
+
+### Fixed
+- A slow, older analysis could replace a newer one.
+
+## [Unreleased] — Trip routes, trip telemetry, automatic finish and page information (2026-12-11)
+
+Scope: `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`. Design: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md` (㊸–㊿). Tests: `TEST_REPORT.md` Part 14 (§71–§75). Server work: `TRIP_ROUTE_AND_TELEMETRY_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **981 passed, 0 failed** (878 + 103 new; 3 existing tests updated for required behaviour).
+- iOS Simulator: scripted trip with simulated device replies, read from the log, no runtime errors.
+- **Firmware unchanged and not flashed.** **No images, screenshots or recordings.** **Not tested with a real device, car or Android phone.**
+
+### Added
+- Trip route recording from the Freematics device's own location (existing Bluetooth commands), with the user's consent; off until turned on in Trips.
+- «عرض المسار» / "View Route": the recorded route with start and end, zoom, pan and fit. Gaps are left empty.
+- Optional OpenStreetMap street map behind the route, with separate consent and no new dependency.
+- Start and end odometer, tank level before and after, fuel used and L/100 km in trip details, plus a data-completeness panel.
+- `PageInformationButton`: explanations moved from the bottom of 10 pages into one button in the app bar.
+
+### Changed
+- A short Bluetooth dropout no longer ends a trip; 2 minutes without readings does. Disconnecting on purpose ends it at once.
+- A trip now ends when the car stops answering (key off). Before, battery-only readings kept it open.
+- The end odometer is now start + distance when the car does not report its own.
+- The air-flow fuel estimate is no longer shown for diesel, electric or gas vehicles.
+- Replies with coordinates are masked in the Bluetooth log.
+
+## [Unreleased] — Smart Welcome Back and automatic odometer synchronization (2026-12-11)
+
+Scope: `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`. Design: `ODOMETER_SYNCHRONIZATION_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉟–㊷). Tests: `TEST_REPORT.md` Part 13 (§66–§70). Server work: `ODOMETER_SYNCHRONIZATION_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **878 passed, 0 failed** (795 + 83 new; no existing test changed).
+- iOS Simulator: scripted scenario with simulated data, read from the log, no runtime errors.
+- **No images, screenshots or recordings.** **Not tested on a phone, Android, a real Freematics device or the production server.**
+
+### Added
+- Every completed, valid trip adds its distance to the vehicle's odometer exactly once (`OdometerSynchronizationService`), including after restarts, repeated events, late trips and offline use.
+- Odometer update history and sync status in the Maintenance Center; a sync icon next to the Home odometer when something is waiting, failed or conflicting.
+- Conflict handling: an automatic or server reading below a confirmed one is not applied without the user.
+- Readings and trips from other devices are read from the existing endpoints.
+- `SmartWelcomeBackCard` on Home after 48 hours away, with context-aware Arabic and English messages.
+
+### Changed
+- **Automatic trip recording is now on by default.** A choice already saved in Trips is kept.
+- Lowering the odometer by more than 10 km in the existing dialog now asks for confirmation and a reason; values above 2,000,000 km are rejected.
+- Deleting a trip subtracts its distance while it still counts, and the dialog says so. Trip details show what was added.
+- Maintenance alerts say when the distance comes from an estimated odometer.
+- Live ECU odometer readings are sent every 1 km or 10 min instead of every sample, so they cannot crowd trips out of the offline queue.
+- The first launch also adds saved trips that ended after the last confirmed reading.
+
+## [Unreleased] — Home tools, All Tools screen, Tools tab and accent color (2026-12-10)
+
+Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉚–㉞, `AppAccentColor`). Color: `DESIGN_SYSTEM.md` §1.1a. Tests: `TEST_REPORT.md` Part 12 (§62–§65).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **795 passed, 0 failed** (786 + 9 new; 2 existing tests updated for the new tab order and the second "View More").
+- iOS Simulator: confirmed through the widget inspector (Home section with three tools, All Tools with 12) with no runtime errors.
+- **No images, screenshots or recordings** (brief §11). **Not tested on a phone or Android.**
+
+### Added
+- `HomeQuickToolsSection` on Home: `ComprehensiveScanToolCard`, `MaintenanceCenterToolCard` and `TripsToolCard` (`QuickToolCard`), plus `ViewAllToolsButton` («عرض المزيد»), which switches to the Tools tab.
+- `AllToolsScreen` showing all 12 existing tools (`ToolsHub` grid), and `ToolsNavigationTab` («الأدوات», grid icon) directly after Faults. One screen serves both entry points.
+- `appTools()` / `AppToolEntry`: a single bilingual list of the 12 tools used by Home and the grid, so nothing is duplicated.
+- `AppAccentColor`: the centralized vibrant accent **#FE7743**, researched on Color Hunt, with tokens (`accentColor`, `accentPressedColor`, `accentContainerColor`, `onAccentColor`, `accentForegroundColor`, `accentControlColor`/`onAccentControlColor`, `accentDisabledColor`/`onAccentDisabledColor`, `accentBorderColor`) and contrast verified in tests.
+- Named tab indexes (`kFaultsTabIndex`, `kToolsTabIndex`, `kHealthTabIndex`, `kAssistantTabIndex`) and `openToolsTab()`; English labels for every tab.
+
+### Changed
+- The theme's action and selection components (filled/elevated buttons, FAB, switch, checkbox, radio, slider, navigation indicators and selected labels, tab indicator, selected segments and chips) use the accent instead of the slate `primary`.
+  - The welcome «الاتصال بالجهاز» button, the quick AI send button, both "View More" buttons and the carousel's active indicator also use it.
+  - `primary`, the semantic status colors and the dark surfaces are unchanged.
+- Home no longer shows the full tools grid, and the «المزيد من الأدوات» expandable is gone; all 12 tools are in the Tools tab.
+- Bottom navigation has six tabs. Below 64 pt per tab (e.g. 320 pt phones) only the selected label is shown.
+- The health-score notification link now uses `openHealthTab` instead of index 2.
+
+## [Unreleased] — Vehicle hero image, quick AI bar, History in header, AI tab (2026-12-10)
+
+Scope: `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉑–㉙). Tests: `TEST_REPORT.md` Part 11 (§58–§61).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **786 passed, 0 failed** (779 + 7 new; 1 existing test updated to the new navigation).
+- iOS Simulator (development preview, simulated BLE). Each interaction was confirmed through the Flutter widget inspector, with no runtime errors:
+  - the quick bar opens the existing conversation screen;
+  - back returns to Home;
+  - the AI tab builds on its first tap;
+  - the header History button opens History.
+- **No screenshots or video** (owner's instruction). **Not tested on a phone or on Android.**
+
+### Added
+- `QuickAIConversationBar`: a fixed «اسأل عن سيارتك...» / "Ask about your vehicle..." bar directly above the bottom navigation on Home, with sparkles icon, placeholder and arrow-up button (`QuickAIConversationIcon`, `QuickAIConversationInput`, `QuickAIConversationButton`) and a press scale.
+  - A tap starts a new conversation for the selected vehicle (`assistant.prepare`) and opens the **existing** `AssistantConversationScreen` with a rise-and-fade transition, focusing the composer once the transition ends.
+  - With no vehicle selected, it opens the AI tab.
+  - There is no typing on Home itself, so nothing can be lost or duplicated, and Home needs no keyboard handling.
+  - No new AI service; the backend-based AI architecture is unchanged.
+- `AINavigationTab`: «المساعد الذكي» / "AI Assistant" with a sparkles icon replaces «السجل» at tab 3. It shows the existing `VehicleAssistantScreen`, built **on first visit only**, so no backend requests are made at startup. `openAssistantTab()` selects it from anywhere.
+- `HeaderHistoryButton`: History moved to the Home app bar next to the bell. It opens the existing `HistoryScreen`; the screen, its data and services are unchanged.
+- `VehicleHeroImage` and `VehicleHeroImageContainer`: the hero photo is taller.
+  - It is sized responsively at 3:2 (was 16:9), clamped between 200 pt and 40 % of the screen height (380 pt max), and size changes animate.
+  - Custom and API images, overlays and buttons are unchanged.
+- `AssistantConversationScreen(autofocus:)`: an optional parameter, off by default.
+- Selected bottom-navigation icons pop gently (0.82 → 1) with the existing indicator animation; not under Reduced Motion.
+
+## [Unreleased] — Home vehicle overview carousel (2026-12-10)
+
+Scope: `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`. Component names: `UI_COMPONENT_REGISTRY.md` (new). Tests: `TEST_REPORT.md` Part 10 (§54–§57).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **779 passed, 0 failed** (772 + 7 new).
+- iOS Simulator: a smoke run with scrolling and swipes, and **no runtime errors** in the Flutter inspector or the system log. At the owner's request **no screenshots or video** were captured, so visual checks were not done on device; layout and behavior are covered by widget tests. **Not tested with a real dongle or Android.**
+
+### Added
+- `VehicleOverviewCarousel` below the vehicle card. It has three swipeable pages: favorite gauges, vehicle status, and maintenance.
+  - Pages snap. Neighboring pages scale to 94 % and fade while moving. The height follows the swipe between pages.
+  - The `VehicleOverviewPageIndicator` is animated and tappable.
+  - There is no auto-rotation. Reduced Motion is respected.
+- `FavoriteLiveGaugesPage` shows the Live Data favorites with Live Data's own gauge, using the centralized live collection only (no new polling, timers or subscriptions).
+  - States: live, «قديمة» (stale), «آخر قراءة» (last reading: previous session or collection stopped), and «غير متاحة» (unavailable).
+  - Includes `FavoriteGaugesEmptyState` and `OpenLiveDataButton`.
+- `MaintenanceOverviewPage` uses the Maintenance Center's own classification.
+  - `OverdueMaintenanceSummary` covers overdue and due-now; `UpcomingMaintenanceSummary` and `HealthyMaintenanceSummary` follow.
+  - Items with "not enough data" are never counted as healthy.
+  - `MaintenanceItemCard` shows up to 3 items, overdue first, with progress only when it was calculated.
+  - `ViewMoreMaintenanceButton` («عرض المزيد») opens the existing center.
+  - Data from another vehicle is never shown.
+- Shared helpers, instead of duplicated logic:
+  - `FavoriteSensorGaugeCard` and `LiveDataScreen.orderedFavorites` in `live_data_screen.dart`;
+  - `maintenanceStateColor`, `maintenanceStateIcon`, `maintenanceCategoryIcon` and `maintenanceRemainingText` (Arabic and English) in `maintenance_center_screen.dart`.
+- `UI_COMPONENT_REGISTRY.md` documents the home components by technical name.
+
+### Changed
+- `VehicleHealthStatusPage` reuses `VehicleOverviewCard` unchanged, except:
+  - The «تفاصيل الاتصال والفحص» expandable is removed from Home (§6; the owner chose to remove only this one). Its data stays in Device Management, History and Baseline.
+  - Stat labels shrink with an ellipsis, fixing an overflow on 320 pt phones found by the new tests.
+- «الفحص الشامل» stays in Tools, by the owner's choice.
+- The Live Data screen shares the favorites ordering helper.
+- A favorite with no value now says «غير متاحة — لا جمع حي الآن» when live collection is off, instead of «لم يُقرأ بعد».
+
+## [Unreleased] — Home screen hero card and connection transition (2026-12-10)
+
+Scope: `HOME_SCREEN_HERO_CARD_REDESIGN.md`. Tests: `TEST_REPORT.md` Part 9 (§49–§53).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean. The 8 whole-project findings are still the pre-existing ones in the untracked `video_production/` folder.
+- `flutter test` **772 passed, 0 failed** (764 before plus 8 new; 5 existing tests updated to the new copy and layout, see TEST_REPORT §51).
+- Ran on the **iOS Simulator** (iPhone 17 Pro and iPad mini, iOS 26.5) through a development-only preview with a **simulated** Bluetooth service. **Not tested with a real dongle, car or Android device.**
+
+### Changed
+- **Home header**: the connection badge shows the real lifecycle, localized: disconnected, searching/connecting/reconnecting, connection failed, connected. When Bluetooth is connected but the ECU does not answer (`VehicleLinkState.noResponse`/`standby`), it says "الجهاز متصل" / "Device connected" in the warning tone instead of claiming the vehicle is ready.
+- **Welcome card** (only while not connected): compact title, one-line explanation and a "الاتصال بالجهاز" / "Connect to Device" button.
+  - The button uses the existing flow: `reconnectLastDevice()` when a device is known, otherwise the Device Management pairing screen.
+  - While a request runs it shows the real connecting state and is disabled, so duplicate requests are impossible.
+  - On failure it shows a localized message and changes to "إعادة المحاولة" / "Retry".
+  - "إدارة الأجهزة" / "Manage devices" keeps the old entry point to Device Management.
+- **Vehicle card is now a full-bleed hero card**:
+  - edge-to-edge photo (existing custom/default/fallback image pipeline);
+  - bottom gradient for readability;
+  - nickname and make/model over the image (bottom-start: right in Arabic, left in English);
+  - square translucent "switch vehicle" and "edit photo" buttons (top-end; 40 pt visual, 48 pt touch target, press scale).
+- Below the image:
+  - year and odometer as two equal tiles, with values emphasized;
+  - full-width VIN (always LTR) with a copy button that turns into a check mark;
+  - a wrapping spec line `4 cyl · 2.0L · fuel · transmission · drive` (engine code included when recorded), with Latin parts kept LTR inside Arabic;
+  - the Health History and Diagnostic History buttons, unchanged.
+- **Connection transition** (~350 ms): see `ANIMATION_GUIDELINES.md` → Home connection transition.
+
+### Added
+- `lib/screens/home_widgets/home_connection.dart`: phase derivation, Arabic/English strings, header badge, collapse slot, overlay flight layer, badge pulse.
+- `AppMotion.move` curve token.
+- Optional, backward-compatible parameters:
+  - `StatusPill`: `label`, `color`, `semanticsLabel`;
+  - `VehicleImageCard`: `borderRadius`, `defaultImageFit`, `foreground`, `badgesOnTop`, plus English badge labels.
+- `tool/dev_preview/home_hero_preview.dart`: a **development-only** entrypoint, never imported by `lib/`. It provides a simulated BLE service, a mocked backend client (no data reaches the production API) and a DEV panel for connection states, language, theme, reduced motion and ×5 slow motion.
+- `test/home_hero_card_test.dart` (8 tests).
+- Simulator captures in `docs/screenshots/home_hero_card/`.
+
+### Notes
+- English: the app has no app-wide language switch (locale fixed to Arabic in `main.dart`). The new home strings follow the existing per-file `_Strings` pattern and render in English whenever the locale is `en`. Adding a user-facing language switch is a separate decision.
+- When the device is connected, the old contextual hero actions ("عرض الأعطال", "فحص شامل") no longer appear on Home, because the brief removes the card once connected. Both stay reachable from the Faults tab and the Tools hub.
+- The brand-logo tile is no longer part of the home vehicle card (the brief's layout has none). `VehicleBrandLogo` is unchanged and still used elsewhere.
+
 ## [Unreleased] — Vehicle catalog expansion, VIN decoding and new Add Vehicle flow (2026-12-07)
 
 Scope: `VEHICLE_CATALOG_EXPANSION_REQUIREMENTS.md`. Details:

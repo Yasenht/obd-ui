@@ -8,6 +8,7 @@ import '../data/pending_submission_queue.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import 'diagnostic_common.dart';
 
 /// حالة المزامنة مع الخادم (صندوق الإرسال المؤجل).
@@ -100,7 +101,13 @@ class _SyncStatusScreenState extends State<SyncStatusScreen> {
     final controller = context.controller;
     final outbox = controller.outbox;
     return Scaffold(
-      appBar: AppBar(title: const Text('حالة المزامنة')),
+      appBar: AppBar(
+        title: const Text('حالة المزامنة'),
+        actions: const [
+          PageInformationButton(page: PageInfo.sync),
+          SizedBox(width: AppSpace.xs),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: outbox,
         builder: (context, _) {
@@ -121,15 +128,6 @@ class _SyncStatusScreenState extends State<SyncStatusScreen> {
             padding: kScreenPadding,
             children: [
               const SizedBox(height: 4),
-              const DiagNotice(
-                icon: Icons.phone_android_rounded,
-                title: 'البيانات تبقى على جهازك حتى يقبلها الخادم',
-                message: 'الرحلات وقراءات العداد ودفعات خط الأساس وجلسات '
-                    'الفحص تُحفظ هنا أولاً ثم تُرسل تلقائياً. بعض واجهات '
-                    'الخادم قد لا تكون منشورة بعد؛ عندها تُؤجَّل العناصر '
-                    '24 ساعة دون حذفها.',
-              ),
-              const SizedBox(height: 12),
               if (outbox.loadIssue != null) ...[
                 ErrorBanner(
                   message: outbox.loadIssue!,

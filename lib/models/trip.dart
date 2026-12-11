@@ -7,6 +7,8 @@ library;
 
 import 'dart:math' as math;
 
+import 'trip_location.dart';
+
 /// مدى اكتمال تسجيل الرحلة.
 enum TripCompleteness { complete, partial, insufficient }
 
@@ -44,7 +46,13 @@ enum TripEndReason {
   engineOff,
   connectionLost,
   appClosed,
-  unknown
+  unknown,
+
+  /// فصل المستخدم الجهاز من التطبيق.
+  deviceDisconnected,
+
+  /// الجهاز متصل لكن المركبة توقفت عن الرد (المفتاح مطفأ غالباً).
+  ecuConnectionLost,
 }
 
 extension TripEndReasonX on TripEndReason {
@@ -60,12 +68,17 @@ extension TripEndReasonX on TripEndReason {
         return 'أُغلق التطبيق أثناء التسجيل';
       case TripEndReason.unknown:
         return 'سبب غير معروف';
+      case TripEndReason.deviceDisconnected:
+        return 'فُصل الجهاز';
+      case TripEndReason.ecuConnectionLost:
+        return 'توقفت المركبة عن الرد';
     }
   }
 
   /// أسباب انتهاء لا تضمن أن الرحلة سُجّلت حتى نهايتها الفعلية.
   bool get impliesPartial =>
       this == TripEndReason.connectionLost ||
+      this == TripEndReason.deviceDisconnected ||
       this == TripEndReason.appClosed ||
       this == TripEndReason.unknown;
 }
@@ -88,6 +101,11 @@ class TripMethods {
 
   /// كثافة البنزين المفترضة (كغ/لتر).
   static const double gasolineDensityKgPerL = 0.745;
+
+  static const String gpsRecordedNote =
+      'من GNSS جهاز Freematics أثناء الرحلة. محفوظ على هذا الهاتف فقط.';
+
+  static const String gpsNotRecordedNote = 'لم يُسجَّل مسار لهذه الرحلة.';
 
   static const String gpsUnavailableNote =
       'موقع GPS من جهاز Freematics غير متاح للتطبيق في هذا الإصدار — '
@@ -116,6 +134,11 @@ class TripSummary {
     this.fuelEstimateL,
     this.fuelEstimateMethod,
     this.fuelCoverageRatio,
+    this.fuelType,
+    this.fuelStartPct,
+    this.fuelEndPct,
+    this.refuelDetected = false,
+    this.route,
     this.sampleCount = 0,
     this.gapCount = 0,
     this.coverageRatio = 0,
@@ -173,6 +196,19 @@ class TripSummary {
 
   /// نسبة مدة الرحلة التي غطّتها قراءات الوقود المستخدمة (فعلية أو تقديرية).
   final double? fuelCoverageRatio;
+
+  /// رمز نوع وقود المركبة عند بدء الرحلة (VehicleFuelType.code) إن عُرف.
+  final String? fuelType;
+
+  /// مستوى الخزان (%) من PID 012F في أول الرحلة وآخرها؛ null = لم يُقرأ.
+  final double? fuelStartPct;
+  final double? fuelEndPct;
+
+  /// ارتفع مستوى الخزان أثناء الرحلة (تزوّد بالوقود).
+  final bool refuelDetected;
+
+  /// ملخص المسار المسجّل؛ null = لا مسار. الإحداثيات ليست هنا.
+  final TripRouteInfo? route;
   final int sampleCount;
   final int gapCount;
 
@@ -193,6 +229,17 @@ class TripSummary {
   final String gpsNote;
 
   bool get isActive => endedAt == null;
+
+  /// نسخة تحمل ملخص المسار المسجّل.
+  TripSummary withRoute(TripRouteInfo? info) {
+    if (info == null) return this;
+    return TripSummary.fromJson(<String, dynamic>{
+      ...toJson(),
+      'route': info.toJson(),
+      'gpsAvailable': info.isDrawable,
+      'gpsNote': TripMethods.gpsRecordedNote,
+    })!;
+  }
 
   /// الفرق بين قراءتي العداد إن توفرتا (لا يُخلط بمسافة تكامل السرعة).
   double? get odometerDeltaKm {
@@ -226,6 +273,11 @@ class TripSummary {
         'fuelEstimateL': fuelEstimateL,
         'fuelEstimateMethod': fuelEstimateMethod,
         'fuelCoverageRatio': fuelCoverageRatio,
+        if (fuelType != null) 'fuelType': fuelType,
+        if (fuelStartPct != null) 'fuelStartPct': fuelStartPct,
+        if (fuelEndPct != null) 'fuelEndPct': fuelEndPct,
+        if (refuelDetected) 'refuelDetected': true,
+        if (route != null) 'route': route!.toJson(),
         'sampleCount': sampleCount,
         'gapCount': gapCount,
         'coverageRatio': coverageRatio,
@@ -276,6 +328,11 @@ class TripSummary {
       fuelEstimateL: _double(raw['fuelEstimateL']),
       fuelEstimateMethod: _string(raw['fuelEstimateMethod']),
       fuelCoverageRatio: _ratio(raw['fuelCoverageRatio']),
+      fuelType: _string(raw['fuelType']),
+      fuelStartPct: _double(raw['fuelStartPct']),
+      fuelEndPct: _double(raw['fuelEndPct']),
+      refuelDetected: raw['refuelDetected'] == true,
+      route: TripRouteInfo.fromJson(raw['route']),
       sampleCount: _int(raw['sampleCount']) ?? 0,
       gapCount: _int(raw['gapCount']) ?? 0,
       coverageRatio: _ratio(raw['coverageRatio']) ?? 0,
@@ -332,6 +389,10 @@ class TripSummary {
           'estimate_method': fuelEstimateMethod,
           'estimate_confidence': fuelEstimateL == null ? null : 'low',
           'coverage_ratio': fuelCoverageRatio,
+          'type': fuelType,
+          'start_level_pct': fuelStartPct,
+          'end_level_pct': fuelEndPct,
+          'refuel_detected': refuelDetected,
         },
         'data_quality': <String, dynamic>{
           'sample_count': sampleCount,
@@ -350,6 +411,13 @@ class TripSummary {
         'gps': <String, dynamic>{
           'available': gpsAvailable,
           'note': gpsNote,
+          // ملخص فقط: الإحداثيات لا تُرسل ما دام الخادم بلا تحقق من
+          // الملكية (TRIP_ROUTE_AND_TELEMETRY_BACKEND_REQUIREMENTS.md).
+          if (route != null) ...<String, dynamic>{
+            'source': route!.source,
+            'point_count': route!.pointCount,
+            'gap_count': route!.gapCount,
+          },
         },
       };
 

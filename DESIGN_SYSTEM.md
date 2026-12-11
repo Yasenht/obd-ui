@@ -21,7 +21,7 @@ Rule: **screens must not introduce literal colours, font sizes, radii or shadows
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `primary` / `Palette.onPrimary` | `#526D82` | `#9DB2BF` | Brand, primary actions, icons |
+| `primary` / `Palette.onPrimary` | `#526D82` | `#9DB2BF` | Brand, text links, inputs, secondary (outlined/text) buttons, icons |
 | `secondary` | `#9DB2BF` | — | Secondary accents |
 | `accent` / `Palette.accent` | `#3E8E9E` | `#7FCAD6` | Categorical accents (charts) |
 | `background` | `#F5F7FA` | `#172432` | Scaffold |
@@ -31,6 +31,43 @@ Rule: **screens must not introduce literal colours, font sizes, radii or shadows
 | `text` | `#27374D` | `#F5F7FA` | Primary text |
 | `textMuted` | `#526D82` | `#CCD9E1` | Secondary text |
 | `Palette.disabled` | `textMuted` at 55 % | same | Disabled icons and text |
+
+### 1.1a Action accent (`AppAccentColor`, `lib/theme/app_colors.dart`)
+
+One centralized, vibrant accent for **actions and selected states only**. It does not replace `primary`, the semantic colours, or the dark-mode surfaces. All of it comes from `AppAccentColor.light` / `.dark` (or `AppAccentColor.of(context)`); no hex values appear in components.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `accentColor` (`AppAccentColor.base`) | `#FE7743` | `#FE7743` | Filled/elevated buttons, FAB, primary card actions (welcome «الاتصال بالجهاز», quick AI send) |
+| `onAccentColor` | `#27374D` | `#27374D` | Text/icons on `accentColor` (navy, not white) |
+| `accentPressedColor` | `#F06A38` | `#F06A38` | Pressed fill (transient) |
+| `accentContainerColor` | `#FFECE5` | `#5B464B` | Navigation indicator, selected segments/chips, quick-tool icon backgrounds |
+| `accentForegroundColor` | `#B8461A` | `#FE7743` | Accent text/icons on page backgrounds: selected nav icon/label, «عرض المزيد» buttons, carousel active indicator, radio |
+| `accentControlColor` / `onAccentControlColor` | `#B8461A` / white | `#FE7743` / `#27374D` | Selected switch track, checkbox, slider |
+| `accentBorderColor` | `#B8461A` at 60 % | `#FE7743` at 60 % | Borders of accent outlined buttons |
+| `accentDisabledColor` / `onAccentDisabledColor` | `#E6EAEF` / `#526D82` | `#34465A` / `#CCD9E1` | Disabled accent actions |
+
+**Source:** Color Hunt palette [`#FE7743 #273F4F #447D9B #D7D7D7`](https://colorhunt.co/palette/fe7743273f4f447d9bd7d7d7) (tagged Orange/Navy/Blue/Grey). Its neutrals mirror DriveScope's own palette (`#273F4F` ≈ `#27374D`, `#447D9B` ≈ `#526D82`, `#D7D7D7` ≈ `#DDE6ED`), which is itself the Color Hunt palette `#27374D #526D82 #9DB2BF #DDE6ED`.
+
+**Why this colour.** Orange is the complement of the brand's slate blue (hue about 206°), so actions stand apart from `primary`. Candidates from the same research:
+- **Amber `#FAB95B`** (with `#547792`): rejected. Its hue (35°) matches the **warning** colour (36°), so actions would read as warnings.
+- **`#FF5722`** (with `#303841`): rejected. Navy text on it only reaches 3.82:1.
+- **`#F87B1B`** (with `#11224E`) and **`#F2842F`** (with `#253C6D`): acceptable contrast, but at 26° they sit nearer warning.
+- **`#FE7743`**: chosen. At 17° it is furthest from warning, and it is clearly distinct from the error colour (deep brick `#B84A4A`, 0°, low brightness).
+
+**Contrast (WCAG 2.x; asserted in `test/tools_navigation_accent_test.dart`):**
+- navy on accent: 4.56:1 (AA text);
+- white on accent: 2.65:1, which is why white is not used on it;
+- `#B8461A` on white / page background: 5.34 / 4.98:1;
+- `#FE7743` on dark background / card: 5.94 / 4.56:1;
+- selected icon on indicator: 4.68:1 (light) and 3.28:1 (dark), both at least 3:1;
+- switch/checkbox: light `#B8461A` against the card 5.34:1 with a white glyph at 5.34:1; dark `#FE7743` against the card 4.56:1 with a navy glyph at 4.56:1;
+- the pressed fill gives navy text 3.92:1, but it only shows while a finger is down.
+
+**Rules.**
+- Use the accent for actions and selected states, not for statuses, and use at most one accent action per card.
+- Secondary actions stay on `primary` (outlined/text buttons).
+- Never use the accent for a fault, warning or health value.
 
 ### 1.2 Semantic colours
 

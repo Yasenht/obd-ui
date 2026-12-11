@@ -40,6 +40,11 @@ abstract final class AppMotion {
   static const Curve exit = Curves.easeInCubic;
   static const Curve spring = Curves.easeOutBack;
 
+  /// حركة عنصر على الشاشة من موضع لآخر (طيّ بطاقة الترحيب وصعود بطاقة
+  /// المركبة): توزيع متماثل على كامل المدة، بخلاف [emphasized] الذي ينجز
+  /// معظم الحركة في أولها فتبدو الحركات القصيرة (~350ms) قفزة.
+  static const Curve move = Curves.easeInOutCubic;
+
   /// هل يجب تقليل الحركة الآن؟
   static bool reduced(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context);

@@ -620,6 +620,8 @@ void main() {
       expect(find.text('حالة المزامنة'), findsOneWidget);
       expect(find.text('لا توجد بيانات بانتظار الإرسال'), findsOneWidget);
       expect(find.text('مزامنة الآن'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('page-info:sync')));
+      await tester.pumpAndSettle();
       expect(find.text('البيانات تبقى على جهازك حتى يقبلها الخادم'),
           findsOneWidget);
       expect(tester.takeException(), isNull);

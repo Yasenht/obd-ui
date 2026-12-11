@@ -9,6 +9,7 @@ import '../services/notification_center.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 
 /// لون موحّد لمستويات خطورة التنبيه.
 Color notificationSeverityColor(
@@ -299,6 +300,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ],
             ),
           ),
+          const PageInformationButton(page: PageInfo.notifications),
         ],
       ),
       body: ListenableBuilder(
@@ -372,8 +374,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         active: _filtersActive,
         onClear: _clearFilters,
       ),
-      const SizedBox(height: 10),
-      const _DetectionNote(),
     ];
 
     if (items.isEmpty) {
@@ -973,43 +973,6 @@ class _DayHeader extends StatelessWidget {
             color: palette.textMuted,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DetectionNote extends StatelessWidget {
-  const _DetectionNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: palette.textMuted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'تنبيهات «محلي» تُكتشف على هذا الجهاز من قراءات المحوّل ونتائج '
-              'الفحص وحدود أمان عامة (ليست النطاق الطبيعي الخاص بمركبتك). '
-              'تنبيهات «يتطلب تحليل الخادم» تعتمد على تحليل سجل المركبة '
-              'على الخادم.',
-              style: TextStyle(
-                fontSize: AppFontSize.caption,
-                height: 1.55,
-                color: palette.textMuted,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

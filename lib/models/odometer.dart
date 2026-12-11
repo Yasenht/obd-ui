@@ -11,7 +11,25 @@ library;
 
 enum OdometerSource { ecu, manual, estimated }
 
+/// أقصى قراءة عداد معقولة (كم) — نفس حد الخادم في `POST .../odometer`.
+const double kMaxOdometerKm = 2000000;
+
 extension OdometerSourceX on OdometerSource {
+  /// معرّف المصدر في التوثيق وسجل التحديثات (OdometerReadingSource).
+  ///
+  /// «BACKEND_SYNC» ليس مصدراً: قراءة الخادم تحتفظ بمصدرها الأصلي، ويُسجَّل
+  /// وصولها عبر المزامنة في سجل التحديثات فقط.
+  String get provenanceId {
+    switch (this) {
+      case OdometerSource.ecu:
+        return 'ECU_DIRECT';
+      case OdometerSource.manual:
+        return 'MANUAL';
+      case OdometerSource.estimated:
+        return 'TRIP_ACCUMULATED';
+    }
+  }
+
   String get label {
     switch (this) {
       case OdometerSource.ecu:
@@ -50,6 +68,19 @@ class OdometerReading {
   final String note;
 
   bool get isEstimated => source == OdometerSource.estimated;
+
+  /// بادئة [note] للقراءة الناتجة عن إضافة مسافات الرحلات إلى قراءة مرجعية.
+  static const String tripAccumulatedNote = 'trip-accumulated';
+
+  /// قراءة محسوبة: القراءة المرجعية + مسافات الرحلات التي لم تشملها.
+  bool get isTripAccumulated =>
+      isEstimated && note.startsWith(tripAccumulatedNote);
+
+  bool sameAs(OdometerReading? other) =>
+      other != null &&
+      other.source == source &&
+      other.recordedAt.isAtSameMomentAs(recordedAt) &&
+      (other.km - km).abs() < 0.0005;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'km': km,

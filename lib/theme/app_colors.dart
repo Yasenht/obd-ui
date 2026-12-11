@@ -74,6 +74,96 @@ class AppColors {
 ///
 /// كل نبرة لها لون وأيقونة ووصف نصي، حتى لا يُعتمد على اللون وحده
 /// لإيصال المعنى (فحص الوصولية).
+/// AppAccentColor — لون الإبراز المركزي للإجراءات والعناصر المختارة.
+///
+/// مصدر واحد قابل للتهيئة: أزرار الإجراء الأساسية، «عرض المزيد»، مؤشرات
+/// التنقل والعناصر المختارة والمفاتيح الفعّالة. لا يستبدل اللون الأساسي ولا
+/// ألوان الحالات الدلالية (حرج/تحذير/سليم) ولا خلفيات الوضع الداكن.
+///
+/// الاختيار: #FE7743 من لوحة Color Hunt
+/// (colorhunt.co/palette/fe7743273f4f447d9bd7d7d7) التي تطابق محايداتها
+/// لوحة التطبيق (#273F4F≈#27374D، #447D9B≈#526D82). تدرّجه 17° بعيد عن
+/// التحذير (36°) ومتميز عن الخطأ الطوبي الداكن. التباين موثّق في
+/// TEST_REPORT.md (الجزء 12).
+@immutable
+class AppAccentColor {
+  const AppAccentColor._({
+    required this.accentColor,
+    required this.accentPressedColor,
+    required this.accentContainerColor,
+    required this.onAccentColor,
+    required this.accentForegroundColor,
+    required this.accentDisabledColor,
+    required this.onAccentDisabledColor,
+    required this.accentBorderColor,
+    required this.accentControlColor,
+    required this.onAccentControlColor,
+  });
+
+  /// اللون الأساس (تعبئة الأزرار في الوضعين).
+  static const Color base = Color(0xFFFE7743);
+
+  /// تعبئة الإجراء الأساسي. النص فوقها [onAccentColor] (4.56:1).
+  final Color accentColor;
+
+  /// أثناء الضغط فقط (حالة عابرة).
+  final Color accentPressedColor;
+
+  /// خلفية العنصر المختار (مؤشر التنقل، الشريحة المختارة).
+  final Color accentContainerColor;
+
+  /// النص/الأيقونة فوق [accentColor]: كحلي الهوية لا الأبيض (الأبيض 2.65:1).
+  final Color onAccentColor;
+
+  /// اللون كنص/أيقونة فوق خلفيات الصفحة: أغمق في الفاتح (5.34:1 على
+  /// الأبيض)، والأساس نفسه في الداكن (5.94:1 على الخلفية).
+  final Color accentForegroundColor;
+
+  /// تعبئة الإجراء المعطّل ونصه.
+  final Color accentDisabledColor;
+  final Color onAccentDisabledColor;
+
+  /// حدود العناصر المبرزة (أزرار «عرض المزيد» المحددة).
+  final Color accentBorderColor;
+
+  /// عناصر التحكم المختارة (مسار المفتاح، مربع الاختيار): ≥ 3:1 مقابل
+  /// السطح في الوضعين، ورمزها [onAccentControlColor] (≥ 4.5:1).
+  final Color accentControlColor;
+  final Color onAccentControlColor;
+
+  static const AppAccentColor light = AppAccentColor._(
+    accentColor: base,
+    accentPressedColor: Color(0xFFF06A38),
+    accentContainerColor: Color(0xFFFFECE5),
+    onAccentColor: AppColors.oliveDark,
+    accentForegroundColor: Color(0xFFB8461A),
+    accentDisabledColor: Color(0xFFE6EAEF),
+    onAccentDisabledColor: AppColors.lightTextMuted,
+    accentBorderColor: Color(0x99B8461A),
+    accentControlColor: Color(0xFFB8461A),
+    onAccentControlColor: Colors.white,
+  );
+
+  static const AppAccentColor dark = AppAccentColor._(
+    accentColor: base,
+    accentPressedColor: Color(0xFFF06A38),
+    accentContainerColor: Color(0xFF5B464B),
+    onAccentColor: AppColors.oliveDark,
+    accentForegroundColor: base,
+    accentDisabledColor: Color(0xFF34465A),
+    onAccentDisabledColor: AppColors.darkTextMuted,
+    accentBorderColor: Color(0x99FE7743),
+    accentControlColor: base,
+    onAccentControlColor: AppColors.oliveDark,
+  );
+
+  static AppAccentColor forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  static AppAccentColor of(BuildContext context) =>
+      forBrightness(Theme.of(context).brightness);
+}
+
 enum StatusTone {
   /// عطل حرج / فشل.
   critical,

@@ -179,6 +179,13 @@ extension AppControllerMonitoring on AppController {
 
   /// يستدعيها مستمع دورة حياة التطبيق في الواجهة.
   void onAppLifecycleChanged(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(userActivity.onForeground());
+    } else if (state != AppLifecycleState.inactive && !_appInBackground) {
+      unawaited(userActivity.onBackground());
+      unawaited(tripLog.flush());
+      unawaited(tripRoutes.flush());
+    }
     final background = state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
@@ -188,8 +195,109 @@ extension AppControllerMonitoring on AppController {
       // عودة للواجهة: إعادة تقييم فورية (قد يكون النظام علّق المؤقتات).
       _refreshMonitoring();
       unawaited(syncPendingSubmissions());
+      final vehicleId = _activeVehicleKey;
+      if (vehicleId != null) unawaited(_pullRemoteOdometer(vehicleId));
     }
     notifyListeners();
+  }
+
+  // ---- رسالة العودة بعد الغياب (SmartWelcomeBackCard) ----
+
+  /// لا تظهر فوق تحذير حرج نشط، ولا أثناء القيادة أو الفحص.
+  bool get canShowWelcomeBack =>
+      _welcomeBackDataReady &&
+      !vehicleInMotion &&
+      !healthScanning &&
+      notificationCenter.activeCritical(vehicleId: _activeVehicleKey).isEmpty;
+
+  /// عند الإقلاع تُستعاد المركبة وبياناتها تدريجياً: لا تُكتب رسالة تقول
+  /// «لا مركبة» أو «لا قراءة عداد» قبل معرفة ذلك فعلاً.
+  bool get _welcomeBackDataReady {
+    if (_started && !_vehicleRestoreDone) return false;
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null) return true;
+    return maintenanceCenter.vehicleId == vehicleId &&
+        !maintenanceCenter.loading &&
+        (!odometerSync.started || odometerSync.ledgerFor(vehicleId) != null);
+  }
+
+  /// عداد المركبة النشطة (من مركز الصيانة)، أو null إن لم يُحمَّل لها.
+  OdometerReading? get activeOdometer {
+    final vehicleId = _activeVehicleKey;
+    return vehicleId != null && maintenanceCenter.vehicleId == vehicleId
+        ? maintenanceCenter.currentOdometer
+        : null;
+  }
+
+  WelcomeBackContext welcomeBackContext(WelcomeBackReturn pending) {
+    final vehicle = vehicleDetails;
+    final vehicleId = _activeVehicleKey;
+    if (vehicle == null || vehicleId == null) {
+      return WelcomeBackContext(
+          inactiveFor: pending.inactiveFor, variation: pending.variation);
+    }
+    final reading = activeOdometer;
+    final due = maintenanceCenter.vehicleId == vehicleId
+        ? maintenanceCenter.dueSoon
+        : const <MaintenanceDueSummary>[];
+    final recent = reading != null &&
+        DateTime.now().difference(reading.recordedAt) <
+            WelcomeBackPolicy.longAbsence;
+    return WelcomeBackContext(
+      inactiveFor: pending.inactiveFor,
+      variation: pending.variation,
+      vehicleName: vehicle.name,
+      odometer: reading,
+      automaticOdometer: recent &&
+          (reading.source == OdometerSource.ecu ||
+              (reading.isTripAccumulated &&
+                  odometerSync.reliabilityOf(vehicleId) ==
+                      OdometerReliability.estimated)),
+      recordedTripKm: tripLog.vehicleId == vehicleId
+          ? tripLog.trips
+              .where((trip) =>
+                  trip.completeness != TripCompleteness.insufficient &&
+                  (trip.endedAt?.isAfter(pending.lastActiveAt) ?? false))
+              .fold<double>(0, (sum, trip) => sum + (trip.distanceKm ?? 0))
+          : 0,
+      pendingTripKm: odometerSync.pendingTripKm(vehicleId),
+      overdueMaintenance: due.where((item) => item.overdue).length,
+      upcomingMaintenance: due.where((item) => !item.overdue).length,
+      vehicleSpecsMissing: vehicle.specs == null,
+    );
+  }
+
+  // ---- حالة مزامنة العداد (من صندوق الإرسال الموجود) ----
+
+  /// حالة مزامنة عداد مركبة: قراءاتها ورحلاتها المنتظرة في صندوق الإرسال.
+  OdometerSyncState odometerSyncState(String? vehicleId) {
+    if (vehicleId == null) return OdometerSyncState.none;
+    if (odometerSync.conflictFor(vehicleId) != null) {
+      return OdometerSyncState.conflict;
+    }
+    bool relevant(PendingSubmission item) =>
+        item.vehicleId == vehicleId &&
+        (item.kind == PendingSubmissionKind.odometer ||
+            item.kind == PendingSubmissionKind.trip);
+    if (outbox.failed.any(relevant)) return OdometerSyncState.failed;
+    if (outbox.items.any(relevant)) return OdometerSyncState.pending;
+    return odometerSync
+            .historyFor(vehicleId)
+            .any((record) => record.submissionId != null)
+        ? OdometerSyncState.synced
+        : OdometerSyncState.none;
+  }
+
+  /// حالة مزامنة سطر واحد من سجل تحديثات العداد.
+  OdometerSyncState odometerRecordSyncState(OdometerUpdateRecord record) {
+    final id = record.submissionId;
+    if (id == null) return OdometerSyncState.none;
+    if (outbox.failed.any((item) => item.id == id)) {
+      return OdometerSyncState.failed;
+    }
+    return outbox.items.any((item) => item.id == id)
+        ? OdometerSyncState.pending
+        : OdometerSyncState.synced;
   }
 
   Future<void> updateMonitoringPreferences(MonitoringPreferences next) async {
@@ -557,7 +665,9 @@ extension AppControllerMonitoring on AppController {
     // 6) التحليل المفصل (الخادم/Gemini) بعد التنبيهات المحلية لا قبلها.
     if (current.codes.isNotEmpty) {
       unawaited(analyzeDtcCodes(current.codes.toList()..sort(),
-          scanId: scan?.id, vehicleId: vehicle.id));
+          scanId: scan?.id,
+          vehicleId: vehicle.id,
+          trigger: 'automatic_monitoring'));
     }
   }
 

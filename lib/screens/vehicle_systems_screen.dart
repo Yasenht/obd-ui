@@ -5,6 +5,7 @@ import '../models/diagnostic_scan.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import 'diagnostic_common.dart';
 import 'diagnostic_scanner_screen.dart';
 
@@ -24,7 +25,6 @@ class VehicleSystemsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
-    final palette = Palette.of(context);
     final result = controller.lastScanResult;
 
     final systems = result?.systems.isNotEmpty == true
@@ -47,6 +47,7 @@ class VehicleSystemsScreen extends StatelessWidget {
             onPressed: () => _openScanner(context),
             icon: const Icon(Icons.manage_search_rounded),
           ),
+          const PageInformationButton(page: PageInfo.vehicleSystems),
           const SizedBox(width: 6),
         ],
       ),
@@ -90,14 +91,6 @@ class VehicleSystemsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           VehicleSystemsList(systems: systems),
-          const SizedBox(height: 8),
-          Text(
-            'الأنظمة خارج نطاق OBD-II العام (ABS وSRS وغيرها) تظهر «غير '
-            'مدعوم» ما لم تستجب وحدتها فعلاً — وهذا لا يعني أنها سليمة.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: AppFontSize.micro, color: palette.textMuted),
-          ),
         ],
       ),
     );

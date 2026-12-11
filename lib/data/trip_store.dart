@@ -50,7 +50,7 @@ class TripSnapshotLoad {
 class TripStore {
   TripStore({
     Future<SharedPreferences> Function()? preferencesLoader,
-    this.maxTripsPerVehicle = 200,
+    this.maxTripsPerVehicle = defaultMaxTrips,
     this.maxBackupItems = 20,
   }) : _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
 
@@ -58,6 +58,7 @@ class TripStore {
   Future<SharedPreferences>? _prefs;
   Future<SharedPreferences> get _preferences => _prefs ??= _preferencesLoader();
 
+  static const int defaultMaxTrips = 200;
   final int maxTripsPerVehicle;
   final int maxBackupItems;
 

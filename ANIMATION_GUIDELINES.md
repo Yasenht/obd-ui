@@ -51,6 +51,35 @@ The theme cross-fade on light/dark switch also respects the in-app option (`them
 | `emphasized` = easeInOutCubicEmphasized | Sheets, expand/collapse, ring fill |
 | `exit` = easeInCubic | Outgoing content |
 | `spring` = easeOutBack | Success check, favourite star, empty-state icon (small overshoot only) |
+| `move` = easeInOutCubic | On-screen movement from one place to another: the home welcome card collapsing into the connection badge while the vehicle card rises. Symmetric, so a short (~350 ms) move reads as motion and not as a jump. `emphasized` front-loads ~80 % of the travel. |
+
+**Home connection transition** (`lib/screens/home_widgets/home_connection.dart`, driven by `HomeScreen`):
+- One `AnimationController` (350 ms, `move`) drives everything: the welcome card's slot height collapses (so the vehicle card rises with its image size and crop unchanged), the card's visual layer flies from its own rect into the header badge's measured rect in the root `Overlay` (works in RTL and LTR at any size), the content fades, and the badge gets a small receive pulse at the end.
+- Triggered only by the real `ObdConnectionStatus.connected` transition. Repeated notifications are ignored because the target did not change. `animateTo` retargets from the current value, so a drop mid-flight reverses smoothly.
+- Losing the connection brings the card back with a reverse entrance; vehicle data stays visible.
+- When Home is not on screen (another tab, a sheet or a pushed screen on top), there is no flight: the final state is applied directly, so nothing is drawn over another screen.
+- Reduced motion: a 160 ms fade, then the slot collapses at once. No movement or scaling.
+
+**Home vehicle overview carousel** (`lib/screens/home_widgets/vehicle_overview_carousel.dart`):
+- `PageView` with snapping. No auto-rotation.
+- Neighboring pages scale to 94 % and fade to 60 % (`easeOut` on distance), so cards separate mid-swipe and sit flush at rest.
+- The carousel height is interpolated between the measured heights of the two pages while swiping. When a settled page's content changes, the height animates over `card` (260 ms).
+- The indicator pill width and color follow the page position continuously. A tap animates over `page` (300 ms, `move`).
+- Gauges reuse `LiveGauge`'s value tween (`value`). New favorite tiles use `MotionEntrance`. Maintenance counts use `AnimatedNumber`, progress uses `AnimatedProgressBar`, and buttons use `MotionPress`.
+- Reduced motion: no scale or fade; indicator taps jump.
+
+**Quick AI bar, AI tab and hero image** (`quick_ai_bar.dart`, `main_shell.dart`, `vehicle_card.dart`):
+- `QuickAIConversationBar` press: `MotionPress` 0.98 (button 0.9).
+- Bar → conversation: `_QuickAIRoute` fades, rises 6 % and scales 0.97 → 1 from the bottom over `page` (300 ms, `standard`), and reverses over `short` with `exit`. The composer gets focus after the route animation completes, so the keyboard doesn't overlap the motion.
+- Bottom navigation: the selected icon pops 0.82 → 1 (`spring`, `card`) alongside the existing indicator animation.
+- `HeaderHistoryButton`: `MotionPress` 0.9.
+- `VehicleHeroImageContainer`: height changes tween over `card` (`standard`).
+- Reduced motion: instant route, no icon pop, immediate size changes.
+
+**Tools** (`home_quick_tools.dart`, `all_tools_screen.dart`):
+- `QuickToolCard` press: `MotionPress` 0.96; `ViewAllToolsButton` press 0.97.
+- "View More" and the Tools tab use the existing tab transition (2.5 % slide plus fade, `page`). The grid enters with `MotionEntrance`. The accent navigation indicator and selected-icon pop use `card`.
+- Reduced motion: immediate tab switch, no entrance or pop.
 
 `AppMotion.duration(context, d)` returns `Duration.zero` under reduced motion. `AppMotion.sheetStyle(context)` returns `AnimationStyle.noAnimation` under reduced motion.
 

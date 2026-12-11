@@ -15,6 +15,8 @@ import '../data/remote_health_repository.dart';
 import '../history_repository.dart';
 import '../models.dart';
 import '../models/dtc_analysis.dart';
+import '../models/dtc_analysis_context.dart';
+import '../models/fault_insight.dart';
 import '../models/vehicle_health.dart';
 import '../models/vehicle_management.dart';
 import '../obd_protocol.dart';
@@ -31,11 +33,13 @@ import '../models/backend_analysis.dart';
 import '../services/health_backend_api.dart';
 import '../services/multi_session_aggregator.dart';
 import '../data/maintenance_plan_store.dart';
+import '../data/trip_route_storage.dart';
 import '../data/trip_store.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/live_sample.dart';
 import '../models/live_value.dart';
 import '../models/odometer.dart';
+import '../models/odometer_ledger.dart';
 import '../models/protocol_detection.dart';
 import '../models/trip.dart';
 import '../obd_pid_catalog.dart';
@@ -45,8 +49,15 @@ import '../services/operating_condition.dart';
 import '../services/diagnostic_scan_service.dart';
 import '../services/local_alert_rules.dart';
 import '../services/maintenance_center_controller.dart';
+import '../services/maintenance_planner.dart' show MaintenanceDueSummary;
 import '../services/notification_center.dart';
+import '../services/odometer_synchronization_service.dart';
+import '../services/street_tile_service.dart';
+import '../services/freematics_gnss_service.dart';
 import '../services/trip_log_controller.dart';
+import '../services/trip_route_tracking_service.dart';
+import '../services/user_last_active_tracker.dart';
+import '../services/welcome_back_message_service.dart';
 import '../services/vehicle_assistant_controller.dart';
 import '../data/vehicle_image_store.dart';
 import '../data/vehicle_spec_store.dart';
@@ -89,6 +100,10 @@ class AppController extends ChangeNotifier {
     VehicleSpecStore? vehicleSpecStore,
     VehicleCatalog? vehicleCatalog,
     VinDecoder? vinDecoder,
+    UserLastActiveTracker? userActivity,
+    TripRouteStorage? tripRouteStorage,
+    StreetTileService? streetTiles,
+    DtcAnalysisService? dtcAnalysisService,
     this.monitorDtcInterval = const Duration(seconds: 60),
     this.monitorSensorInterval,
   })  : _healthBackendOverride = healthBackendApi,
@@ -96,9 +111,13 @@ class AppController extends ChangeNotifier {
         backgroundHost = backgroundHost ?? ForegroundServiceMonitorHost(),
         monitoringSettings = monitoringSettings ?? MonitoringSettings(),
         _vehicleImageFiles = vehicleImageFiles,
+        _tripRouteStorage = tripRouteStorage,
+        streetTiles = streetTiles ?? StreetTileService(),
+        dtcAnalysisService = dtcAnalysisService ?? DtcAnalysisService(),
         vehicleSpecStore = vehicleSpecStore ?? VehicleSpecStore(),
         vehicleCatalog = vehicleCatalog ?? VehicleCatalog.shared,
         vinDecoder = vinDecoder ?? VinDecoder.shared,
+        userActivity = userActivity ?? UserLastActiveTracker(),
         vehicleDetailsRepository =
             vehicleDetailsRepository ?? VehicleDetailsRepository(),
         healthRepository = healthRepository ?? LocalHealthRecordRepository(),
@@ -108,7 +127,7 @@ class AppController extends ChangeNotifier {
 
   final BleObdService bleService;
   final HistoryRepository historyRepository = HistoryRepository();
-  final DtcAnalysisService dtcAnalysisService = DtcAnalysisService();
+  final DtcAnalysisService dtcAnalysisService;
   final VehicleDetailsRepository vehicleDetailsRepository;
 
   /// مواصفات المركبات المسجّلة (الجيل، المحرك، الوقود...) — محلية أولاً.
@@ -119,6 +138,9 @@ class AppController extends ChangeNotifier {
 
   /// فك ترميز VIN (محلي + NHTSA مع التخزين المؤقت).
   final VinDecoder vinDecoder;
+
+  /// آخر نشاط فعلي للمستخدم (رسالة العودة بعد الغياب).
+  final UserLastActiveTracker userActivity;
   final HealthRecordRepository healthRepository;
   final RemoteHealthRecordRepository remoteHealthRepository;
   final HealthAnalysisEngine healthEngine = const HealthAnalysisEngine();
@@ -165,6 +187,10 @@ class AppController extends ChangeNotifier {
     onInAppAlert: _emitInAppAlert,
   );
   final VehicleImageFileStore? _vehicleImageFiles;
+  final TripRouteStorage? _tripRouteStorage;
+
+  /// خريطة الشوارع خلف مسار الرحلة (بموافقة منفصلة).
+  final StreetTileService streetTiles;
 
   /// صور المركبات (المخصصة لها الأولوية على الافتراضية).
   late final VehicleImageRepository vehicleImages = VehicleImageRepository(
@@ -222,8 +248,56 @@ class AppController extends ChangeNotifier {
   );
   late final TripLogController tripLog = TripLogController(
     store: TripStore(),
-    odometerLookup: (_) => maintenanceCenter.currentOdometer,
-  )..onTripCompleted = _onTripCompleted;
+    // العداد التلقائي يعتمد على تسجيل الرحلات؛ اختيار المستخدم المحفوظ
+    // (إيقافاً أو تشغيلاً) يتقدّم على هذا الافتراضي.
+    autoRecordDefault: true,
+    odometerLookup: (vehicleId) =>
+        maintenanceCenter.vehicleId == vehicleId && !maintenanceCenter.loading
+            ? maintenanceCenter.currentOdometer
+            : null,
+    fuelTypeLookup: (vehicleId) => vehicleId == _activeVehicleKey
+        ? _vehicleDetails?.specs?.fuelType?.code
+        : null,
+    isDeviceConnected: () => connected,
+    // الفحص والأوامر اليدوية تحجب القراءات الحية مؤقتاً.
+    isSilenceExcused: () =>
+        connected &&
+        (_busy ||
+            _comprehensiveScanning ||
+            _healthScanning ||
+            _detectionActionBusy),
+  )
+    ..onTripCompleted = _onTripCompleted
+    ..onFinalizing = _attachTripRoute
+    ..onTripDeleted = (trip) {
+      unawaited(odometerSync.removeTrip(trip));
+      unawaited(tripRoutes.deleteRoute(trip.vehicleId, trip.id));
+    };
+
+  /// مسار الرحلة من GNSS جهاز Freematics (بموافقة المستخدم فقط).
+  late final TripRouteTrackingService tripRoutes = TripRouteTrackingService(
+    storage: _tripRouteStorage,
+    gnss: FreematicsGNSSService(
+      send: (command) => bleService.sendCommand(command,
+          timeout: const Duration(seconds: 2), priority: CommandPriority.low),
+    ),
+  );
+
+  /// يضيف مسافات الرحلات المنتهية إلى عداد المركبة (مرة واحدة لكل رحلة) في
+  /// سجل العداد نفسه داخل [maintenanceCenter].
+  late final OdometerSynchronizationService odometerSync =
+      OdometerSynchronizationService(
+    maintenance: maintenanceCenter,
+    activeTrip: () => tripLog.activeTrip,
+    onSubmit: (vehicleId, submissionId, reading) => _enqueueSubmission(
+      id: submissionId,
+      kind: PendingSubmissionKind.odometer,
+      vehicleId: vehicleId,
+      payload: reading.toJson(),
+    ),
+  );
+  OdometerReading? _lastEcuOdometerSubmitted;
+  final Map<String, DateTime> _odometerPulledAt = <String, DateTime>{};
   late BaselineController baseline = _createBaselineController();
 
   // ---- تكامل الخادم: عميل الواجهات الجديدة + صندوق الإرسال المؤجل ----
@@ -712,6 +786,13 @@ class AppController extends ChangeNotifier {
   // مهمة التحليل الجارية حالياً — ينتظرها توليد التقرير
   // لضمان إدراج نتيجة الخادم في المستند.
   Future<void>? _dtcAnalysisJob;
+  String? _dtcAnalysisJobSignature;
+
+  // بصمة أدلة [_dtcAnalysis] (لتجنب طلبات مكررة بلا تغيّر).
+  String? _dtcAnalysisSignature;
+
+  // ترتيب الطلبات: نتيجة طلب أقدم لا تستبدل نتيجة أحدث.
+  int _dtcAnalysisSeq = 0;
 
   String? _dtcAnalysisError;
   String? get dtcAnalysisError => _dtcAnalysisError;
@@ -821,6 +902,9 @@ class AppController extends ChangeNotifier {
 
   bool _started = false;
 
+  /// انتهت محاولة استعادة آخر مركبة (نجحت أو لا).
+  bool _vehicleRestoreDone = false;
+
   void startServices() {
     if (_started) return;
     _started = true;
@@ -837,7 +921,12 @@ class AppController extends ChangeNotifier {
       if (status != ObdConnectionStatus.connected) {
         _stopLive();
         if (previous == ObdConnectionStatus.connected) {
-          unawaited(tripLog.onConnectionLost());
+          // فصل مقصود يُنهي الرحلة الآن. الانقطاع المفاجئ ينتظر
+          // [TripLogController.silenceGrace] فقد يعود الاتصال خلالها.
+          if (_userRequestedDisconnect) {
+            unawaited(
+                tripLog.onConnectionLost(TripEndReason.deviceDisconnected));
+          }
           // تنبيه فقط للانقطاع غير المقصود (ليس عند ضغط المستخدم "فصل").
           final alert = alertRules.deviceDisconnected(
             _healthVehicleId,
@@ -848,6 +937,7 @@ class AppController extends ChangeNotifier {
         }
       } else {
         _userRequestedDisconnect = false;
+        tripRoutes.gnss.reset();
         _lastConnectedDeviceName = connectedDeviceName;
         unawaited(_autoAssociateVehicle());
       }
@@ -856,13 +946,19 @@ class AppController extends ChangeNotifier {
     _infoSubscription =
         bleService.infoChanges.listen((_) => _onDeviceInfoChanged());
     maintenanceCenter.addListener(_onMaintenanceChanged);
+    odometerSync.start();
+    unawaited(tripRoutes.load());
+    unawaited(streetTiles.load());
     unawaited(notificationCenter.load());
     _startMonitoringServices();
     unawaited(outbox.load().then((_) => syncPendingSubmissions()));
     _outboxTimer = Timer.periodic(
         const Duration(minutes: 5), (_) => unawaited(syncPendingSubmissions()));
     unawaited(_loadLiveFavorites());
-    unawaited(_restoreLastVehicle());
+    unawaited(_restoreLastVehicle().whenComplete(() {
+      _vehicleRestoreDone = true;
+      notifyListeners();
+    }));
     _debugLogSubscription = bleService.debugLogs.listen((message) {
       _debugLogs.add(message);
       // الاحتفاظ بآخر 200 رسالة فقط
@@ -916,9 +1012,13 @@ class AppController extends ChangeNotifier {
     assistant.dispose();
     healthBackend.close();
     maintenanceCenter.removeListener(_onMaintenanceChanged);
+    odometerSync.dispose();
+    userActivity.dispose();
     unawaited(baseline.flush());
     maintenanceCenter.dispose();
     tripLog.dispose();
+    tripRoutes.dispose();
+    streetTiles.dispose();
     baseline.dispose();
     notificationCenter.dispose();
     bleService.dispose();
@@ -1216,7 +1316,10 @@ class AppController extends ChangeNotifier {
     if (id.isEmpty) return false;
     final vehicleId = 'vehicle:$id';
     final ok = await maintenanceCenter.recordOdometerFor(vehicleId, reading);
-    if (ok) _enqueueOdometer(reading, vehicleId: vehicleId);
+    if (ok) {
+      _enqueueOdometer(reading, vehicleId: vehicleId);
+      unawaited(odometerSync.reconcile(vehicleId));
+    }
     return ok;
   }
 
@@ -1681,8 +1784,9 @@ class AppController extends ChangeNotifier {
         }
         if (job == null || _dtcAnalysis != null) {
           try {
-            final completed =
-                await dtcAnalysisService.completeCodes(_dtcCodes, _dtcAnalysis);
+            final completed = await dtcAnalysisService.completeCodes(
+                _dtcCodes, _dtcAnalysis,
+                context: buildDtcAnalysisContext(_dtcCodes));
             if (_vehicleDetails?.id != reportVehicleId ||
                 _lastScanCompletedAt != reportScanTime) {
               _reportError =
@@ -1766,48 +1870,194 @@ class AppController extends ChangeNotifier {
   ///
   /// تُسجَّل المهمة الجارية في [_dtcAnalysisJob] ليمكن للتقرير
   /// انتظار انتهائها.
+  /// لا يُكرر الطلب حين لا تتغيّر الأدلة (الأكواد وحالاتها ووحداتها وإطار
+  /// التجميد): النتيجة السابقة تُستخدم، والطلب الجاري نفسه يُنتظر. [force]
+  /// لإعادة التحليل بطلب صريح من المستخدم. [trigger] يوضح للخادم سبب الطلب.
   Future<void> analyzeDtcCodes(List<String> codes,
-      {String? scanId, String? vehicleId}) async {
+      {String? scanId,
+      String? vehicleId,
+      bool force = false,
+      String? trigger}) async {
+    final vehicle = vehicleId ?? _vehicleDetails?.id;
+    final context = buildDtcAnalysisContext(codes, trigger: trigger);
+    final signature = context.signature(codes);
+
+    final running = _dtcAnalysisJob;
+    if (running != null && signature == _dtcAnalysisJobSignature) {
+      await running;
+      final shared = _dtcAnalysis;
+      if (shared != null &&
+          signature == _dtcAnalysisSignature &&
+          vehicle == _vehicleDetails?.id) {
+        await _linkAnalysisToScan(codes, shared, scanId, vehicle);
+      }
+      return;
+    }
+
+    final cached = _dtcAnalysis;
+    if (!force &&
+        cached != null &&
+        signature == _dtcAnalysisSignature &&
+        vehicle == _vehicleDetails?.id &&
+        codes.every((code) {
+          final fault = cached.faultForCode(code);
+          return fault != null && !fault.failed;
+        })) {
+      log('DTC ANALYSIS: الأدلة لم تتغيّر — استخدام التحليل السابق.');
+      _postCriticalFaultAlerts(cached, scanId);
+      await _linkAnalysisToScan(codes, cached, scanId, vehicle);
+      return;
+    }
+
     final job = _runDtcAnalysis(codes,
-        scanId: scanId, vehicleId: vehicleId ?? _vehicleDetails?.id);
+        scanId: scanId,
+        vehicleId: vehicle,
+        context: context,
+        signature: signature);
     _dtcAnalysisJob = job;
+    _dtcAnalysisJobSignature = signature;
     try {
       await job;
     } finally {
-      if (identical(_dtcAnalysisJob, job)) _dtcAnalysisJob = null;
+      if (identical(_dtcAnalysisJob, job)) {
+        _dtcAnalysisJob = null;
+        _dtcAnalysisJobSignature = null;
+      }
     }
   }
 
+  Future<void> _linkAnalysisToScan(List<String> codes, DtcAnalysisResult result,
+      String? scanId, String? vehicleId) async {
+    if (scanId == null || vehicleId == null) return;
+    await _attachAnalysisToLatestDtcScan(codes, result, scanId, vehicleId);
+  }
+
+  /// ملاحظات العطل المعروضة (كود + وحدة تحكم)، الأشد خطورة أولاً عند العرض.
+  List<FaultObservation> get faultObservations => FaultObservation.group(
+        scannedDtcs,
+        codes: dtcCodes,
+        ecus: lastScanResult?.ecus ?? const <DiscoveredEcu>[],
+      );
+
+  /// أدلة المركبة المتاحة لتحليل [codes] — الموجود فعلاً فقط، بلا VIN.
+  DtcAnalysisContext buildDtcAnalysisContext(List<String> codes,
+      {String? trigger}) {
+    final vehicle = _vehicleDetails;
+    final specs = vehicle?.specs;
+    final wanted = codes.map((code) => code.toUpperCase()).toSet();
+    final odometer = maintenanceCenter.currentOdometer?.km;
+    final now = DateTime.now();
+    return DtcAnalysisContext(
+      vehicleId: vehicle == null ? null : 'vehicle:${vehicle.id.trim()}',
+      trigger: trigger,
+      vehicle: <String, dynamic>{
+        if ((vehicle?.make ?? _vehicleMake) case final String make)
+          'make': make,
+        if ((vehicle?.model ?? _vehicleModel) case final String model)
+          'model': model,
+        if ((vehicle?.year ?? _vehicleYear) case final int year) 'year': year,
+        if (specs?.engineCode != null) 'engineCode': specs!.engineCode,
+        if (specs?.displacementL != null) 'displacementL': specs!.displacementL,
+        if (specs?.cylinders != null) 'cylinders': specs!.cylinders,
+        if (specs?.fuelType != null) 'fuelType': specs!.fuelType!.code,
+        if (specs?.transmission != null)
+          'transmission': specs!.transmission!.code,
+        if (odometer != null) 'odometerKm': odometer.round(),
+      },
+      observations: FaultObservation.group(
+        scannedDtcs,
+        codes: codes,
+        ecus: lastScanResult?.ecus ?? const <DiscoveredEcu>[],
+      ),
+      freezeFrames: _freezeFrames
+          .where((frame) =>
+              frame.triggerDtc == null ||
+              wanted.contains(frame.triggerDtc!.toUpperCase()))
+          .toList(),
+      readings: <DtcEvidenceReading>[
+        for (final key in _dtcEvidenceKeys)
+          if (_liveValues[key] case final LiveValue value
+              when !value.isStaleAt(now, liveStaleAfter))
+            DtcEvidenceReading(
+              key: key,
+              label: value.label,
+              value: value.value,
+              unit: value.unit,
+              sampledAt: value.updatedAt,
+            ),
+      ],
+      history: <DtcEvidenceHistory>[
+        for (final record in _healthDtcRecords)
+          if (wanted.contains(record.code.toUpperCase()))
+            DtcEvidenceHistory(
+              code: record.code.toUpperCase(),
+              firstSeenAt: record.firstSeenAt,
+              lastSeenAt: record.lastSeenAt,
+              occurrenceCount: record.occurrenceCount,
+              reappearanceCount: record.reappearanceCount,
+              returnedAfterClear: record.returnedAfterClear,
+            ),
+      ],
+    );
+  }
+
+  /// قراءات ذات قيمة تشخيصية تُرفق كدليل إن كانت حديثة.
+  static const List<String> _dtcEvidenceKeys = <String>[
+    HealthSensorKeys.rpm,
+    HealthSensorKeys.speed,
+    HealthSensorKeys.coolant,
+    HealthSensorKeys.engineLoad,
+    HealthSensorKeys.stft,
+    HealthSensorKeys.ltft,
+    HealthSensorKeys.maf,
+    HealthSensorKeys.map,
+    HealthSensorKeys.fuelPressure,
+    HealthSensorKeys.battery,
+    HealthSensorKeys.intakeAir,
+    HealthSensorKeys.throttle,
+  ];
+
   Future<void> _runDtcAnalysis(List<String> codes,
-      {String? scanId, String? vehicleId}) async {
+      {String? scanId,
+      String? vehicleId,
+      DtcAnalysisContext? context,
+      String? signature}) async {
+    final seq = ++_dtcAnalysisSeq;
     _dtcAnalysisLoading = true;
     _dtcAnalysisError = null;
     notifyListeners();
 
     try {
-      final result = await dtcAnalysisService.analyzeCodes(codes);
+      final result =
+          await dtcAnalysisService.analyzeCodes(codes, context: context);
       if (vehicleId != _vehicleDetails?.id) return;
-      _dtcAnalysis = result;
       _postCriticalFaultAlerts(result, scanId);
+      if (seq == _dtcAnalysisSeq) {
+        _dtcAnalysis = result;
+        _dtcAnalysisSignature = signature;
+      }
       // تصل نتيجة التحليل بعد حفظ الرد الخام غالباً. نلحقها بآخر جلسة
       // مطابقة كي يُحفظ السبب والشرح مع الأكواد، محلياً أو عبر المستودع
       // البعيد عند تفعيله.
-      if (scanId != null && vehicleId != null) {
-        await _attachAnalysisToLatestDtcScan(codes, result, scanId, vehicleId);
-      }
+      await _linkAnalysisToScan(codes, result, scanId, vehicleId);
     } catch (error) {
+      if (seq != _dtcAnalysisSeq) return;
       _dtcAnalysis = null;
       _dtcAnalysisError = error is DtcAnalysisException
           ? error.message
           : 'تعذر تحليل أكواد الأعطال: $error';
     } finally {
-      _dtcAnalysisLoading = false;
+      if (seq == _dtcAnalysisSeq) _dtcAnalysisLoading = false;
       notifyListeners();
     }
   }
 
   void _resetDtcAnalysis() {
+    _dtcAnalysisSeq++;
+    // طلب جارٍ أُسقطت نتيجته: لا ينضم إليه فحص لاحق.
+    _dtcAnalysisJobSignature = null;
     _dtcAnalysis = null;
+    _dtcAnalysisSignature = null;
     _dtcAnalysisError = null;
     _dtcAnalysisLoading = false;
   }
@@ -3190,6 +3440,16 @@ class AppController extends ChangeNotifier {
       }
       // لا نعرض إلا قيماً ردّ بها الجهاز فعلاً — لا بيانات مصطنعة.
       _ingestLiveValues(values, DateTime.now());
+      // موقع الرحلة ضمن الدورة نفسها: لا مؤقّت ولا تزاحم مع قراءات المركبة.
+      final trip = tripLog.activeTrip;
+      if (trip != null) {
+        final gnss = tripRoutes.gnss;
+        if (gnss.status != GnssStatus.unsupported &&
+            bleService.firmwareInfo?.capabilities['GNSS'] == '0') {
+          gnss.reset(supported: false);
+        }
+        await tripRoutes.poll(vehicleId: trip.vehicleId, tripId: trip.id);
+      }
       return values.isNotEmpty;
     } finally {
       _liveFetching = false;
@@ -3549,7 +3809,19 @@ class AppController extends ChangeNotifier {
     }
     final id = 'vehicle:${details.id.trim()}';
     unawaited(maintenanceCenter.load(id));
-    unawaited(tripLog.load(id));
+    // رحلة حُفظت ولم تصل إلى العداد (إغلاق مفاجئ) تُستكمل هنا مرة واحدة.
+    unawaited(tripLog.load(id).then((_) async {
+      if (tripLog.vehicleId == id) {
+        final trips = tripLog.trips;
+        await odometerSync.catchUp(id, trips);
+        // الرحلات الأقدم من حد التخزين حُذفت: لا تبقى مساراتها.
+        if (trips.length >= TripStore.defaultMaxTrips) {
+          await tripRoutes
+              .retainOnly(id, <String>{for (final trip in trips) trip.id});
+        }
+      }
+    }));
+    unawaited(_pullRemoteOdometer(id));
     unawaited(baseline.load(id));
     unawaited(_loadLiveRecordingsFor(id));
     unawaited(_loadMultiAnalysisCache(id));
@@ -3844,9 +4116,11 @@ class AppController extends ChangeNotifier {
           return result;
         }
       }
-      if (result.odometer != null) {
-        await maintenanceCenter.recordOdometer(result.odometer!);
-        _enqueueOdometer(result.odometer!);
+      final scannedOdometer = result.odometer;
+      if (scannedOdometer != null &&
+          odometerSync.acceptAutomaticReading(scannedOdometer)) {
+        await maintenanceCenter.recordOdometer(scannedOdometer);
+        _enqueueOdometer(scannedOdometer);
       }
       if (result.milOn != null) {
         _lastMilStatus = MilStatus(
@@ -3944,7 +4218,9 @@ class AppController extends ChangeNotifier {
       );
       if (!failed) {
         unawaited(analyzeDtcCodes(result.allCodes,
-            scanId: sessionId, vehicleId: sessionVehicle.id));
+            scanId: sessionId,
+            vehicleId: sessionVehicle.id,
+            trigger: 'comprehensive_scan'));
         final vehicleKey = 'vehicle:${sessionVehicle.id.trim()}';
         unawaited(_enqueueSubmission(
           id: 'capabilities:$vehicleKey',
@@ -4071,15 +4347,22 @@ class AppController extends ChangeNotifier {
       final alerts = alertRules.evaluateMaintenance(
         vehicleId: vehicleId,
         items: maintenanceCenter.dueSoon,
+        estimatedMileage:
+            maintenanceCenter.currentOdometer?.isEstimated ?? false,
       );
       if (alerts.isNotEmpty) unawaited(notificationCenter.postAll(alerts));
     }
     notifyListeners();
   }
 
+  Future<TripSummary> _attachTripRoute(TripSummary trip) async =>
+      trip.withRoute(await tripRoutes.finish(trip.vehicleId, trip.id,
+          endedAt: trip.endedAt));
+
   void _onTripCompleted(TripSummary trip) {
     log('TRIP: انتهت رحلة ${trip.id} (${trip.completeness.name}، '
         '${trip.distanceKm?.toStringAsFixed(2) ?? '?'} km)');
+    unawaited(odometerSync.applyTrip(trip));
     // الرحلات "غير الكافية" لا تُرسل؛ الجزئية تُرسل موسومة بحالتها.
     if (trip.completeness == TripCompleteness.insufficient) return;
     if (!trip.vehicleId.startsWith('vehicle:')) return;
@@ -4366,6 +4649,46 @@ class AppController extends ChangeNotifier {
       vehicleId: vehicleId,
       payload: reading.toJson(),
     ));
+  }
+
+  static const Duration _odometerPullInterval = Duration(minutes: 15);
+
+  /// يقرأ عداد المركبة ورحلاتها من الخادم (سجّلتها أجهزة أخرى) عبر الواجهات
+  /// الموجودة. غير منشورة أو بلا شبكة: العمل المحلي يستمر كما هو.
+  Future<void> _pullRemoteOdometer(String vehicleId) async {
+    if (!odometerSync.started) return;
+    final now = DateTime.now();
+    final last = _odometerPulledAt[vehicleId];
+    if (last != null && now.difference(last) < _odometerPullInterval) return;
+    _odometerPulledAt[vehicleId] = now;
+    Future<T?> read<T>(Future<T> Function() request) async {
+      try {
+        return await request();
+      } on HealthApiException catch (error) {
+        if (!error.isEndpointUnavailable) log('ODOMETER: ${error.message}');
+      } catch (error) {
+        log('ODOMETER: $error');
+      }
+      return null;
+    }
+
+    final plan = await read(() => healthBackend.getMaintenancePlan(vehicleId));
+    final trips =
+        await read(() => healthBackend.listTrips(vehicleId, limit: 100));
+    if (_disposed) return;
+    final history = plan?['odometerHistory'];
+    final readings = <OdometerReading>[
+      if (history is List)
+        for (final raw in history)
+          // مصدر غير معروف لا يُعامل كقراءة مؤكدة.
+          if (raw is Map &&
+              OdometerSource.values.any((s) => s.name == raw['source']))
+            if (OdometerReading.fromJson(raw) case final OdometerReading r) r,
+    ];
+    if (readings.isEmpty && (trips?.items.isEmpty ?? true)) return;
+    await odometerSync.mergeRemote(vehicleId,
+        readings: readings,
+        trips: trips?.items ?? const <Map<String, dynamic>>[]);
   }
 
   bool _syncing = false;
@@ -5177,8 +5500,19 @@ class AppController extends ChangeNotifier {
         recordedAt: sample.at,
         note: 'PID 01A6',
       );
-      unawaited(maintenanceCenter.recordOdometer(reading));
-      _enqueueOdometer(reading);
+      if (odometerSync.acceptAutomaticReading(reading)) {
+        unawaited(maintenanceCenter.recordOdometer(reading));
+        // كل دورة حية تحمل القراءة: يُرسل التقدّم الفعلي فقط حتى لا تُزاحم
+        // القراءات المتشابهة الرحلات في صندوق الإرسال المحدود.
+        final last = _lastEcuOdometerSubmitted;
+        if (last == null ||
+            (reading.km - last.km).abs() >= 1 ||
+            reading.recordedAt.difference(last.recordedAt) >=
+                const Duration(minutes: 10)) {
+          _lastEcuOdometerSubmitted = reading;
+          _enqueueOdometer(reading);
+        }
+      }
     }
   }
 

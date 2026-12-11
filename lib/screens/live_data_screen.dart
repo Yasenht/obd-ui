@@ -16,6 +16,7 @@ import '../obd_pid_catalog.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import '../widgets/health_chart.dart';
 import '../widgets/live_gauge.dart';
 import 'home_widgets/vehicle_overview.dart'
@@ -43,6 +44,19 @@ class LiveDataScreen extends StatefulWidget {
 
   /// أقل عدد قراءات محفوظة لعرض مقارنة "المتوسط التاريخي مقابل الحالي".
   static const int minHistorySamples = 5;
+
+  /// مفاتيح المفضلة بترتيب ثابت: حسب ترتيب القراءات الحالية ثم المفاتيح
+  /// غير المقروءة أبجدياً، حتى [maxFavorites]. مشترك بين صف المفضلة هنا
+  /// وصفحة المقاييس المفضلة في الرئيسية (نفس الترتيب في المكانين).
+  static List<String> orderedFavorites(AppController controller) {
+    final favorites = controller.favoriteLiveKeys;
+    final values = controller.liveValues;
+    final read = {for (final v in values) v.key};
+    return <String>[
+      ...values.map((v) => v.key).where(favorites.contains),
+      ...(favorites.where((k) => !read.contains(k)).toList()..sort()),
+    ].take(maxFavorites).toList();
+  }
 
   @override
   State<LiveDataScreen> createState() => _LiveDataScreenState();
@@ -151,6 +165,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
                   : null,
             ),
           ),
+          const PageInformationButton(page: PageInfo.liveData),
           const SizedBox(width: 6),
         ],
         bottom: PreferredSize(
@@ -259,16 +274,15 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         controller.liveSupportedPids.isNotEmpty) {
       add(_SupportedPidsSection(controller: controller, values: values));
     }
-    if (controller.connected && controller.firmwareV2) {
+    if (controller.connected &&
+        controller.firmwareV2 &&
+        controller.livePausedPids.isNotEmpty) {
       final paused = controller.livePausedPids.toList()..sort();
       add(_NoteCard(
         icon: Icons.info_outline_rounded,
         color: Palette.of(context).textMuted,
-        text: 'تُقرأ فقط القيم التي تعلن المركبة دعمها. ضغط زيت المحرك وحرارة '
-            'ناقل الحركة وضغط الإطارات ليست ضمن قراءات OBD-II القياسية، '
-            'فتُغطّى بأكواد الأعطال المرتبطة بها.'
-            '${paused.isEmpty ? '' : '\nمؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
-                '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.'}',
+        text: 'قيم مؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
+            '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.',
       ));
     }
 
@@ -1061,12 +1075,8 @@ class _FavoritesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byKey = {for (final v in values) v.key: v};
-    // ترتيب ثابت: حسب ترتيب القراءات ثم المفاتيح غير المقروءة.
-    final favorites = controller.favoriteLiveKeys;
-    final ordered = <String>[
-      ...values.map((v) => v.key).where(favorites.contains),
-      ...(favorites.where((k) => !byKey.containsKey(k)).toList()..sort()),
-    ].take(LiveDataScreen.maxFavorites).toList();
+    // ترتيب ثابت مشترك مع الرئيسية: حسب ترتيب القراءات ثم غير المقروءة.
+    final ordered = LiveDataScreen.orderedFavorites(controller);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1131,6 +1141,8 @@ class _GaugeTile extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onToggleFavorite,
+    this.compact = false,
+    this.historical = false,
   });
 
   final LiveValue value;
@@ -1138,10 +1150,17 @@ class _GaugeTile extends StatelessWidget {
   final ValueChanged<String> onOpen;
   final ValueChanged<String> onToggleFavorite;
 
+  /// نسخة مدمجة (دوّار الرئيسية): مقياس أصغر بلا سطر الإحصاءات.
+  final bool compact;
+
+  /// قراءة من جلسة سابقة أو بعد توقف الجمع: تُعلَّم «آخر قراءة» ولا تُعرض
+  /// كقراءة حية أبداً.
+  final bool historical;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final stale = _isStale(value, now);
+    final stale = historical || _isStale(value, now);
     final invalid = _isInvalid(value);
     final physical = _physicalRange(_definitionOf(value));
     final range = physical ?? _autoRange(value);
@@ -1197,25 +1216,27 @@ class _GaugeTile extends StatelessWidget {
                     sessionMax: value.max,
                     stale: stale,
                     invalid: invalid,
-                    height: 92,
+                    height: compact ? 78 : 92,
                     semanticsLabel: value.label,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'أدنى ${value.format(value.min)} • متوسط '
-                  '${value.format(value.average)} • أعلى ${value.format(value.max)}',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: statStyle,
-                ),
-                if (physical == null)
+                if (!compact) ...[
+                  const SizedBox(height: 4),
                   Text(
-                    'مقياس تلقائي (لا مجال فيزيائي معرّف)',
+                    'أدنى ${value.format(value.min)} • متوسط '
+                    '${value.format(value.average)} • أعلى ${value.format(value.max)}',
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     style: statStyle,
                   ),
+                  if (physical == null)
+                    Text(
+                      'مقياس تلقائي (لا مجال فيزيائي معرّف)',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: statStyle,
+                    ),
+                ],
                 const SizedBox(height: 4),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -1224,8 +1245,15 @@ class _GaugeTile extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     Text(_ago(value.updatedAt, now), style: statStyle),
-                    _SourceBadge(source: value.source),
-                    ..._conditionBadges(value, now),
+                    if (!compact) _SourceBadge(source: value.source),
+                    if (historical)
+                      _Badge(
+                        label: 'آخر قراءة',
+                        icon: Icons.history_rounded,
+                        color: palette.textMuted,
+                      )
+                    else
+                      ..._conditionBadges(value, now),
                   ],
                 ),
               ],
@@ -1253,11 +1281,13 @@ class _MissingGaugeTile extends StatelessWidget {
     required this.controller,
     required this.valueKey,
     required this.onToggleFavorite,
+    this.compact = false,
   });
 
   final AppController controller;
   final String valueKey;
   final ValueChanged<String> onToggleFavorite;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1274,6 +1304,9 @@ class _MissingGaugeTile extends StatelessWidget {
         supported.isNotEmpty &&
         !supported.contains(definition.pid)) {
       reason = 'غير مدعوم في هذه المركبة';
+    } else if (!controller.liveEnabled) {
+      // لا جمع الآن (غير متصل/لا تواصل مع ECU): القراءة غير متاحة، لا «قديمة».
+      reason = 'غير متاحة — لا جمع حي الآن';
     } else {
       reason = 'لم يُقرأ بعد';
     }
@@ -1312,7 +1345,7 @@ class _MissingGaugeTile extends StatelessWidget {
               max: range?.max ?? 1,
               valueText: '—',
               unit: definition?.unit ?? HealthSensorKeys.unit(valueKey),
-              height: 92,
+              height: compact ? 78 : 92,
             ),
           ),
           const SizedBox(height: 4),
@@ -1327,6 +1360,55 @@ class _MissingGaugeTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// FavoriteSensorGaugeCard — مقياس مفضّل واحد بتصميم صف «المفضلة» في هذه
+/// الشاشة نفسه ([_GaugeTile]/[_MissingGaugeTile])، ويُستخدم في الصفحة الأولى
+/// من دوّار الرئيسية (FavoriteLiveGaugesPage). يقرأ من [AppController] فقط —
+/// لا استطلاع ولا اشتراك إضافي.
+///
+/// الحالات: حية (ضمن [AppController.liveStaleAfter])، «قديمة» (الجمع يعمل
+/// لكن القراءة لم تتحدث)، «آخر قراءة» (من جلسة سابقة أو بعد توقف الجمع)،
+/// و«غير متاحة» (لا قراءة). لا تُعرض قراءة قديمة كأنها حية.
+class FavoriteSensorGaugeCard extends StatelessWidget {
+  const FavoriteSensorGaugeCard({
+    super.key,
+    required this.valueKey,
+    required this.now,
+    required this.onOpen,
+    this.compact = true,
+  });
+
+  final String valueKey;
+  final DateTime now;
+  final VoidCallback onOpen;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.controller;
+    final value = controller.liveValue(valueKey);
+    void toggle(String key) => unawaited(controller.toggleFavoriteLive(key));
+    if (value == null) {
+      return _MissingGaugeTile(
+        controller: controller,
+        valueKey: valueKey,
+        onToggleFavorite: toggle,
+        compact: compact,
+      );
+    }
+    final sessionStart = controller.liveSessionStartedAt;
+    final historical = !controller.liveEnabled ||
+        (sessionStart != null && value.updatedAt.isBefore(sessionStart));
+    return _GaugeTile(
+      value: value,
+      now: now,
+      onOpen: (_) => onOpen(),
+      onToggleFavorite: toggle,
+      compact: compact,
+      historical: historical,
     );
   }
 }

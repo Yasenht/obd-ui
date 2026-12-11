@@ -3,29 +3,61 @@ import 'package:flutter/material.dart';
 import '../controllers/app_scope.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import 'all_tools_screen.dart';
 import 'faults_screen.dart';
 import 'health_screen.dart';
-import 'history_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
+import 'vehicle_assistant_screen.dart';
 
 /// وجهة تبويب واحدة (نظام تنقّل واحد يعرض كشريط سفلي أو شريط جانبي).
 class _ShellDestination {
-  const _ShellDestination(this.label, this.icon, this.selectedIcon);
+  const _ShellDestination(this.label, this.icon, this.selectedIcon,
+      {this.labelEn});
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// تسمية إنجليزية عند لغة en (null = العربية في اللغتين كما كانت).
+  final String? labelEn;
+
+  String labelFor(BuildContext context) =>
+      Localizations.maybeLocaleOf(context)?.languageCode == 'en'
+          ? labelEn ?? label
+          : label;
 }
 
+/// ترتيب التبويبات (مصدر واحد — لا أرقام ثابتة في الشاشات).
+const int kFaultsTabIndex = 1;
+
+/// ToolsNavigationTab: بجوار «الأعطال» مباشرة.
+const int kToolsTabIndex = 2;
+const int kHealthTabIndex = 3;
+
+/// AINavigationTab.
+const int kAssistantTabIndex = 4;
+
 const List<_ShellDestination> _destinations = [
-  _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded),
+  _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded,
+      labelEn: 'Home'),
   _ShellDestination(
-      'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded),
+      'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded,
+      labelEn: 'Faults'),
+  // ToolsNavigationTab: شبكة كل الأدوات (AllToolsScreen).
+  _ShellDestination(
+      'الأدوات', Icons.grid_view_outlined, Icons.grid_view_rounded,
+      labelEn: 'Tools'),
   _ShellDestination('الصحة', Icons.health_and_safety_outlined,
-      Icons.health_and_safety_rounded),
-  _ShellDestination('السجل', Icons.history_rounded, Icons.history_rounded),
+      Icons.health_and_safety_rounded,
+      labelEn: 'Health'),
+  // AINavigationTab: حلّ محل «السجل» الذي انتقل إلى شريط الرئيسية
+  // (HeaderHistoryButton). شاشة السجل ومسارها وبياناتها باقية كما هي.
   _ShellDestination(
-      'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
+      'المساعد الذكي', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded,
+      labelEn: 'AI Assistant'),
+  _ShellDestination(
+      'الإعدادات', Icons.settings_outlined, Icons.settings_rounded,
+      labelEn: 'Settings'),
 ];
 
 /// الهيكل الرئيسي: خمسة تبويبات مع حماية حالة الشاشات عبر IndexedStack
@@ -52,6 +84,10 @@ class MainShell extends StatefulWidget {
 class MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   int _index = 0;
+
+  /// تبويب المساعد يُبنى عند أول زيارة فقط: لا طلبات محادثات/اقتراحات
+  /// للخادم عند الإقلاع لمن لا يفتحه.
+  bool _assistantVisited = false;
   late final AnimationController _transition = AnimationController(
     vsync: this,
     duration: AppMotion.page,
@@ -76,6 +112,7 @@ class MainShellState extends State<MainShell>
     setState(() {
       _direction = index > _index ? 1 : -1;
       _index = index;
+      if (index == kAssistantTabIndex) _assistantVisited = true;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       _transition.value = 1;
@@ -117,8 +154,20 @@ class MainShellState extends State<MainShell>
 
   Widget _icon(BuildContext context, int index, {required bool selected}) {
     final destination = _destinations[index];
-    final icon = Icon(selected ? destination.selectedIcon : destination.icon);
-    if (index != 1) return icon;
+    Widget icon = Icon(selected ? destination.selectedIcon : destination.icon);
+    // الأيقونة المختارة «تنبض» مرة واحدة عند الاختيار (مع حركة المؤشر).
+    if (selected && !AppMotion.reduced(context)) {
+      icon = TweenAnimationBuilder<double>(
+        key: ValueKey('nav-icon-pop-$index'),
+        tween: Tween<double>(begin: .82, end: 1),
+        duration: AppMotion.card,
+        curve: AppMotion.spring,
+        builder: (context, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: icon,
+      );
+    }
+    if (index != kFaultsTabIndex) return icon;
     final count = context.controller.dtcCodes.length;
     return Semantics(
       label: count == 0 ? null : '$count أكواد أعطال',
@@ -141,10 +190,16 @@ class MainShellState extends State<MainShell>
         index: _index,
         children: [
           _tab(0, const HomeScreen()),
-          _tab(1, const FaultsScreen()),
-          _tab(2, const HealthScreen()),
-          _tab(3, const HistoryScreen()),
-          _tab(4, const SettingsScreen()),
+          _tab(kFaultsTabIndex, const FaultsScreen()),
+          _tab(kToolsTabIndex, const AllToolsScreen()),
+          _tab(kHealthTabIndex, const HealthScreen()),
+          _tab(
+            kAssistantTabIndex,
+            _assistantVisited
+                ? const VehicleAssistantScreen(source: 'navigation_tab')
+                : const SizedBox.shrink(),
+          ),
+          _tab(5, const SettingsScreen()),
         ],
       ),
       builder: (context, child) {
@@ -190,7 +245,7 @@ class MainShellState extends State<MainShell>
                         NavigationRailDestination(
                           icon: _icon(context, i, selected: false),
                           selectedIcon: _icon(context, i, selected: true),
-                          label: Text(_destinations[i].label),
+                          label: Text(_destinations[i].labelFor(context)),
                         ),
                     ],
                   ),
@@ -213,12 +268,18 @@ class MainShellState extends State<MainShell>
               // ارتفاع يتسع مع تكبير الخط حتى لا تُقص التسميات.
               height: 66 + (textScale - 1).clamp(0, 1) * 26,
               animationDuration: AppMotion.duration(context, AppMotion.card),
+              // ستة تبويبات: على الهواتف الضيقة (< 64 لكل تبويب) تظهر تسمية
+              // المختار فقط — لا تسميات متزاحمة أو مقصوصة، والأيقونات
+              // ومساحات اللمس كاملة، وقارئ الشاشة يقرأ كل التسميات.
+              labelBehavior: constraints.maxWidth / _destinations.length < 64
+                  ? NavigationDestinationLabelBehavior.onlyShowSelected
+                  : NavigationDestinationLabelBehavior.alwaysShow,
               destinations: [
                 for (var i = 0; i < _destinations.length; i++)
                   NavigationDestination(
                     icon: _icon(context, i, selected: false),
                     selectedIcon: _icon(context, i, selected: true),
-                    label: _destinations[i].label,
+                    label: _destinations[i].labelFor(context),
                   ),
               ],
             ),
@@ -231,10 +292,21 @@ class MainShellState extends State<MainShell>
 
 /// فتح تبويب الأعطال من أي شاشة (مثل زر «عرض الأعطال والتفاصيل» في الرئيسية).
 void openFaultsTab(BuildContext context) {
-  MainShell.maybeOf(context)?.selectTab(1);
+  MainShell.maybeOf(context)?.selectTab(kFaultsTabIndex);
+}
+
+/// فتح تبويب الأدوات (ToolsNavigationTab → AllToolsScreen) من أي شاشة —
+/// مسار «عرض المزيد» في الرئيسية.
+void openToolsTab(BuildContext context) {
+  MainShell.maybeOf(context)?.selectTab(kToolsTabIndex);
+}
+
+/// فتح تبويب المساعد الذكي (AINavigationTab) من أي شاشة.
+void openAssistantTab(BuildContext context) {
+  MainShell.maybeOf(context)?.selectTab(kAssistantTabIndex);
 }
 
 /// فتح تبويب الصحة من أي شاشة.
 void openHealthTab(BuildContext context) {
-  MainShell.maybeOf(context)?.selectTab(2);
+  MainShell.maybeOf(context)?.selectTab(kHealthTabIndex);
 }
