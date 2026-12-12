@@ -56,14 +56,13 @@ class _FlakyStore extends OdometerLedgerStore {
 }
 
 class Rig {
-  Rig({this.activeTrip, OdometerLedgerStore? store, this.start = true}) {
+  Rig({OdometerLedgerStore? store, this.start = true}) {
     maintenance = MaintenanceCenterController(
         store: MaintenancePlanStore(), clock: () => now);
     sync = OdometerSynchronizationService(
       maintenance: maintenance,
       store: store,
       clock: () => now,
-      activeTrip: activeTrip,
       onSubmit: (vehicleId, id, reading) async =>
           submitted.add((vehicleId, id, reading)),
     );
@@ -71,7 +70,6 @@ class Rig {
   }
 
   final bool start;
-  final TripSummary? Function()? activeTrip;
   DateTime now = t0.add(const Duration(days: 2));
   late final MaintenanceCenterController maintenance;
   late final OdometerSynchronizationService sync;
@@ -342,9 +340,10 @@ void main() {
       expect(r.maintenance.odometerHistory.first.km, 129204);
     });
 
-    test('تأكيد النقص الكبير فقط', () {
+    test('أي نقص يحتاج تأكيداً وسبباً', () {
       const resolver = OdometerConflictResolver();
-      expect(resolver.needsDownwardConfirmation(129500, 129495), isFalse);
+      expect(resolver.needsDownwardConfirmation(129500, 129495), isTrue);
+      expect(resolver.needsDownwardConfirmation(129500, 129500), isFalse);
       expect(resolver.needsDownwardConfirmation(129500, 129000), isTrue);
       expect(resolver.needsDownwardConfirmation(null, 5), isFalse);
       expect(resolver.needsDownwardConfirmation(1000, 2000), isFalse);
@@ -357,18 +356,16 @@ void main() {
       expect(r.km, 129204);
     });
 
-    test('قراءة يدوية أثناء رحلة تطرح ما قُطع منها', () async {
-      TripSummary? active;
-      final r = Rig(activeTrip: () => active);
+    test('رحلة بدأت قبل القراءة المرجعية تضيف 0 (كالخادم)', () async {
+      final r = Rig();
       addTearDown(r.dispose);
       await r.load();
       r.now = t0.add(const Duration(hours: 1, minutes: 30));
-      active = trip('a', km: 40, ended: false);
       await r.record(reading(5000, at: const Duration(hours: 1, minutes: 30)));
-      // انتهت الرحلة على 45 كم: بقي 5 كم فقط بعد القراءة.
       r.now = t0.add(const Duration(hours: 3));
       await r.sync.applyTrip(trip('a', km: 45));
-      expect(r.km, closeTo(5005, 1e-6));
+      expect(r.km, 5000);
+      expect(r.sync.countedKmOf(car, 'a'), 0);
     });
 
     test('حذف رحلة مضافة يطرحها، ولا تعود بإعادة المعالجة', () async {
@@ -496,11 +493,11 @@ void main() {
       expect(r.km, closeTo(1015, 1e-6));
     });
 
-    test('الرحلة نفسها مسجّلة من هاتفين تُحسب مرة', () async {
+    test('الرحلة نفسها مسجّلة من هاتفين تُحسب مرة بأطول مسافة', () async {
       final r = await rig(initial: 1000);
       await r.sync.applyTrip(trip('phoneA', km: 30));
       await r.sync.mergeRemote(car, trips: [remote(trip('phoneB', km: 30.2))]);
-      expect(r.km, closeTo(1030, 1e-6));
+      expect(r.km, closeTo(1030.2, 1e-6));
     });
 
     test('رحلة مركبة أخرى أو حمولة تالفة تُتجاهل', () async {

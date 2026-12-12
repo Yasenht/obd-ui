@@ -35,6 +35,12 @@ class _Strings {
   String get keep => _t('الإبقاء على القراءة الحالية', 'Keep the current one');
   String get before => _t('قبل', 'Before');
 
+  /// تحذير الخادم: معلومة لا خطأ (القراءة قُبلت).
+  String warning(String code) => code == kOdometerDecreasedWarning
+      ? _t('هذه القراءة أقل من العداد المسجّل للمركبة.',
+          "This reading is lower than the vehicle's recorded odometer.")
+      : code;
+
   String state(OdometerSyncState state) => switch (state) {
         OdometerSyncState.none => '',
         OdometerSyncState.synced => _t('متزامن مع الخادم', 'Synced'),
@@ -331,6 +337,19 @@ class _HistoryRow extends StatelessWidget {
                   Text('${s.before}: ${_number(record.previousKm!)} ${s.km}',
                       style: muted),
                 if (record.reason.isNotEmpty) Text(record.reason, style: muted),
+                if (record.warning case final String warning)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.xxs),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded,
+                            size: AppSizes.iconXs, color: palette.textMuted),
+                        const SizedBox(width: AppSpace.xs),
+                        Flexible(child: Text(s.warning(warning), style: muted)),
+                      ],
+                    ),
+                  ),
                 if (state != OdometerSyncState.none)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpace.xxs),

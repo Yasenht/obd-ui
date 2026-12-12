@@ -1,94 +1,96 @@
-import 'dart:math' as math;
-
 import '../models/odometer.dart';
 import '../models/odometer_ledger.dart';
 
 /// حكم على قراءة وصلت تلقائياً (من المركبة أو الخادم).
 enum OdometerReadingDecision { accept, duplicate, conflict, invalid }
 
-/// قواعد العداد — منطق صِرف بلا تخزين ولا ساعة.
+/// قواعد العداد — منطق صِرف بلا تخزين ولا ساعة، مطابق لحساب الخادم
+/// (`GET health/vehicles/{v}/odometer`) حتى تتفق القيمتان:
 ///
-/// العداد = آخر قراءة مؤكدة + مسافات الرحلات التي لم تشملها. لأنه يُحسب من
-/// المدخلات كل مرة (ولا يُزاد تراكمياً)، فمعالجة الرحلة نفسها مرتين، أو
-/// وصولها متأخرة أو خارج الترتيب، تعطي النتيجة نفسها.
+/// 1. المرجع: القراءات المؤكدة (`ecu`، `manual`) بترتيب زمني؛ تصبح القراءة
+///    مرجعاً إن لم تكن أقل من المرجع الحالي. التقدير لا يكون مرجعاً، والتاريخ
+///    الأحدث وحده لا يكفي.
+/// 2. قراءة أقل تصبح مرجعاً فقط إن كانت `manual` ولها سبب (`note`).
+/// 3. رحلة بدأت قبل وقت المرجع تضيف 0 حتى لو انتهت بعده.
+/// 4. رحلات متداخلة زمنياً (الرحلة نفسها من هاتفين) تُحسب مرة بأطول مسافة.
+/// 5. الرحلة المحذوفة لا تضيف شيئاً.
+///
+/// لأن العداد يُحسب من المدخلات كل مرة (ولا يُزاد تراكمياً)، فمعالجة الرحلة
+/// نفسها مرتين، أو وصولها متأخرة أو خارج الترتيب، تعطي النتيجة نفسها.
 class OdometerConflictResolver {
   const OdometerConflictResolver({
     this.toleranceKm = 1,
-    this.downwardConfirmKm = 10,
-    this.ecuCoverage = const Duration(minutes: 2),
   });
 
   /// فرق يُعد تقريباً لا تعارضاً.
   final double toleranceKm;
 
-  /// تصحيح يدوي يُنقص العداد بأكثر من هذا يحتاج تأكيد المستخدم.
-  final double downwardConfirmKm;
+  /// هل تصبح [reading] مرجعاً رغم أنها أقل من المرجع الحالي (قاعدة 2)؟
+  static bool isJustifiedDecrease(OdometerReading reading) =>
+      reading.source == OdometerSource.manual && reading.note.trim().isNotEmpty;
 
-  /// قراءة ECU أثناء رحلة تنتهي خلال هذه المدة تشمل الرحلة كلها.
-  final Duration ecuCoverage;
-
-  /// القراءة التي يُبنى عليها العداد: الأحدث من ECU أو المستخدم. [history]
-  /// مرتب زمنياً (الأحدث أخيراً). التقدير لا يكون مرجعاً ما دامت قراءة مؤكدة.
+  /// القراءة التي يُبنى عليها العداد (قاعدتا 1 و2). [history] بأي ترتيب.
+  /// بلا قراءة مؤكدة: أحدث تقدير ليس ناتجاً عن الرحلات (القيمة المحلية).
   OdometerReading? referenceOf(List<OdometerReading> history) {
-    for (final reading in history.reversed) {
-      if (!reading.isEstimated) return reading;
+    final confirmed = history.where((r) => !r.isEstimated).toList();
+    // ترتيب مستقر: القراءات المتساوية زمنياً تبقى بترتيب السجل.
+    final ordered = <(int, OdometerReading)>[
+      for (var i = 0; i < confirmed.length; i++) (i, confirmed[i]),
+    ]..sort((a, b) {
+        final byTime = a.$2.recordedAt.compareTo(b.$2.recordedAt);
+        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+      });
+    OdometerReading? reference;
+    for (final (_, reading) in ordered) {
+      if (reference == null ||
+          reading.km >= reference.km ||
+          isJustifiedDecrease(reading)) {
+        reference = reading;
+      }
     }
+    if (reference != null) return reference;
     for (final reading in history.reversed) {
       if (!reading.isTripAccumulated) return reading;
     }
     return null;
   }
 
-  /// ما تضيفه كل رحلة إلى [reference] (كم). رحلة شملتها القراءة لا تُذكر.
-  ///
-  /// الفترة المغطاة تبدأ من وقت القراءة وتمتد مع كل رحلة، فالرحلة نفسها
-  /// مسجّلة من جهازين (معرّفان مختلفان ووقت متداخل) تُحسب مرة واحدة.
+  /// ما تضيفه كل رحلة إلى [reference] (كم). رحلة لا تضيف شيئاً لا تُذكر.
   Map<String, double> contributions(
     OdometerReading reference,
     Iterable<AppliedTrip> trips,
   ) {
-    final sorted = trips.where((trip) => !trip.removed).toList()
+    final eligible = trips
+        .where((trip) =>
+            !trip.removed && !trip.startedAt.isBefore(reference.recordedAt))
+        .toList()
       ..sort(compareTrips);
     final result = <String, double>{};
-    var coveredUntil = reference.recordedAt;
-    for (final trip in sorted) {
-      final km = _uncoveredKm(trip, reference, coveredUntil);
-      if (km > 0) result[trip.id] = km;
-      if (trip.endedAt.isAfter(coveredUntil)) coveredUntil = trip.endedAt;
+    AppliedTrip? longest;
+    DateTime? clusterEnd;
+    void close() {
+      final best = longest;
+      if (best != null && best.km > 0) result[best.id] = best.km;
     }
+
+    for (final trip in eligible) {
+      final end = clusterEnd;
+      if (end != null && trip.startedAt.isBefore(end)) {
+        if (trip.km > longest!.km) longest = trip;
+        if (trip.endedAt.isAfter(end)) clusterEnd = trip.endedAt;
+        continue;
+      }
+      close();
+      longest = trip;
+      clusterEnd = trip.endedAt;
+    }
+    close();
     return result;
   }
 
   static int compareTrips(AppliedTrip a, AppliedTrip b) {
     final byStart = a.startedAt.compareTo(b.startedAt);
     return byStart != 0 ? byStart : a.id.compareTo(b.id);
-  }
-
-  double _uncoveredKm(
-    AppliedTrip trip,
-    OdometerReading reference,
-    DateTime coveredUntil,
-  ) {
-    if (!trip.endedAt.isAfter(coveredUntil)) return 0;
-    if (!trip.startedAt.isBefore(coveredUntil)) return trip.km;
-    final at = reference.recordedAt;
-    final duringTrip = trip.startedAt.isBefore(at);
-    if (duringTrip &&
-        reference.source == OdometerSource.ecu &&
-        trip.endedAt.difference(at) <= ecuCoverage) {
-      return 0;
-    }
-    // المسافة المسجّلة لحظة القراءة معروفة: تُطرح بدقة.
-    final offset = trip.referenceOffsetKm;
-    if (duringTrip &&
-        offset != null &&
-        trip.referenceOffsetAt?.isAtSameMomentAs(at) == true &&
-        coveredUntil.isAtSameMomentAs(at)) {
-      return math.max(0, trip.km - offset);
-    }
-    final total = trip.endedAt.difference(trip.startedAt).inMilliseconds;
-    final rest = trip.endedAt.difference(coveredUntil).inMilliseconds;
-    return total <= 0 ? 0 : trip.km * rest / total;
   }
 
   bool isPlausible(double km) => km.isFinite && km >= 0 && km <= kMaxOdometerKm;
@@ -131,7 +133,9 @@ class OdometerConflictResolver {
         after ??= local;
       }
     }
-    if (before != null && reading.km < before.km - toleranceKm) {
+    if (before != null &&
+        reading.km < before.km - toleranceKm &&
+        !isJustifiedDecrease(reading)) {
       return (decision: OdometerReadingDecision.conflict, against: before);
     }
     if (after != null && reading.km > after.km + toleranceKm) {
@@ -140,7 +144,8 @@ class OdometerConflictResolver {
     return (decision: OdometerReadingDecision.accept, against: null);
   }
 
-  /// هل يُنقص الإدخال اليدوي العداد بما يستوجب التأكيد وذكر السبب؟
+  /// هل يُنقص الإدخال اليدوي العداد؟ أي نقص يحتاج تأكيداً وسبباً: الخادم لا
+  /// يعتمد قراءة أقل إلا إن كانت يدوية ومعها سبب.
   bool needsDownwardConfirmation(double? currentKm, double newKm) =>
-      currentKm != null && newKm < currentKm - downwardConfirmKm;
+      currentKm != null && newKm < currentKm;
 }

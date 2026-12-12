@@ -108,6 +108,82 @@ class OdometerReading {
   }
 }
 
+/// تحذير الخادم لقراءة أقل من العداد المرجعي الساري وقت تسجيلها. معلومة لا
+/// خطأ: الطلب نفسه ينجح (201).
+const String kOdometerDecreasedWarning = 'ODOMETER_DECREASED';
+
+/// قيمة العداد كما يحسبها الخادم (`GET health/vehicles/{v}/odometer`).
+///
+/// هي المرجع متى وصلت. [km] و[source] و[reference] null إن لم يكن للمركبة
+/// قراءة `ecu` أو `manual` على الخادم (تبقى القيمة المحلية).
+class ServerOdometer {
+  const ServerOdometer({
+    required this.km,
+    required this.source,
+    required this.reference,
+    required this.accumulatedKm,
+    required this.appliedTripIds,
+    required this.version,
+    this.updatedAt,
+  });
+
+  /// بالكسور (حتى المتر)؛ التقريب عند العرض فقط.
+  final double? km;
+  final OdometerSource? source;
+  final OdometerReading? reference;
+  final double accumulatedKm;
+
+  /// الرحلات المضافة فوق [reference] على الخادم.
+  final Set<String> appliedTripIds;
+
+  /// طابع زمني بالمللي ثانية (ليس عداداً): يكفي لمعرفة تغيّر القيمة.
+  final int version;
+  final DateTime? updatedAt;
+
+  bool get hasValue => km != null && reference != null;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'km': km,
+        'source': source?.name,
+        'reference': reference?.toJson(),
+        'accumulatedKm': accumulatedKm,
+        'appliedTripIds': appliedTripIds.toList(),
+        'version': version,
+        if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
+      };
+
+  static ServerOdometer? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final version = raw['version'];
+    if (version is! num) return null;
+    final km = raw['km'];
+    final sourceName = raw['source'];
+    final source = OdometerSource.values
+        .where((item) => item.name == sourceName)
+        .firstOrNull;
+    final rawReference = raw['reference'];
+    final reference = rawReference is Map &&
+            OdometerSource.values.any((s) => s.name == rawReference['source'])
+        ? OdometerReading.fromJson(rawReference)
+        : null;
+    final accumulated = raw['accumulatedKm'];
+    final ids = raw['appliedTripIds'];
+    final valid = km is num && km.isFinite && km >= 0;
+    return ServerOdometer(
+      km: valid && reference != null ? km.toDouble() : null,
+      source: valid && reference != null ? source : null,
+      reference: valid ? reference : null,
+      accumulatedKm:
+          accumulated is num && accumulated.isFinite ? accumulated.toDouble() : 0,
+      appliedTripIds: <String>{
+        if (ids is List) ...ids.whereType<String>(),
+      },
+      version: version.toInt(),
+      updatedAt: DateTime.tryParse('${raw['updatedAt']}')?.toUtc(),
+    );
+  }
+}
+
 /// يحوّل نص رقم أدخله المستخدم إلى [double]، أو null إن لم يكن رقماً.
 ///
 /// يقبل الأرقام العربية-الهندية (٠-٩) والفارسية (۰-۹) والفاصلة العشرية

@@ -430,18 +430,25 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
       ),
     );
     if (result == null || !mounted) return;
-    final (km, source) = result;
-    var note = source == OdometerSource.ecu ? 'PID 01A6' : '';
+    final (km, picked) = result;
+    var note = picked == OdometerSource.ecu ? 'PID 01A6' : '';
     final current = _c.currentOdometer;
+    var source = picked;
     if (const OdometerConflictResolver()
         .needsDownwardConfirmation(current?.km, km)) {
-      // نقص كبير: خطأ كتابة محتمل، أو تصحيح مشروع يُسجَّل سببه.
+      // أي نقص يحتاج سبباً: الخادم يعتمد القراءة الأقل فقط إن كانت يدوية
+      // ومعها سبب، فقراءة السيارة الأقل تُحفظ كتصحيح يدوي بسببه.
       final reason = await showDialog<String>(
         context: context,
-        builder: (_) => _OdometerDecreaseDialog(current: current!.km, next: km),
+        builder: (_) => _OdometerDecreaseDialog(
+          current: current!.km,
+          next: km,
+          fromVehicle: picked == OdometerSource.ecu,
+        ),
       );
-      if (reason == null) return;
-      if (source == OdometerSource.manual) note = reason;
+      if (reason == null || reason.trim().isEmpty) return;
+      source = OdometerSource.manual;
+      note = reason.trim();
     }
     final ok = await _c.recordOdometer(OdometerReading(
       km: km,
@@ -2055,12 +2062,19 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
   }
 }
 
-/// تأكيد إنقاص العداد مع سببه. يعيد السبب، أو null عند الإلغاء.
+/// تأكيد إنقاص العداد مع سببه (إلزامي). يعيد السبب، أو null عند الإلغاء.
 class _OdometerDecreaseDialog extends StatefulWidget {
-  const _OdometerDecreaseDialog({required this.current, required this.next});
+  const _OdometerDecreaseDialog({
+    required this.current,
+    required this.next,
+    this.fromVehicle = false,
+  });
 
   final double current;
   final double next;
+
+  /// القراءة من السيارة: تُحفظ كتصحيح يدوي حتى يعتمدها الخادم.
+  final bool fromVehicle;
 
   @override
   State<_OdometerDecreaseDialog> createState() =>
@@ -2068,57 +2082,102 @@ class _OdometerDecreaseDialog extends StatefulWidget {
 }
 
 class _OdometerDecreaseDialogState extends State<_OdometerDecreaseDialog> {
+  static const String _other = 'سبب آخر';
   static const List<String> _reasons = <String>[
     'القراءة السابقة غير صحيحة',
     'استبدال لوحة العدادات',
-    'سبب آخر',
+    _other,
   ];
-  String _reason = _reasons.first;
+  String? _reason;
+  final TextEditingController _otherText = TextEditingController();
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('إنقاص قراءة العداد؟'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'القراءة الجديدة ${formatMaintenanceKm(widget.next)} كم أقل '
-                'من الحالية ${formatMaintenanceKm(widget.current)} كم. '
-                'ستصبح هي المرجع، وتبقى السابقة في السجل.',
+  void dispose() {
+    _otherText.dispose();
+    super.dispose();
+  }
+
+  String? get _result {
+    final reason = _reason;
+    if (reason == null) return null;
+    if (reason != _other) return reason;
+    final text = _otherText.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final result = _result;
+    return AlertDialog(
+      title: const Text('إنقاص قراءة العداد؟'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'القراءة الجديدة ${formatMaintenanceKm(widget.next)} كم أقل '
+              'من الحالية ${formatMaintenanceKm(widget.current)} كم. '
+              'ستصبح هي المرجع، وتبقى السابقة في السجل.'
+              '${widget.fromVehicle ? ' تُحفظ كتصحيح يدوي مع السبب.' : ''}',
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              'سبب التصحيح (مطلوب)',
+              style: TextStyle(
+                fontSize: AppFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: palette.textMuted,
               ),
-              const SizedBox(height: AppSpace.sm),
-              RadioGroup<String>(
-                groupValue: _reason,
-                onChanged: (value) =>
-                    setState(() => _reason = value ?? _reason),
-                child: Column(
-                  children: [
-                    for (final reason in _reasons)
-                      RadioListTile<String>(
-                        contentPadding: EdgeInsets.zero,
-                        value: reason,
-                        title: Text(reason),
-                      ),
-                  ],
+            ),
+            RadioGroup<String>(
+              groupValue: _reason,
+              onChanged: (value) => setState(() => _reason = value),
+              child: Column(
+                children: [
+                  for (final reason in _reasons)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: reason,
+                      title: Text(reason),
+                    ),
+                ],
+              ),
+            ),
+            if (_reason == _other)
+              TextField(
+                key: const ValueKey('odometer-decrease-other'),
+                controller: _otherText,
+                autofocus: true,
+                maxLength: 200,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: 'اكتب السبب',
+                  errorText: _otherText.text.trim().isEmpty
+                      ? 'السبب مطلوب لتصحيح العداد إلى قيمة أقل.'
+                      : null,
                 ),
+                onChanged: (_) => setState(() {}),
               ),
-            ],
-          ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            key: const ValueKey('odometer-decrease-confirm'),
-            onPressed: () => Navigator.pop(context, _reason),
-            child: const Text('تأكيد الإنقاص'),
-          ),
-        ],
-      );
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          key: const ValueKey('odometer-decrease-confirm'),
+          onPressed: result == null
+              ? null
+              : () => Navigator.pop(context, result),
+          child: const Text('تأكيد الإنقاص'),
+        ),
+      ],
+    );
+  }
 }
 
 class _OdometerDialog extends StatefulWidget {

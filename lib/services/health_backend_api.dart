@@ -77,11 +77,17 @@ class HealthApiException implements Exception {
   final String? code;
   final List<String> serverMessages;
 
+  /// المسار غير منشور على الخادم (404/405/501 بلا رمز مورد مفقود).
   bool get isEndpointUnavailable =>
-      kind == HealthApiErrorKind.endpointUnavailable;
+      kind == HealthApiErrorKind.endpointUnavailable && !isResourceNotFound;
 
-  /// المسار موجود لكن المورد غير موجود (404 مع `code: NOT_FOUND`).
-  bool get isResourceNotFound => statusCode == 404 && code == 'NOT_FOUND';
+  /// المسار موجود لكن المورد غير موجود: 404 مع `code` = `NOT_FOUND` أو
+  /// `VEHICLE_NOT_FOUND` (مركبة غير معروفة أو لمالك آخر). ليس «غير منشور».
+  bool get isResourceNotFound =>
+      statusCode == 404 && (code == 'NOT_FOUND' || code == 'VEHICLE_NOT_FOUND');
+
+  /// `409 TRIP_DELETED`: الرحلة حُذفت (من أي جهاز) وتبقى محذوفة.
+  bool get isTripDeleted => statusCode == 409 && code == 'TRIP_DELETED';
 
   @override
   String toString() => message;
@@ -382,18 +388,33 @@ class HealthBackendApi {
     return _optionalMap(data);
   }
 
-  /// `GET health/vehicles/{v}/trips?limit=&offset=` — عناصر خام بصيغة
-  /// حمولة الإرسال (snake_case).
+  /// `GET health/vehicles/{v}/trips?limit=&offset=[&since=]` — عناصر خام
+  /// بصيغة حمولة الإرسال (snake_case).
+  ///
+  /// مع [since] (وقت خادم بمنطقة زمنية، عادةً أكبر `received_at` سابق): كل
+  /// رحلة أُنشئت أو عُدّلت أو حُذفت منذه، الأقدم أولاً؛ الحذف عنصر
+  /// `{trip_id, deleted: true, received_at}`.
   Future<HealthApiPage<Map<String, dynamic>>> listTrips(
     String vehicleId, {
     int limit = 20,
     int offset = 0,
+    String? since,
   }) async {
     _requirePaging(limit, offset);
+    if (since != null && !_hasZone(since)) {
+      throw const HealthApiException(
+        'وقت المزامنة يجب أن يتضمن المنطقة الزمنية.',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
     final data = await _send(
       'GET',
       _vehiclePath(vehicleId, 'trips'),
-      query: <String, String>{'limit': '$limit', 'offset': '$offset'},
+      query: <String, String>{
+        if (since != null) 'since': since,
+        'limit': '$limit',
+        'offset': '$offset',
+      },
     );
     return HealthApiPage<Map<String, dynamic>>(
       items: _listOf(data),
@@ -401,6 +422,39 @@ class HealthBackendApi {
       offset: offset,
       totalCount: _totalCount(data),
     );
+  }
+
+  static bool _hasZone(String time) =>
+      RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(time.trim()) &&
+      DateTime.tryParse(time.trim()) != null;
+
+  /// `DELETE health/vehicles/{v}/trips/{tripId}` — آمن للتكرار: رحلة لم
+  /// يستلمها الخادم أو حُذفت سابقاً تعيد 200 أيضاً.
+  Future<void> deleteTrip(String vehicleId, String tripId) async {
+    final id = tripId.trim();
+    if (id.isEmpty || id.length > 200) {
+      throw const HealthApiException(
+        'معرّف الرحلة غير صالح.',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
+    await _send(
+        'DELETE', _vehiclePath(vehicleId, 'trips/${Uri.encodeComponent(id)}'));
+  }
+
+  /// `GET health/vehicles/{v}/odometer` — قيمة العداد كما يحسبها الخادم
+  /// (المرجع). null إن لم يُرسل الخادم بيانات.
+  Future<ServerOdometer?> getOdometer(String vehicleId) async {
+    final data = await _send('GET', _vehiclePath(vehicleId, 'odometer'));
+    if (data == null) return null;
+    final parsed = ServerOdometer.fromJson(data);
+    if (parsed == null) {
+      throw const HealthApiException(
+        'استجابة العداد من الخادم غير صالحة.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    return parsed;
   }
 
   /// `POST health/vehicles/{v}/live-recordings`. يُعاد الإرسال تلقائياً
@@ -1637,7 +1691,9 @@ class HealthBackendApi {
 
     if (status == 404 || status == 405 || status == 501) {
       throw HealthApiException(
-        status == 404 && code == 'NOT_FOUND' && serverText != null
+        status == 404 &&
+                (code == 'NOT_FOUND' || code == 'VEHICLE_NOT_FOUND') &&
+                serverText != null
             ? serverText
             : 'هذه الميزة غير متاحة على الخادم بعد (HTTP $status).',
         kind: HealthApiErrorKind.endpointUnavailable,

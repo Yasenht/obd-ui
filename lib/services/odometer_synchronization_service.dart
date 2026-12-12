@@ -71,7 +71,6 @@ class OdometerSynchronizationService extends ChangeNotifier {
     this.resolver = const OdometerConflictResolver(),
     this.tripHandler = const TripOdometerUpdateHandler(),
     this.onSubmit,
-    this.activeTrip,
   })  : _maintenance = MaintenanceOdometerSyncHandler(maintenance),
         _store = store ?? OdometerLedgerStore(),
         _clock = clock ?? DateTime.now;
@@ -86,11 +85,7 @@ class OdometerSynchronizationService extends ChangeNotifier {
   final Future<void> Function(
       String vehicleId, String submissionId, OdometerReading reading)? onSubmit;
 
-  /// الرحلة الجارية (لطرح ما قُطع منها قبل قراءة يدوية أثناءها).
-  final TripSummary? Function()? activeTrip;
-
   static const double _epsilon = 0.0005;
-  static const Duration _freshReading = Duration(minutes: 2);
 
   final Map<String, OdometerLedger> _ledgers = <String, OdometerLedger>{};
   Future<void> _queue = Future<void>.value();
@@ -127,6 +122,17 @@ class OdometerSynchronizationService extends ChangeNotifier {
         .where((trip) => !trip.removed)
         .fold(0, (sum, trip) => sum + trip.km);
   }
+
+  /// مؤشر مزامنة الرحلات (`since`) المحفوظ، أو null قبل أول مزامنة.
+  Future<String?> tripsCursorOf(String vehicleId) async {
+    String? cursor;
+    await _guard(() async => cursor = (await _ledger(vehicleId)).tripsCursor);
+    return cursor;
+  }
+
+  /// آخر قيمة حسبها الخادم للمركبة، أو null.
+  ServerOdometer? serverOdometerOf(String? vehicleId) =>
+      _ledgers[vehicleId]?.server;
 
   /// ما أضافته رحلة إلى العداد الحالي، أو null إن لم تُعالج.
   double? countedKmOf(String vehicleId, String tripId) =>
@@ -229,31 +235,63 @@ class OdometerSynchronizationService extends ChangeNotifier {
     });
   }
 
+  /// رحلات حذفها الخادم (من أي جهاز، أو `409 TRIP_DELETED`): لا تضيف شيئاً
+  /// وتبقى علامة حذفها حتى لا تعود. آمن للتكرار.
+  Future<void> markTripsDeleted(String vehicleId, Iterable<String> tripIds) =>
+      _guard(() async {
+        final ledger = await _ledger(vehicleId);
+        final dirty = _markDeleted(ledger, tripIds);
+        await _reconcile(vehicleId, ledger, dirty: dirty);
+      });
+
+  bool _markDeleted(OdometerLedger ledger, Iterable<String> tripIds) {
+    var dirty = false;
+    for (final id in tripIds) {
+      final known = ledger.trips[id];
+      if (known?.removed ?? false) continue;
+      ledger.trips[id] = known?.copyWith(removed: true) ??
+          AppliedTrip(
+            id: id,
+            km: 0,
+            startedAt: _epoch,
+            endedAt: _epoch,
+            fromBackend: true,
+            removed: true,
+          );
+      dirty = true;
+    }
+    return dirty;
+  }
+
+  static final DateTime _epoch = DateTime.utc(1970);
+
   Future<void> _applyTrips(String vehicleId, List<AppliedTrip> trips) async {
     final ledger = await _ledger(vehicleId);
     final dirty = _putTrips(ledger, trips);
     await _reconcile(vehicleId, ledger, dirty: dirty);
   }
 
-  bool _putTrips(OdometerLedger ledger, List<AppliedTrip> trips) {
+  /// [authoritative]: نسخة الخادم من `?since=` (الأحدث وصولاً يفوز) تحل محل
+  /// النسخة المحلية، إلا لرحلات [keepLocal] (إرسالها المحلي ما زال معلّقاً
+  /// فسيصل بعدها ويفوز). دونه: نسخة هذا الجهاز هي المرجع، ونسخة الخادم
+  /// المعتمدة لا تستبدلها رحلة محلية.
+  bool _putTrips(
+    OdometerLedger ledger,
+    List<AppliedTrip> trips, {
+    bool authoritative = false,
+    Set<String> keepLocal = const <String>{},
+  }) {
     var dirty = false;
     for (final trip in trips) {
       final known = ledger.trips[trip.id];
-      if (known != null &&
-          (known.removed ||
-              known.sameInputs(trip) ||
-              // نسخة هذا الجهاز من الرحلة هي المرجع.
-              (trip.fromBackend && !known.fromBackend))) {
-        continue;
+      if (known != null) {
+        if (known.removed || known.sameInputs(trip)) continue;
+        final skip = authoritative
+            ? keepLocal.contains(trip.id)
+            : trip.fromBackend != known.fromBackend;
+        if (skip) continue;
       }
-      final offset = ledger.openTripOffset;
-      final open = offset != null && offset.tripId == trip.id ? offset : null;
-      ledger.trips[trip.id] = trip.copyWith(
-        countedKm: known?.countedKm,
-        referenceOffsetKm: known?.referenceOffsetKm ?? open?.km,
-        referenceOffsetAt: known?.referenceOffsetAt ?? open?.at,
-      );
-      if (open != null) ledger.openTripOffset = null;
+      ledger.trips[trip.id] = trip.copyWith(countedKm: known?.countedKm);
       dirty = true;
     }
     return dirty;
@@ -286,20 +324,39 @@ class OdometerSynchronizationService extends ChangeNotifier {
   }
 
   /// يدمج قراءات ورحلات من الخادم (أجهزة أخرى) دون أن تطمس قراءات موثوقة.
+  ///
+  /// [authoritative]: [trips] تغييرات `GET .../trips?since=` (إدراج أو
+  /// استبدال بالمعرّف)، و[deletedTripIds] حذفها، و[tripsCursor] المؤشر
+  /// التالي — يُحفظ مع أثرها في الكتابة نفسها.
   Future<void> mergeRemote(
     String vehicleId, {
     List<OdometerReading> readings = const <OdometerReading>[],
     List<Map<String, dynamic>> trips = const <Map<String, dynamic>>[],
+    Iterable<String> deletedTripIds = const <String>[],
+    bool authoritative = false,
+    Set<String> keepLocalTripIds = const <String>{},
+    String? tripsCursor,
   }) =>
       _guard(() async {
         final ledger = await _ledger(vehicleId);
         final now = _clock();
-        var dirty = _putTrips(ledger, <AppliedTrip>[
-          for (final raw in trips)
-            if (tripHandler.fromBackend(raw, vehicleId: vehicleId, now: now)
-                case final AppliedTrip trip)
-              trip,
-        ]);
+        var dirty = _markDeleted(ledger, deletedTripIds);
+        if (_putTrips(
+            ledger,
+            <AppliedTrip>[
+              for (final raw in trips)
+                if (tripHandler.fromBackend(raw, vehicleId: vehicleId, now: now)
+                    case final AppliedTrip trip)
+                  trip,
+            ],
+            authoritative: authoritative,
+            keepLocal: keepLocalTripIds)) {
+          dirty = true;
+        }
+        if (tripsCursor != null && tripsCursor != ledger.tripsCursor) {
+          ledger.tripsCursor = tripsCursor;
+          dirty = true;
+        }
         final sorted = [...readings]
           ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
         final imported = <OdometerReading>[];
@@ -349,6 +406,43 @@ class OdometerSynchronizationService extends ChangeNotifier {
       ));
     return true;
   }
+
+  /// قيمة العداد من الخادم: هي المرجع متى وصلت. مرجعها يُضاف إلى سجل
+  /// القراءات إن غاب، ثم يُعرض `km` الخادم + رحلات محلية لم يعتمدها بعد.
+  /// بلا قيمة (`km: null`) تبقى القيمة المحلية.
+  Future<void> applyServerOdometer(String vehicleId, ServerOdometer server) =>
+      _guard(() async {
+        final reference = server.reference;
+        if (!server.hasValue || reference == null) return;
+        final ledger = await _ledger(vehicleId);
+        final changed = ledger.server?.version != server.version;
+        ledger.server = server;
+        final imported = <OdometerReading>[];
+        final history = await _maintenance.historyOf(vehicleId);
+        if (history != null && !history.any(reference.sameAs)) {
+          final verdict =
+              resolver.remoteReading(reference, history, now: _clock());
+          if (verdict.decision == OdometerReadingDecision.accept &&
+              await _maintenance.insert(vehicleId, reference)) {
+            imported.add(reference);
+          }
+        }
+        await _reconcile(vehicleId, ledger, dirty: changed, imported: imported);
+      });
+
+  /// تحذير أعاده الخادم لقراءة أُرسلت بالمعرّف [submissionId] (معلومة).
+  Future<void> noteSubmissionWarning(
+          String vehicleId, String submissionId, String? warning) =>
+      _guard(() async {
+        if (warning == null || warning.isEmpty) return;
+        final ledger = await _ledger(vehicleId);
+        final index = ledger.history.indexWhere((record) =>
+            record.submissionId == submissionId &&
+            record.cause != OdometerUpdateCause.conflict);
+        if (index < 0 || ledger.history[index].warning == warning) return;
+        ledger.history[index] = ledger.history[index].withWarning(warning);
+        await _save(vehicleId, ledger);
+      });
 
   /// يعتمد القيمة الحالية ويتجاهل القراءة المتعارضة (لا تظهر مرة أخرى).
   Future<void> keepCurrent(String vehicleId) => _guard(() async {
@@ -432,7 +526,6 @@ class OdometerSynchronizationService extends ChangeNotifier {
           !imported.any(reference.sameAs)) {
         submitReference = reference;
       }
-      _captureOpenTrip(vehicleId, ledger, reference, now);
       dirty = true;
     }
     ledger.reference = reference;
@@ -464,7 +557,9 @@ class OdometerSynchronizationService extends ChangeNotifier {
     }
 
     final estimate = _estimate(reference, ledger, contributions);
-    ledger.currentKm = estimate?.km ?? reference.km;
+    final server = _serverDisplay(reference, ledger, contributions);
+    final display = server == null ? estimate : server.reading;
+    ledger.currentKm = server?.km ?? estimate?.km ?? reference.km;
     if (tripsChanged) {
       ledger.needsSubmit = estimate != null;
       dirty = true;
@@ -472,7 +567,7 @@ class OdometerSynchronizationService extends ChangeNotifier {
     // السجل أولاً: إن انقطع التطبيق بعده تُكتب القراءة عند التشغيل التالي.
     if (dirty) await _save(vehicleId, ledger);
     await _maintenance.project(vehicleId,
-        since: reference.recordedAt, estimate: estimate);
+        since: reference.recordedAt, estimate: display);
 
     final submit = onSubmit;
     if (submit == null) return;
@@ -507,6 +602,54 @@ class OdometerSynchronizationService extends ChangeNotifier {
       source: OdometerSource.estimated,
       recordedAt: last!.endedAt,
       note: '${OdometerReading.tripAccumulatedNote}:${last.id}',
+    );
+  }
+
+  /// القيمة المعروضة من الخادم: `km` الخادم + رحلات محلية لم يعتمدها بعد
+  /// (بدأت بعد مرجعه) − رحلات حُذفت محلياً وما زال يحسبها. فقط إن كان مرجع
+  /// الخادم هو المرجع المحلي نفسه؛ قراءة محلية أحدث لم تصله بعد تُبقي
+  /// الحساب المحلي حتى يعتمدها. [reading] null = القراءة المرجعية نفسها.
+  ({double km, OdometerReading? reading})? _serverDisplay(
+    OdometerReading reference,
+    OdometerLedger ledger,
+    Map<String, double> contributions,
+  ) {
+    final server = ledger.server;
+    final serverKm = server?.km;
+    if (server == null ||
+        serverKm == null ||
+        !reference.sameAs(server.reference)) {
+      return null;
+    }
+    var km = serverKm;
+    var at = server.updatedAt ?? reference.recordedAt;
+    String? lastTrip;
+    for (final entry in contributions.entries) {
+      if (server.appliedTripIds.contains(entry.key)) continue;
+      km += entry.value;
+      final trip = ledger.trips[entry.key]!;
+      if (trip.endedAt.isAfter(at)) at = trip.endedAt;
+      lastTrip = trip.id;
+    }
+    for (final trip in ledger.trips.values) {
+      if (trip.removed && server.appliedTripIds.contains(trip.id)) {
+        km -= trip.km;
+      }
+    }
+    if (km < reference.km) km = reference.km;
+    if (at.isBefore(reference.recordedAt)) at = reference.recordedAt;
+    if ((km - reference.km).abs() < _epsilon &&
+        server.source != OdometerSource.estimated) {
+      return (km: reference.km, reading: null);
+    }
+    return (
+      km: km,
+      reading: OdometerReading(
+        km: km,
+        source: OdometerSource.estimated,
+        recordedAt: at,
+        note: '${OdometerReading.tripAccumulatedNote}:${lastTrip ?? 'server'}',
+      ),
     );
   }
 
@@ -569,26 +712,6 @@ class OdometerSynchronizationService extends ChangeNotifier {
     if (reference.source == OdometerSource.ecu) {
       ledger.resolvedConflicts.remove('local|${OdometerSource.ecu.name}');
     }
-  }
-
-  /// قراءة يدوية أثناء رحلة جارية تشمل ما قُطع منها حتى الآن.
-  void _captureOpenTrip(
-    String vehicleId,
-    OdometerLedger ledger,
-    OdometerReading reference,
-    DateTime now,
-  ) {
-    final trip = activeTrip?.call();
-    final km = trip?.distanceKm;
-    if (trip == null ||
-        km == null ||
-        trip.vehicleId != vehicleId ||
-        reference.source != OdometerSource.manual ||
-        trip.startedAt.isAfter(reference.recordedAt) ||
-        now.difference(reference.recordedAt).abs() > _freshReading) {
-      return;
-    }
-    ledger.openTripOffset = (tripId: trip.id, km: km, at: reference.recordedAt);
   }
 
   // ------------------------------------------------------------------

@@ -72,6 +72,7 @@ void main() {
     late bool online;
     late int failFirst;
     late Map<String, Object?> backend;
+    late http.Response? Function(http.Request request) respond;
     final controllers = <AppController>[];
 
     setUp(() {
@@ -79,6 +80,7 @@ void main() {
       online = true;
       failFirst = 0;
       backend = {};
+      respond = (_) => null;
     });
     tearDown(() {
       for (final c in controllers) {
@@ -94,6 +96,8 @@ void main() {
       final client = MockClient((request) async {
         if (!online) throw http.ClientException('offline');
         requests.add(request);
+        final custom = respond(request);
+        if (custom != null) return custom;
         if (request.method == 'POST' &&
             request.url.path.endsWith('/trips') &&
             failFirst > 0) {
@@ -376,6 +380,129 @@ void main() {
       expect(c.maintenanceCenter.currentOdometer!.km, 1000);
     });
 
+    test('حذف رحلة لم تُرسل بعد: يُلغى إرسالها ويُطلب حذفها من الخادم',
+        () async {
+      online = false;
+      final c = await launch();
+      await initial(c, 1000);
+      final trip = await drive(c);
+      expect(c.outbox.items.map((i) => i.id), contains(trip.id));
+      expect(await c.tripLog.deleteTrip(trip.id), isTrue);
+      await settle();
+      expect(c.outbox.items.map((i) => i.id), isNot(contains(trip.id)));
+      expect(c.outbox.items.map((i) => i.id),
+          contains(AppController.tripDeleteSubmissionId(trip.id)));
+      close(c);
+
+      await expireBackoff();
+      online = true;
+      final back = await launch();
+      await back.syncPendingSubmissions();
+      await settle();
+      expect(posts('/trips'), isEmpty);
+      final deletes = requests.where((r) => r.method == 'DELETE').toList();
+      expect(deletes, hasLength(1));
+      expect(deletes.single.url.path,
+          endsWith('/trips/${Uri.encodeComponent(trip.id)}'));
+      expect(back.outbox.items, isEmpty);
+      expect(back.outbox.failed, isEmpty);
+      expect(back.maintenanceCenter.currentOdometer!.km, 1000);
+    });
+
+    test('409 TRIP_DELETED: الرحلة تُحذف محلياً بصمت', () async {
+      respond = (request) => request.method == 'POST' &&
+              request.url.path.endsWith('/trips')
+          ? http.Response(
+              jsonEncode({
+                'status': false,
+                'messages': [
+                  {'code': 'TRIP_DELETED', 'message': 'Trip was deleted'}
+                ],
+              }),
+              409,
+              headers: {'content-type': 'application/json; charset=utf-8'})
+          : null;
+      final c = await launch();
+      await initial(c, 1000);
+      final trip = await drive(c);
+      await c.syncPendingSubmissions();
+      await settle();
+      expect(posts('/trips'), isNotEmpty);
+      expect(c.outbox.items.where((i) => i.id == trip.id), isEmpty);
+      expect(c.outbox.failed, isEmpty);
+      expect(c.tripLog.trips.where((t) => t.id == trip.id), isEmpty);
+      expect(c.maintenanceCenter.currentOdometer!.km, 1000);
+    });
+
+    test('مزامنة since: حذف من جهاز آخر يُزيل الرحلة، والمؤشر وقت الخادم',
+        () async {
+      final c = await launch();
+      await initial(c, 1000);
+      final trip = await drive(c);
+      await c.syncPendingSubmissions();
+      close(c);
+
+      const received = '2026-12-12T09:49:21.020Z';
+      backend['/trips'] = {
+        'results': [
+          {'trip_id': trip.id, 'deleted': true, 'received_at': received},
+        ],
+        'totalCount': 1,
+      };
+      requests.clear();
+      final second = await launch();
+      final sinceSent = requests
+          .where((r) => r.method == 'GET' && r.url.path.endsWith('/trips'))
+          .map((r) => r.url.queryParameters['since'])
+          .toList();
+      expect(sinceSent, ['1970-01-01T00:00:00.000Z']);
+      expect(second.tripLog.trips, isEmpty);
+      expect(second.maintenanceCenter.currentOdometer!.km, 1000);
+      // لا طلب حذف جديد لما حذفه الخادم.
+      expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+      close(second);
+
+      requests.clear();
+      await launch();
+      expect(
+          requests
+              .where((r) => r.method == 'GET' && r.url.path.endsWith('/trips'))
+              .map((r) => r.url.queryParameters['since']),
+          [received]);
+    });
+
+    test('قيمة الخادم تحل محل المحلية؛ km: null تُبقي المحلية', () async {
+      final at = DateTime.now().toUtc().subtract(const Duration(days: 1));
+      final reference = OdometerReading(
+          km: 1000, source: OdometerSource.manual, recordedAt: at);
+      await MaintenancePlanStore().saveOdometerHistory(car, [reference]);
+      backend['/odometer'] = {
+        'km': 1035.7,
+        'source': 'estimated',
+        'reference': reference.toJson(),
+        'accumulatedKm': 35.7,
+        'appliedTripIds': ['other-phone'],
+        'version': 1797068960982,
+        'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      };
+      final c = await launch();
+      expect(c.maintenanceCenter.currentOdometer!.km, closeTo(1035.7, 1e-6));
+      close(c);
+
+      SharedPreferences.setMockInitialValues({});
+      await MaintenancePlanStore().saveOdometerHistory(car, [reference]);
+      backend['/odometer'] = {
+        'km': null,
+        'source': null,
+        'reference': null,
+        'accumulatedKm': 0,
+        'appliedTripIds': [],
+        'version': 1,
+      };
+      final local = await launch();
+      expect(local.maintenanceCenter.currentOdometer!.km, 1000);
+    });
+
     test('تبديل المركبات: كل عداد لمركبته', () async {
       final c = await launch();
       await initial(c, 1000);
@@ -595,6 +722,49 @@ void main() {
       await settle(tester);
       expect(center.currentOdometer!.km, 90000);
       expect(center.currentOdometer!.note, 'استبدال لوحة العدادات');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+      controller.dispose();
+      center.dispose();
+    });
+
+    testWidgets('أي إنقاص يتطلب سبباً؛ «سبب آخر» يتطلب نصاً', (tester) async {
+      final now = DateTime.utc(2026, 12, 1);
+      final center = MaintenanceCenterController(
+          store: MaintenancePlanStore(), clock: () => now);
+      await center.load(car);
+      await center.recordOdometer(OdometerReading(
+          km: 129500,
+          source: OdometerSource.manual,
+          recordedAt: now.subtract(const Duration(days: 2))));
+      final controller = AppController();
+      await tester.pumpWidget(app(
+          controller,
+          MaintenanceCenterScreen(
+              controller: center,
+              history: const [],
+              updateOdometerOnOpen: true)));
+      await settle(tester);
+
+      await tester.enterText(find.byType(TextField), '129495');
+      await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+      await settle(tester);
+      expect(find.text('إنقاص قراءة العداد؟'), findsOneWidget);
+      FilledButton confirm() => tester.widget<FilledButton>(
+          find.byKey(const ValueKey('odometer-decrease-confirm')));
+      expect(confirm().onPressed, isNull);
+
+      await tester.tap(find.text('سبب آخر'));
+      await settle(tester);
+      expect(confirm().onPressed, isNull);
+      await tester.enterText(
+          find.byKey(const ValueKey('odometer-decrease-other')), 'Typo fixed');
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('odometer-decrease-confirm')));
+      await settle(tester);
+      expect(center.currentOdometer!.km, 129495);
+      expect(center.currentOdometer!.source, OdometerSource.manual);
+      expect(center.currentOdometer!.note, 'Typo fixed');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 5));
       controller.dispose();

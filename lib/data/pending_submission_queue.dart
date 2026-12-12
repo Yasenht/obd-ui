@@ -28,6 +28,9 @@ class PendingSubmissionKind {
   PendingSubmissionKind._();
 
   static const String trip = 'trip';
+
+  /// `DELETE .../trips/{tripId}` — الحمولة `{trip_id}`.
+  static const String tripDelete = 'tripDelete';
   static const String baseline = 'baseline';
   static const String odometer = 'odometer';
   static const String liveRecording = 'liveRecording';
@@ -46,6 +49,8 @@ class PendingSubmissionKind {
     switch (kind) {
       case trip:
         return 'ملخص رحلة';
+      case tripDelete:
+        return 'حذف رحلة';
       case baseline:
         return 'دفعة خط الأساس';
       case odometer:
@@ -492,7 +497,9 @@ class PendingSubmissionQueue extends ChangeNotifier {
   /// يرسل العناصر المستحقة بترتيب FIFO عبر [sender] ويعيد عدد الناجح.
   ///
   /// - النجاح: يُحذف العنصر (ما لم تُستبدل حمولته أثناء الإرسال).
-  /// - [HealthApiErrorKind.endpointUnavailable]: يبقى مع تأجيل 24 ساعة.
+  /// - [HealthApiErrorKind.endpointUnavailable]: يبقى مع تأجيل 24 ساعة،
+  ///   إلا 404 برمز `NOT_FOUND`/`VEHICLE_NOT_FOUND` (مورد غير موجود، لا مسار
+  ///   غير منشور) فينتقل إلى [failed].
   /// - [HealthApiErrorKind.validation] (أو HTTP 400/409/413/422): ينتقل إلى
   ///   [failed] مع الخطأ.
   /// - غير ذلك (شبكة، مهلة، 5xx، 401/403، استجابة غير صالحة، أي خطأ آخر):
@@ -586,6 +593,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
 
   static _FailureAction _classify(Object error) {
     if (error is HealthApiException) {
+      if (error.isResourceNotFound) return _FailureAction.moveToFailed;
       switch (error.kind) {
         case HealthApiErrorKind.validation:
           return _FailureAction.moveToFailed;
@@ -614,7 +622,9 @@ class PendingSubmissionQueue extends ChangeNotifier {
   }
 
   static String? _kindName(Object error) {
-    if (error is HealthApiException) return error.kind.name;
+    if (error is HealthApiException) {
+      return error.isResourceNotFound ? 'notFound' : error.kind.name;
+    }
     if (error is HealthRepositoryException && error.statusCode != null) {
       return 'http${error.statusCode}';
     }

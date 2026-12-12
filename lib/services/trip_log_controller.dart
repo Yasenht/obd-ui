@@ -378,6 +378,23 @@ class TripLogController extends ChangeNotifier {
     }
   }
 
+  /// يحذف محلياً رحلة حذفها الخادم (جهاز آخر أو `409 TRIP_DELETED`) دون
+  /// [onTripDeleted]: لا طلب حذف جديد ولا رسالة خطأ. لأي مركبة. آمن للتكرار.
+  Future<bool> removeDeletedTrip(String vehicleId, String tripId) async {
+    try {
+      final deleted = await _store.deleteTrip(vehicleId, tripId);
+      if (vehicleId == _vehicleId &&
+          _trips.any((trip) => trip.id == tripId)) {
+        _trips = _trips.where((trip) => trip.id != tripId).toList();
+        _notify();
+      }
+      return deleted;
+    } catch (error) {
+      debugPrint('TripLogController: تعذّر حذف الرحلة $tripId: $error');
+      return false;
+    }
+  }
+
   // ------------------------------------------------------------------
 
   TripRecorder _beginTrip(DateTime at) {

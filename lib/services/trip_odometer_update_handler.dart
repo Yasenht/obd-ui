@@ -55,7 +55,12 @@ class TripOdometerUpdateHandler {
   }) {
     final id = raw['trip_id'];
     final start = DateTime.tryParse('${raw['started_at']}');
-    final end = DateTime.tryParse('${raw['ended_at']}');
+    final duration = raw['duration_s'];
+    // بلا `ended_at` يستعمل الخادم `started_at + duration_s`.
+    final end = DateTime.tryParse('${raw['ended_at']}') ??
+        (start != null && duration is num && duration.isFinite && duration > 0
+            ? start.add(Duration(milliseconds: (duration * 1000).round()))
+            : null);
     final distance = raw['distance'];
     final km = distance is Map ? distance['km'] : null;
     final completeness = raw['completeness'];

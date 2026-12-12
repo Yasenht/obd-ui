@@ -269,10 +269,7 @@ class AppController extends ChangeNotifier {
   )
     ..onTripCompleted = _onTripCompleted
     ..onFinalizing = _attachTripRoute
-    ..onTripDeleted = (trip) {
-      unawaited(odometerSync.removeTrip(trip));
-      unawaited(tripRoutes.deleteRoute(trip.vehicleId, trip.id));
-    };
+    ..onTripDeleted = _onTripDeletedByUser;
 
   /// مسار الرحلة من GNSS جهاز Freematics (بموافقة المستخدم فقط).
   late final TripRouteTrackingService tripRoutes = TripRouteTrackingService(
@@ -288,7 +285,6 @@ class AppController extends ChangeNotifier {
   late final OdometerSynchronizationService odometerSync =
       OdometerSynchronizationService(
     maintenance: maintenanceCenter,
-    activeTrip: () => tripLog.activeTrip,
     onSubmit: (vehicleId, submissionId, reading) => _enqueueSubmission(
       id: submissionId,
       kind: PendingSubmissionKind.odometer,
@@ -4374,6 +4370,41 @@ class AppController extends ChangeNotifier {
     ));
   }
 
+  /// حذف المستخدم رحلة: تُطرح من العداد، ويُلغى إرسالها إن كان ما زال
+  /// معلّقاً، ثم يُطلب حذفها من الخادم (فتختفي من الأجهزة الأخرى أيضاً).
+  void _onTripDeletedByUser(TripSummary trip) {
+    unawaited(odometerSync.removeTrip(trip));
+    unawaited(tripRoutes.deleteRoute(trip.vehicleId, trip.id));
+    if (!trip.vehicleId.startsWith('vehicle:')) return;
+    unawaited(() async {
+      // الحذف بعد الإلغاء: إرسال جارٍ للرحلة يسبقه في الصندوق (FIFO).
+      await outbox.discard(trip.id);
+      await _enqueueSubmission(
+        id: tripDeleteSubmissionId(trip.id),
+        kind: PendingSubmissionKind.tripDelete,
+        vehicleId: trip.vehicleId,
+        payload: <String, dynamic>{'trip_id': trip.id},
+      );
+    }());
+  }
+
+  static String tripDeleteSubmissionId(String tripId) => 'trip-delete:$tripId';
+
+  /// رحلة حذفها الخادم (جهاز آخر أو `409 TRIP_DELETED`): تُحذف محلياً بصمت.
+  Future<void> _dropServerDeletedTrips(
+      String vehicleId, List<String> tripIds) async {
+    if (tripIds.isEmpty) return;
+    for (final id in tripIds) {
+      // إرسال معلّق لها سيرفضه الخادم بـ TRIP_DELETED على أي حال.
+      if (outbox.items.any((item) =>
+          item.id == id && item.kind == PendingSubmissionKind.trip)) {
+        await outbox.discard(id);
+      }
+      await tripLog.removeDeletedTrip(vehicleId, id);
+      await tripRoutes.deleteRoute(vehicleId, id);
+    }
+  }
+
   BaselineController _createBaselineController() => BaselineController(
         store: BaselineStore(),
         odometer: () => maintenanceCenter.currentOdometer,
@@ -4653,28 +4684,29 @@ class AppController extends ChangeNotifier {
 
   static const Duration _odometerPullInterval = Duration(minutes: 15);
 
-  /// يقرأ عداد المركبة ورحلاتها من الخادم (سجّلتها أجهزة أخرى) عبر الواجهات
-  /// الموجودة. غير منشورة أو بلا شبكة: العمل المحلي يستمر كما هو.
-  Future<void> _pullRemoteOdometer(String vehicleId) async {
+  /// أول مزامنة للرحلات تبدأ من هنا (`since`).
+  static const String _tripsEpoch = '1970-01-01T00:00:00.000Z';
+  static const int _tripsPageSize = 200;
+  static const int _tripsMaxPages = 50;
+
+  /// يقرأ عداد المركبة ورحلاتها من الخادم (سجّلتها أو عدّلتها أو حذفتها
+  /// أجهزة أخرى). غير منشورة أو بلا شبكة: العمل المحلي يستمر كما هو.
+  /// [force]: دون انتظار الفاصل (بعد إرسال الصندوق مثلاً).
+  Future<void> _pullRemoteOdometer(String vehicleId,
+      {bool force = false}) async {
     if (!odometerSync.started) return;
     final now = DateTime.now();
     final last = _odometerPulledAt[vehicleId];
-    if (last != null && now.difference(last) < _odometerPullInterval) return;
-    _odometerPulledAt[vehicleId] = now;
-    Future<T?> read<T>(Future<T> Function() request) async {
-      try {
-        return await request();
-      } on HealthApiException catch (error) {
-        if (!error.isEndpointUnavailable) log('ODOMETER: ${error.message}');
-      } catch (error) {
-        log('ODOMETER: $error');
-      }
-      return null;
+    if (!force &&
+        last != null &&
+        now.difference(last) < _odometerPullInterval) {
+      return;
     }
+    _odometerPulledAt[vehicleId] = now;
 
-    final plan = await read(() => healthBackend.getMaintenancePlan(vehicleId));
-    final trips =
-        await read(() => healthBackend.listTrips(vehicleId, limit: 100));
+    final plan =
+        await _readRemote(() => healthBackend.getMaintenancePlan(vehicleId));
+    final changes = await _readRemote(() => _fetchTripChanges(vehicleId));
     if (_disposed) return;
     final history = plan?['odometerHistory'];
     final readings = <OdometerReading>[
@@ -4685,10 +4717,109 @@ class AppController extends ChangeNotifier {
               OdometerSource.values.any((s) => s.name == raw['source']))
             if (OdometerReading.fromJson(raw) case final OdometerReading r) r,
     ];
-    if (readings.isEmpty && (trips?.items.isEmpty ?? true)) return;
-    await odometerSync.mergeRemote(vehicleId,
+    if (changes != null) {
+      await _dropServerDeletedTrips(vehicleId, changes.deleted);
+    }
+    if (readings.isNotEmpty || changes != null) {
+      await odometerSync.mergeRemote(
+        vehicleId,
         readings: readings,
-        trips: trips?.items ?? const <Map<String, dynamic>>[]);
+        trips: changes?.trips ?? const <Map<String, dynamic>>[],
+        deletedTripIds: changes?.deleted ?? const <String>[],
+        authoritative: changes?.incremental ?? false,
+        keepLocalTripIds: <String>{
+          for (final item in outbox.items)
+            if (item.kind == PendingSubmissionKind.trip &&
+                item.vehicleId == vehicleId)
+              item.id,
+        },
+        tripsCursor: changes?.cursor,
+      );
+    }
+    await _refreshServerOdometer(vehicleId);
+  }
+
+  /// `GET .../odometer`: القيمة التي حسبها الخادم تحل محل المحلية.
+  Future<void> _refreshServerOdometer(String vehicleId) async {
+    if (!odometerSync.started || _disposed) return;
+    final server =
+        await _readRemote(() => healthBackend.getOdometer(vehicleId));
+    if (server == null || _disposed) return;
+    await odometerSync.applyServerOdometer(vehicleId, server);
+  }
+
+  Future<T?> _readRemote<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on HealthApiException catch (error) {
+      if (!error.isEndpointUnavailable) log('ODOMETER: ${error.message}');
+    } catch (error) {
+      log('ODOMETER: $error');
+    }
+    return null;
+  }
+
+  /// تغييرات الرحلات منذ المؤشر المحفوظ، الأقدم أولاً. `since` ثابت طوال
+  /// المزامنة و`offset` يزيد حتى `totalCount` (قد يتكرر عنصر، ولا يُفقد).
+  /// المؤشر التالي أكبر `received_at` (وقت الخادم، لا ساعة الجهاز).
+  ///
+  /// خادم لم يُنشر عليه `since` بعد (عناصر بلا `received_at`): الصفحة الأولى
+  /// فقط كما كانت، بلا حذف ولا مؤشر.
+  Future<
+      ({
+        List<Map<String, dynamic>> trips,
+        List<String> deleted,
+        String? cursor,
+        bool incremental,
+      })> _fetchTripChanges(String vehicleId) async {
+    final since = await odometerSync.tripsCursorOf(vehicleId) ?? _tripsEpoch;
+    final trips = <String, Map<String, dynamic>>{};
+    final deleted = <String>{};
+    String? cursor;
+    DateTime? cursorAt;
+    var offset = 0;
+    for (var page = 0; page < _tripsMaxPages; page++) {
+      final result = await healthBackend.listTrips(vehicleId,
+          since: since, limit: _tripsPageSize, offset: offset);
+      if (result.items.any((item) => item['received_at'] is! String)) {
+        return (
+          trips: page == 0 ? result.items : trips.values.toList(),
+          deleted: const <String>[],
+          cursor: null,
+          incremental: false,
+        );
+      }
+      for (final item in result.items) {
+        final id = item['trip_id'];
+        if (id is! String || id.isEmpty) continue;
+        // الأقدم أولاً: العنصر الأحدث للمعرّف نفسه يفوز.
+        if (item['deleted'] == true) {
+          trips.remove(id);
+          deleted.add(id);
+        } else {
+          deleted.remove(id);
+          trips[id] = item;
+        }
+        final received = item['received_at'] as String;
+        final at = DateTime.tryParse(received);
+        if (at != null && (cursorAt == null || at.isAfter(cursorAt))) {
+          cursorAt = at;
+          cursor = received;
+        }
+      }
+      offset += result.items.length;
+      final total = result.totalCount;
+      if (result.items.isEmpty ||
+          (total != null ? offset >= total : result.items.length < _tripsPageSize)) {
+        break;
+      }
+    }
+    return (
+      trips: trips.values.toList(),
+      deleted: deleted.toList(),
+      cursor: cursor,
+      incremental: true,
+    );
   }
 
   bool _syncing = false;
@@ -4699,7 +4830,20 @@ class AppController extends ChangeNotifier {
     if (_syncing) return 0;
     _syncing = true;
     try {
-      return await outbox.flush(_sendPending);
+      final touched = <String>{};
+      final sent = await outbox.flush((item) async {
+        await _sendPending(item);
+        if (item.kind == PendingSubmissionKind.trip ||
+            item.kind == PendingSubmissionKind.tripDelete ||
+            item.kind == PendingSubmissionKind.odometer) {
+          touched.add(item.vehicleId);
+        }
+      });
+      // بعد انتهاء الإرسال: قيمة الخادم الجديدة تحل محل الحساب المحلي.
+      for (final vehicleId in touched) {
+        unawaited(_refreshServerOdometer(vehicleId));
+      }
+      return sent;
     } catch (error) {
       log('OUTBOX: فشل الإرسال: $error');
       return 0;
@@ -4711,7 +4855,25 @@ class AppController extends ChangeNotifier {
   Future<void> _sendPending(PendingSubmission item) async {
     switch (item.kind) {
       case PendingSubmissionKind.trip:
-        await healthBackend.submitTrip(item.vehicleId, item.payload);
+        try {
+          // نفس trip_id بمحتوى جديد تعديل (200)؛ الأحدث وصولاً يفوز.
+          await healthBackend.submitTrip(item.vehicleId, item.payload);
+        } on HealthApiException catch (error) {
+          // حُذفت الرحلة (من أي جهاز): تُحذف محلياً ويُزال العنصر بلا رسالة.
+          if (!error.isTripDeleted) rethrow;
+          await _dropServerDeletedTrips(item.vehicleId, <String>[item.id]);
+          await odometerSync.markTripsDeleted(item.vehicleId, <String>[item.id]);
+        }
+        return;
+      case PendingSubmissionKind.tripDelete:
+        final tripId = item.payload['trip_id'];
+        if (tripId is! String || tripId.trim().isEmpty) {
+          throw const HealthApiException(
+            'طلب حذف الرحلة المحفوظ غير صالح.',
+            kind: HealthApiErrorKind.validation,
+          );
+        }
+        await healthBackend.deleteTrip(item.vehicleId, tripId);
         return;
       case PendingSubmissionKind.odometer:
         final reading = OdometerReading.fromJson(item.payload);
@@ -4721,7 +4883,13 @@ class AppController extends ChangeNotifier {
             kind: HealthApiErrorKind.validation,
           );
         }
-        await healthBackend.submitOdometer(item.vehicleId, reading);
+        final response =
+            await healthBackend.submitOdometer(item.vehicleId, reading);
+        final warning = response?['warning'];
+        if (warning is String) {
+          await odometerSync.noteSubmissionWarning(
+              item.vehicleId, item.id, warning);
+        }
         return;
       case PendingSubmissionKind.maintenancePlan:
         await healthBackend.putMaintenancePlan(item.vehicleId, item.payload);

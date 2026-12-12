@@ -17,8 +17,6 @@ class AppliedTrip {
     this.fromBackend = false,
     this.removed = false,
     this.countedKm = 0,
-    this.referenceOffsetKm,
-    this.referenceOffsetAt,
   });
 
   final String id;
@@ -40,15 +38,10 @@ class AppliedTrip {
   /// ما أضافته إلى العداد الحالي (0 إن شملتها القراءة المرجعية).
   final double countedKm;
 
-  /// مسافة الرحلة لحظة تأكيد المستخدم قراءة العداد أثناءها، ووقت القراءة.
-  final double? referenceOffsetKm;
-  final DateTime? referenceOffsetAt;
-
   AppliedTrip copyWith({
     bool? removed,
     double? countedKm,
-    double? referenceOffsetKm,
-    DateTime? referenceOffsetAt,
+    bool? fromBackend,
   }) =>
       AppliedTrip(
         id: id,
@@ -56,11 +49,9 @@ class AppliedTrip {
         startedAt: startedAt,
         endedAt: endedAt,
         partial: partial,
-        fromBackend: fromBackend,
+        fromBackend: fromBackend ?? this.fromBackend,
         removed: removed ?? this.removed,
         countedKm: countedKm ?? this.countedKm,
-        referenceOffsetKm: referenceOffsetKm ?? this.referenceOffsetKm,
-        referenceOffsetAt: referenceOffsetAt ?? this.referenceOffsetAt,
       );
 
   /// المدخلات نفسها (دون [countedKm] المحسوب): لا حاجة لإعادة المعالجة.
@@ -80,9 +71,6 @@ class AppliedTrip {
         if (fromBackend) 'fromBackend': true,
         if (removed) 'removed': true,
         if (countedKm != 0) 'countedKm': countedKm,
-        if (referenceOffsetKm != null) 'referenceOffsetKm': referenceOffsetKm,
-        if (referenceOffsetAt != null)
-          'referenceOffsetAt': referenceOffsetAt!.toUtc().toIso8601String(),
       };
 
   static AppliedTrip? fromJson(Object? raw) {
@@ -102,8 +90,6 @@ class AppliedTrip {
       fromBackend: raw['fromBackend'] == true,
       removed: raw['removed'] == true,
       countedKm: _km(raw['countedKm']) ?? 0,
-      referenceOffsetKm: _km(raw['referenceOffsetKm']),
-      referenceOffsetAt: _date(raw['referenceOffsetAt']),
     );
   }
 }
@@ -147,6 +133,7 @@ class OdometerUpdateRecord {
     this.tripId,
     this.reason = '',
     this.submissionId,
+    this.warning,
   });
 
   final String vehicleId;
@@ -165,6 +152,22 @@ class OdometerUpdateRecord {
   /// معرّف عنصر صندوق الإرسال (لعرض حالة المزامنة)، أو null إن لم يُرسل.
   final String? submissionId;
 
+  /// تحذير أعاده الخادم عند قبول القراءة (مثل [kOdometerDecreasedWarning]).
+  final String? warning;
+
+  OdometerUpdateRecord withWarning(String? value) => OdometerUpdateRecord(
+        vehicleId: vehicleId,
+        km: km,
+        previousKm: previousKm,
+        cause: cause,
+        source: source,
+        at: at,
+        tripId: tripId,
+        reason: reason,
+        submissionId: submissionId,
+        warning: value,
+      );
+
   double? get differenceKm => previousKm == null ? null : km - previousKm!;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -177,6 +180,7 @@ class OdometerUpdateRecord {
         if (tripId != null) 'tripId': tripId,
         if (reason.isNotEmpty) 'reason': reason,
         if (submissionId != null) 'submissionId': submissionId,
+        if (warning != null) 'warning': warning,
       };
 
   static OdometerUpdateRecord? fromJson(Object? raw) {
@@ -201,6 +205,7 @@ class OdometerUpdateRecord {
       reason: raw['reason'] is String ? raw['reason'] as String : '',
       submissionId:
           raw['submissionId'] is String ? raw['submissionId'] as String : null,
+      warning: raw['warning'] is String ? raw['warning'] as String : null,
     );
   }
 }
@@ -244,9 +249,6 @@ class OdometerConflict {
   }
 }
 
-/// مسافة رحلة جارية لحظة تأكيد المستخدم قراءة العداد أثناءها.
-typedef OpenTripOffset = ({String tripId, double km, DateTime at});
-
 /// حالة العداد لمركبة واحدة — تُحفظ كلها بكتابة واحدة (ذرّية).
 class OdometerLedger {
   OdometerLedger({
@@ -257,8 +259,9 @@ class OdometerLedger {
     this.conflict,
     Set<String>? resolvedConflicts,
     this.lastManualAt,
-    this.openTripOffset,
     this.needsSubmit = false,
+    this.tripsCursor,
+    this.server,
   })  : trips = trips ?? <String, AppliedTrip>{},
         history = history ?? <OdometerUpdateRecord>[],
         resolvedConflicts = resolvedConflicts ?? <String>{};
@@ -282,7 +285,13 @@ class OdometerLedger {
   OdometerConflict? conflict;
   final Set<String> resolvedConflicts;
   DateTime? lastManualAt;
-  OpenTripOffset? openTripOffset;
+
+  /// أكبر `received_at` وصل من `GET .../trips?since=` (وقت الخادم كما أرسله،
+  /// لا ساعة الجهاز). يُحفظ مع أثر الرحلات نفسها في الكتابة ذاتها.
+  String? tripsCursor;
+
+  /// آخر قيمة للعداد حسبها الخادم، أو null.
+  ServerOdometer? server;
 
   /// تغيّر العداد ولم يُضف بعد إلى صندوق الإرسال (إغلاق مفاجئ بين الخطوتين).
   bool needsSubmit;
@@ -324,13 +333,9 @@ class OdometerLedger {
           'resolvedConflicts': resolvedConflicts.toList(),
         if (lastManualAt != null)
           'lastManualAt': lastManualAt!.toUtc().toIso8601String(),
-        if (openTripOffset case final OpenTripOffset offset)
-          'openTripOffset': <String, dynamic>{
-            'tripId': offset.tripId,
-            'km': offset.km,
-            'at': offset.at.toUtc().toIso8601String(),
-          },
         if (needsSubmit) 'needsSubmit': true,
+        if (tripsCursor != null) 'tripsCursor': tripsCursor,
+        if (server != null) 'server': server!.toJson(),
       };
 
   /// null إن كان الشكل غير معروف (يُحفظ الخام احتياطياً في المخزن).
@@ -359,18 +364,11 @@ class OdometerLedger {
         if (resolved is List) ...resolved.whereType<String>(),
       },
       lastManualAt: _date(raw['lastManualAt']),
-      openTripOffset: _offset(raw['openTripOffset']),
       needsSubmit: raw['needsSubmit'] == true,
+      tripsCursor:
+          raw['tripsCursor'] is String ? raw['tripsCursor'] as String : null,
+      server: ServerOdometer.fromJson(raw['server']),
     );
-  }
-
-  static OpenTripOffset? _offset(Object? raw) {
-    if (raw is! Map) return null;
-    final tripId = raw['tripId'];
-    final km = _km(raw['km']);
-    final at = _date(raw['at']);
-    if (tripId is! String || km == null || at == null) return null;
-    return (tripId: tripId, km: km, at: at);
   }
 }
 
