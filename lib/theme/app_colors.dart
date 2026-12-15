@@ -9,33 +9,34 @@ export 'app_tokens.dart';
 class AppColors {
   AppColors._();
 
-  // ---- الأساسي (أزرق أردوازي) ----
-  static const Color primary = Color(0xFF526D82);
-  static const Color secondary = Color(0xFF9DB2BF);
+  // ---- الأساسي (محايد داكن؛ التمييز بالأصفر #FFD369 في AppAccentColor) ----
+  static const Color primary = Color(0xFF222831);
+  static const Color secondary = Color(0xFF9CA3AF);
 
-  /// لون إبراز ثانوي للعناصر التفاعلية المميزة (المساعد الذكي، المفضلة).
-  static const Color accent = Color(0xFF3E8E9E);
+  /// لون إبراز ثانوي للعناصر التفاعلية المميزة (المساعد الذكي، المفضلة):
+  /// ذهبي داكن من عائلة #FFD369 حتى يُقرأ على الأبيض (6.38:1).
+  static const Color accent = Color(0xFF7A5A00);
 
   // Legacy names remain aliases so existing components share the new palette.
   static const Color olive = primary;
-  static const Color oliveDark = Color(0xFF27374D);
+  static const Color oliveDark = Color(0xFF222831);
   static const Color oliveLight = secondary;
 
   // ---- الوضع الفاتح ----
-  static const Color lightBackground = Color(0xFFF5F7FA);
+  static const Color lightBackground = Color(0xFFF5F5F5);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightText = Color(0xFF27374D);
-  static const Color lightBorder = Color(0xFFDDE6ED);
-  static const Color lightSurface = Color(0xFFF5F7FA);
-  static const Color lightTextMuted = Color(0xFF526D82);
+  static const Color lightText = Color(0xFF222831);
+  static const Color lightBorder = Color(0xFFE0E2E5);
+  static const Color lightSurface = Color(0xFFEEEEEE);
+  static const Color lightTextMuted = Color(0xFF626975);
 
   // ---- الوضع الداكن ----
-  static const Color darkBackground = Color(0xFF172432);
-  static const Color darkCard = Color(0xFF27374D);
-  static const Color darkText = Color(0xFFF5F7FA);
-  static const Color darkBorder = Color(0xFF526D82);
-  static const Color darkSurface = Color(0xFF344C60);
-  static const Color darkTextMuted = Color(0xFFCCD9E1);
+  static const Color darkBackground = Color(0xFF0D1117);
+  static const Color darkCard = Color(0xFF161B22);
+  static const Color darkText = Color(0xFFEEEEEE);
+  static const Color darkBorder = Color(0xFF30363D);
+  static const Color darkSurface = Color(0xFF222831);
+  static const Color darkTextMuted = Color(0xFF9CA3AF);
 
   // ---- ألوان دلالية (الوضع الفاتح: تباين ≥ 4.5:1 على الأبيض) ----
   static const Color success = Color(0xFF3A7D5C);
@@ -50,7 +51,7 @@ class AppColors {
   static const Color errorOnDark = Color(0xFFF08A8A);
   static const Color infoOnDark = Color(0xFF8CC4EC);
   static const Color maintenanceOnDark = Color(0xFFB9ADEB);
-  static const Color accentOnDark = Color(0xFF7FCAD6);
+  static const Color accentOnDark = Color(0xFFFFD369);
 
   /// يحوّل لوناً دلالياً إلى نسخته المقروءة في الوضع الحالي.
   ///
@@ -80,11 +81,9 @@ class AppColors {
 /// التنقل والعناصر المختارة والمفاتيح الفعّالة. لا يستبدل اللون الأساسي ولا
 /// ألوان الحالات الدلالية (حرج/تحذير/سليم) ولا خلفيات الوضع الداكن.
 ///
-/// الاختيار: #FE7743 من لوحة Color Hunt
-/// (colorhunt.co/palette/fe7743273f4f447d9bd7d7d7) التي تطابق محايداتها
-/// لوحة التطبيق (#273F4F≈#27374D، #447D9B≈#526D82). تدرّجه 17° بعيد عن
-/// التحذير (36°) ومتميز عن الخطأ الطوبي الداكن. التباين موثّق في
-/// TEST_REPORT.md (الجزء 12).
+/// الاختيار: #FFD369 (أصفر دافئ) من لوحة المالك. النص فوقه #222831
+/// (10.43:1)، ومشتقاته من عائلة الأصفر نفسها. التباين موثّق في
+/// TEST_REPORT.md (الجزء 19).
 @immutable
 class AppAccentColor {
   const AppAccentColor._({
@@ -101,9 +100,9 @@ class AppAccentColor {
   });
 
   /// اللون الأساس (تعبئة الأزرار في الوضعين).
-  static const Color base = Color(0xFFFE7743);
+  static const Color base = Color(0xFFFFD369);
 
-  /// تعبئة الإجراء الأساسي. النص فوقها [onAccentColor] (4.56:1).
+  /// تعبئة الإجراء الأساسي. النص فوقها [onAccentColor] (10.43:1).
   final Color accentColor;
 
   /// أثناء الضغط فقط (حالة عابرة).
@@ -112,11 +111,11 @@ class AppAccentColor {
   /// خلفية العنصر المختار (مؤشر التنقل، الشريحة المختارة).
   final Color accentContainerColor;
 
-  /// النص/الأيقونة فوق [accentColor]: كحلي الهوية لا الأبيض (الأبيض 2.65:1).
+  /// النص/الأيقونة فوق [accentColor]: داكن لا الأبيض (الأبيض 1.42:1).
   final Color onAccentColor;
 
-  /// اللون كنص/أيقونة فوق خلفيات الصفحة: أغمق في الفاتح (5.34:1 على
-  /// الأبيض)، والأساس نفسه في الداكن (5.94:1 على الخلفية).
+  /// اللون كنص/أيقونة فوق خلفيات الصفحة: ذهبي داكن في الفاتح (6.38:1 على
+  /// الأبيض)، والأساس نفسه في الداكن (13.31:1 على الخلفية).
   final Color accentForegroundColor;
 
   /// تعبئة الإجراء المعطّل ونصه.
@@ -133,26 +132,26 @@ class AppAccentColor {
 
   static const AppAccentColor light = AppAccentColor._(
     accentColor: base,
-    accentPressedColor: Color(0xFFF06A38),
-    accentContainerColor: Color(0xFFFFECE5),
+    accentPressedColor: Color(0xFFF5C451),
+    accentContainerColor: Color(0xFFFFF4D6),
     onAccentColor: AppColors.oliveDark,
-    accentForegroundColor: Color(0xFFB8461A),
-    accentDisabledColor: Color(0xFFE6EAEF),
+    accentForegroundColor: Color(0xFF7A5A00),
+    accentDisabledColor: Color(0xFFEEEEEE),
     onAccentDisabledColor: AppColors.lightTextMuted,
-    accentBorderColor: Color(0x99B8461A),
-    accentControlColor: Color(0xFFB8461A),
+    accentBorderColor: Color(0x997A5A00),
+    accentControlColor: Color(0xFF7A5A00),
     onAccentControlColor: Colors.white,
   );
 
   static const AppAccentColor dark = AppAccentColor._(
     accentColor: base,
-    accentPressedColor: Color(0xFFF06A38),
-    accentContainerColor: Color(0xFF5B464B),
+    accentPressedColor: Color(0xFFF5C451),
+    accentContainerColor: Color(0xFF3D3522),
     onAccentColor: AppColors.oliveDark,
     accentForegroundColor: base,
-    accentDisabledColor: Color(0xFF34465A),
+    accentDisabledColor: Color(0xFF222831),
     onAccentDisabledColor: AppColors.darkTextMuted,
-    accentBorderColor: Color(0x99FE7743),
+    accentBorderColor: Color(0x99FFD369),
     accentControlColor: base,
     onAccentControlColor: AppColors.oliveDark,
   );

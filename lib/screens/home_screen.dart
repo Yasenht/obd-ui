@@ -1408,10 +1408,19 @@ class _DashboardHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = HomeConnectionStrings.of(context);
-    final accent = AppAccentColor.of(context);
     final busy = phase == HomeConnectionPhase.connecting;
     final failed = phase == HomeConnectionPhase.failed;
-    const onHero = Colors.white;
+    // البطاقة: #EEEEEE في الفاتح و#222831 في الداكن، بحافة #FFD369 في
+    // الوضعين. النص بلون نص الوضع (#222831 على الفاتح 12.78:1، و#EEEEEE على
+    // الداكن 12.78:1). زر الاتصال بلون الإبراز #FFD369 ونصه داكن (10.43:1).
+    final palette = Palette.of(context);
+    final accent = AppAccentColor.of(context);
+    final heroFill =
+        palette.isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final onHero = palette.text;
+    final heroButton = accent.accentColor;
+    final onHeroButton = accent.onAccentColor;
+    final heroError = palette.error;
     final leadIcon = failed
         ? Icons.bluetooth_disabled_rounded
         : busy
@@ -1427,13 +1436,10 @@ class _DashboardHero extends StatelessWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [AppColors.primary, AppColors.oliveDark],
-        ),
+        color: heroFill,
         borderRadius: AppRadius.lgAll,
-        boxShadow: AppElevation.level2(Palette.of(context).isDark),
+        border: Border.all(color: AppAccentColor.base, width: 1.5),
+        boxShadow: AppElevation.level2(palette.isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1445,9 +1451,9 @@ class _DashboardHero extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: onHero.withValues(alpha: 0.14),
+                  color: onHero.withValues(alpha: 0.10),
                   borderRadius: AppRadius.mdAll,
-                  border: Border.all(color: onHero.withValues(alpha: 0.12)),
+                  border: Border.all(color: onHero.withValues(alpha: 0.14)),
                 ),
                 child: MotionSwitcher(
                   alignment: Alignment.center,
@@ -1462,7 +1468,7 @@ class _DashboardHero extends StatelessWidget {
                   children: [
                     Text(
                       s.welcomeTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: onHero,
                         fontWeight: FontWeight.w800,
                         fontSize: AppFontSize.title,
@@ -1497,17 +1503,16 @@ class _DashboardHero extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpace.md, vertical: AppSpace.sm),
                         decoration: BoxDecoration(
-                          color: AppColors.errorOnDark.withValues(alpha: 0.16),
+                          color: heroError.withValues(alpha: 0.12),
                           borderRadius: AppRadius.mdAll,
                           border: Border.all(
-                              color:
-                                  AppColors.errorOnDark.withValues(alpha: 0.4)),
+                              color: heroError.withValues(alpha: 0.5)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Padding(
-                              padding: EdgeInsets.only(top: 1),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
                               child: Icon(Icons.error_outline_rounded,
                                   color: onHero, size: AppSizes.iconSm),
                             ),
@@ -1515,7 +1520,7 @@ class _DashboardHero extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 s.failedMessage,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: onHero,
                                   fontSize: AppFontSize.caption,
                                   height: 1.45,
@@ -1535,14 +1540,13 @@ class _DashboardHero extends StatelessWidget {
             final connectButton = MotionPress(
               child: FilledButton.icon(
                 key: const ValueKey('home-connect-button'),
-                // الإجراء الأساسي للبطاقة بلون الإبراز (AppAccentColor)؛
-                // أثناء الاتصال يبقى بلونه (عملية جارية، لا «معطّل»).
+                // الإجراء الأساسي للبطاقة بلون الإبراز #FFD369 لتوضيحه؛ أثناء
+                // الاتصال يبقى بلونه (عملية جارية، لا «معطّل»).
                 style: FilledButton.styleFrom(
-                  backgroundColor: accent.accentColor,
-                  foregroundColor: accent.onAccentColor,
-                  disabledBackgroundColor:
-                      accent.accentColor.withValues(alpha: 0.82),
-                  disabledForegroundColor: accent.onAccentColor,
+                  backgroundColor: heroButton,
+                  foregroundColor: onHeroButton,
+                  disabledBackgroundColor: heroButton.withValues(alpha: 0.88),
+                  disabledForegroundColor: onHeroButton,
                   minimumSize: const Size.fromHeight(46),
                   shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.mdAll),
@@ -1561,7 +1565,7 @@ class _DashboardHero extends StatelessWidget {
                     ? SizedBox.square(
                         dimension: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2.2, color: accent.onAccentColor),
+                            strokeWidth: 2.2, color: onHeroButton),
                       )
                     : Icon(
                         failed

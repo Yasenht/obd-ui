@@ -1,0 +1,407 @@
+// جهاز Freematics وهمي تحت flutter_blue_plus نفسها: يُختبر منطق الاتصال
+// الفعلي في BleObdService دون عتاد.
+// ignore_for_file: depend_on_referenced_packages
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drive_scope/ble_obd_service.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_interface.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _service = Guid('0000abf0-0000-1000-8000-00805f9b34fb');
+final _command = Guid('0000ffe1-0000-1000-8000-00805f9b34fb');
+final _notify = Guid('0000ffe2-0000-1000-8000-00805f9b34fb');
+
+base class _FakePlatform extends FlutterBluePlusPlatform {
+  final _adapter = StreamController<BmBluetoothAdapterState>.broadcast();
+  final _connection = StreamController<BmConnectionStateResponse>.broadcast();
+  final _services = StreamController<BmDiscoverServicesResult>.broadcast();
+  final _received = StreamController<BmCharacteristicData>.broadcast();
+  final _written = StreamController<BmCharacteristicData>.broadcast();
+  final _descriptor = StreamController<BmDescriptorData>.broadcast();
+
+  BmAdapterStateEnum adapterState = BmAdapterStateEnum.on;
+  bool inRange = true;
+  bool linked = false;
+  int connectCalls = 0;
+  DeviceIdentifier? last;
+
+  /// أوامر لا يجيب عليها الجهاز: الأمر → عدد المرات المتبقية.
+  final silent = <String, int>{};
+
+  /// يقطع الرابط عند استلام هذا الأمر (مرة واحدة).
+  String? dropOn;
+
+  @override
+  Stream<BmBluetoothAdapterState> get onAdapterStateChanged => _adapter.stream;
+  @override
+  Stream<BmConnectionStateResponse> get onConnectionStateChanged =>
+      _connection.stream;
+  @override
+  Stream<BmDiscoverServicesResult> get onDiscoveredServices => _services.stream;
+  @override
+  Stream<BmCharacteristicData> get onCharacteristicReceived => _received.stream;
+  @override
+  Stream<BmCharacteristicData> get onCharacteristicWritten => _written.stream;
+  @override
+  Stream<BmDescriptorData> get onDescriptorWritten => _descriptor.stream;
+
+  void setAdapter(BmAdapterStateEnum state) {
+    adapterState = state;
+    _adapter.add(BmBluetoothAdapterState(adapterState: state));
+  }
+
+  void _emitLink(DeviceIdentifier id, bool up) {
+    linked = up;
+    _connection.add(BmConnectionStateResponse(
+      remoteId: id,
+      connectionState: up
+          ? BmConnectionStateEnum.connected
+          : BmConnectionStateEnum.disconnected,
+      disconnectReasonCode: up ? null : 8,
+      disconnectReasonString: up ? null : 'LINK_SUPERVISION_TIMEOUT',
+    ));
+  }
+
+  /// انقطاع من جهة الجهاز.
+  void drop() => _emitLink(last!, false);
+
+  /// تسلسل Android الحقيقي: turningOff → قطع الأجهزة → off.
+  Future<void> androidBluetoothOff() async {
+    setAdapter(BmAdapterStateEnum.turningOff);
+    if (linked) drop();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    setAdapter(BmAdapterStateEnum.off);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+  }
+
+  Future<void> androidBluetoothOn() async {
+    setAdapter(BmAdapterStateEnum.turningOn);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    setAdapter(BmAdapterStateEnum.on);
+  }
+
+  @override
+  Future<BmBluetoothAdapterState> getAdapterState(
+          BmBluetoothAdapterStateRequest request) async =>
+      BmBluetoothAdapterState(adapterState: adapterState);
+
+  @override
+  Future<bool> setLogLevel(BmSetLogLevelRequest request) async => true;
+  @override
+  Future<bool> setOptions(BmSetOptionsRequest request) async => true;
+  @override
+  Future<bool> stopScan(BmStopScanRequest request) async => true;
+
+  @override
+  Future<bool> connect(BmConnectRequest request) async {
+    connectCalls++;
+    last = request.remoteId;
+    if (adapterState != BmAdapterStateEnum.on) {
+      throw StateError('Bluetooth must be turned on');
+    }
+    if (linked) return false;
+    final up = inRange;
+    Timer(const Duration(milliseconds: 2), () => _emitLink(request.remoteId, up));
+    return true;
+  }
+
+  @override
+  Future<bool> disconnect(BmDisconnectRequest request) async {
+    if (!linked) return false;
+    Timer(Duration.zero, () => _emitLink(request.remoteId, false));
+    return true;
+  }
+
+  @override
+  Future<bool> discoverServices(BmDiscoverServicesRequest request) async {
+    BmBluetoothCharacteristic characteristic(Guid uuid,
+            {bool write = false, bool notify = false}) =>
+        BmBluetoothCharacteristic(
+          remoteId: request.remoteId,
+          primaryServiceUuid: null,
+          serviceUuid: _service,
+          characteristicUuid: uuid,
+          instanceId: 0,
+          descriptors: [
+            if (notify)
+              BmBluetoothDescriptor(
+                remoteId: request.remoteId,
+                primaryServiceUuid: null,
+                serviceUuid: _service,
+                characteristicUuid: uuid,
+                instanceId: 0,
+                descriptorUuid: Guid('2902'),
+              ),
+          ],
+          properties: BmCharacteristicProperties(
+            broadcast: false,
+            read: true,
+            writeWithoutResponse: write,
+            write: write,
+            notify: notify,
+            indicate: false,
+            authenticatedSignedWrites: false,
+            extendedProperties: false,
+            notifyEncryptionRequired: false,
+            indicateEncryptionRequired: false,
+          ),
+        );
+    Timer(
+        Duration.zero,
+        () => _services.add(BmDiscoverServicesResult(
+              remoteId: request.remoteId,
+              services: [
+                BmBluetoothService(
+                  remoteId: request.remoteId,
+                  primaryServiceUuid: null,
+                  serviceUuid: _service,
+                  characteristics: [
+                    characteristic(_command, write: true),
+                    characteristic(_notify, notify: true),
+                  ],
+                ),
+              ],
+              success: true,
+              errorCode: 0,
+              errorString: '',
+            )));
+    return true;
+  }
+
+  @override
+  Future<bool> setNotifyValue(BmSetNotifyValueRequest request) async {
+    Timer(
+        Duration.zero,
+        () => _descriptor.add(BmDescriptorData(
+              remoteId: request.remoteId,
+              primaryServiceUuid: null,
+              serviceUuid: _service,
+              characteristicUuid: _notify,
+              instanceId: 0,
+              descriptorUuid: Guid('2902'),
+              value: const [1, 0],
+              success: true,
+              errorCode: 0,
+              errorString: '',
+            )));
+    return true;
+  }
+
+  BmCharacteristicData _data(DeviceIdentifier id, Guid uuid, List<int> value) =>
+      BmCharacteristicData(
+        remoteId: id,
+        primaryServiceUuid: null,
+        serviceUuid: _service,
+        characteristicUuid: uuid,
+        instanceId: 0,
+        value: value,
+        success: true,
+        errorCode: 0,
+        errorString: '',
+      );
+
+  @override
+  Future<bool> writeCharacteristic(BmWriteCharacteristicRequest request) async {
+    final wire = utf8.decode(request.value).trim();
+    final match = RegExp(r'^(#\w+:)?(.*)$').firstMatch(wire)!;
+    final tag = match.group(1) ?? '';
+    final command = match.group(2)!;
+    Timer(Duration.zero, () {
+      _written.add(_data(request.remoteId, _command, request.value));
+      if (command == dropOn) {
+        dropOn = null;
+        drop();
+        return;
+      }
+      final left = silent[command] ?? 0;
+      if (left > 0) {
+        silent[command] = left - 1;
+        return;
+      }
+      final reply = switch (command) {
+        'VER?' => 'FW=telelogger 5.2.1;BLEP=2;BUILD=test',
+        'CAP?' => 'BLEP=2;TAGS=1;CMDS=VER?,CAP?,STAT?,OBD',
+        'STAT?' => 'OBD=1;STBY=0;V=12.6;UP=1000',
+        _ => 'OK',
+      };
+      Timer(
+          Duration.zero,
+          () => _received.add(
+              _data(request.remoteId, _notify, utf8.encode('$tag$reply\r'))));
+    });
+    return true;
+  }
+}
+
+Future<void> _until(bool Function() done, String what) async {
+  final limit = DateTime.now().add(const Duration(seconds: 8));
+  while (!done()) {
+    if (DateTime.now().isAfter(limit)) fail('لم يتحقق: $what');
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+Future<void> _wait(int milliseconds) =>
+    Future<void>.delayed(Duration(milliseconds: milliseconds));
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // flutter_blue_plus تشترك في تدفقات المنصة مرة واحدة: نسخة واحدة للملف.
+  final platform = _FakePlatform();
+  FlutterBluePlusPlatform.instance = platform;
+
+  late BleObdService ble;
+  var nextId = 0;
+  late BluetoothDevice device;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    platform
+      ..inRange = true
+      ..linked = false
+      ..connectCalls = 0
+      ..dropOn = null
+      ..silent.clear();
+    platform.setAdapter(BmAdapterStateEnum.on);
+    device = BluetoothDevice.fromId('00:00:00:00:00:0${nextId++}');
+    ble = BleObdService(
+      reconnectDelays: const [
+        Duration(milliseconds: 20),
+        Duration(milliseconds: 20),
+      ],
+      backgroundReconnectInterval: const Duration(milliseconds: 80),
+      handshakeTimeout: const Duration(milliseconds: 80),
+    );
+  });
+
+  tearDown(() => ble.dispose());
+
+  bool connected() =>
+      ble.currentStatus == ObdConnectionStatus.connected &&
+      ble.firmwareInfo?.isLegacy == false &&
+      ble.deviceStatus != null; // آخر خطوة في التهيئة
+
+  Future<void> connect() async {
+    await ble.requestPermissions();
+    await ble.connect(device);
+    expect(connected(), isTrue);
+  }
+
+  test('انقطاع مفاجئ: يعود الاتصال تلقائياً', () async {
+    await connect();
+    platform.drop();
+    await _until(() => ble.currentStatus == ObdConnectionStatus.reconnecting,
+        'بدء إعادة الاتصال');
+    await _until(() => ble.stats.reconnects == 1, 'عودة الاتصال');
+    expect(connected(), isTrue);
+  });
+
+  test('إطفاء البلوتوث ثم تشغيله على Android: يعود الاتصال', () async {
+    // كالواقع: المحوّل ينطفئ قبل أن يحين موعد أول محاولة.
+    await ble.dispose();
+    ble = BleObdService(
+      reconnectDelays: const [Duration(milliseconds: 400)],
+      handshakeTimeout: const Duration(milliseconds: 80),
+    );
+    await connect();
+    await platform.androidBluetoothOff();
+    expect(ble.currentStatus, ObdConnectionStatus.error);
+    final calls = platform.connectCalls;
+    await _wait(500);
+    expect(platform.connectCalls, calls, reason: 'لا محاولات والبلوتوث مطفأ');
+    await platform.androidBluetoothOn();
+    await _until(connected, 'عودة الاتصال بعد تشغيل البلوتوث');
+  });
+
+  test('إطفاء البلوتوث أثناء إعادة الاتصال لا يعلّق الحالة', () async {
+    await connect();
+    platform.inRange = false;
+    platform.drop();
+    await _until(() => platform.connectCalls >= 2, 'محاولة إعادة اتصال');
+    await platform.androidBluetoothOff();
+    await _wait(100);
+    expect(ble.currentStatus, ObdConnectionStatus.error);
+    platform.inRange = true;
+    await platform.androidBluetoothOn();
+    await _until(connected, 'عودة الاتصال');
+  });
+
+  test('غياب طويل: تستمر المحاولات بعد انتهاء المحاولات السريعة', () async {
+    await connect();
+    platform.inRange = false;
+    platform.drop();
+    await _until(() => ble.currentStatus == ObdConnectionStatus.disconnected,
+        'انتهاء المحاولات السريعة');
+    platform.inRange = true;
+    await _until(connected, 'عودة الاتصال بعد رجوع الجهاز');
+  });
+
+  test('انقطاع أثناء تهيئة اتصال المستخدم: يعاد الاتصال تلقائياً', () async {
+    await ble.requestPermissions();
+    platform.dropOn = 'VER?';
+    await expectLater(ble.connect(device), throwsA(anything));
+    await _until(connected, 'عودة الاتصال');
+  });
+
+  test('جهاز يقلع ولا يرد على VER? فوراً لا يُعامل كفيرموير قديم', () async {
+    await connect();
+    platform.silent['VER?'] = 2;
+    platform.drop();
+    await _until(() => ble.stats.reconnects == 1, 'عودة الاتصال');
+    expect(ble.firmwareInfo?.isLegacy, isFalse);
+  });
+
+  test('فصل المستخدم نهائي: لا إعادة اتصال', () async {
+    await connect();
+    await ble.disconnect();
+    final calls = platform.connectCalls;
+    await _wait(250);
+    ble.retryReconnectNow();
+    await _wait(50);
+    expect(platform.connectCalls, calls);
+    expect(ble.currentStatus, ObdConnectionStatus.disconnected);
+  });
+
+  test('فصل المستخدم أثناء إعادة الاتصال يوقفها', () async {
+    await connect();
+    platform.inRange = false;
+    platform.drop();
+    await _until(() => platform.connectCalls >= 2, 'محاولة إعادة اتصال');
+    await ble.disconnect();
+    final calls = platform.connectCalls;
+    platform.inRange = true;
+    await _wait(250);
+    expect(platform.connectCalls, calls);
+    expect(ble.currentStatus, ObdConnectionStatus.disconnected);
+  });
+
+  test('فشل اتصال يدوي أثناء الغياب لا يوقف المحاولات التلقائية', () async {
+    await connect();
+    platform.inRange = false;
+    platform.drop();
+    await _until(() => ble.currentStatus == ObdConnectionStatus.disconnected,
+        'انتهاء المحاولات السريعة');
+    expect(await ble.reconnectToLastDevice(), isFalse);
+    platform.inRange = true;
+    await _until(connected, 'عودة الاتصال');
+  });
+
+  test('العودة إلى التطبيق تعيد المحاولة فوراً', () async {
+    await ble.dispose();
+    ble = BleObdService(
+      reconnectDelays: const [Duration(minutes: 5)],
+      handshakeTimeout: const Duration(milliseconds: 80),
+    );
+    await connect();
+    platform.drop();
+    await _until(() => ble.currentStatus == ObdConnectionStatus.reconnecting,
+        'بدء إعادة الاتصال');
+    ble.retryReconnectNow();
+    await _until(connected, 'اتصال فوري');
+  });
+}

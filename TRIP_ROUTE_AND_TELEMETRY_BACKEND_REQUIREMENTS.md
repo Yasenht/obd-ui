@@ -36,6 +36,7 @@ All optional; unknown fields must be ignored.
 
 - New `end_reason` values: `deviceDisconnected`, `ecuConnectionLost`. Accept unknown values as text.
 - Partial trips are final records: never reject or upgrade them.
+- Since 2026-12-16 the app sends `completeness: "complete"` for every ended trip with enough data. Missing readings are listed in `completeness_reasons`; return that field in `GET .../trips`. Already stored `partial` trips stay valid.
 - `null` means unknown, never 0.
 - `odometer.start_km` must not change after the first save.
 

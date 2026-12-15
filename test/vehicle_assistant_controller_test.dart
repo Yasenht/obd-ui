@@ -633,4 +633,88 @@ void main() {
       expect(c.suggestions.single.origin, AssistantSuggestionOrigin.server);
     });
   });
+
+  // AI_DIAGNOSTICS_FRONTEND_CHANGES.md §6 و§10 (5، 6).
+  group('responseMode', () {
+    test('"اشرح بالتفصيل" sends detailed; regenerate never sends a mode',
+        () async {
+      final regenerateBodies = <Map<String, dynamic>>[];
+      final happy = _happy();
+      final server = _Server((request, body) {
+        if (request.url.path.contains('/regenerate')) {
+          regenerateBodies.add(jsonDecode(body) as Map<String, dynamic>);
+          final id = (jsonDecode(body) as Map)['requestId'];
+          return _sse(Stream<List<int>>.fromIterable([
+            _event('message',
+                {'requestId': id, 'message': _msg('m-3', content: 'مفصّل')}),
+            _event('done', {'requestId': id}),
+          ]));
+        }
+        return happy(request, body);
+      });
+      final c = _controller(server);
+      expect(await c.send('اشرح بالتفصيل سبب العطل P0171', language: 'ar'),
+          isTrue);
+      final sent = [
+        for (var i = 0; i < server.requests.length; i++)
+          if (server.requests[i].url.path.endsWith('/messages/stream'))
+            jsonDecode(server.bodies[i]) as Map<String, dynamic>
+      ];
+      expect(sent.single['responseMode'], 'detailed');
+
+      expect(await c.regenerate('m-2', language: 'ar'), isTrue);
+      expect(regenerateBodies.single.containsKey('responseMode'), isFalse,
+          reason: 'الخادم يستخدم وضع السؤال الأصلي');
+      // الرد المُعاد توليده يلي السؤال نفسه، فيُعرض مفصّلاً كذلك.
+      expect(c.messages.map((m) => m.id), ['m-1', 'm-3']);
+      expect(c.messages.first.content, contains('بالتفصيل'));
+    });
+
+    test('a retry after a network error resends the identical body', () async {
+      var offline = true;
+      final firstBody = <String, String>{};
+      final server = _Server((request, body) {
+        if (_is(request, 'POST', '/assistant/conversations')) {
+          return _json(_conversation());
+        }
+        if (!request.url.path.contains('/messages')) return _status(404);
+        // الخادم يقارن الجسم لكل Idempotency-Key مكرر (409 عند الاختلاف).
+        final key = request.headers['Idempotency-Key']!;
+        final seen = firstBody.putIfAbsent(key, () => body);
+        if (seen != body) {
+          return http.StreamedResponse(
+              Stream<List<int>>.value(utf8.encode(jsonEncode({
+                'status': false,
+                'messages': [
+                  {'code': 'IDEMPOTENCY_KEY_REUSED', 'message': 'conflict'}
+                ]
+              }))),
+              409,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        if (offline) throw http.ClientException('no network');
+        return _sse(Stream<List<int>>.fromIterable([
+          _event('message', {
+            'requestId': 'req-1',
+            'userMessage': _msg('m-1', role: 'user', content: 'سؤال'),
+            'message': _msg('m-2'),
+          }),
+          _event('done', {'requestId': 'req-1'}),
+        ]));
+      });
+      final c = _controller(server);
+      expect(await c.send('سؤال', language: 'ar'), isFalse);
+      offline = false;
+      expect(await c.retry('req-1'), isTrue);
+      final bodies = [
+        for (var i = 0; i < server.requests.length; i++)
+          if (server.requests[i].url.path.contains('/messages')) server.bodies[i]
+      ];
+      expect(bodies.length, greaterThan(1));
+      expect(bodies.toSet(), hasLength(1), reason: 'الجسم نفسه حرفياً');
+      expect(jsonDecode(bodies.first)['responseMode'], 'concise',
+          reason: 'الوضع يُرسل صراحة دائماً');
+      expect(c.messages.map((m) => m.id), ['m-1', 'm-2']);
+    });
+  });
 }

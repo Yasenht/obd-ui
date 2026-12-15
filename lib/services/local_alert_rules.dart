@@ -2340,8 +2340,9 @@ class LocalAlertRules {
       type: VehicleNotificationType.deviceDisconnected,
       severity: NotificationSeverity.low,
       title: 'انقطع الاتصال بجهاز OBD',
-      body: 'انقطع الاتصال بالجهاز "$name" بشكل غير متوقع. تأكد من تثبيت '
-          'المحوّل في منفذ التشخيص وتفعيل البلوتوث ثم أعد الاتصال.',
+      body: 'انقطع الاتصال بالجهاز "$name" بشكل غير متوقع. سيعيد التطبيق '
+          'الاتصال تلقائياً؛ تأكد من تثبيت المحوّل في منفذ التشخيص وتفعيل '
+          'البلوتوث.',
       createdAt: now,
       dedupeKey: 'device:disconnected',
       origin: NotificationOrigin.local,

@@ -1147,6 +1147,61 @@ class _AssistantBubble extends StatelessWidget {
       const SizedBox(height: 8),
     ];
 
+    final notices = <Widget>[];
+    if (message.status == AssistantMessageStatus.failed ||
+        message.status == AssistantMessageStatus.incomplete ||
+        message.status == AssistantMessageStatus.cancelled) {
+      notices.add(Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: DiagNotice(
+          title: switch (message.status) {
+            AssistantMessageStatus.incomplete => s.incomplete,
+            AssistantMessageStatus.cancelled => s.cancelled,
+            _ => s.failedAnswer,
+          },
+          message: message.errorMessage ?? '',
+          icon: Icons.error_outline_rounded,
+          color: message.status == AssistantMessageStatus.cancelled
+              ? palette.textMuted
+              : AppColors.error,
+        ),
+      ));
+    }
+
+    // كل ما يتبع الإجابة: مطوي حتى يطلبه المستخدم.
+    final more = <Widget>[];
+    if (finished) {
+      if (message.suggestedActions.isNotEmpty) {
+        more.add(_ActionsBlock(actions: message.suggestedActions));
+      }
+      // سؤال متابعة واحد ظاهر (والبقية ضمن التفاصيل)، وطلب التفصيل صريح.
+      final followUps = <Widget>[
+        for (final text in message.followUpQuestions.take(1))
+          _followUpChip(text),
+        if (isLast && done && mode == AIResponseDetailMode.concise)
+          ActionChip(
+            avatar: const Icon(Icons.notes_rounded, size: 16),
+            label: Text(s.askDetail,
+                style: const TextStyle(fontSize: AppFontSize.caption)),
+            onPressed: () => onFollowUp(s.askDetailPrompt),
+          ),
+      ];
+      if (followUps.isNotEmpty) {
+        more.add(Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(spacing: 6, runSpacing: 6, children: followUps),
+        ));
+      }
+      more.add(const SizedBox(height: 8));
+      more.add(AssistantMetaChips(message: message));
+      more.add(_Toolbar(
+        message: message,
+        assistant: assistant,
+        canRegenerate: isLast && !message.local,
+        question: question,
+      ));
+    }
+
     if (waiting) {
       children.addAll([
         const LinearProgressIndicator(minHeight: 3),
@@ -1161,8 +1216,12 @@ class _AssistantBubble extends StatelessWidget {
       children.add(AIAssistantResponseRenderer(
         message: message,
         mode: mode,
-        essential: finished ? _essential(context, insufficient) : const [],
+        essential: <Widget>[
+          if (finished) ..._essential(context, insufficient),
+          if (finished) ...notices,
+        ],
         details: finished ? _details(context) : const [],
+        more: more,
       ));
       if (message.status == AssistantMessageStatus.streaming) {
         children.addAll([
@@ -1187,57 +1246,7 @@ class _AssistantBubble extends StatelessWidget {
       }
     }
 
-    if (message.status == AssistantMessageStatus.failed ||
-        message.status == AssistantMessageStatus.incomplete ||
-        message.status == AssistantMessageStatus.cancelled) {
-      children.add(Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: DiagNotice(
-          title: switch (message.status) {
-            AssistantMessageStatus.incomplete => s.incomplete,
-            AssistantMessageStatus.cancelled => s.cancelled,
-            _ => s.failedAnswer,
-          },
-          message: message.errorMessage ?? '',
-          icon: Icons.error_outline_rounded,
-          color: message.status == AssistantMessageStatus.cancelled
-              ? palette.textMuted
-              : AppColors.error,
-        ),
-      ));
-    }
-
-    if (finished) {
-      if (message.suggestedActions.isNotEmpty) {
-        children.add(_ActionsBlock(actions: message.suggestedActions));
-      }
-      // سؤال متابعة واحد ظاهر (والبقية ضمن التفاصيل)، وطلب التفصيل صريح.
-      final followUps = <Widget>[
-        for (final text in message.followUpQuestions.take(1))
-          _followUpChip(text),
-        if (isLast && done && mode == AIResponseDetailMode.concise)
-          ActionChip(
-            avatar: const Icon(Icons.notes_rounded, size: 16),
-            label: Text(s.askDetail,
-                style: const TextStyle(fontSize: AppFontSize.caption)),
-            onPressed: () => onFollowUp(s.askDetailPrompt),
-          ),
-      ];
-      if (followUps.isNotEmpty) {
-        children.add(Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Wrap(spacing: 6, runSpacing: 6, children: followUps),
-        ));
-      }
-      children.add(const SizedBox(height: 8));
-      children.add(AssistantMetaChips(message: message));
-      children.add(_Toolbar(
-        message: message,
-        assistant: assistant,
-        canRegenerate: isLast && !message.local,
-        question: question,
-      ));
-    }
+    if (!finished) children.addAll(notices);
 
     // Material (لا Container ملوّن) حتى تظهر تأثيرات ListTile/ExpansionTile.
     return Padding(
@@ -1303,8 +1312,8 @@ class _AssistantBubble extends StatelessWidget {
           child: DiagNotice(
             title: s.en ? 'Insufficient data' : 'البيانات غير كافية',
             message: s.en
-                ? 'Open the details for limitations and recommended tests.'
-                : 'افتح التفاصيل لمعرفة الحدود والفحوصات المقترحة.',
+                ? 'Tap "Show more" for limitations and recommended tests.'
+                : 'اضغط «إظهار المزيد» لمعرفة الحدود والفحوصات المقترحة.',
             icon: Icons.data_array_rounded,
             color: AppColors.warning,
           ),
@@ -1800,7 +1809,10 @@ class _Composer extends StatelessWidget {
                 Text(assistant.attachmentIssue!,
                     style: const TextStyle(
                         fontSize: AppFontSize.micro, color: AppColors.error)),
-              if (sending && assistant.phase != null)
+              // أثناء الإرسال يقولها الزر نفسه.
+              if (sending &&
+                  assistant.phase != null &&
+                  !AssistantSendButton.isDelivering(assistant.phase))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(s.phase(assistant.phase!),
@@ -1834,20 +1846,12 @@ class _Composer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  sending
-                      ? IconButton.filledTonal(
-                          tooltip: s.stop,
-                          icon: const Icon(Icons.stop_rounded),
-                          onPressed: assistant.phase ==
-                                  AssistantRequestPhase.cancelling
-                              ? null
-                              : assistant.cancel,
-                        )
-                      : IconButton.filled(
-                          tooltip: s.send,
-                          icon: const Icon(Icons.send_rounded),
-                          onPressed: onSend,
-                        ),
+                  AssistantSendButton(
+                    sending: sending,
+                    phase: assistant.phase,
+                    onSend: onSend,
+                    onStop: assistant.cancel,
+                  ),
                 ],
               ),
             ],

@@ -750,14 +750,19 @@ class ActionTile extends StatelessWidget {
     final caption = enabled ? subtitle : (disabledReason ?? subtitle);
     final align =
         centered ? CrossAxisAlignment.center : CrossAxisAlignment.start;
+    // أداة فعّالة بلا لون مخصص: مربع الأيقونة بلون الإبراز (#FFD369) والأيقونة
+    // داكنة فوقه (10.43:1). المعطّلة تبقى رمادية خفيفة.
+    final filled = enabled && accent == null;
     final iconBox = Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: palette.tint(iconTone),
+        color: filled ? AppAccentColor.base : palette.tint(iconTone),
         borderRadius: AppRadius.mdAll,
       ),
-      child: Icon(icon, size: 22, color: iconTone),
+      child: Icon(icon,
+          size: 22,
+          color: filled ? AppAccentColor.of(context).onAccentColor : iconTone),
     );
     return Semantics(
       button: true,

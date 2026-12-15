@@ -485,6 +485,53 @@ void main() {
       expect(find.text('دليل'), findsOneWidget);
     });
 
+    testWidgets('everything after the answer waits behind one button',
+        (tester) async {
+      _size(tester, height: 600);
+      Widget page({FindingSeverity? severity}) => MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: ListView.builder(
+                itemCount: 40,
+                itemBuilder: (_, index) => index == 0
+                    ? AIAssistantResponseRenderer(
+                        message: message(severity: severity),
+                        essential: const [Text('ظاهر')],
+                        details: const [Text('دليل')],
+                        more: const [Text('أدوات')],
+                      )
+                    : const SizedBox(height: 200),
+              ),
+            ),
+          );
+      await tester.pumpWidget(page());
+      expect(find.text('ظاهر'), findsOneWidget);
+      expect(find.text('أدوات'), findsNothing);
+      expect(find.text('Details and evidence'), findsNothing);
+      await tester.tap(find.text('Show more'));
+      await _settle(tester);
+      expect(find.text('أدوات'), findsOneWidget);
+      expect(find.text('Details and evidence'), findsOneWidget);
+      expect(find.text('دليل'), findsNothing);
+
+      // يبقى مفتوحاً بعد التمرير بعيداً والعودة.
+      await tester.drag(find.byType(ListView), const Offset(0, -4000));
+      await _settle(tester);
+      expect(find.text('ظاهر', skipOffstage: false), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, 4000));
+      await _settle(tester);
+      expect(find.text('أدوات'), findsOneWidget);
+      await tester.tap(find.text('Show less'));
+      await _settle(tester);
+      expect(find.text('أدوات'), findsNothing);
+
+      // الرد الحرج مفتوح من البداية.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(page(severity: FindingSeverity.critical));
+      expect(find.text('أدوات'), findsOneWidget);
+      expect(find.text('دليل'), findsOneWidget);
+    });
+
     testWidgets('critical answers and explicit detail open by default',
         (tester) async {
       await pump(tester, message(severity: FindingSeverity.critical));

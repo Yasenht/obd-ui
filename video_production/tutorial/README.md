@@ -1,5 +1,41 @@
 # الفيديو التعريفي لـ DriveScope (بدون تعليق صوتي)
 
+## الإصدار الثاني (14 ديسمبر 2026)
+
+**الملف:** `video_production/deliverables/DriveScope_TUTORIAL_AR_V2.mp4`، بمقاس 1920×1080 و30 إطاراً في الثانية، ومدته 6:59، وفيه 40 مشهداً. موسيقى فقط، بألوان هوية التطبيق الحالية (الفحمي `#222831` والذهبي `#FFD369`). يطابق التطبيق بعد الرئيسية الجديدة، وتبويبَي «الأدوات» و«المساعد الذكي»، والرحلات ومساراتها، وسجل العداد.
+
+**السيناريو المعتمد:** `TUTORIAL_SCRIPT_V2.html`، وتولّده `gen_script_v2.mjs` من `scenes_v2.mjs`.
+
+ملفات الإصدار الثاني تعيش بجانب ملفات الأول ولا تغيّرها:
+
+| الملف | الدور |
+|---|---|
+| `scenes_v2.mjs` | نص المشاهد ومددها. |
+| `storyboard_v2.mjs` | لقطات كل مشهد. |
+| `rects_v2.mjs` | مستطيلات الإبراز المقيسة يدوياً. |
+| `build_timeline_v2.mjs` | يكتب `out_v2/timeline_tutorial_v2.json`. |
+| `stage_v2.html` و`engine_v2.js` | المسرح بالألوان الحالية. |
+| `make_tutorial_v2.sh` | يبني الفيديو كاملاً. |
+
+اللقطات في `video_production/out_v2/`. أداة الالتقاط تكتب هناك افتراضياً، وتكتب في `out/` مع `CAPTURE_OUT=out`.
+
+```bash
+for ch in ch01 ch02 ch03 ch04 ch05 ch06 ch07 ch08 ch09; do flutter test video_production/capture/journey_test.dart --plain-name $ch --timeout 900s; done
+```
+
+```bash
+video_production/tutorial/make_tutorial_v2.sh 6
+```
+
+ورقة معاينة للقطات: `video_production/tools/sheet_v2.sh out.jpg c2_card c3_faults …`.
+
+### ملاحظات على التطبيق ظهرت أثناء إنتاج الإصدار الثاني
+
+لم يُعدَّل أي ملف في `lib/` بسببها.
+
+1. **زرّا بطاقة الترحيب بلا خط محدد.** الزران هما «الاتصال بالجهاز» و«إدارة الأجهزة» (`lib/screens/home_screen.dart`). يعرّف كل منهما `textStyle` محلياً دون `fontFamily`، فيرسمهما الجهاز بخط النظام بدل Tajawal وInter. أداة الالتقاط تملأ الخط في الصورة فقط.
+2. **تفاصيل العطل تعرض نصوصاً إنجليزية خام.** تحت العناوين العربية تظهر أسماء حقول الخدمة (`possibleCauses`، `diagnosticSteps`…)، وقيم الخطورة والحالة كما تصل (`high`، `active`). هذا مقصود في الكود («يعرض كل حقول DtcFault كما هي»)، لكنه يظهر في الفيديو.
+
 **الملف النهائي (نسخة الهاتف):** `video_production/deliverables/DriveScope_TUTORIAL_AR_VERTICAL.mp4`
 - عمودي 1080×1920 بنسبة 9:16، بخلفية فاتحة من ألوان التطبيق.
 - النص أعلى الشاشة والهاتف تحته.

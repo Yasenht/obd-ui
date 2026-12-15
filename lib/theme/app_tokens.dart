@@ -112,7 +112,7 @@ abstract final class AppElevation {
       ? const <BoxShadow>[]
       : <BoxShadow>[
           BoxShadow(
-            color: const Color(0xFF27374D).withValues(alpha: 0.06),
+            color: const Color(0xFF000000).withValues(alpha: 0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -128,7 +128,7 @@ abstract final class AppElevation {
         ]
       : <BoxShadow>[
           BoxShadow(
-            color: const Color(0xFF27374D).withValues(alpha: 0.10),
+            color: const Color(0xFF000000).withValues(alpha: 0.10),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),

@@ -266,6 +266,41 @@ void main() {
     await teardown(tester, controller, remote);
   });
 
+  testWidgets('tool buttons use the accent #FFD369 with a dark icon',
+      (tester) async {
+    final (controller, remote) = await setup(tester);
+    bool yellowBox(Widget w) =>
+        w is Container &&
+        w.decoration is BoxDecoration &&
+        (w.decoration! as BoxDecoration).color == const Color(0xFFFFD369);
+
+    // أدوات الرئيسية: مربع الأيقونة أصفر.
+    final quick = find.byKey(const ValueKey('quick-tool:trips'));
+    expect(
+        find.descendant(of: quick, matching: find.byWidgetPredicate(yellowBox)),
+        findsOneWidget);
+
+    // «عرض المزيد» معبّأ بالأصفر ونصه داكن.
+    final viewAll = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('view-all-tools-button')));
+    expect(viewAll.style?.backgroundColor?.resolve({}), AppAccentColor.base);
+    expect(viewAll.style?.foregroundColor?.resolve({}),
+        AppAccentColor.light.onAccentColor);
+
+    // شبكة كل الأدوات: كل أداة بمربع أصفر.
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('view-all-tools-button')));
+    await frames(tester);
+    await tester.tap(find.byKey(const ValueKey('view-all-tools-button')));
+    await frames(tester);
+    final grid = find.byType(ToolsHub);
+    expect(
+        find.descendant(of: grid, matching: find.byWidgetPredicate(yellowBox)),
+        findsNWidgets(12));
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
   group('AppAccentColor', () {
     test('centralized tokens drive the action components in both themes', () {
       for (final (theme, accent) in [
@@ -294,7 +329,7 @@ void main() {
                 ? AppColors.oliveLight
                 : AppColors.olive);
       }
-      expect(AppAccentColor.base, const Color(0xFFFE7743));
+      expect(AppAccentColor.base, const Color(0xFFFFD369));
     });
 
     test('semantic status colors are unchanged', () {

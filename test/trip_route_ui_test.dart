@@ -401,7 +401,7 @@ void main() {
     });
   });
 
-  group('موافقة تسجيل المسار', () {
+  group('مسار الرحلات في الشاشة', () {
     Future<AppController> pumpTrips(WidgetTester tester,
         {MemoryTripRouteStorage? routes, bool withRoute = false}) async {
       tester.view.physicalSize = const Size(800, 2400);
@@ -420,23 +420,13 @@ void main() {
       return controller;
     }
 
-    testWidgets('متوقف افتراضياً، والتفعيل يتطلب موافقة', (tester) async {
+    testWidgets('المسار تلقائي دائماً، بلا مفتاح', (tester) async {
       final controller = await pumpTrips(tester);
-      expect(controller.tripRoutes.enabled, isFalse);
-      await tester.tap(find.byKey(const ValueKey('trip-route-switch')));
-      await settle(tester);
-      expect(find.textContaining('ولا يُرسل إلى الخادم'), findsOneWidget);
-      await tester.tap(find.text('ليس الآن'));
-      await settle(tester);
-      expect(controller.tripRoutes.enabled, isFalse);
-      await tester.tap(find.byKey(const ValueKey('trip-route-switch')));
-      await settle(tester);
-      await tester.tap(find.byKey(const ValueKey('trip-route-consent')));
-      await settle(tester);
       expect(controller.tripRoutes.enabled, isTrue);
-      await tester.tap(find.byKey(const ValueKey('trip-route-switch')));
-      await settle(tester);
-      expect(controller.tripRoutes.enabled, isFalse);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('تسجيل مسار الرحلات'), findsNothing);
+      expect(find.byKey(const ValueKey('trip-route-delete-all')), findsNothing,
+          reason: 'لا مسارات بعد');
       await finish(tester, controller);
     });
 

@@ -26,7 +26,7 @@ Consequences handled in the app:
 ## 2. Route recording
 
 - `TripRouteTrackingService.poll` runs inside the existing live-data cycle, at low Bluetooth priority. No new timer, subscription or OBD request. At most one position (three short commands) every 5 s.
-- Only during a trip, and only after the user agrees (off by default; switch in Trips).
+- Only during a trip, automatically with every trip. Owner decision (2026-12-16): the switch and the consent question were removed, and a saved «off» from an older version is ignored.
 - Rejected: invalid coordinates, stale or out-of-order points, movement under 8 m, and jumps above 250 km/h (unless three readings in a row agree).
 - **Storage:** one append-only file per trip in the app's private folder, saved every 10 points or 30 s. Memory stays small on long trips. A cut-off last line is ignored.
 - **Gaps:** over 30 s **and** over 150 m between points. No line is drawn across a gap.
@@ -67,7 +67,9 @@ Evaluated, not added: it needs a new dependency and location permissions, and th
 - A level rise of 8 points is reported as refuelling.
 - Percentages are **not** converted to liters: the app does not know the tank size. Fuel volumes are therefore not recorded.
 
-## 5. Automatic finish
+## 5. Automatic start and finish
+
+Every trip is recorded automatically (owner decision, 2026-12-16; the switch was removed). It starts on the first engine-running reading after the device connects. A new connection also clears the pause left by a manual stop.
 
 `TripDisconnectHandler` waits 2 minutes of silence (`silenceGrace`). Shorter dropouts stay inside the same trip as a gap.
 
@@ -75,12 +77,13 @@ Evaluated, not added: it needs a new dependency and location permissions, and th
 |---|---|---|
 | Engine off 60 s | `engineOff` | complete |
 | User stops | `userStopped` | complete |
-| User disconnects the device | `deviceDisconnected` (immediate) | partial |
-| Bluetooth lost or unplugged | `connectionLost` | partial |
-| Car stops answering while moving | `ecuConnectionLost` | partial |
+| User disconnects the device | `deviceDisconnected` (immediate) | complete |
+| Bluetooth lost or unplugged | `connectionLost` | complete |
+| Car stops answering while moving | `ecuConnectionLost` | complete |
 | Car stops answering while stopped (key off) | `ecuConnectionLost` | complete |
-| App closed | `appClosed` (recovered at next launch) | partial |
+| App closed | `appClosed` (recovered at next launch) | complete |
 
+- Owner decision (2026-12-16): every ended trip is complete. Only trips under 30 s or with fewer than 3 readings stay «بيانات غير كافية». Trips saved earlier as partial are read as complete. Gaps and dropouts stay in `completenessReasons`, and the odometer still treats those distances as possibly short.
 - The trip ends at the last real reading; nothing after it is assumed.
 - **Existing problem fixed:** the OBD port stays powered with the key off, so battery-only readings kept trips open. They no longer count.
 - A scan or manual command does not count as silence.
@@ -107,5 +110,5 @@ Evaluated, not added: it needs a new dependency and location permissions, and th
 ## 7. Known limits
 
 - Not tested with a real device, car or Android phone.
-- Distance still comes from speed, so a partial trip under-reports.
+- Distance still comes from speed, so a trip with missing readings under-reports.
 - No miles setting exists in the app.

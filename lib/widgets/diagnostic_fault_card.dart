@@ -81,6 +81,9 @@ class FaultStrings {
                 'guidance.'),
         FaultInsightSource.local => _t('إرشاد مبدئي قبل التحليل الذكي.',
             'Initial guidance before AI analysis.'),
+        FaultInsightSource.invalidCode => _t(
+            'رمز العطل غير صالح — تحقق من الكود المُدخل.',
+            'Invalid fault code — check the code entered.'),
       };
 
   String cardLabel(FaultInsight insight) => _t(
@@ -213,7 +216,8 @@ class DiagnosticFaultCard extends StatelessWidget {
             _FaultNote(
               text: note,
               loading: insight.source == FaultInsightSource.loading,
-              warning: insight.source == FaultInsightSource.unavailable,
+              warning: insight.source == FaultInsightSource.unavailable ||
+                  insight.source == FaultInsightSource.invalidCode,
             ),
           ],
           if (footer != null) ...[

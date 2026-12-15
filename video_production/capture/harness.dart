@@ -29,8 +29,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// جذر المشروع (يُشغَّل flutter test من جذر المستودع).
 final String repoRoot = Directory.current.path;
 
-/// مجلد الإخراج للقطات.
-final String shotsDir = '$repoRoot/video_production/out/shots';
+/// مجلد الإخراج للقطات. الإصدار الثاني من الفيديو يكتب في out_v2 حتى تبقى
+/// لقطات الإصدار الأول كما هي (CAPTURE_OUT=out للإصدار الأول).
+final String outDir = '$repoRoot/video_production/${Platform.environment['CAPTURE_OUT'] ?? 'out_v2'}';
+final String shotsDir = '$outDir/shots';
 
 /// مقاس الهاتف المنطقي المستخدم في الفيديو.
 const Size phoneLogicalSize = Size(390, 844);
@@ -66,7 +68,7 @@ Future<void> loadAppFonts() async {
   // النص الذي لا يحدد خطاً يستخدم خط النظام على الجهاز الحقيقي (Roboto +
   // خط عربي للنظام). في بيئة الاختبار يُعوَّض بخط Tajawal الخاص بالتطبيق
   // (يغطي العربية واللاتينية) بدل مربعات خط الاختبار.
-  for (final family in ['Roboto', 'FlutterTest', 'Arial', 'Helvetica', '.AppleSystemUIFont', 'sans-serif']) {
+  for (final family in ['Roboto', 'FlutterTest', 'Ahem', 'Arial', 'Helvetica', '.AppleSystemUIFont', 'sans-serif']) {
     await _loadFont(family, ['$fonts/Tajawal-Regular.ttf', '$fonts/Tajawal-Bold.ttf']);
   }
   await _loadFont('monospace', ['/System/Library/Fonts/Supplemental/Andale Mono.ttf']);
@@ -130,6 +132,15 @@ int _shotCounter = 0;
 
 /// حفظ لقطة PNG بدقة الجهاز (1170×2532).
 Future<String> shot(WidgetTester tester, String name, {bool logEntry = true}) async {
+  if (patchUnstyledParagraphs(tester) > 0) {
+    // تخطيط ورسم مباشر بلا إعادة بناء (إعادة البناء تمحو التصحيح في الحركات).
+    for (final view in tester.binding.renderViews) {
+      final owner = view.owner;
+      owner?.flushLayout();
+      owner?.flushCompositingBits();
+      owner?.flushPaint();
+    }
+  }
   final boundary =
       tester.renderObject<RenderRepaintBoundary>(find.byKey(captureKey));
   final file = '$shotsDir/$name.png';
@@ -297,13 +308,40 @@ ThemeData withDeviceFonts(ThemeData t) {
   );
 }
 
+/// نصوص تحدد نمطها محلياً دون عائلة خط (مثل `TextButton.styleFrom(textStyle:
+/// TextStyle(fontSize: …))`) يرسمها الجهاز بخط النظام، ومحرك الاختبار يرسمها
+/// مربعات. قبل كل لقطة نملأ العائلة في كائن الرسم نفسه (لا في الويدجت) بخطَّي
+/// التطبيق Inter + Tajawal، ويعيد التطبيق بناءها كما هي عند أول تحديث.
+int patchUnstyledParagraphs(WidgetTester tester) {
+  var n = 0;
+  for (final e in find.byType(RichText).evaluate()) {
+    final ro = e.renderObject;
+    if (ro is! RenderParagraph) continue;
+    final span = ro.text;
+    final st = span.style;
+    if (st?.fontFamily != null) continue;
+    final txt = span.toPlainText();
+    if (txt.trim().isEmpty || txt.codeUnits.every((c) => c > 0xE000)) continue;
+    final styled = (st ?? const TextStyle()).copyWith(fontFamily: 'Inter', fontFamilyFallback: const ['Tajawal']);
+    // نستبدل نمط الجذر نفسه (قد يكون inherit:false فلا يرث من غلاف خارجي).
+    ro.text = span is TextSpan
+        ? TextSpan(text: span.text, children: span.children, style: styled, recognizer: span.recognizer,
+            semanticsLabel: span.semanticsLabel, locale: span.locale, spellOut: span.spellOut)
+        : TextSpan(style: styled, children: [span]);
+    n++;
+  }
+  return n;
+}
+
 /// فحص: نصوص ما زالت بلا عائلة خط (ستظهر مربعات) — للتنبيه أثناء الالتقاط.
 List<String> unstyledTexts(WidgetTester tester) {
   final out = <String>[];
-  for (final r in tester.widgetList<RichText>(find.byType(RichText))) {
-    final st = r.text.style;
+  for (final e in find.byType(RichText).evaluate()) {
+    final ro = e.renderObject;
+    final text = ro is RenderParagraph ? ro.text : (e.widget as RichText).text;
+    final st = text.style;
     if (st?.fontFamily == null) {
-      final txt = r.text.toPlainText();
+      final txt = text.toPlainText();
       if (txt.trim().isNotEmpty && !txt.codeUnits.every((c) => c > 0xE000)) out.add(txt);
     }
   }

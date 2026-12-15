@@ -878,6 +878,7 @@ class MotionExpandable extends StatefulWidget {
     super.key,
     required this.title,
     required this.child,
+    this.expandedTitle,
     this.subtitle,
     this.icon,
     this.initiallyExpanded = false,
@@ -885,6 +886,9 @@ class MotionExpandable extends StatefulWidget {
   });
 
   final String title;
+
+  /// عنوان الحالة المفتوحة (مثل «إظهار أقل»)، أو null ليبقى [title].
+  final String? expandedTitle;
   final String? subtitle;
   final IconData? icon;
   final Widget child;
@@ -935,7 +939,9 @@ class _MotionExpandableState extends State<MotionExpandable> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.title,
+                            _expanded
+                                ? widget.expandedTitle ?? widget.title
+                                : widget.title,
                             style: TextStyle(
                               fontSize: AppFontSize.bodySmall,
                               fontWeight: FontWeight.w700,

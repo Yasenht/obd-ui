@@ -1,8 +1,8 @@
 /// نموذج ملخص الرحلة (المواصفة §14).
 ///
-/// كل حقل غير معروف يبقى `null` — لا تُملأ قيمة مفترضة. الرحلة غير
-/// المكتملة لا تُعرض كرحلة مكتملة: [TripSummary.completeness] يحدد ذلك
-/// مع أسباب صريحة في [TripSummary.completenessReasons].
+/// كل حقل غير معروف يبقى `null` — لا تُملأ قيمة مفترضة. كل رحلة انتهت
+/// ببيانات كافية مكتملة ([TripSummary.completeness]) مهما كان سبب
+/// انتهائها، وما نقص من قراءاتها في [TripSummary.completenessReasons].
 library;
 
 import 'dart:math' as math;
@@ -27,8 +27,8 @@ extension TripCompletenessX on TripCompleteness {
   String get explanation {
     switch (this) {
       case TripCompleteness.complete:
-        return 'سُجّلت الرحلة من بدايتها إلى نهايتها دون فجوات تُذكر في '
-            'القراءات الحية.';
+        return 'انتهت الرحلة وحُفظت. تُحسب القيم من القراءات المسجّلة '
+            'فقط.';
       case TripCompleteness.partial:
         return 'سُجّل جزء من الرحلة فقط (فجوات في القراءات أو انقطاع اتصال '
             'أو إغلاق التطبيق) — القيم المحسوبة تخص الجزء المسجّل وقد تنقص '
@@ -75,7 +75,8 @@ extension TripEndReasonX on TripEndReason {
     }
   }
 
-  /// أسباب انتهاء لا تضمن أن الرحلة سُجّلت حتى نهايتها الفعلية.
+  /// أسباب انتهاء لا تضمن أن الرحلة سُجّلت حتى نهايتها الفعلية (ملاحظة
+  /// على البيانات، لا تغيّر أن الرحلة مكتملة).
   bool get impliesPartial =>
       this == TripEndReason.connectionLost ||
       this == TripEndReason.deviceDisconnected ||
@@ -343,14 +344,27 @@ class TripSummary {
       odometerStartSource: _string(raw['odometerStartSource']),
       odometerEndKm: _double(raw['odometerEndKm']),
       odometerEndSource: _string(raw['odometerEndSource']),
-      // الافتراضي عند الغموض "غير كافية" — لا تُرقّى رحلة إلى مكتملة.
-      completeness: _enumByName(TripCompleteness.values, raw['completeness'],
-          TripCompleteness.insufficient),
+      completeness: _completeness(raw['completeness']),
       completenessReasons: _stringList(raw['completenessReasons']),
       gpsAvailable: raw['gpsAvailable'] == true,
       gpsNote: _string(raw['gpsNote']) ?? TripMethods.gpsUnavailableNote,
     );
   }
+
+  /// رحلات محفوظة من إصدارات سابقة كجزئية تُعرض مكتملة كالجديدة.
+  /// الافتراضي عند الغموض "غير كافية".
+  static TripCompleteness _completeness(Object? raw) {
+    final value = _enumByName(
+        TripCompleteness.values, raw, TripCompleteness.insufficient);
+    return value == TripCompleteness.partial
+        ? TripCompleteness.complete
+        : value;
+  }
+
+  /// في التسجيل نقص (فجوات أو انقطاع): المسافة الفعلية قد تكون أكبر.
+  bool get hasMissingData =>
+      completeness == TripCompleteness.partial ||
+      completenessReasons.isNotEmpty;
 
   /// حمولة الإرسال إلى الباك إند (snake_case، القيم المجهولة `null` صراحة).
   Map<String, dynamic> toBackendPayload() => <String, dynamic>{

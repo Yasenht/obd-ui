@@ -17,7 +17,7 @@ import 'vehicle_assistant_screen.dart';
 /// شاشة سجل الرحلات (المواصفة §14).
 ///
 /// تعرض الرحلة الجارية، والتسجيل التلقائي، والرحلات المحفوظة مع حالة
-/// اكتمالها، وحدود التسجيل في هذا الإصدار. لا تُعرض رحلة جزئية أو غير كافية
+/// اكتمالها، وحدود التسجيل في هذا الإصدار. لا تُعرض رحلة ببيانات غير كافية
 /// كرحلة مكتملة، وكل قيمة غير متاحة تُعرض "غير متاح" مع السبب.
 class TripsScreen extends StatelessWidget {
   const TripsScreen({super.key, required this.controller, this.vehicleLabel});
@@ -138,16 +138,10 @@ class TripsScreen extends StatelessWidget {
                 ? _ActiveTripCard(controller: controller, trip: active)
                 : _IdleRecorderCard(controller: controller),
           ),
-          const SizedBox(height: 12),
-          MotionEntrance(
-            index: 1,
-            child: _AutoRecordCard(controller: controller),
-          ),
-          TripRouteConsentCard(vehicleId: controller.vehicleId!),
           if (trips.isNotEmpty) ...[
             const SizedBox(height: 12),
             MotionEntrance(
-              index: 2,
+              index: 1,
               child: _TotalsCard(totals: controller.totals),
             ),
           ],
@@ -164,8 +158,8 @@ class TripsScreen extends StatelessWidget {
               compact: true,
               icon: Icons.route_outlined,
               title: 'لا توجد رحلات بعد',
-              message: 'تُسجّل الرحلات أثناء اتصال الهاتف بالجهاز وتفعيل '
-                  'القراءة الحية — يدوياً أو تلقائياً عند تشغيل المحرك.',
+              message: 'تُسجّل الرحلات ومساراتها تلقائياً عند الاتصال '
+                  'بالجهاز والمحرك يعمل.',
             )
           else
             ...trips.map(
@@ -178,22 +172,20 @@ class TripsScreen extends StatelessWidget {
                 ),
               ),
             ),
+          TripRoutesDeleteButton(vehicleId: controller.vehicleId!),
         ],
       ),
     );
   }
 
   Future<void> _confirmDelete(BuildContext context, TripSummary trip) async {
-    final counted = tripCountedInOdometer(context, trip) ?? 0;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('حذف الرحلة؟'),
         content: Text(
           'ستُحذف رحلة ${formatRecordTime(trip.startedAt.toLocal())} من هذا '
-          'الجهاز نهائياً.'
-          '${counted > 0 ? ' وتُطرح مسافتها (${counted.toStringAsFixed(1)} كم) '
-              'من عداد المركبة التقديري.' : ''}',
+          'الجهاز نهائياً. لا يتغيّر عداد المركبة.',
         ),
         actions: [
           TextButton(
@@ -338,7 +330,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
               icon: Icons.warning_amber_rounded,
               color: AppColors.warning,
               text: 'لا تصل قراءات حية منذ $staleSeconds ث — هذه الفترة لن '
-                  'تُحتسب، وستُعلَّم الرحلة جزئية إن طالت الفجوة.',
+                  'تُحتسب.',
             )
           else
             _HintLine(
@@ -396,9 +388,8 @@ class _IdleRecorderCard extends StatelessWidget {
         children: [
           SectionHeader(
             title: 'لا توجد رحلة جارية',
-            subtitle: controller.autoRecord
-                ? 'ستبدأ رحلة تلقائياً عند رصد دوران المحرك.'
-                : 'ابدأ رحلة يدوياً أو فعّل التسجيل التلقائي.',
+            subtitle: 'يبدأ التسجيل تلقائياً عند الاتصال بالجهاز والمحرك '
+                'يعمل.',
             icon: Icons.route_outlined,
           ),
           const SizedBox(height: 12),
@@ -419,60 +410,6 @@ class _IdleRecorderCard extends StatelessWidget {
               color: palette.textMuted,
               height: 1.45,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AutoRecordCard extends StatelessWidget {
-  const _AutoRecordCard({required this.controller});
-
-  final TripLogController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(kRadius),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_mode_rounded, color: palette.onPrimary, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'تسجيل تلقائي للرحلات',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: AppFontSize.body,
-                    color: palette.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'تبدأ الرحلة عند أول قراءة دوران محرك وتنتهي بعد توقف '
-                  'المحرك ${controller.engineOffFor.inSeconds} ث متواصلة.',
-                  style: TextStyle(
-                    fontSize: AppFontSize.micro,
-                    color: palette.textMuted,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: controller.autoRecord,
-            onChanged: controller.loading ? null : controller.setAutoRecord,
           ),
         ],
       ),
@@ -527,7 +464,7 @@ class _TotalsCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             totals.countedTrips == 0
-                ? 'لا توجد رحلات مكتملة أو جزئية تُحتسب في المجموع.'
+                ? 'لا توجد رحلات مكتملة تُحتسب في المجموع.'
                 : totals.label,
             style: TextStyle(
               fontSize: AppFontSize.micro,
@@ -612,7 +549,8 @@ class _TripTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       CompletenessChip(completeness: trip.completeness),
-                      if (trip.completenessReasons.isNotEmpty) ...[
+                      if (trip.completeness != TripCompleteness.complete &&
+                          trip.completenessReasons.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(
                           trip.completenessReasons.first,
@@ -753,28 +691,6 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
                     'fuel use, temperature or faults?',
               ),
             ],
-            const SizedBox(height: 6),
-            Text(
-              trip.completeness.explanation,
-              style: TextStyle(
-                fontSize: AppFontSize.caption,
-                color: palette.textMuted,
-                height: 1.5,
-              ),
-            ),
-            ...trip.completenessReasons.map(
-              (reason) => Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  '• $reason',
-                  style: TextStyle(
-                    fontSize: AppFontSize.caption,
-                    color: completenessColor(trip.completeness, context),
-                    height: 1.45,
-                  ),
-                ),
-              ),
-            ),
             TripSummaryCard(trip: trip),
             TripRouteSection(trip: trip),
             TripOdometerSummaryCard(trip: trip),

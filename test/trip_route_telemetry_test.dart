@@ -661,7 +661,7 @@ void main() {
       }
     }
 
-    test('فقد البلوتوث المؤكد: جزئية عند آخر قراءة، وإشعار واحد', () async {
+    test('فقد البلوتوث المؤكد: مكتملة عند آخر قراءة، وإشعار واحد', () async {
       final completed = <TripSummary>[];
       final c = await recording(connected: false, completed: completed);
       await feed(c);
@@ -670,7 +670,7 @@ void main() {
       expect(c.isRecording, isFalse);
       expect(completed, hasLength(1));
       expect(completed.single.endReason, TripEndReason.connectionLost);
-      expect(completed.single.completeness, TripCompleteness.partial);
+      expect(completed.single.completeness, TripCompleteness.complete);
       expect(completed.single.endedAt!.millisecondsSinceEpoch,
           last!.millisecondsSinceEpoch);
       expect(await c.onConnectionLost(), isNull);
@@ -678,10 +678,10 @@ void main() {
       c.dispose();
     });
 
-    test('صمت المركبة وهي تسير جزئية، وهي متوقفة مكتملة', () async {
-      for (final (speed, expected) in [
-        (60, TripCompleteness.partial),
-        (0, TripCompleteness.complete),
+    test('صمت المركبة: مكتملة، والنقص يُذكر إن كانت تسير', () async {
+      for (final (speed, missing) in [
+        (60, true),
+        (0, false),
       ]) {
         SharedPreferences.setMockInitialValues({});
         final completed = <TripSummary>[];
@@ -689,7 +689,8 @@ void main() {
         await feed(c, speed: speed);
         await Future<void>.delayed(const Duration(milliseconds: 250));
         expect(completed.single.endReason, TripEndReason.ecuConnectionLost);
-        expect(completed.single.completeness, expected, reason: '$speed');
+        expect(completed.single.completeness, TripCompleteness.complete);
+        expect(completed.single.hasMissingData, missing, reason: '$speed');
         c.dispose();
       }
     });
@@ -847,18 +848,14 @@ void main() {
       c.dispose();
     });
 
-    test('الموقع يُقرأ ضمن الدورة الحية: أثناء رحلة وبموافقة وبأولوية منخفضة',
+    test('الموقع يُقرأ ضمن الدورة الحية: أثناء رحلة تلقائياً وبأولوية منخفضة',
         () async {
       final c = await launch();
       await settle();
-      expect(ble.sent, isNot(contains('LAT')));
-      // رحلة بلا موافقة.
       for (var i = 0; i < 4 && !c.tripLog.isRecording; i++) {
         await c.monitor.sensorTick();
       }
       expect(c.tripLog.isRecording, isTrue, reason: 'التسجيل التلقائي');
-      expect(ble.sent, isNot(contains('LAT')));
-      await c.tripRoutes.setEnabled(true);
       await c.monitor.sensorTick();
       expect(ble.sent, containsAllInOrder(['LAT', 'LNG']));
       expect(ble.priorities['LAT'], CommandPriority.low);

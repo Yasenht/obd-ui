@@ -288,6 +288,22 @@ class _PendingCommand {
 }
 
 class BleObdService {
+  /// المُدد قابلة للتبديل في الاختبارات فقط.
+  BleObdService({
+    List<Duration> reconnectDelays = _defaultReconnectDelays,
+    Duration backgroundReconnectInterval = const Duration(seconds: 60),
+    Duration handshakeTimeout = const Duration(seconds: 4),
+  })  : _reconnectDelays = reconnectDelays,
+        _backgroundReconnectInterval = backgroundReconnectInterval,
+        _handshakeTimeout = handshakeTimeout;
+
+  /// مُدد المحاولات السريعة بعد الانقطاع، بالترتيب.
+  final List<Duration> _reconnectDelays;
+
+  /// الفاصل بين المحاولات بعد انتهاء السريعة (الجهاز بعيد أو بلا طاقة).
+  final Duration _backgroundReconnectInterval;
+  final Duration _handshakeTimeout;
+
   final _scanResults = StreamController<List<DiscoveredObdDevice>>.broadcast();
   final _status = StreamController<ObdConnectionStatus>.broadcast();
   final _rawResponses = StreamController<String>.broadcast();
@@ -302,15 +318,15 @@ class BleObdService {
   static const int maxCommandBytes = 20;
   static const int _maxQueued = 24;
   static const int _maxLowPriorityQueued = 6;
-  static const List<int> _reconnectDelaysSeconds = <int>[
-    2,
-    4,
-    8,
-    15,
-    30,
-    30,
-    60,
-    60,
+  static const List<Duration> _defaultReconnectDelays = <Duration>[
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+    Duration(seconds: 60),
   ];
   static const Duration _statusPollInterval = Duration(seconds: 20);
 
@@ -391,7 +407,19 @@ class BleObdService {
   bool _droppedDuringEstablish = false;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
+
+  /// يتغيّر مع كل إلغاء: نتيجة محاولة ملغاة لا تبدأ محاولة جديدة.
+  int _reconnectGeneration = 0;
   bool _resumeReconnectWhenAdapterOn = false;
+
+  /// انقطع الرابط دون طلب المستخدم ولم يعد بعد: تستمر المحاولات حتى ينجح
+  /// الاتصال أو يفصل المستخدم الجهاز.
+  bool _autoReconnectActive = false;
+
+  /// محاولة الاتصال الجارية (لإلغائها أو انتظارها).
+  BluetoothDevice? _establishingDevice;
+  Future<void>? _establishDone;
+  static const int _versionAttempts = 5;
   Timer? _statusPollTimer;
   Timer? _detectionPollTimer;
   int _detectionWatchers = 0;
@@ -529,16 +557,20 @@ class BleObdService {
     }
   }
 
+  bool get _adapterOff =>
+      _adapterState == BluetoothAdapterState.off ||
+      _adapterState == BluetoothAdapterState.turningOff;
+
   void _onAdapterState(BluetoothAdapterState state) {
-    final previous = _adapterState;
     _adapterState = state;
     _log('حالة محوّل البلوتوث: $state');
     if (state == BluetoothAdapterState.off) {
+      _cancelReconnect();
+      if (_autoReconnectActive) _resumeReconnectWhenAdapterOn = true;
       if (_currentStatus == ObdConnectionStatus.connected ||
           _currentStatus == ObdConnectionStatus.reconnecting ||
           _currentStatus == ObdConnectionStatus.connecting) {
         _resumeReconnectWhenAdapterOn = _lastDeviceId != null && !_userDisconnect;
-        _cancelReconnect();
         _teardownLink(
           const ObdProtocolException(
             'أُطفئ البلوتوث في الهاتف.',
@@ -549,9 +581,10 @@ class BleObdService {
         _setStatus(ObdConnectionStatus.error);
       }
     } else if (state == BluetoothAdapterState.on &&
-        previous == BluetoothAdapterState.off &&
         _resumeReconnectWhenAdapterOn) {
+      // الحالة السابقة على Android هي turningOn لا off، فلا يُعتمد عليها.
       _resumeReconnectWhenAdapterOn = false;
+      _reconnectAttempt = 0;
       _scheduleReconnect(immediate: true);
     }
     _emitInfo();
@@ -684,12 +717,22 @@ class BleObdService {
     _log('========== بدء الاتصال بجهاز BLE ==========');
     _cancelReconnect();
     _userDisconnect = false;
+    _resumeReconnectWhenAdapterOn = false;
+    _reconnectAttempt = 0;
+    // اختيار جهاز آخر يلغي انتظار الجهاز السابق.
+    _autoReconnectActive =
+        _autoReconnectActive && device.remoteId.toString() == _lastDeviceId;
+    await _abortEstablish();
     await stopScan();
     await _disconnectInternal();
     _setStatus(ObdConnectionStatus.connecting);
     try {
       await _establish(device);
     } catch (error, st) {
+      if (_userDisconnect) {
+        _log('أُلغي الاتصال بطلب المستخدم.');
+        return;
+      }
       _log('فشل الاتصال: $error');
       _log('$st');
       _recordError('$error');
@@ -699,6 +742,7 @@ class BleObdService {
       } catch (disconnectError) {
         _log('خطأ أثناء التنظيف بعد فشل الاتصال: $disconnectError');
       }
+      if (_autoReconnectActive) _scheduleReconnect();
       rethrow;
     }
   }
@@ -710,11 +754,18 @@ class BleObdService {
     if (id == null || _currentStatus == ObdConnectionStatus.connected) {
       return false;
     }
+    final running = _establishDone;
+    if (running != null) {
+      // محاولة تلقائية جارية الآن: ننتظر نتيجتها بدل بدء اتصال ثانٍ.
+      await running;
+      return _currentStatus == ObdConnectionStatus.connected;
+    }
     try {
       _ensureAdapterMonitor();
       final adapter = await FlutterBluePlus.adapterState.first
           .timeout(const Duration(seconds: 3));
       if (adapter != BluetoothAdapterState.on) return false;
+      _cancelReconnect();
       _userDisconnect = false;
       _setStatus(ObdConnectionStatus.connecting);
       await _establish(BluetoothDevice.fromId(id));
@@ -723,11 +774,28 @@ class BleObdService {
       _log('تعذر الاتصال التلقائي بآخر جهاز ($id): $error');
       await _disconnectInternal();
       _setStatus(ObdConnectionStatus.disconnected);
+      if (_autoReconnectActive) _scheduleReconnect();
       return false;
     }
   }
 
+  /// إلغاء محاولة اتصال جارية وانتظار انتهائها.
+  Future<void> _abortEstablish() async {
+    final device = _establishingDevice;
+    final done = _establishDone;
+    if (device == null || done == null) return;
+    try {
+      await device.disconnect(queue: false);
+    } catch (error) {
+      _log('تعذر إلغاء محاولة الاتصال: $error');
+    }
+    await done;
+  }
+
   Future<void> _establish(BluetoothDevice device) async {
+    final done = Completer<void>();
+    _establishDone = done.future;
+    _establishingDevice = device;
     _establishing = true;
     _droppedDuringEstablish = false;
     try {
@@ -824,20 +892,26 @@ class BleObdService {
       _log('تم تفعيل إشعارات FFE2');
 
       _connectedAt = DateTime.now();
-      _reconnectAttempt = 0;
       _setStatus(ObdConnectionStatus.connected);
       _log('========== اكتمل اتصال BLE ==========');
       await _rememberDevice(device);
       await _handshake();
-      if (_droppedDuringEstablish) {
+      if (_droppedDuringEstablish || _device == null) {
+        // كان الرابط قائماً ثم سقط: يُعاد الاتصال كأي انقطاع آخر.
+        _autoReconnectActive = !_userDisconnect;
         throw const ObdProtocolException(
           'انقطع اتصال Bluetooth أثناء تهيئة الجهاز.',
           kind: ObdErrorKind.bluetoothConnection,
         );
       }
+      _reconnectAttempt = 0;
+      _autoReconnectActive = false;
       _startStatusPolling();
     } finally {
       _establishing = false;
+      _establishingDevice = null;
+      _establishDone = null;
+      done.complete();
     }
   }
 
@@ -854,18 +928,26 @@ class BleObdService {
     }
 
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    await quiet('ATE0', const Duration(seconds: 4));
-    final on = await quiet('ON', const Duration(seconds: 4));
+    await quiet('ATE0', _handshakeTimeout);
+    final on = await quiet('ON', _handshakeTimeout);
     _log('تنشيط رابط OBD عبر أمر ON: $on');
 
-    final version = await quiet('VER?', const Duration(seconds: 4));
+    // بعد إعادة تشغيل الجهاز قد تمضي ثوانٍ قبل أن يجيب. الصمت ليس دليلاً
+    // على فيرموير قديم (v1 يجيب بـ ERROR)، فيُعاد السؤال.
+    var version = await quiet('VER?', _handshakeTimeout);
+    for (var attempt = 1;
+        version == null && attempt < _versionAttempts && _device != null;
+        attempt++) {
+      version = await quiet('VER?', _handshakeTimeout);
+    }
+    if (_device == null) return;
     final parsed = version == null ? null : FirmwareInfo.parseVersion(version);
     if (parsed == null) {
       _firmwareInfo = FirmwareInfo.legacy(rawVersion: version?.trim() ?? '');
       _log('الفيرموير لا يدعم VER? — يُعامل كبروتوكول v1 (ميزات محدودة).');
     } else {
       _firmwareInfo = parsed;
-      final caps = await quiet('CAP?', const Duration(seconds: 4));
+      final caps = await quiet('CAP?', _handshakeTimeout);
       if (caps != null && !caps.trim().toUpperCase().startsWith('ERR')) {
         _firmwareInfo = parsed.withCapabilities(caps);
       }
@@ -1129,42 +1211,83 @@ class BleObdService {
   void _scheduleReconnect({bool immediate = false}) {
     _cancelReconnect();
     if (_userDisconnect || _lastDeviceId == null) return;
-    if (_reconnectAttempt >= _reconnectDelaysSeconds.length) {
-      _log('توقفت إعادة الاتصال بعد ${_reconnectDelaysSeconds.length} محاولات.');
-      _setStatus(ObdConnectionStatus.disconnected);
+    _autoReconnectActive = true;
+    if (_adapterOff) {
+      // لا محاولات والبلوتوث مطفأ: تُستأنف فور تشغيله.
+      _resumeReconnectWhenAdapterOn = true;
+      if (_currentStatus != ObdConnectionStatus.error) {
+        _setStatus(ObdConnectionStatus.error);
+      }
       return;
     }
+    // بعد المحاولات السريعة تظهر الحالة "غير متصل" (فتبقى أزرار البحث
+    // والاتصال متاحة) وتستمر المحاولات على فترات متباعدة.
+    final background = _reconnectAttempt >= _reconnectDelays.length;
     final delay = immediate
         ? Duration.zero
-        : Duration(seconds: _reconnectDelaysSeconds[_reconnectAttempt]);
+        : background
+            ? _backgroundReconnectInterval
+            : _reconnectDelays[_reconnectAttempt];
     _reconnectAttempt++;
-    _setStatus(ObdConnectionStatus.reconnecting);
+    if (!background) {
+      _setStatus(ObdConnectionStatus.reconnecting);
+    } else if (_currentStatus == ObdConnectionStatus.reconnecting) {
+      _log('انتهت المحاولات السريعة — تستمر المحاولة كل '
+          '${_backgroundReconnectInterval.inSeconds}s.');
+      _setStatus(ObdConnectionStatus.disconnected);
+    }
     _log('إعادة الاتصال (محاولة $_reconnectAttempt) بعد ${delay.inSeconds}s');
-    _reconnectTimer = Timer(delay, () async {
-      if (_userDisconnect || _adapterState == BluetoothAdapterState.off) return;
+    _reconnectTimer = Timer(delay, () => unawaited(_attemptReconnect()));
+  }
+
+  Future<void> _attemptReconnect() async {
+    if (_userDisconnect) return;
+    if (_establishing || _currentStatus == ObdConnectionStatus.scanning) {
+      // لا نزاحم بحثاً أو اتصالاً بدأه المستخدم.
+      _reconnectTimer = Timer(
+          _reconnectDelays.first, () => unawaited(_attemptReconnect()));
+      return;
+    }
+    final generation = _reconnectGeneration;
+    try {
+      await _establish(BluetoothDevice.fromId(_lastDeviceId!));
+      stats.reconnects++;
+      _log('نجحت إعادة الاتصال التلقائي.');
+    } catch (error) {
+      _log('فشلت محاولة إعادة الاتصال: $error');
+      // أُلغيت المحاولة (فصل المستخدم أو اتصال آخر): لا نمسّ الحالة الجديدة.
+      if (generation != _reconnectGeneration) return;
       try {
-        await _establish(BluetoothDevice.fromId(_lastDeviceId!));
-        stats.reconnects++;
-        _log('نجحت إعادة الاتصال التلقائي.');
-      } catch (error) {
-        _log('فشلت محاولة إعادة الاتصال: $error');
-        try {
-          await _device?.disconnect();
-        } catch (_) {}
-        _teardownLink(
-          const ObdProtocolException(
-            'فشلت محاولة إعادة الاتصال.',
-            kind: ObdErrorKind.bluetoothConnection,
-          ),
-        );
-        _scheduleReconnect();
-      }
-    });
+        await _device?.disconnect();
+      } catch (_) {}
+      if (generation != _reconnectGeneration) return;
+      _teardownLink(
+        const ObdProtocolException(
+          'فشلت محاولة إعادة الاتصال.',
+          kind: ObdErrorKind.bluetoothConnection,
+        ),
+      );
+      _scheduleReconnect();
+    }
   }
 
   void _cancelReconnect() {
+    _reconnectGeneration++;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+  }
+
+  /// محاولة فورية عند عودة المستخدم إلى التطبيق (قد يكون النظام علّق
+  /// المؤقتات في الخلفية). لا أثر لها إن لم يكن هناك انقطاع قائم.
+  void retryReconnectNow() {
+    if (!_autoReconnectActive ||
+        _establishing ||
+        _currentStatus == ObdConnectionStatus.connected ||
+        _currentStatus == ObdConnectionStatus.scanning) {
+      return;
+    }
+    _reconnectAttempt = 0;
+    _scheduleReconnect(immediate: true);
   }
 
   bool get isReconnecting => _currentStatus == ObdConnectionStatus.reconnecting;
@@ -1203,7 +1326,10 @@ class BleObdService {
   /// فصل يطلبه المستخدم: يوقف إعادة الاتصال التلقائي.
   Future<void> disconnect() async {
     _userDisconnect = true;
+    _autoReconnectActive = false;
+    _resumeReconnectWhenAdapterOn = false;
     _cancelReconnect();
+    await _abortEstablish();
     await _disconnectInternal();
     _setStatus(ObdConnectionStatus.disconnected);
   }
@@ -1364,6 +1490,9 @@ class BleObdService {
     _expectedTag = tag;
     _activeWireCommand = item.command;
     final frame = Completer<String>();
+    // قد ينقطع الرابط أثناء الكتابة وقبل انتظار الرد: الخطأ يصل عندها من
+    // write() نفسها، ولا يُترك خطأ هذا المؤشر بلا مستمع.
+    frame.future.ignore();
     _frameCompleter = frame;
 
     final bytes = utf8.encode(wire);
@@ -1485,6 +1614,7 @@ class BleObdService {
     _userDisconnect = true;
     await _adapterSubscription?.cancel();
     _adapterSubscription = null;
+    await _abortEstablish();
     await _disconnectInternal();
     await stopScan();
     await _scanResults.close();

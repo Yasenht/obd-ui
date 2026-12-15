@@ -490,7 +490,11 @@ class _DiagnosticRecordDetailsScreenState
     return DTCAnalysisResponseMapper(en: FaultStrings.of(context).en).mapFault(
       FaultObservation(code: fault.code),
       fault: fault.failed ? null : fault,
-      source: fault.failed ? FaultInsightSource.unavailable : null,
+      source: fault.invalidCode
+          ? FaultInsightSource.invalidCode
+          : fault.failed
+              ? FaultInsightSource.unavailable
+              : null,
     );
   }
 

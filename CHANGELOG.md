@@ -1,5 +1,79 @@
 # Changelog
 
+## [Unreleased] — Readable maintenance cards in assistant answers (2026-12-16)
+
+- Cards show Maintenance Center names and phrases instead of server keys: «زيت الفرامل — متأخر 9,006 كم», «مستحق الآن • متبقٍ 390 كم», «آخر صيانة: 10 ديسمبر 2026». English follows the app language.
+- Each date says what it is and has no time. A far due date is hidden when the item is already due by distance.
+- Custom item names and unknown states are shown as received.
+
+## [Unreleased] — Assistant answers: «إظهار المزيد» (2026-12-16)
+
+- An answer now shows only its text, its fault and maintenance cards, and any data or error warning. «التفاصيل والأدلة», suggested actions, follow-up questions, severity and confidence, and the copy, share, regenerate and rating buttons wait behind «إظهار المزيد» («إظهار أقل» folds them).
+- Critical answers, and answers to an explicit request for detail, open by themselves as before.
+- The choice is kept while scrolling the conversation.
+
+## [Unreleased] — Clear send button in the assistant chat (2026-12-16)
+
+- Fixed: in light mode the send icon had the same colour as its button (`#222831` on `#222831`), so the button looked like an empty dark circle. It now uses the accent fill with a dark icon, like the Home assistant bar.
+- While the message is on its way, the button widens and shows «جارٍ الإرسال…» with a progress ring. Once the assistant is working, only the ring stays. Tapping it still stops the request.
+- New component `AssistantSendButton`. Details: `UI_COMPONENT_REGISTRY.md`, `TEST_REPORT.md` Part 24.
+
+## [Unreleased] — Deleting a trip keeps the odometer (2026-12-16)
+
+- Deleting a trip removes it and its route from the log only. The vehicle odometer does not change, whether the trip is deleted here, on another phone or by the server.
+- Distances subtracted by earlier deletions come back, unless a confirmed odometer reading was entered after the trip.
+- The delete dialog says the odometer does not change.
+- The server still subtracts deleted trips; see `ODOMETER_SYNCHRONIZATION_BACKEND_REQUIREMENTS.md` §10.
+
+## [Unreleased] — Trips and routes always recorded (2026-12-16)
+
+- Trips: the «تسجيل تلقائي للرحلات» and «تسجيل مسار الرحلات» switches were removed. Both are always on, and a saved «off» from an older version is ignored.
+- Recording starts when the device is connected and the engine is running.
+- Fixed: after ending a trip by hand, the next drive could be missed if the connection dropped before the engine-off reading. A new connection now resumes automatic recording.
+- «حذف كل المسارات» moved to the bottom of Trips. Routes still stay on the phone only.
+- Details: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md` §2 and §5, `TEST_REPORT.md` Part 22.
+
+## [Unreleased] — Ended trips count as complete (2026-12-16)
+
+- Every trip that ends with enough data is «رحلة مكتملة» with the green check, even after a lost connection, a disconnect or a closed app. Trips saved earlier as partial show the same way.
+- Trips under 30 seconds or with fewer than 3 readings are still «بيانات غير كافية».
+- Trip details: the explanation and reasons between «اسأل المساعد الذكي» and the readings were removed. Gaps, coverage and the end reason remain in the sections below.
+- The odometer still marks distances with missing readings as less reliable.
+- Details: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md` §5, `TEST_REPORT.md` Part 21.
+
+## [Unreleased] — Bluetooth auto-reconnect fixes (2026-12-15)
+
+- Reconnects after the phone's Bluetooth is switched off and on (on Android it never did), and no longer gets stuck on «جارٍ إعادة الاتصال».
+- Keeps trying after the 8 quick attempts: every 60 s with the status «غير متصل», so search and connect stay available. A user disconnect still stops everything.
+- Reconnects when the link drops while the device is being set up.
+- Retries at once when the user returns to the app.
+- A device that is still booting is asked `VER?` up to 5 times instead of being treated as old v1 firmware.
+- A link lost while a command is being written no longer raises an unhandled error.
+- The disconnect notification now says the app reconnects by itself.
+- No firmware change. Details: `TEST_REPORT.md` Part 20.
+
+## [Unreleased] — Owner palette, accent #FFD369 (2026-12-13)
+
+- Applied the owner's palette:
+  - Background `#F5F5F5` / `#0D1117`.
+  - Cards `#FFFFFF` / `#161B22`.
+  - Secondary elements `#EEEEEE` / `#222831`.
+  - Accent `#FFD369`.
+  - Text `#222831` / `#EEEEEE`.
+  - Secondary text `#626975` / `#9CA3AF`.
+  - Borders `#E0E2E5` / `#30363D`.
+- Welcome card: fill `#EEEEEE` (light) / `#222831` (dark), a `#FFD369` border, and a `#FFD369` connect button with dark text.
+- Tool buttons: tool icon boxes (All Tools and Home quick tools) and «عرض المزيد» use `#FFD369` with a dark icon or text.
+- Status colours are unchanged. Details: `DESIGN_SYSTEM.md`, `TEST_REPORT.md` Part 19.
+
+## [Unreleased] — Yellow accent #FFDE42 and black-and-white interface (2026-12-13)
+
+- `AppAccentColor` is now `#FFDE42`, with black text on it. The slate-blue neutrals became black, white and greys; status colours are unchanged. The welcome card is yellow with a black button. Details: `DESIGN_SYSTEM.md`, `TEST_REPORT.md` Part 18.
+
+## [Unreleased] — Accent colour #22D3EE (2026-12-13)
+
+- `AppAccentColor` changed from orange `#FE7743` to cyan `#22D3EE`. The pressed, container, foreground, control and border shades come from the same cyan family. All WCAG pairs pass (`TEST_REPORT.md` Part 17). No screen code changed.
+
 ## [Unreleased] — Concise fault cards and shorter AI answers (2026-12-11)
 
 Scope: `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`. Design: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md`. Tests: `TEST_REPORT.md` Part 15 (§76–§80). Server work and Gemini prompts: `AI_DIAGNOSTICS_AND_ASSISTANT_BACKEND_REQUIREMENTS.md`.

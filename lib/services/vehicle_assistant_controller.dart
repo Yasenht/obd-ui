@@ -117,6 +117,10 @@ class _PendingRequest {
   /// معرّف رد المساعد المُعاد توليده (null لرسالة جديدة).
   final String? regenerateOf;
 
+  /// الحمولة المرسلة أول مرة: إعادة المحاولة تعيد استخدامها فيصل الجسم
+  /// نفسه حرفياً مع المفتاح نفسه.
+  AssistantMessageRequest? payload;
+
   Completer<void> _cancelSignal = Completer<void>();
   bool get cancelled => _cancelSignal.isCompleted;
   Future<void> get cancelSignal => _cancelSignal.future;
@@ -818,16 +822,22 @@ class VehicleAssistantController extends ChangeNotifier {
         _update(userId, (m) => m.copyWith(conversationId: id));
         _update(ids.assistantId, (m) => m.copyWith(conversationId: id));
       }
-      final payload = AssistantMessageRequest(
-        vehicleId: vehicle,
-        conversationId: conversation.id,
-        requestId: request.requestId,
-        message: request.text,
-        language: request.language,
-        source: request.source,
-        attachments: request.attachments,
-        liveDataUnavailableReason: request.liveUnavailableReason,
-      );
+      final previous = request.payload;
+      final payload = previous != null &&
+              previous.conversationId == conversation.id &&
+              previous.vehicleId == vehicle
+          ? previous
+          : AssistantMessageRequest(
+              vehicleId: vehicle,
+              conversationId: conversation.id,
+              requestId: request.requestId,
+              message: request.text,
+              language: request.language,
+              source: request.source,
+              attachments: request.attachments,
+              liveDataUnavailableReason: request.liveUnavailableReason,
+            );
+      request.payload = payload;
       final outcome = await _deliver(
         request,
         epoch,

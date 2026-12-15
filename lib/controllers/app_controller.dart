@@ -248,9 +248,8 @@ class AppController extends ChangeNotifier {
   );
   late final TripLogController tripLog = TripLogController(
     store: TripStore(),
-    // العداد التلقائي يعتمد على تسجيل الرحلات؛ اختيار المستخدم المحفوظ
-    // (إيقافاً أو تشغيلاً) يتقدّم على هذا الافتراضي.
-    autoRecordDefault: true,
+    // قرار المالك (2026-12-16): كل رحلة ومسارها يُسجَّلان تلقائياً دائماً.
+    alwaysAutoRecord: true,
     odometerLookup: (vehicleId) =>
         maintenanceCenter.vehicleId == vehicleId && !maintenanceCenter.loading
             ? maintenanceCenter.currentOdometer
@@ -271,8 +270,9 @@ class AppController extends ChangeNotifier {
     ..onFinalizing = _attachTripRoute
     ..onTripDeleted = _onTripDeletedByUser;
 
-  /// مسار الرحلة من GNSS جهاز Freematics (بموافقة المستخدم فقط).
+  /// مسار الرحلة من GNSS جهاز Freematics (تلقائي مع كل رحلة).
   late final TripRouteTrackingService tripRoutes = TripRouteTrackingService(
+    alwaysOn: true,
     storage: _tripRouteStorage,
     gnss: FreematicsGNSSService(
       send: (command) => bleService.sendCommand(command,
@@ -933,6 +933,7 @@ class AppController extends ChangeNotifier {
         }
       } else {
         _userRequestedDisconnect = false;
+        tripLog.onDeviceConnected();
         tripRoutes.gnss.reset();
         _lastConnectedDeviceName = connectedDeviceName;
         unawaited(_autoAssociateVehicle());
@@ -1897,7 +1898,8 @@ class AppController extends ChangeNotifier {
         vehicle == _vehicleDetails?.id &&
         codes.every((code) {
           final fault = cached.faultForCode(code);
-          return fault != null && !fault.failed;
+          // كود غير صالح الصيغة لن يتغيّر بإعادة الطلب.
+          return fault != null && (!fault.failed || fault.invalidCode);
         })) {
       log('DTC ANALYSIS: الأدلة لم تتغيّر — استخدام التحليل السابق.');
       _postCriticalFaultAlerts(cached, scanId);
@@ -4359,7 +4361,7 @@ class AppController extends ChangeNotifier {
     log('TRIP: انتهت رحلة ${trip.id} (${trip.completeness.name}، '
         '${trip.distanceKm?.toStringAsFixed(2) ?? '?'} km)');
     unawaited(odometerSync.applyTrip(trip));
-    // الرحلات "غير الكافية" لا تُرسل؛ الجزئية تُرسل موسومة بحالتها.
+    // الرحلات "غير الكافية" لا تُرسل.
     if (trip.completeness == TripCompleteness.insufficient) return;
     if (!trip.vehicleId.startsWith('vehicle:')) return;
     unawaited(_enqueueSubmission(
@@ -4370,7 +4372,7 @@ class AppController extends ChangeNotifier {
     ));
   }
 
-  /// حذف المستخدم رحلة: تُطرح من العداد، ويُلغى إرسالها إن كان ما زال
+  /// حذف المستخدم رحلة من السجل: العداد لا يتغيّر، ويُلغى إرسالها إن كان ما زال
   /// معلّقاً، ثم يُطلب حذفها من الخادم (فتختفي من الأجهزة الأخرى أيضاً).
   void _onTripDeletedByUser(TripSummary trip) {
     unawaited(odometerSync.removeTrip(trip));

@@ -42,7 +42,9 @@ class DTCAnalysisResponseMapper {
       fault: fault,
       source: fault != null
           ? FaultInsightSource.ai
-          : loading
+          : raw?.invalidCode == true
+              ? FaultInsightSource.invalidCode
+              : loading
               ? FaultInsightSource.loading
               : unavailable || raw != null
                   ? FaultInsightSource.unavailable
@@ -56,6 +58,7 @@ class DTCAnalysisResponseMapper {
     FaultInsightSource? source,
   }) {
     final code = observation.code.toUpperCase();
+    if (!isValidDtcCode(code)) return _invalid(observation);
     final manufacturer = isManufacturerSpecificDtc(code);
     final known = DtcComponentGuide.lookup(code);
     final guide = known ?? DtcComponentGuide.fallback(code);
@@ -151,6 +154,23 @@ class DTCAnalysisResponseMapper {
       knownDefinition: fault != null || hasLocalDefinition,
     );
   }
+
+  /// كود غير صالح الصيغة (`P4000`…): لا تعريف ولا خطورة ولا إصلاح مخترع،
+  /// والخطوة الوحيدة التحقق من الكود نفسه.
+  FaultInsight _invalid(FaultObservation observation) => FaultInsight(
+        observation: observation,
+        title: _t('رمز عطل غير صالح', 'Invalid fault code'),
+        severity: FaultSeverityLevel.unknown,
+        nextAction: FaultAction(
+            FaultActionKind.inspect,
+            _t(
+                'تحقق من الكود: حرف (P أو C أو B أو U) ثم رقم من 0 إلى 3 '
+                    'ثم ثلاث خانات.',
+                'Check the code: a letter (P, C, B or U), a digit from 0 to '
+                    '3, then three characters.')),
+        source: FaultInsightSource.invalidCode,
+        knownDefinition: false,
+      );
 
   // ------------------------------------------------------------
 

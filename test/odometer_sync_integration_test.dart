@@ -231,21 +231,18 @@ void main() {
           closeTo(1000 + trip.distanceKm!, 1e-6));
     });
 
-    test('من أوقف التسجيل التلقائي يبقى موقوفاً', () async {
+    test('إيقاف محفوظ من إصدار سابق يُتجاهل: التسجيل تلقائي دائماً', () async {
       SharedPreferences.setMockInitialValues({TripStore.autoRecordKey: false});
       final c = await launch();
-      expect(c.tripLog.autoRecord, isFalse);
+      expect(c.tripLog.autoRecord, isTrue);
+      expect(c.tripRoutes.enabled, isTrue);
       c.tripLog.onLiveSample(LiveSample(
           at: DateTime.now().toUtc(),
           values: const {
             HealthSensorKeys.rpm: 2000,
             HealthSensorKeys.speed: 60
           }));
-      expect(c.tripLog.isRecording, isFalse);
-      // وتشغيله ثم إيقافه محفوظ بين مرات التشغيل.
-      await c.tripLog.setAutoRecord(true);
-      close(c);
-      expect((await launch()).tripLog.autoRecord, isTrue);
+      expect(c.tripLog.isRecording, isTrue);
     });
 
     test('رحلتان متتاليتان ثم إعادة تشغيل', () async {
@@ -323,7 +320,7 @@ void main() {
           closeTo(1000 + trip.distanceKm!, 1e-6));
     });
 
-    test('إغلاق التطبيق أثناء رحلة: تُستعاد جزئية وتُضاف مرة', () async {
+    test('إغلاق التطبيق أثناء رحلة: تُستعاد مكتملة وتُضاف مرة', () async {
       final c = await launch();
       await initial(c, 1000);
       c.tripLog.startTrip();
@@ -342,7 +339,7 @@ void main() {
 
       final again = await launch();
       final recovered = again.tripLog.trips.single;
-      expect(recovered.completeness, TripCompleteness.partial);
+      expect(recovered.completeness, TripCompleteness.complete);
       expect(again.maintenanceCenter.currentOdometer!.km,
           closeTo(1000 + recovered.distanceKm!, 1e-6));
       close(again);
@@ -371,13 +368,15 @@ void main() {
       expect(c.maintenanceCenter.currentOdometer!.km, closeTo(540, 1e-6));
     });
 
-    test('حذف رحلة من الشاشة يطرح مسافتها', () async {
+    test('حذف رحلة من السجل لا يخصم مسافتها من العداد', () async {
       final c = await launch();
       await initial(c, 1000);
       final trip = await drive(c);
       expect(await c.tripLog.deleteTrip(trip.id), isTrue);
       await settle();
-      expect(c.maintenanceCenter.currentOdometer!.km, 1000);
+      expect(c.tripLog.trips, isEmpty);
+      expect(c.maintenanceCenter.currentOdometer!.km,
+          closeTo(1000 + trip.distanceKm!, 1e-6));
     });
 
     test('حذف رحلة لم تُرسل بعد: يُلغى إرسالها ويُطلب حذفها من الخادم',
@@ -406,7 +405,8 @@ void main() {
           endsWith('/trips/${Uri.encodeComponent(trip.id)}'));
       expect(back.outbox.items, isEmpty);
       expect(back.outbox.failed, isEmpty);
-      expect(back.maintenanceCenter.currentOdometer!.km, 1000);
+      expect(back.maintenanceCenter.currentOdometer!.km,
+          closeTo(1000 + trip.distanceKm!, 1e-6));
     });
 
     test('409 TRIP_DELETED: الرحلة تُحذف محلياً بصمت', () async {
@@ -431,7 +431,8 @@ void main() {
       expect(c.outbox.items.where((i) => i.id == trip.id), isEmpty);
       expect(c.outbox.failed, isEmpty);
       expect(c.tripLog.trips.where((t) => t.id == trip.id), isEmpty);
-      expect(c.maintenanceCenter.currentOdometer!.km, 1000);
+      expect(c.maintenanceCenter.currentOdometer!.km,
+          closeTo(1000 + trip.distanceKm!, 1e-6));
     });
 
     test('مزامنة since: حذف من جهاز آخر يُزيل الرحلة، والمؤشر وقت الخادم',
@@ -457,7 +458,8 @@ void main() {
           .toList();
       expect(sinceSent, ['1970-01-01T00:00:00.000Z']);
       expect(second.tripLog.trips, isEmpty);
-      expect(second.maintenanceCenter.currentOdometer!.km, 1000);
+      expect(second.maintenanceCenter.currentOdometer!.km,
+          closeTo(1000 + trip.distanceKm!, 1e-6));
       // لا طلب حذف جديد لما حذفه الخادم.
       expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
       close(second);

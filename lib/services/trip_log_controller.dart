@@ -12,7 +12,7 @@ import 'trip_disconnect_handler.dart';
 import 'trip_recorder.dart';
 
 /// منسّق سجل الرحلات: يغذّي [TripRecorder] باللقطات الحية، ويحفظ الملخصات
-/// ولقطة الرحلة الجارية عبر [TripStore]، ويستعيد الرحلات المقطوعة كجزئية.
+/// ولقطة الرحلة الجارية عبر [TripStore]، ويستعيد الرحلات المقطوعة كمكتملة.
 ///
 /// التوصيل المطلوب من التطبيق:
 /// - [load] عند تغيّر المركبة المختارة (بهوية سجل الصحة `vehicle:<id>`).
@@ -27,7 +27,7 @@ class TripLogController extends ChangeNotifier {
     this.maxGap = const Duration(seconds: 10),
     this.engineOffFor = const Duration(seconds: 60),
     this.persistEvery = const Duration(seconds: 15),
-    this.autoRecordDefault = false,
+    this.alwaysAutoRecord = false,
     this.classifier = const OperatingConditionClassifier(),
     this.odometerLookup,
     this.fuelTypeLookup,
@@ -48,7 +48,9 @@ class TripLogController extends ChangeNotifier {
 
   /// أقل فاصل بين حفظَين للقطة الرحلة الجارية.
   final Duration persistEvery;
-  final bool autoRecordDefault;
+
+  /// التسجيل تلقائي دائماً: يُتجاهل أي إيقاف محفوظ من إصدار سابق.
+  final bool alwaysAutoRecord;
   final OperatingConditionClassifier classifier;
 
   /// مصدر اختياري لقراءة العداد عند بداية/نهاية الرحلة. تُقبل القراءة فقط
@@ -76,7 +78,7 @@ class TripLogController extends ChangeNotifier {
   /// يُثري ملخص الرحلة بعد حفظها وقبل الإعلان عن انتهائها (مثل المسار).
   Future<TripSummary> Function(TripSummary trip)? onFinalizing;
 
-  /// يُستدعى بعد إنهاء كل رحلة وحفظها (بما فيها الجزئية وغير الكافية —
+  /// يُستدعى بعد إنهاء كل رحلة وحفظها (بما فيها غير الكافية —
   /// الحقل `completeness` يحدد ما يُرسل للباك إند).
   void Function(TripSummary trip)? onTripCompleted;
 
@@ -131,7 +133,7 @@ class TripLogController extends ChangeNotifier {
     final token = ++_loadToken;
     final active = _recorder;
     if (active != null && active.isActive && active.vehicleId != vehicleId) {
-      // تغيّرت المركبة أثناء التسجيل: تُنهى الرحلة كجزئية (سبب غير معروف).
+      // تغيّرت المركبة أثناء التسجيل: تُنهى الرحلة (سبب غير معروف).
       await _finalize(TripEndReason.unknown,
           at: active.lastSampleAt ?? _clock());
     }
@@ -147,8 +149,8 @@ class TripLogController extends ChangeNotifier {
     _notify();
     final warnings = <String>[];
     try {
-      final storedAuto = await _store.loadAutoRecord();
-      _autoRecord = storedAuto ?? autoRecordDefault;
+      _autoRecord =
+          alwaysAutoRecord || (await _store.loadAutoRecord() ?? false);
       if (!_recoveryDone) {
         await _recoverInterrupted(warnings);
         _recoveryDone = true;
@@ -181,7 +183,7 @@ class TripLogController extends ChangeNotifier {
     }
   }
 
-  /// يُنهي أي رحلة بقيت جارية من جلسة سابقة كرحلة جزئية (أُغلق التطبيق).
+  /// يُنهي أي رحلة بقيت جارية من جلسة سابقة عند آخر قراءة (أُغلق التطبيق).
   Future<void> _recoverInterrupted(List<String> warnings) async {
     final ids = await _store.inProgressVehicleIds();
     var recovered = 0;
@@ -219,9 +221,9 @@ class TripLogController extends ChangeNotifier {
     }
     if (recovered > 0) {
       warnings.add(recovered == 1
-          ? 'استُعيدت رحلة انقطع تسجيلها عند إغلاق التطبيق وحُفظت كرحلة جزئية.'
+          ? 'استُعيدت رحلة انقطع تسجيلها عند إغلاق التطبيق وحُفظت في السجل.'
           : 'استُعيدت $recovered رحلات انقطع تسجيلها عند إغلاق التطبيق '
-              'وحُفظت كرحلات جزئية.');
+              'وحُفظت في السجل.');
     }
   }
 
@@ -274,6 +276,10 @@ class TripLogController extends ChangeNotifier {
     _autoStartSuppressed = true;
     return _finalize(TripEndReason.userStopped, at: _clock());
   }
+
+  /// اتصال جديد بالجهاز: يُستأنف التسجيل التلقائي حتى لو أنهى المستخدم
+  /// الرحلة السابقة ثم انقطع الاتصال قبل رصد توقف المحرك.
+  void onDeviceConnected() => _autoStartSuppressed = false;
 
   void onLiveSample(LiveSample sample) {
     if (_disposed || _vehicleId == null) return;
@@ -332,7 +338,7 @@ class TripLogController extends ChangeNotifier {
     _notify();
   }
 
-  /// انقطع الاتصال بالجهاز: تُنهى الرحلة الجارية كجزئية.
+  /// انقطع الاتصال بالجهاز: تُنهى الرحلة الجارية عند آخر قراءة.
   ///
   /// الانقطاع العابر لا يستدعي هذه: [silenceGrace] تتولاه.
   Future<TripSummary?> onConnectionLost(
@@ -516,7 +522,7 @@ class TripLogController extends ChangeNotifier {
   @override
   void dispose() {
     _disconnect.stop();
-    // لا تُنهى الرحلة هنا: تُحفظ لقطتها وتُستعاد كجزئية في التشغيل التالي.
+    // لا تُنهى الرحلة هنا: تُحفظ لقطتها وتُستعاد في التشغيل التالي.
     _persistNow();
     _disposed = true;
     super.dispose();

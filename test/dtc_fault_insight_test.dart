@@ -503,7 +503,10 @@ void main() {
       await expectLater(
           service.analyzeCodes(['P0171'], context: context),
           throwsA(isA<DtcAnalysisException>()
-              .having((e) => e.message, 'message', contains('503'))));
+              .having((e) => e.kind, 'kind', DtcAnalysisErrorKind.unavailable)
+              .having((e) => e.statusCode, 'statusCode', 503)
+              .having((e) => e.message, 'message',
+                  contains('غير متاح مؤقتاً'))));
     });
 
     test('signature changes with evidence, not with live readings', () {

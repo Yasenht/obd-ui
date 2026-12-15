@@ -4,7 +4,6 @@ import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
 import '../models/odometer.dart';
 import '../models/trip.dart';
-import '../services/freematics_gnss_service.dart';
 import '../services/trip_fuel_consumption_calculator.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
@@ -429,51 +428,15 @@ class _Panel extends StatelessWidget {
 }
 
 // ============================================================
-// موافقة تسجيل المسار (شاشة الرحلات)
+// حذف المسارات (شاشة الرحلات)
 // ============================================================
 
-/// TripRouteConsentCard — مفتاح تسجيل المسار. الموقع بيانات حساسة: متوقف
-/// حتى يوافق المستخدم صراحةً، ويمكن إيقافه وحذف المسارات في أي وقت.
-class TripRouteConsentCard extends StatelessWidget {
-  const TripRouteConsentCard({super.key, required this.vehicleId});
+/// TripRoutesDeleteButton — حذف كل مسارات المركبة من الهاتف. يظهر فقط إن
+/// وُجد مسار مسجّل.
+class TripRoutesDeleteButton extends StatelessWidget {
+  const TripRoutesDeleteButton({super.key, required this.vehicleId});
 
   final String vehicleId;
-
-  Future<void> _change(
-      BuildContext context, AppController app, bool value) async {
-    if (!value) {
-      await app.tripRoutes.setEnabled(false);
-      return;
-    }
-    final agreed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تسجيل مسار رحلاتك؟'),
-        content: const SingleChildScrollView(
-          child: Text(
-            'يسجّل التطبيق موقع السيارة من جهاز Freematics أثناء الرحلات '
-            'فقط، ليعرض لك مسارها.\n\n'
-            '• يُحفظ المسار على هذا الهاتف فقط، ولا يُرسل إلى الخادم ولا إلى '
-            'المساعد الذكي.\n'
-            '• يمكنك إيقافه أو حذف المسارات في أي وقت.',
-            style: TextStyle(height: 1.55),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('ليس الآن'),
-          ),
-          FilledButton(
-            key: const ValueKey('trip-route-consent'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('أوافق'),
-          ),
-        ],
-      ),
-    );
-    if (agreed == true) await app.tripRoutes.setEnabled(true);
-  }
 
   Future<void> _deleteAll(BuildContext context, AppController app) async {
     final confirmed = await showDialog<bool>(
@@ -505,72 +468,16 @@ class TripRouteConsentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.maybeOf(context);
-    if (app == null) return const SizedBox.shrink();
-    final palette = Palette.of(context);
-    return ListenableBuilder(
-      listenable: app.tripRoutes,
-      builder: (context, _) {
-        final routes = app.tripRoutes;
-        final recording = routes.enabled && app.tripLog.isRecording;
-        final status = !routes.enabled
-            ? 'متوقف. يُحفظ على هذا الهاتف فقط عند تفعيله.'
-            : routes.gnss.status == GnssStatus.unsupported
-                ? 'الجهاز لا يوفر الموقع.'
-                : recording
-                    ? (routes.recordedPoints > 0
-                        ? 'سُجّلت ${routes.recordedPoints} نقطة في هذه الرحلة.'
-                        : 'بانتظار إشارة الموقع من الجهاز.')
-                    : 'يبدأ مع الرحلة القادمة، من جهاز Freematics.';
-        final hasRoutes = app.tripLog.trips.any((trip) => trip.route != null);
-        return Container(
-          margin: const EdgeInsets.only(top: AppSpace.md),
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
-          decoration: BoxDecoration(
-            color: palette.card,
-            borderRadius: BorderRadius.circular(kRadius),
-            border: Border.all(color: palette.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('تسجيل مسار الرحلات',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: AppFontSize.body,
-                                color: palette.text)),
-                        const SizedBox(height: 2),
-                        Text(status,
-                            style: TextStyle(
-                                fontSize: AppFontSize.micro,
-                                height: 1.45,
-                                color: palette.textMuted)),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    key: const ValueKey('trip-route-switch'),
-                    value: routes.enabled,
-                    onChanged: (value) => _change(context, app, value),
-                  ),
-                ],
-              ),
-              if (hasRoutes)
-                TextButton.icon(
-                  key: const ValueKey('trip-route-delete-all'),
-                  onPressed: () => _deleteAll(context, app),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('حذف كل المسارات'),
-                ),
-            ],
-          ),
-        );
-      },
+    if (app == null || !app.tripLog.trips.any((trip) => trip.route != null)) {
+      return const SizedBox.shrink();
+    }
+    return Center(
+      child: TextButton.icon(
+        key: const ValueKey('trip-route-delete-all'),
+        onPressed: () => _deleteAll(context, app),
+        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+        label: const Text('حذف كل المسارات'),
+      ),
     );
   }
 }

@@ -86,3 +86,31 @@ Used in: fault list, fault details (as the summary), full scan results, and save
 - The app's language is fixed to Arabic, so the English cards are only seen in tests.
 - Some older texts on the fault screens are Arabic only, as before.
 - The assistant, history and health prompts take effect only when the backend adds them.
+
+## 9. Server reply (`AI_DIAGNOSTICS_FRONTEND_CHANGES.md`, 2026-12-12)
+
+The backend is **not deployed yet**. Every fallback stays, including the codes-only retry.
+
+| # | Change | Before | Now |
+|---|---|---|---|
+| 1 | v2 request accepted | Sent since 2026-12-11, with a codes-only retry on 400/422 | Unchanged. The retry stays until deployment |
+| 2 | Error envelope `{status:false, messages:[{code,message}]}` | Every error became «تعذر تحليل الأكواد (HTTP n)» | `DtcAnalysisException` now carries `kind`, `code` and `statusCode`. The legacy `{success, message}` body is still read |
+| 2 | 503 `ANALYSIS_UNAVAILABLE` / 502 | Generic HTTP text | "Temporarily unavailable" with the server's message (safe, in the request language) or the app's own; retry button; codes and built-in guidance stay |
+| 2 | 504 `ANALYSIS_TIMEOUT` | Generic HTTP text | Same as 503, with a "took too long" text |
+| 2 | 429 | Generic HTTP text | "Busy, try again shortly" |
+| 2 | 400 | Codes-only retry once | Same retry. The validator text is **never shown**: the app shows its own sentence |
+| 2 | 413 `PAYLOAD_TOO_LARGE` | Generic HTTP text | Resend without freeze frames, history and live readings, then codes only. Not remembered: the next request sends full evidence again |
+| 3 | 503/504 instead of `200 analysis_failed` | `200 analysis_failed` became an error | Both handled: `analysis_failed` with no successful fault (legacy mode) is treated as 503 |
+| 3 | `data` without `success` | Would have been read as a failure | `success` is taken from `status` when absent (`analysis_failed` = failure) |
+| 4 | `severityPercentage`, `confidence`, `nextAction` `null`; no `safetyNote`; component without `reason`; `severity: unknown` | Already nullable everywhere | No change; covered by tests. `unknown` falls back to the local classification, and a missing next step to a verification from the built-in guide |
+| 5 | `[PCBU][0-3]xxx` | Device decoding and text patterns already used `[0-3]`; the analysis service did not check | Invalid codes (`P4000`) are not sent. They come back as `{code, success:false, error:"رمز العطل غير صالح"}`, with no request when every code is invalid. The card says «رمز العطل غير صالح — تحقق من الكود المُدخل.» instead of "temporarily unavailable", and they are not requested again |
+| 6 | 24 h cache; `liveReadings` not in the key | The app's own signature already excluded live readings | No change. "Analyse again" still sends, and may get the stored answer within 24 h |
+| 7 | Assistant `responseMode` | Sent on A7/A8 (`concise` explicitly, `detailed` for "اشرح بالتفصيل"); not sent on regenerate | The message body is built once and reused by every retry with the same `requestId`, so the bytes match and the server cannot answer 409 `IDEMPOTENCY_KEY_REUSED` |
+| 8 | Card `likelyCause`, `suspectedComponent`, `nextAction` | Parsed and shown when present | Kept within 90 / 60 / 130 characters; `nextAction` may also be `{text}`. Cards without them unchanged |
+| 9 | Not built on the server | — | Nothing to do |
+
+`responseStyle: "detailed"` gives the same answer as `concise` for now, so no "more detail" button was added to the fault screen.
+
+**Changed files:** `lib/models/dtc_analysis.dart`, `lib/services/dtc_analysis_service.dart`, `lib/services/dtc_analysis_response_mapper.dart`, `lib/models/fault_insight.dart`, `lib/widgets/diagnostic_fault_card.dart`, `lib/models/ai_assistant.dart`, `lib/services/vehicle_assistant_controller.dart`, `lib/controllers/app_controller.dart`, `lib/screens/fault_details_screen.dart`, `lib/screens/vehicle_diagnostic_history_screen.dart`. **Tests:** `test/ai_diagnostics_frontend_changes_test.dart` (new), `test/vehicle_assistant_controller_test.dart`, `test/dtc_fault_insight_test.dart`.
+
+**Remove after deployment** (§15 item 5 of the requirements): the codes-only retry on 400/422 and `_contextRejected` in `DtcAnalysisService`.

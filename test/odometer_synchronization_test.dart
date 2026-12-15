@@ -368,23 +368,25 @@ void main() {
       expect(r.sync.countedKmOf(car, 'a'), 0);
     });
 
-    test('حذف رحلة مضافة يطرحها، ولا تعود بإعادة المعالجة', () async {
+    test('حذف رحلة مضافة لا يخصم مسافتها، ولا تُضاف مرتين', () async {
       final r = await rig(initial: 1000);
       await r.sync.applyTrip(trip('a', km: 10));
       await r.sync.applyTrip(trip('b', km: 5, start: const Duration(hours: 3)));
+      final updates = r.sync.historyFor(car).length;
       await r.sync.removeTrip(trip('a', km: 10));
-      expect(r.km, closeTo(1005, 1e-6));
+      expect(r.km, closeTo(1015, 1e-6));
       // حتى لو عادت بمسافة مختلفة.
       await r.sync.catchUp(car, [trip('a', km: 10), trip('a', km: 11)]);
-      expect(r.km, closeTo(1005, 1e-6));
+      expect(r.km, closeTo(1015, 1e-6));
       await r.sync.removeTrip(trip('a', km: 10));
-      expect(r.km, closeTo(1005, 1e-6));
-      expect(
-          r.sync.historyFor(car).first.cause, OdometerUpdateCause.tripRemoved);
       await r.sync
           .removeTrip(trip('b', km: 5, start: const Duration(hours: 3)));
-      expect(r.km, 1000);
-      expect(r.maintenance.currentOdometerSource, OdometerSource.manual);
+      expect(r.km, closeTo(1015, 1e-6));
+      expect(r.sync.historyFor(car), hasLength(updates),
+          reason: 'الحذف ليس تغييراً في العداد');
+      // وتبقى بعد إعادة التشغيل وإعادة الحساب.
+      await r.sync.reconcile(car);
+      expect(r.km, closeTo(1015, 1e-6));
     });
 
     test('حذف رحلة شملتها قراءة مؤكدة لا يغيّر العداد', () async {
@@ -515,7 +517,7 @@ void main() {
       await r.sync.applyTrip(trip('a', km: 10));
       await r.sync.removeTrip(trip('a', km: 10));
       await r.sync.mergeRemote(car, trips: [remote(trip('a', km: 10))]);
-      expect(r.km, 1000);
+      expect(r.km, closeTo(1010, 1e-6), reason: 'مسافتها محسوبة مرة واحدة');
     });
 
     test('قراءة متوافقة تُعتمد بمصدرها الأصلي وتُسجَّل كمزامنة', () async {

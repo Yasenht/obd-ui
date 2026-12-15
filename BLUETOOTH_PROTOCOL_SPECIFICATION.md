@@ -349,7 +349,7 @@ Flags: `A` = part of automatic detection; `M` = may be selected manually; `X` = 
 | App | `OBD/OBDH` (non-DTC) | 10 s | once on `ERR:BUSY` |
 | App | `OBD/OBDH 03/07/0A` | 14 s | once on `ERR:BUSY` |
 | App | Legacy v1 commands | 3–30 s (as before) | — |
-| App | BLE reconnect | backoff 2, 4, 8, 15, 30, 30, 60, 60 s | stops after 8 attempts or user disconnect |
+| App | BLE reconnect | backoff 2, 4, 8, 15, 30, 30, 60, 60 s, then every 60 s | stops only on success or user disconnect; paused while the phone Bluetooth is off |
 | Firmware | passthrough | 3000 / 5000 ms | — |
 | Firmware | AT helpers (`ATH1/ATH0/ATSH/ATDPN`) | 1000 ms | — |
 | App (5.2.0) | `DET?`, `PROTOS?` | 4 s | `DET?` polled every 2 s while running or visible |

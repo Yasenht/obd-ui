@@ -38,31 +38,55 @@ One centralized, vibrant accent for **actions and selected states only**. It doe
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `accentColor` (`AppAccentColor.base`) | `#FE7743` | `#FE7743` | Filled/elevated buttons, FAB, primary card actions (welcome «الاتصال بالجهاز», quick AI send) |
-| `onAccentColor` | `#27374D` | `#27374D` | Text/icons on `accentColor` (navy, not white) |
-| `accentPressedColor` | `#F06A38` | `#F06A38` | Pressed fill (transient) |
-| `accentContainerColor` | `#FFECE5` | `#5B464B` | Navigation indicator, selected segments/chips, quick-tool icon backgrounds |
-| `accentForegroundColor` | `#B8461A` | `#FE7743` | Accent text/icons on page backgrounds: selected nav icon/label, «عرض المزيد» buttons, carousel active indicator, radio |
-| `accentControlColor` / `onAccentControlColor` | `#B8461A` / white | `#FE7743` / `#27374D` | Selected switch track, checkbox, slider |
-| `accentBorderColor` | `#B8461A` at 60 % | `#FE7743` at 60 % | Borders of accent outlined buttons |
-| `accentDisabledColor` / `onAccentDisabledColor` | `#E6EAEF` / `#526D82` | `#34465A` / `#CCD9E1` | Disabled accent actions |
+| `accentColor` (`AppAccentColor.base`) | `#FFD369` | `#FFD369` | Filled/elevated buttons, FAB, primary card actions (welcome «الاتصال بالجهاز», quick AI send) |
+| `onAccentColor` | `#222831` | `#222831` | Text/icons on `accentColor` (dark, not white) |
+| `accentPressedColor` | `#F5C451` | `#F5C451` | Pressed fill (transient) |
+| `accentContainerColor` | `#FFF4D6` | `#3D3522` | Navigation indicator, selected segments/chips, quick-tool icon backgrounds |
+| `accentForegroundColor` | `#7A5A00` | `#FFD369` | Accent text/icons on page backgrounds: selected nav icon/label, «عرض المزيد» buttons, carousel active indicator, radio |
+| `accentControlColor` / `onAccentControlColor` | `#7A5A00` / white | `#FFD369` / `#222831` | Selected switch track, checkbox, slider |
+| `accentBorderColor` | `#7A5A00` at 60 % | `#FFD369` at 60 % | Borders of accent outlined buttons |
+| `accentDisabledColor` / `onAccentDisabledColor` | `#EEEEEE` / `#626975` | `#222831` / `#9CA3AF` | Disabled accent actions |
 
-**Source:** Color Hunt palette [`#FE7743 #273F4F #447D9B #D7D7D7`](https://colorhunt.co/palette/fe7743273f4f447d9bd7d7d7) (tagged Orange/Navy/Blue/Grey). Its neutrals mirror DriveScope's own palette (`#273F4F` ≈ `#27374D`, `#447D9B` ≈ `#526D82`, `#D7D7D7` ≈ `#DDE6ED`), which is itself the Color Hunt palette `#27374D #526D82 #9DB2BF #DDE6ED`.
+**Current colours (2026-12-13): the owner's palette, with `#FFD369` as the accent.** These replace the yellow `#FFDE42` and black-and-white version of earlier the same day.
 
-**Why this colour.** Orange is the complement of the brand's slate blue (hue about 206°), so actions stand apart from `primary`. Candidates from the same research:
-- **Amber `#FAB95B`** (with `#547792`): rejected. Its hue (35°) matches the **warning** colour (36°), so actions would read as warnings.
-- **`#FF5722`** (with `#303841`): rejected. Navy text on it only reaches 3.82:1.
-- **`#F87B1B`** (with `#11224E`) and **`#F2842F`** (with `#253C6D`): acceptable contrast, but at 26° they sit nearer warning.
-- **`#FE7743`**: chosen. At 17° it is furthest from warning, and it is clearly distinct from the error colour (deep brick `#B84A4A`, 0°, low brightness).
+| Element | Token | Light | Dark |
+|---|---|---|---|
+| Background | `lightBackground` / `darkBackground` | `#F5F5F5` | `#0D1117` |
+| Cards | `lightCard` / `darkCard` | `#FFFFFF` | `#161B22` |
+| Secondary elements | `lightSurface` / `darkSurface` | `#EEEEEE` | `#222831` |
+| Main colour | `AppAccentColor.base` | `#FFD369` | `#FFD369` |
+| Main text | `lightText` / `darkText` | `#222831` | `#EEEEEE` |
+| Secondary text | `lightTextMuted` / `darkTextMuted` | `#626975` | `#9CA3AF` |
+| Borders | `lightBorder` / `darkBorder` | `#E0E2E5` | `#30363D` |
+
+Derived from it:
+- `primary` `#222831` and `secondary` `#9CA3AF`, so neutral icons and text follow the palette;
+- `AppColors.accent` (AI assistant, favourites): `#7A5A00` in light mode and `#FFD369` in dark mode;
+- the accent shades in the table above.
+
+The semantic colours (critical, warning, healthy, info, maintenance) are **unchanged**.
+
+**Why `#FFD369` is the accent, not `colorScheme.primary`:** `primary` colours text and icons on white, and yellow on white reads at only 1.42:1. As the accent, it fills buttons, the welcome card and selected states, with dark `#222831` text on it.
 
 **Contrast (WCAG 2.x; asserted in `test/tools_navigation_accent_test.dart`):**
-- navy on accent: 4.56:1 (AA text);
-- white on accent: 2.65:1, which is why white is not used on it;
-- `#B8461A` on white / page background: 5.34 / 4.98:1;
-- `#FE7743` on dark background / card: 5.94 / 4.56:1;
-- selected icon on indicator: 4.68:1 (light) and 3.28:1 (dark), both at least 3:1;
-- switch/checkbox: light `#B8461A` against the card 5.34:1 with a white glyph at 5.34:1; dark `#FE7743` against the card 4.56:1 with a navy glyph at 4.56:1;
-- the pressed fill gives navy text 3.92:1, but it only shows while a finger is down.
+- `#222831` on accent: 10.43:1 (white on it: 1.42:1);
+- `#7A5A00` on white / `#F5F5F5`: 6.38 / 5.85:1;
+- `#FFD369` on `#0D1117` / `#161B22`: 13.31 / 12.17:1;
+- selected icon on indicator: 5.82:1 (light) and 8.54:1 (dark);
+- pressed fill `#F5C451` with dark text: 9.11:1;
+- main text: 13.6:1 (light, on the background) and 14.91:1 (dark, on the card);
+- secondary text: `#626975` on white / `#F5F5F5` / `#EEEEEE` is 5.53 / 5.07 / 4.77:1, and `#9CA3AF` on the dark card / `#222831` is 6.81 / 5.84:1.
+
+**Watch:** semantic text sits at 4.24–4.89:1 on the light secondary-element colour `#EEEEEE`, just under 4.5:1 for some colours. On white cards and the page background it still passes.
+
+**Tool buttons:** the icon box of every enabled tool (`ActionTile` in All Tools and `QuickToolCard` on Home) is filled with `#FFD369`, with a `#222831` icon (10.43:1). Disabled tools stay grey. «عرض المزيد» (`ViewAllToolsButton`) is a filled `#FFD369` button with dark text.
+
+**Welcome card (`_DashboardHero`):**
+- Fill: `#EEEEEE` (light) and `#222831` (dark), with a 1.5 pt `#FFD369` border in both modes.
+- Text: the mode's text colour, `#222831` / `#EEEEEE` (12.78:1 in both modes).
+- «الاتصال بالجهاز» button: `#FFD369` with `#222831` text (10.43:1).
+- «إدارة الأجهزة»: text in the mode's text colour.
+- Failure message: an `error` tint.
 
 **Rules.**
 - Use the accent for actions and selected states, not for statuses, and use at most one accent action per card.

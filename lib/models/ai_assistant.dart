@@ -656,10 +656,27 @@ class AssistantDtcCard {
       occurrences:
           _nonNegativeInt(map['occurrences'] ?? _pick(map, 'occurrenceCount')),
       recordId: _str(_pick(map, 'recordId') ?? map['id']),
-      likelyCause: _str(_pick(map, 'likelyCause')),
-      suspectedComponent: _str(_pick(map, 'suspectedComponent')),
-      nextAction: _str(_pick(map, 'nextAction')),
+      likelyCause: _capped(_pick(map, 'likelyCause'), maxLikelyCause),
+      suspectedComponent:
+          _capped(_pick(map, 'suspectedComponent'), maxSuspectedComponent),
+      nextAction: _capped(_pick(map, 'nextAction'), maxNextAction),
     );
+  }
+
+  /// حدود الخادم لحقول البطاقة (AI_DIAGNOSTICS_FRONTEND_CHANGES §7).
+  static const int maxLikelyCause = 90;
+  static const int maxSuspectedComponent = 60;
+  static const int maxNextAction = 130;
+
+  /// نص أو `{text}`، مقصوصاً عند حدّه إن تجاوزه (الحقول اختيارية دائماً).
+  static String? _capped(Object? raw, int max) {
+    final text = raw is Map ? _str(raw['text']) : _str(raw);
+    if (text == null) return null;
+    final value = text.replaceAll(RegExp(r'\s+'), ' ');
+    if (value.length <= max) return value;
+    final cut = value.substring(0, max - 1);
+    final space = cut.lastIndexOf(' ');
+    return '${(space > max * 0.6 ? cut.substring(0, space) : cut).trimRight()}…';
   }
 }
 
@@ -1531,7 +1548,14 @@ class AssistantMessageRequest {
   /// مستوى التفصيل المطلوب من الخادم (يُستنتج من السؤال).
   final AIResponseDetailMode detailMode;
 
-  Map<String, dynamic> toJson() {
+  /// الجسم يُبنى مرة واحدة: إعادة المحاولة بالمفتاح نفسه (`Idempotency-Key`)
+  /// ترسل الجسم نفسه حرفياً، وإلا أجاب الخادم `409 IDEMPOTENCY_KEY_REUSED`.
+  /// `responseMode` يُرسل دائماً صراحةً (غيابه و`concise` جسمان مختلفان).
+  late final Map<String, dynamic> _body = Map.unmodifiable(_buildBody());
+
+  Map<String, dynamic> toJson() => _body;
+
+  Map<String, dynamic> _buildBody() {
     List<String> idsOf(AssistantAttachmentType type) => <String>[
           for (final item in attachments)
             if (item.type == type) item.id,

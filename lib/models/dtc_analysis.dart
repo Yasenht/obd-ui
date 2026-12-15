@@ -10,6 +10,13 @@ library;
 
 import 'fault_insight.dart';
 
+/// صيغة كود العطل المقبولة لدى الخادم (SAE J2012): حرف النظام ثم رقم من 0
+/// إلى 3 ثم ثلاث خانات ست عشرية. `P4000` وما شابهه غير صالح.
+final RegExp dtcCodePattern = RegExp(r'^[PCBU][0-3][0-9A-F]{3}$');
+
+bool isValidDtcCode(String code) =>
+    dtcCodePattern.hasMatch(code.trim().toUpperCase());
+
 double? _asDouble(dynamic value) {
   if (value is num) return value.toDouble();
   if (value is String) return double.tryParse(value);
@@ -134,6 +141,9 @@ class DtcFault {
   final String? safetyNote;
 
   bool get failed => success == false;
+
+  /// مدخل فشل لأن الكود نفسه غير صالح الصيغة (لا لتعذّر التحليل).
+  bool get invalidCode => failed && !isValidDtcCode(code);
 
   /// نسخة قابلة للحفظ من نتيجة التحليل كما وصلت من الخادم. تحفظ داخل
   /// جلسة الفحص حتى لا تضيع الأسباب والشروحات بعد إغلاق التطبيق.
@@ -328,9 +338,16 @@ class DtcAnalysisResult {
             .toList(growable: false)
         : const <DtcFault>[];
 
+    final status = json['status']?.toString() ?? '';
     return DtcAnalysisResult(
-      success: json['success'] == true,
-      status: json['status']?.toString() ?? '',
+      // `success` قد يغيب عن `data` في غلاف المشروع `{status: true, data}`:
+      // يُستنتج من حالة التحليل (`analysis_failed` وحدها فشل).
+      success: json['success'] is bool
+          ? json['success'] as bool
+          : status.isNotEmpty
+              ? status != 'analysis_failed'
+              : rawFaults is List,
+      status: status,
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
       totalFaults: _asInt(json['totalFaults']) ?? parsedFaults.length,

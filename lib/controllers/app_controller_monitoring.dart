@@ -194,6 +194,7 @@ extension AppControllerMonitoring on AppController {
     if (!background) {
       // عودة للواجهة: إعادة تقييم فورية (قد يكون النظام علّق المؤقتات).
       _refreshMonitoring();
+      bleService.retryReconnectNow();
       unawaited(syncPendingSubmissions());
       final vehicleId = _activeVehicleKey;
       if (vehicleId != null) unawaited(_pullRemoteOdometer(vehicleId));

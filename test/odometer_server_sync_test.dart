@@ -311,7 +311,7 @@ void main() {
       expect(result, {'after': 5});
     });
 
-    test('الرحلات المتداخلة تُحسب مرة بأطول مسافة، والمحذوفة لا تُحسب', () {
+    test('الرحلات المتداخلة تُحسب مرة بأطول مسافة، والمحذوفة تبقى محسوبة', () {
       final ref = reading(1000);
       final result = resolver.contributions(ref, [
         applied('phoneA', 22),
@@ -320,7 +320,7 @@ void main() {
         applied('gone', 7, start: const Duration(hours: 6))
             .copyWith(removed: true),
       ]);
-      expect(result, {'phoneB': 22.4, 'later': 3});
+      expect(result, {'phoneB': 22.4, 'later': 3, 'gone': 7});
     });
 
     test('رحلة من الخادم بلا ended_at: started_at + duration_s', () {
@@ -348,7 +348,7 @@ void main() {
       return r;
     }
 
-    test('حذف من جهاز آخر يُزيل الرحلة من العداد، والمؤشر يُحفظ', () async {
+    test('حذف من جهاز آخر لا يخصم من العداد، والمؤشر يُحفظ', () async {
       final r = await rig();
       await r.sync.applyTrip(trip('a', km: 10));
       await r.sync.applyTrip(trip('b', km: 5, start: const Duration(hours: 3)));
@@ -357,11 +357,11 @@ void main() {
           deletedTripIds: ['a'],
           authoritative: true,
           tripsCursor: '2026-12-12T09:49:21.020Z');
-      expect(r.km, closeTo(1005, 1e-6));
+      expect(r.km, closeTo(1015, 1e-6));
       expect(await r.sync.tripsCursorOf(car), '2026-12-12T09:49:21.020Z');
       // لا تعود حتى لو أعادتها إعادة معالجة محلية.
       await r.sync.catchUp(car, [trip('a', km: 10)]);
-      expect(r.km, closeTo(1005, 1e-6));
+      expect(r.km, closeTo(1015, 1e-6));
     });
 
     test('تعديل من جهاز آخر يستبدل النسخة المحلية ويضيف الفرق فقط', () async {
@@ -392,9 +392,13 @@ void main() {
       // رحلة محلية لم تصل الخادم بعد تُضاف فوق قيمته.
       await r.sync.applyTrip(trip('b', km: 2, start: const Duration(hours: 3)));
       expect(r.km, closeTo(1012.4, 1e-6));
-      // حذف محلي لم يصل الخادم بعد يُطرح.
+      // الحذف لا يغيّر العداد، قبل أن يصل الخادم...
       await r.sync.removeTrip(trip('a', km: 10));
-      expect(r.km, closeTo(1002.4, 1e-6));
+      expect(r.km, closeTo(1012.4, 1e-6));
+      // ...ولا بعد أن يخصمها الخادم من قيمته.
+      await r.sync.applyServerOdometer(
+          car, server(km: 1000, reference: reading(1000)));
+      expect(r.km, closeTo(1012, 1e-6));
     });
 
     test('km: null من الخادم يُبقي القيمة المحلية', () async {

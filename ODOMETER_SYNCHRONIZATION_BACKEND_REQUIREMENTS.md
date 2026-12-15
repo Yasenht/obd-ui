@@ -106,7 +106,7 @@ All new fields are optional, and unknown fields must be ignored. Older app versi
 4. Concurrent trips on one vehicle: no lost update.
 5. Late trip before a manual reading: contributes 0.
 6. Trips in any order: same value.
-7. Deleted trip: subtracted and reported as deleted.
+7. Deleted trip: reported as deleted, **not subtracted** from the odometer (owner decision, 2026-12-16: deleting removes the log entry, the car still drove the distance). Until the server changes, the app adds the distance back on phones that know the trip; a newly installed phone shows the lower server value.
 8. Failure inside the transaction: neither trip nor value is stored.
 9. Estimated reading after an ECU reading: reference unchanged.
 10. Another owner's vehicle: `403`, nothing revealed.

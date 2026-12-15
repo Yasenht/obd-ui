@@ -43,7 +43,7 @@ Trips of a vehicle that is not selected go to that vehicle's own history.
 - **Reference rule (same as the server):** confirmed readings in time order; a reading becomes the reference if it is not lower than the current one, or if it is `manual` with a note.
 - **Automatic ECU reading below the confirmed value**: not recorded. Shown once as a conflict; the user keeps the current value or enters a new one.
 - **Reading from the server**: accepted only if consistent with the confirmed readings before and after it; a newer date alone is not enough. Its original source is kept.
-- **Edited trip**: only the difference is applied. **Deleted trip**: its distance is subtracted if it still counts (the delete dialog says so).
+- **Edited trip**: only the difference is applied. **Deleted trip**: the odometer does not change (owner decision, 2026-12-16). The trip leaves the log and stays in the ledger with its distance and a removed marker.
 - **No reading yet**: the app never starts from zero. Distances are kept and an initial reading is requested.
 
 ## 5. Data kept
@@ -81,7 +81,7 @@ Trips, ledger and outbox are all stored on the device. The outbox sends on recon
 | `409 TRIP_DELETED` | `_sendPending`: trip deleted locally (store, route, ledger), outbox item removed, no error shown |
 | `DELETE …/trips/{id}` | `HealthBackendApi.deleteTrip`; user deletion cancels a pending POST and queues kind `tripDelete` (id `trip-delete:<id>`) |
 | `GET …/trips?since=` | `_fetchTripChanges`: fixed `since`, paged by `offset` until `totalCount`; deletions removed locally without a new DELETE; edits replace the ledger copy unless a local POST is still pending. Cursor = largest `received_at`, stored in the ledger with the changes (first sync `1970-01-01T00:00:00.000Z`). A server whose items have no `received_at` is treated as not deployed (first page only, no cursor) |
-| `GET …/odometer` | `applyServerOdometer`: authoritative when its reference equals the local one; display = server `km` + unacknowledged local trips − local deletions it still counts. `km: null` keeps the local value. Fetched with the existing pull (vehicle selection, foreground, 15 min) and after the outbox sends trips/readings |
+| `GET …/odometer` | `applyServerOdometer`: authoritative when its reference equals the local one; display = server `km` + local trips it does not count (not received yet, or subtracted because they were deleted). `km: null` keeps the local value. Fetched with the existing pull (vehicle selection, foreground, 15 min) and after the outbox sends trips/readings |
 | `ODOMETER_DECREASED` | Stored on the history row and shown as information: "هذه القراءة أقل من العداد المسجّل للمركبة." |
 | 404 with `NOT_FOUND`/`VEHICLE_NOT_FOUND` | Not "route not deployed": outbox moves the item to the failed list (`notFound`). 404 without a code still defers 24 h |
 

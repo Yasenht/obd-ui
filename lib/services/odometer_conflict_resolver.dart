@@ -56,13 +56,14 @@ class OdometerConflictResolver {
   }
 
   /// ما تضيفه كل رحلة إلى [reference] (كم). رحلة لا تضيف شيئاً لا تُذكر.
+  ///
+  /// الرحلة المحذوفة من السجل تبقى محسوبة: السيارة قطعت مسافتها فعلاً.
   Map<String, double> contributions(
     OdometerReading reference,
     Iterable<AppliedTrip> trips,
   ) {
     final eligible = trips
-        .where((trip) =>
-            !trip.removed && !trip.startedAt.isBefore(reference.recordedAt))
+        .where((trip) => !trip.startedAt.isBefore(reference.recordedAt))
         .toList()
       ..sort(compareTrips);
     final result = <String, double>{};

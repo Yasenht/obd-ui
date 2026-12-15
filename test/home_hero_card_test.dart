@@ -332,6 +332,45 @@ void main() {
     await teardown(tester, controller, remote);
   });
 
+  for (final (mode, fill, text) in [
+    (ThemeMode.light, const Color(0xFFEEEEEE), const Color(0xFF222831)),
+    (ThemeMode.dark, const Color(0xFF222831), const Color(0xFFEEEEEE)),
+  ]) {
+    testWidgets(
+        'welcome card (${mode.name}): fill $fill, #FFD369 border and button',
+        (tester) async {
+      final (controller, _, remote) = await setup(tester, mode: mode);
+      final card = tester.widget<Container>(find
+          .ancestor(
+              of: find.text('مرحباً بك في DriveScope'),
+              matching: find.byWidgetPredicate((w) =>
+                  w is Container &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration! as BoxDecoration).color == fill))
+          .first);
+      final decoration = card.decoration! as BoxDecoration;
+      expect(decoration.color, fill);
+      expect((decoration.border! as Border).top.color, const Color(0xFFFFD369));
+      expect(
+          tester
+              .widget<Text>(find.text('مرحباً بك في DriveScope'))
+              .style
+              ?.color,
+          text);
+
+      final connect = tester.widget<FilledButton>(connectButton());
+      expect(connect.style?.backgroundColor?.resolve({}),
+          const Color(0xFFFFD369));
+      expect(connect.style?.foregroundColor?.resolve({}),
+          const Color(0xFF222831));
+      final manage = tester.widget<TextButton>(find.ancestor(
+          of: find.text('إدارة الأجهزة'), matching: find.byType(TextButton)));
+      expect(manage.style?.foregroundColor?.resolve({}), text);
+      expect(tester.takeException(), isNull);
+      await teardown(tester, controller, remote);
+    });
+  }
+
   testWidgets('already connected at mount: no welcome card, no animation',
       (tester) async {
     final ble = _ScriptedBle();

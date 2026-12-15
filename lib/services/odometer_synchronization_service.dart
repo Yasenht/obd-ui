@@ -119,7 +119,6 @@ class OdometerSynchronizationService extends ChangeNotifier {
     final ledger = _ledgers[vehicleId];
     if (ledger == null || ledger.reference != null) return 0;
     return ledger.trips.values
-        .where((trip) => !trip.removed)
         .fold(0, (sum, trip) => sum + trip.km);
   }
 
@@ -221,8 +220,8 @@ class OdometerSynchronizationService extends ChangeNotifier {
     return _guard(() => _applyTrips(vehicleId, valid));
   }
 
-  /// حذف المستخدم رحلة: تُطرح مسافتها إن كانت ما تزال ضمن العداد المحسوب.
-  /// رحلة شملتها قراءة مؤكدة لاحقة لا تغيّر شيئاً.
+  /// حذف المستخدم رحلة من السجل: العداد لا يتغيّر (السيارة قطعت المسافة)،
+  /// وتبقى علامة الحذف حتى لا تُضاف مرة ثانية.
   Future<void> removeTrip(TripSummary trip) async {
     final applied = tripHandler.evaluate(trip, now: _clock()).trip;
     if (applied == null) return;
@@ -235,8 +234,8 @@ class OdometerSynchronizationService extends ChangeNotifier {
     });
   }
 
-  /// رحلات حذفها الخادم (من أي جهاز، أو `409 TRIP_DELETED`): لا تضيف شيئاً
-  /// وتبقى علامة حذفها حتى لا تعود. آمن للتكرار.
+  /// رحلات حذفها الخادم (من أي جهاز، أو `409 TRIP_DELETED`): ما عُرفت
+  /// مسافته منها يبقى في العداد، وتبقى علامة حذفها. آمن للتكرار.
   Future<void> markTripsDeleted(String vehicleId, Iterable<String> tripIds) =>
       _guard(() async {
         final ledger = await _ledger(vehicleId);
@@ -542,11 +541,9 @@ class OdometerSynchronizationService extends ChangeNotifier {
           vehicleId: vehicleId,
           previousKm: running,
           km: after,
-          cause: trip.removed
-              ? OdometerUpdateCause.tripRemoved
-              : trip.countedKm == 0
-                  ? OdometerUpdateCause.trip
-                  : OdometerUpdateCause.tripEdited,
+          cause: trip.countedKm == 0
+              ? OdometerUpdateCause.trip
+              : OdometerUpdateCause.tripEdited,
           source: OdometerSource.estimated,
           at: now,
           tripId: trip.id,
@@ -605,8 +602,8 @@ class OdometerSynchronizationService extends ChangeNotifier {
     );
   }
 
-  /// القيمة المعروضة من الخادم: `km` الخادم + رحلات محلية لم يعتمدها بعد
-  /// (بدأت بعد مرجعه) − رحلات حُذفت محلياً وما زال يحسبها. فقط إن كان مرجع
+  /// القيمة المعروضة من الخادم: `km` الخادم + رحلات محلية لا يحسبها (لم
+  /// تصله بعد، أو خصمها لأنها حُذفت من السجل). فقط إن كان مرجع
   /// الخادم هو المرجع المحلي نفسه؛ قراءة محلية أحدث لم تصله بعد تُبقي
   /// الحساب المحلي حتى يعتمدها. [reading] null = القراءة المرجعية نفسها.
   ({double km, OdometerReading? reading})? _serverDisplay(
@@ -630,11 +627,6 @@ class OdometerSynchronizationService extends ChangeNotifier {
       final trip = ledger.trips[entry.key]!;
       if (trip.endedAt.isAfter(at)) at = trip.endedAt;
       lastTrip = trip.id;
-    }
-    for (final trip in ledger.trips.values) {
-      if (trip.removed && server.appliedTripIds.contains(trip.id)) {
-        km -= trip.km;
-      }
     }
     if (km < reference.km) km = reference.km;
     if (at.isBefore(reference.recordedAt)) at = reference.recordedAt;

@@ -78,11 +78,12 @@ class TripRouteFilter {
 /// تسجيل مسار الرحلة الجارية من GNSS الجهاز.
 ///
 /// لا مؤقّت ولا اشتراك بلوتوث هنا: [poll] تُستدعى من دورة القراءة الحية
-/// الموجودة أثناء رحلة فقط، وبعد موافقة المستخدم فقط. الإحداثيات تبقى في
+/// الموجودة أثناء رحلة فقط. الإحداثيات تبقى في
 /// ملف على الجهاز: لا تُرسل ولا تُكتب في السجلات.
 class TripRouteTrackingService extends ChangeNotifier {
   TripRouteTrackingService({
     required this.gnss,
+    this.alwaysOn = false,
     TripRouteStorage? storage,
     Future<SharedPreferences> Function()? preferencesLoader,
     DateTime Function()? clock,
@@ -94,6 +95,9 @@ class TripRouteTrackingService extends ChangeNotifier {
   static const int _maxBuffered = 500;
 
   final FreematicsGNSSService gnss;
+
+  /// المسار يُسجَّل مع كل رحلة تلقائياً، دون مفتاح أو سؤال.
+  final bool alwaysOn;
   final TripRouteStorage storage;
   final Future<SharedPreferences> Function() _preferencesLoader;
   final DateTime Function() _clock;
@@ -112,7 +116,7 @@ class TripRouteTrackingService extends ChangeNotifier {
 
   /// موافقة المستخدم: null = لم يُسأل بعد.
   bool? get consent => _consent;
-  bool get enabled => _consent == true;
+  bool get enabled => alwaysOn || _consent == true;
   bool get loaded => _loaded;
 
   /// نقاط الرحلة الجارية حتى الآن.

@@ -72,6 +72,7 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
 
   FaultInsightSource _insightSource(
       AppController app, bool detected, DtcFault? fault) {
+    if (!isValidDtcCode(widget.code)) return FaultInsightSource.invalidCode;
     if (detected) {
       if (fault != null && !fault.failed) return FaultInsightSource.ai;
       if (app.dtcAnalysisLoading) return FaultInsightSource.loading;

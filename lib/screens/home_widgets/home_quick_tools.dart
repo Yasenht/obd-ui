@@ -137,12 +137,11 @@ class QuickToolCard extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: accent.accentContainerColor,
+                      color: accent.accentColor,
                       borderRadius: AppRadius.mdAll,
                     ),
                     child: Icon(tool.icon,
-                        size: AppSizes.iconLg,
-                        color: accent.accentForegroundColor),
+                        size: AppSizes.iconLg, color: accent.onAccentColor),
                   ),
                   const SizedBox(height: AppSpace.sm),
                   Text(
@@ -180,7 +179,7 @@ class QuickToolCard extends StatelessWidget {
 }
 
 /// ViewAllToolsButton — «عرض المزيد»: ينتقل إلى تبويب الأدوات (AllToolsScreen).
-/// مبرز بلون الإبراز (حدّ ونص) مع تصغير خفيف عند الضغط.
+/// معبّأ بلون الإبراز (#FFD369) ونصه داكن، مع تصغير خفيف عند الضغط.
 class ViewAllToolsButton extends StatelessWidget {
   const ViewAllToolsButton({super.key, required this.onPressed});
 
@@ -191,11 +190,11 @@ class ViewAllToolsButton extends StatelessWidget {
     final s = _Strings.of(context);
     final accent = AppAccentColor.of(context);
     return MotionPress(
-      child: OutlinedButton(
+      child: FilledButton(
         key: const ValueKey('view-all-tools-button'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: accent.accentForegroundColor,
-          side: BorderSide(color: accent.accentBorderColor, width: 1.2),
+        style: FilledButton.styleFrom(
+          backgroundColor: accent.accentColor,
+          foregroundColor: accent.onAccentColor,
           minimumSize: const Size.fromHeight(44),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),

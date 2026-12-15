@@ -103,7 +103,7 @@ Mirror these rules if the app computes its own estimate, so the two agree:
 2. **A lower reading becomes the reference only if `source` is `manual` and `note` is non-empty** (the note is the reason). See section 6.
 3. Trips that **started** before `reference.recordedAt` add 0 km, even if they ended after it.
 4. Trips whose time ranges **overlap** (for example the same drive recorded by two phones) count once, using the longest distance.
-5. Deleted trips add nothing.
+5. Deleted trips add nothing. **Superseded in the app (owner decision, 2026-12-16):** a deleted trip keeps its distance. The server should follow.
 
 ## 6. Correcting the odometer downward (N11)
 
@@ -156,7 +156,7 @@ Idempotency keys are now kept **30 days** (was 14). A replay after that is proce
 ## 11. Suggested app tests
 
 1. Edit a synced trip's distance → `200`; the odometer changes by the difference only.
-2. Delete a trip on phone A → phone B's `since` sync removes it, and its odometer drops.
+2. Delete a trip on phone A → phone B's `since` sync removes it, and its odometer does not change (2026-12-16).
 3. Phone B edits a trip that phone A deleted → `409 TRIP_DELETED`, dropped without an error message.
 4. Delete a trip whose POST is still in the outbox → the POST is cancelled.
 5. Lower manual reading without a reason → the UI requires one; with one → the value is corrected.

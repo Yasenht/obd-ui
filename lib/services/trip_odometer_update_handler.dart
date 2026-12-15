@@ -42,7 +42,7 @@ class TripOdometerUpdateHandler {
       km: trip.distanceKm,
       startedAt: trip.startedAt,
       endedAt: endedAt,
-      partial: trip.completeness == TripCompleteness.partial,
+      partial: trip.hasMissingData,
       now: now,
     );
   }
@@ -64,6 +64,7 @@ class TripOdometerUpdateHandler {
     final distance = raw['distance'];
     final km = distance is Map ? distance['km'] : null;
     final completeness = raw['completeness'];
+    final reasons = raw['completeness_reasons'];
     if (id is! String || id.isEmpty || raw['vehicle_id'] != vehicleId) {
       return null;
     }
@@ -77,7 +78,8 @@ class TripOdometerUpdateHandler {
       km: km.toDouble(),
       startedAt: start.toUtc(),
       endedAt: end.toUtc(),
-      partial: completeness == TripCompleteness.partial.name,
+      partial: completeness == TripCompleteness.partial.name ||
+          (reasons is List && reasons.isNotEmpty),
       fromBackend: true,
       now: now,
     ).trip;

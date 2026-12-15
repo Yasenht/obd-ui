@@ -398,9 +398,9 @@ class TripRecorder {
 
   /// قواعد الاكتمال:
   /// - غير كافية: أقل من [minSamples] لقطات أو مدة أقل من [minDuration].
-  /// - جزئية: فجوات، أو تغطية < [minCoverage]، أو تغطية السرعة (المسافة)
-  ///   < [minCoverage]، أو انتهاء بانقطاع/إغلاق/سبب مجهول.
-  /// - مكتملة: غير ذلك. [endReason] == null يعني رحلة جارية (معاينة).
+  /// - مكتملة: غير ذلك، حتى لو انتهت بانقطاع الاتصال أو إغلاق التطبيق.
+  ///   الفجوات، والتغطية < [minCoverage]، والانتهاء بانقطاع تبقى ملاحظات
+  ///   في الأسباب. [endReason] == null يعني رحلة جارية (معاينة).
   TripCompletenessAssessment assessCompleteness({
     required int sampleCount,
     required int durationMs,
@@ -422,7 +422,7 @@ class TripRecorder {
           TripCompleteness.insufficient, insufficient);
     }
     String pct(double value) => '${(value * 100).round()}%';
-    final partial = <String>[
+    final notes = <String>[
       if (gapCount > 0)
         'فجوات في القراءات: $gapCount (أطول من ${maxGap.inSeconds} ث) '
             'لم تُحتسب.',
@@ -440,11 +440,7 @@ class TripRecorder {
                   !stoppedBeforeEnd)))
         'انتهى التسجيل: ${endReason.label}.',
     ];
-    if (partial.isNotEmpty) {
-      return TripCompletenessAssessment(TripCompleteness.partial, partial);
-    }
-    return const TripCompletenessAssessment(
-        TripCompleteness.complete, <String>[]);
+    return TripCompletenessAssessment(TripCompleteness.complete, notes);
   }
 
   // ------------------------------------------------------------------

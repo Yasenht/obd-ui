@@ -1352,3 +1352,124 @@ Twelve deliberate errors (lowering a critical fault, merging ECUs, repeating req
 - Real Gemini answers with the new prompts.
 - A real car, the Freematics device, Android, a physical phone.
 - How the cards look: no captures by instruction.
+
+# Part 16 — Server reply for AI diagnostics and the assistant (2026-12-12)
+
+Scope: `AI_DIAGNOSTICS_FRONTEND_CHANGES.md`. All server replies are **simulated** (`MockClient`); the backend is not deployed.
+
+| §10 case | Test | Result |
+|---|---|---|
+| 1. v2 request, every `observationId` back to its ECU | `ai_diagnostics_frontend_changes_test.dart` | Passed |
+| 2. 503 → "temporarily unavailable", codes stay (also 504, empty 503, 429-style texts, legacy `200 analysis_failed`) | same file, `dtc_fault_insight_test.dart` | Passed |
+| 3. `severityPercentage`/`confidence`/`nextAction` null, no `safetyNote`, component without reason — model, mapper, card | same file | Passed |
+| 4. `P4000` → invalid-code row, no request; mixed with a valid code | same file | Passed |
+| 400: codes only once, validator text hidden; 413: lighter, then codes only | same file | Passed |
+| 5. "اشرح بالتفصيل" sends `detailed`; regenerate sends no mode | `vehicle_assistant_controller_test.dart` | Passed |
+| 6. Retry after a network error sends the identical body (simulated 409 on any difference) | same file | Passed |
+| 7. Assistant fault card with and without `likelyCause`; length limits | `ai_diagnostics_frontend_changes_test.dart` | Passed |
+
+Full suite: 1084 passed. `flutter analyze`: only the 9 existing issues under `video_production/`.
+
+Not verified: the real server, real Gemini answers, a device or phone, how the cards look (no captures by instruction).
+
+# Part 17 — Accent colour changed to #22D3EE (2026-12-13)
+
+`AppAccentColor` now uses cyan `#22D3EE` instead of orange `#FE7743`. Only `lib/theme/app_colors.dart` and the base-colour assertion in `test/tools_navigation_accent_test.dart` changed. Components read the tokens, so no screen code changed.
+
+| Pair | Ratio | Requirement |
+|---|---|---|
+| navy `#27374D` on accent `#22D3EE` | 6.68 | AA text ✓ |
+| white on accent (not used) | 1.81 | fails |
+| `#0E7490` on white / `#F5F7FA` | 5.36 / 4.99 | AA text ✓ |
+| `#22D3EE` on `#172432` / `#27374D` | 8.71 / 6.68 | AA text ✓ |
+| selected icon on indicator (light `#CFFAFE` / dark `#164E63`) | 4.79 / 5.04 | non-text 3:1 ✓ |
+| control `#0E7490` on card + white glyph | 5.36 / 5.36 | ✓ |
+| dark control `#22D3EE` on card + navy glyph | 6.68 / 6.68 | ✓ |
+| pressed `#06B6D4` + navy | 4.97 | ✓ |
+
+Full suite: 1084 passed. `flutter analyze lib test`: no issues. Not checked on a device.
+
+# Part 18 — Yellow accent #FFDE42 and black-and-white interface (2026-12-13)
+
+`AppAccentColor` now uses `#FFDE42`, and the neutral palette (`primary`, backgrounds, cards, text, borders, shadows) moved from slate blue to black, white and greys. The semantic status colours are unchanged. Only `lib/theme/app_colors.dart`, `lib/theme/app_tokens.dart`, comments in `home_screen.dart` and two colour assertions in tests changed. Contrast values are in `DESIGN_SYSTEM.md`.
+
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 4`: **1085 passed**.
+- With the default concurrency, one `street_map_test.dart` test failed once, a different one each time. Both pass alone (22/22). That file waits a fixed 80 ms in real time, so it is load-sensitive and unrelated to colours.
+- Not checked visually on a device.
+
+# Part 19 — Owner palette with the #FFD369 accent (2026-12-13)
+
+The owner's table was applied to the background, cards, secondary elements, main colour (as `AppAccentColor.base`), main and secondary text, and borders, in both modes. Only `lib/theme/app_colors.dart`, comments in `home_screen.dart` and two colour assertions in tests changed. Contrast values are in `DESIGN_SYSTEM.md`.
+
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 4`: **1085 passed**.
+- Watch: semantic text on `#EEEEEE` is 4.24–4.89:1.
+- Not checked visually on a device.
+
+Tool buttons now use `#FFD369` (a new test in `tools_navigation_accent_test.dart` covers the Home quick tools, «عرض المزيد» and all 12 tools in the grid). `flutter test -j 4`: **1086 passed**.
+
+Welcome card: fill `#EEEEEE` / `#222831`, `#FFD369` border and button. `home_hero_card_test.dart` checks both modes. `flutter test -j 4`: **1087 passed**.
+
+# Part 20 — Bluetooth auto-reconnect (2026-12-15)
+
+`test/ble_auto_reconnect_test.dart` (10 tests) runs the real `BleObdService` and `flutter_blue_plus` over a fake platform. Against the previous logic 7 of the 10 failed.
+
+| Case | Before | Now |
+|---|---|---|
+| Sudden drop | Reconnected | Reconnects |
+| Bluetooth off then on (Android sequence `turningOff → off → turningOn → on`) | Never reconnected | Reconnects |
+| Bluetooth off during a reconnect attempt | Failed | Reconnects |
+| Device away longer than the quick attempts | Gave up | Keeps trying |
+| Drop during setup of a user connection | Error, no retry | Reconnects |
+| Device silent to the first `VER?` after a restart | Treated as v1 | Asked again |
+| Manual attempt fails while the device is away | No retry | Keeps trying |
+| Return to the app | Waited for the timer | Immediate attempt |
+| User disconnect, idle or during a reconnect | Stayed disconnected | Stays disconnected |
+
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1097 passed**.
+- **Not tested with a real Freematics device, car or phone.**
+- Firmware observation (read from the source, not changed): after 180 s below 2 km/h the device enters standby, and `RESET_AFTER_WAKEUP 1` restarts it on the next movement, which drops Bluetooth.
+
+# Part 21 — Ended trips count as complete (2026-12-16)
+
+- 12 existing tests asserted the old rule (a dropout makes a trip partial) and were updated to the owner's new rule. One new test covers trips saved earlier as partial. `trips_screen_test.dart` also checks that the explanation above the readings is gone.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1098 passed**.
+- Not tested with a real device, car or the production server.
+
+# Part 22 — Trips and routes always recorded (2026-12-16)
+
+- New or changed tests: a saved «off» from an older version is ignored; a new connection resumes recording after a manual stop; the Trips page has no switches; route positions are read during a trip without asking; «حذف كل المسارات» still asks for confirmation.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1099 passed**.
+- Not tested with a real device, car or GPS signal.
+
+# Part 23 — Deleting a trip keeps the odometer (2026-12-16)
+
+- Nine existing tests asserted the subtraction and were updated: deletion in the app, from another phone, by the server (`409 TRIP_DELETED`), before upload, after the server subtracts it, and overlapping trips.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1099 passed**.
+- Not tested against the production server.
+
+# Part 24 — Send button in the assistant chat (2026-12-16)
+
+- `vehicle_assistant_screen_test.dart` (2 new tests): icon contrast above 4.5:1 in light mode; «جارٍ الإرسال…» until the server accepts the message, then the answer phases, then stop; no overflow at 320 px with 2× text in Arabic and English.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1101 passed**.
+- Not tested with the production server. No captures, by instruction.
+
+# Part 25 — Assistant answers: «إظهار المزيد» (2026-12-16)
+
+- New test: one button hides and shows everything after the answer, the choice survives scrolling, and critical answers start open. The conversation tests (Arabic and English) now open «إظهار المزيد» first.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1102 passed**.
+- Not tested with the production server. No captures, by instruction.
+
+# Part 26 — Maintenance cards in assistant answers (2026-12-16)
+
+- 6 new tests with the data from the owner's phone screenshot: overdue by distance, due now, overdue by date, custom items, English, and the card itself. They also pass in a time zone west of UTC (the day does not shift).
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1108 passed**.
+- Not tested with the production server.

@@ -43,11 +43,13 @@ abstract final class PageOperationPolicyContent {
       PageInfo.trips => [
           s('تسجيل الرحلات', 'Recording trips', const [
             (
-              'تُسجَّل الرحلات فقط أثناء اتصال الهاتف بالجهاز وتفعيل القراءة '
-                  'الحية؛ ما يحدث خارج الاتصال لا يُرصد.',
-              'Trips are recorded only while the phone is connected to the '
-                  'device with live reading on. Anything outside that is not '
-                  'seen.'
+              'يبدأ التسجيل تلقائياً عند اتصال الهاتف بالجهاز والمحرك يعمل، '
+                  'وينتهي بعد توقف المحرك دقيقة. ما يحدث خارج الاتصال لا '
+                  'يُرصد.',
+              'Recording starts by itself when the phone is connected to the '
+                  'device and the engine is running, and ends one minute '
+                  'after the engine stops. Anything outside the connection '
+                  'is not seen.'
             ),
             (
               'إن انقطع الاتصال أو توقفت المركبة عن الرد دقيقتين، تُحفظ '
@@ -63,10 +65,11 @@ abstract final class PageOperationPolicyContent {
                   'later.'
             ),
             (
-              'لا تُعرض الرحلات الجزئية أو ذات البيانات غير الكافية كرحلات '
-                  'مكتملة.',
-              'Partial trips, or trips with too little data, are never shown '
-                  'as complete.'
+              'كل رحلة تنتهي تُحتسب مكتملة، حتى لو انقطع الاتصال. تُستثنى '
+                  'الرحلات الأقصر من 30 ثانية أو بأقل من 3 قراءات.',
+              'Every finished trip counts as complete, even if the connection '
+                  'dropped. Trips under 30 seconds or with fewer than 3 '
+                  'readings are excluded.'
             ),
           ]),
           s('المسافة والعداد', 'Distance and odometer', const [
@@ -102,10 +105,12 @@ abstract final class PageOperationPolicyContent {
           s('مسار الرحلة', 'Trip route', const [
             (
               'الموقع من وحدة GNSS في جهاز Freematics، لا من الهاتف. يُسجَّل '
-                  'أثناء الرحلات فقط وبعد موافقتك، ويبقى على هذا الهاتف.',
+                  'تلقائياً أثناء الرحلات فقط، ويبقى على هذا الهاتف ولا '
+                  'يُرسل إلى الخادم. يمكنك حذف المسارات من أسفل الصفحة.',
               'Location comes from the GNSS unit in the Freematics device, not '
-                  'the phone. It is recorded only during trips, after you '
-                  'agree, and stays on this phone.'
+                  'the phone. It is recorded automatically, only during '
+                  'trips, stays on this phone and is never sent to the '
+                  'server. You can delete routes at the bottom of the page.'
             ),
             (
               'إن لم تتوفر إشارة تُسجَّل الرحلة بلا مسار. حذف رحلة يحذف '

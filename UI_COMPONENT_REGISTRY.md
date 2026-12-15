@@ -433,14 +433,19 @@ Full behaviour: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md`.
 ### ㊼ `TripDataCompletenessIndicator` · `TripSyncStatusIndicator`
 - **Status:** New. Same file. Recording, end reason, route, fuel and upload state.
 
-### ㊽ `TripRouteConsentCard`
-- **Arabic / English:** تسجيل مسار الرحلات / Trip route recording
-- **Status:** New. Same file; shown in Trips under automatic recording. Keys `trip-route-switch`, `trip-route-consent`, `trip-route-delete-all`.
+### ㊽ `TripRoutesDeleteButton`
+- **Arabic / English:** حذف كل المسارات / Delete all routes
+- **Status:** Replaced `TripRouteConsentCard` (2026-12-16): routes are always recorded, so the switch and its question were removed. Same file; at the bottom of Trips when a route exists. Key `trip-route-delete-all`.
 
 ### ㊾ `PageInformationButton` · `PageInformationSheet` · `PageOperationPolicyContent`
 - **Arabic / English:** معلومات الصفحة / About this page
 - **Status:** New. `lib/widgets/page_information.dart`. Key `page-info:<page>`; pages listed in `PageInfo`.
 - **Responsibility:** Last action in the app bar (left in Arabic). Page content in Arabic and English; `extra` adds sections from live data (Vehicle Health).
+
+### `AssistantSendButton`
+- **Arabic / English:** زر الإرسال / Send button
+- **Status:** New (2026-12-16). `lib/widgets/assistant_components.dart`, in the assistant composer. Key `assistant-send-button`.
+- **States:** ready (send icon); delivering (`creatingConversation`, `connecting`: «جارٍ الإرسال…» + ring); answering (ring + stop); cancelling (disabled). Accent fill in all states; width changes over `short` (none with reduced motion).
 
 ### ㊿ Services (no UI)
 
@@ -488,7 +493,7 @@ Full behaviour: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Cards are in `
 | `FaultRepairRecommendation` | الإصلاح، الاستبدال | New | Repair, and the condition for replacing |
 | `RelatedFaultsSummary` | قد تكون أعطالاً مرتبطة | New | Above the cards, at most two groups |
 | `FaultDetailsExpandButton` | تفاصيل تقنية | New | All original analysis fields |
-| `AIAssistantResponseRenderer` | التفاصيل والأدلة | New | `lib/widgets/ai_assistant_response_renderer.dart`. Short answer, the rest folded |
+| `AIAssistantResponseRenderer` | التفاصيل والأدلة | New | `lib/widgets/ai_assistant_response_renderer.dart`. Short answer, the rest folded. `more` (2026-12-16): what follows the answer, folded with the evidence behind «إظهار المزيد» |
 | `AssistantDtcCardView` | — | Modified | Adds cause, component and next step when sent |
 | `FaultDetailsScreen` | — | Modified | Summary first; `ecuId` picks the ECU |
 

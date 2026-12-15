@@ -6,6 +6,7 @@
 // شيفرة التطبيق في lib/.
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -16,10 +17,13 @@ import 'package:drive_scope/models.dart' show InspectionRecord;
 import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/data/local_health_repository.dart';
 import 'package:drive_scope/data/remote_health_repository.dart';
+import 'package:drive_scope/data/trip_route_storage.dart';
 import 'package:drive_scope/data/trip_store.dart';
+import 'package:drive_scope/models/trip_location.dart';
 import 'package:drive_scope/data/vehicle_image_store.dart';
 import 'package:drive_scope/models/diagnostic_scan.dart';
 import 'package:drive_scope/models/dtc_analysis.dart';
+import 'package:drive_scope/models/dtc_analysis_context.dart';
 import 'package:drive_scope/models/trip.dart';
 import 'package:drive_scope/models/vehicle_health.dart';
 import 'package:drive_scope/services/background_monitor_host.dart';
@@ -109,6 +113,10 @@ class VirtualFreematics extends BleObdService {
 
   /// هل تحمل وحدات التحكم أكواد أعطال؟ (false = مركبة سليمة قبل ظهور الأعطال).
   bool dtcsPresent = true;
+
+  /// هل يرد ECU بقراءة العداد (PID A6)؟ false في فصل سجل العداد، حتى تبقى
+  /// القراءة المؤكدة المزروعة مرجعاً وتُضاف إليها الرحلات اللاحقة.
+  bool reportsOdometer = true;
   static const _noDtc = {
     'OBDH 0101': '7E8 06 41 01 00 07 65 00\n7E9 06 41 01 00 00 00 00\n7EA 06 41 01 00 00 00 00',
     'OBDH 03': '7E8 02 43 00\n7E9 02 43 00\n7EA 02 43 00',
@@ -171,6 +179,7 @@ class VirtualFreematics extends BleObdService {
       case 0x46: return [b(ambient + 40)];
       case 0x5C: return [b(oilTemp + 40)];
       case 0xA6:
+        if (!reportsOdometer) return null;
         final v = demoOdometerKm * 10 + 2;
         return [(v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF];
     }
@@ -267,8 +276,6 @@ class VirtualFreematics extends BleObdService {
   @override
   DateTime? get connectedAt => _connectedAt;
   @override
-  String? get lastDeviceId => _device == null ? null : freematics.remoteId.str;
-  @override
   String? get lastDeviceName => _device == null ? null : freematics.name;
   @override
   int? get mtu => _current == ObdConnectionStatus.connected ? 247 : null;
@@ -280,14 +287,26 @@ class VirtualFreematics extends BleObdService {
 
   @override
   Future<void> requestPermissions() async {}
+  /// آخر جهاز معروف (لحالة «تعذّر الاتصال» في بطاقة الترحيب).
+  String? lastIdOverride;
   @override
-  Future<bool> reconnectToLastDevice() async => false;
+  String? get lastDeviceId => lastIdOverride ?? (_device == null ? null : freematics.remoteId.str);
+  @override
+  Future<bool> reconnectToLastDevice() async {
+    if (lastIdOverride == null) return false;
+    _set(ObdConnectionStatus.connecting);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    _set(ObdConnectionStatus.error);
+    return false;
+  }
   @override
   Future<DeviceRuntimeStatus?> refreshDeviceStatus() async => deviceStatus;
 
   @override
   Future<void> scan({Duration timeout = const Duration(seconds: 10), int minRssi = -85}) async {
-    _set(ObdConnectionStatus.scanning);
+    // البحث أثناء الاتصال لا يقطع الاتصال القائم (كالجهاز الحقيقي).
+    final wasConnected = _current == ObdConnectionStatus.connected;
+    if (!wasConnected) _set(ObdConnectionStatus.scanning);
     _scan.add(const []);
     await Future<void>.delayed(const Duration(milliseconds: 700));
     _scan.add([DiscoveredObdDevice(result: _scanResult(freematics, -58, freematics: true))]);
@@ -469,16 +488,18 @@ Map<String, dynamic> demoAnalysisJson(List<String> codes) {
 }
 
 class DemoDtcAnalysisService extends DtcAnalysisService {
+  /// زمن «التحليل الذكي» الاصطناعي (يُطال في الالتقاط ليظهر الإرشاد المبدئي أولاً).
+  Duration delay = const Duration(milliseconds: 600);
   @override
-  Future<DtcAnalysisResult> analyzeCodes(List<String> codes) async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+  Future<DtcAnalysisResult> analyzeCodes(List<String> codes, {DtcAnalysisContext? context}) async {
+    await Future<void>.delayed(delay);
     return DtcAnalysisResult.fromJson(demoAnalysisJson(codes.map((c) => c.toUpperCase()).toList()));
   }
 }
 
 /// متحكم التطبيق الحقيقي مع خدمة تحليل الأكواد الوهمية (لأن الأصلية لا تقبل حقن عميل HTTP).
 class DemoAppController extends AppController {
-  DemoAppController({
+  DemoAppController(this._dtc, {
     super.vehicleDetailsRepository,
     super.healthRepository,
     super.remoteHealthRepository,
@@ -487,11 +508,11 @@ class DemoAppController extends AppController {
     super.systemNotifier,
     super.backgroundHost,
     super.vehicleImageFiles,
+    super.tripRouteStorage,
     super.monitorDtcInterval,
-  });
-  final DemoDtcAnalysisService _dtc = DemoDtcAnalysisService();
-  @override
-  DtcAnalysisService get dtcAnalysisService => _dtc;
+  }) : super(dtcAnalysisService: _dtc);
+  final DemoDtcAnalysisService _dtc;
+  set dtcAnalysisDelay(Duration value) => _dtc.delay = value;
 }
 
 // ---------------------------------------------------------------------------
@@ -576,6 +597,9 @@ class DemoBackend {
     if (ends('/notifications') && m == 'GET') return _json({'results': _notifications, 'totalCount': _notifications.length});
     if (ends('/scans') || p.contains('/scans?')) return _json({'results': _remoteScans, 'totalCount': _remoteScans.length});
     if (ends('/profile')) return _status(404);
+    // مزامنة العداد والرحلات: الخادم متزامن ولا جديد لديه.
+    if (ends('/trips') && m == 'GET') return _json({'results': [], 'totalCount': 0});
+    if (ends('/odometer') && m == 'GET') return _json(null);
     if (ends('/image') && m == 'GET') return _json(null);
     if (m == 'POST' || m == 'PUT' || m == 'PATCH') return _json({'id': 'srv-${requests.length}', 'status': 'accepted'});
     return _status(404);
@@ -894,36 +918,96 @@ Future<void> seedLocalHistory() async {
   }
 }
 
+/// مسارات الرحلات (على هذا الهاتف فقط في التطبيق؛ في الذاكرة هنا).
+final MemoryTripRouteStorage demoRouteStorage = MemoryTripRouteStorage();
+
+/// الرحلات الأحدث من قراءة العداد المؤكدة تُضاف إليه (سجل العداد).
+const double demoRecentTripsKm = 36.6;
+
+/// الرحلة التي لها مسار مرسوم.
+const String demoRouteTripId = 'trip-demo-1';
+
+/// مسار توضيحي ناعم (نقاط مولّدة، لا يطابق عنواناً حقيقياً).
+List<TripLocationPoint> demoRoutePoints(DateTime start, int minutes) {
+  final pts = <TripLocationPoint>[];
+  const n = 140;
+  for (var i = 0; i < n; i++) {
+    final k = i / (n - 1);
+    // منحنى على شكل S: شارع رئيسي ثم انعطافان ثم طريق دائري
+    final lat = 24.700 + 0.030 * k + 0.006 * math.sin(k * math.pi * 3);
+    final lon = 46.640 + 0.052 * k - 0.010 * math.sin(k * math.pi * 1.6) + 0.004 * math.cos(k * math.pi * 5);
+    pts.add(TripLocationPoint(
+      at: start.add(Duration(seconds: (minutes * 60 * k).round())),
+      latitude: lat,
+      longitude: lon,
+      speedKph: 30 + 40 * math.sin(k * math.pi),
+      satellites: 9,
+    ));
+  }
+  return pts;
+}
+
 Future<void> seedTrips() async {
   final store = TripStore();
   final now = DateTime.now();
-  final trips = [
-    [1, 34, 27.4, 112, 48, 2.1],
-    [2, 18, 9.8, 74, 33, 0.9],
-    [4, 52, 61.2, 128, 70, 4.6],
+  // [أيام مضت، دقائق، كم، أقصى سرعة، متوسط سرعة، لترات، أقصى حرارة]
+  final trips = <List<num>>[
+    [1, 21, 8.6, 74, 29, 0.78, 91],
+    [2, 24, 9.8, 82, 31, 0.86, 92],
+    [4, 33, 18.2, 104, 41, 1.49, 93],
+    [6, 18, 6.4, 66, 27, 0.61, 90],
+    [7, 47, 38.1, 121, 52, 2.94, 95],
+    [9, 15, 5.2, 58, 24, 0.52, 89],
+    [11, 29, 14.7, 96, 36, 1.28, 92],
+    [12, 22, 7.9, 71, 28, 0.73, 90],
+    [14, 41, 31.5, 118, 49, 2.51, 94],
+    [16, 12, 4.1, 52, 23, 0.41, 88],
+    [18, 26, 11.3, 88, 33, 1.01, 91],
+    [20, 35, 22.6, 109, 44, 1.86, 93],
   ];
+  // العداد قبل الرحلات الثلاث الأحدث، ثم يُطرح منه رجوعاً لما قبلها.
+  var odoAfter = demoOdometerKm.toDouble();
   for (var i = 0; i < trips.length; i++) {
     final t = trips[i];
-    final start = now.subtract(Duration(days: t[0].toInt(), hours: 3 + i));
+    final start = now.subtract(Duration(days: t[0].toInt(), hours: 2 + (i % 5)));
+    final km = t[2].toDouble();
+    final minutes = t[1].toInt();
+    final odoEnd = odoAfter;
+    final odoStart = odoEnd - km;
+    odoAfter = odoStart;
+    final hasRoute = 'trip-demo-$i' == demoRouteTripId;
+    if (hasRoute) await demoRouteStorage.append(demoHealthId, 'trip-demo-$i', demoRoutePoints(start, minutes));
     await store.saveTrip(TripSummary(
       id: 'trip-demo-$i',
       vehicleId: demoHealthId,
       startedAt: start,
-      endedAt: start.add(Duration(minutes: t[1].toInt())),
+      endedAt: start.add(Duration(minutes: minutes)),
       endReason: TripEndReason.values.first,
-      durationSeconds: t[1].toInt() * 60,
-      distanceKm: t[2].toDouble(),
-      distanceCoverageRatio: 0.97,
+      durationSeconds: minutes * 60,
+      distanceKm: km,
+      distanceCoverageRatio: 0.98,
       maxSpeedKph: t[3].toDouble(),
       averageSpeedKph: t[4].toDouble(),
-      fuelEstimateL: t[5].toDouble(),
+      movingSeconds: (minutes * 60 * 0.82).round(),
+      idleSeconds: (minutes * 60 * 0.18).round(),
+      engineRunSeconds: minutes * 60,
+      coolantMaxC: t[6].toDouble(),
+      coolantAvgC: t[6].toDouble() - 3,
+      fuelUsedL: t[5].toDouble(),
       fuelEstimateMethod: TripMethods.mafStoichGasoline,
-      fuelCoverageRatio: 0.95,
-      sampleCount: t[1].toInt() * 12,
+      fuelCoverageRatio: 0.96,
+      fuelType: 'gasoline',
+      route: hasRoute ? const TripRouteInfo(pointCount: 140) : null,
+      sampleCount: minutes * 60,
       gapCount: 0,
-      coverageRatio: 0.97,
+      coverageRatio: 0.98,
+      odometerStartKm: odoStart,
+      odometerStartSource: 'ecu',
+      odometerEndKm: odoEnd,
+      odometerEndSource: 'ecu',
       completeness: TripCompleteness.values.first,
       completenessReasons: const [],
+      gpsAvailable: hasRoute,
     ));
   }
 }
@@ -932,7 +1016,8 @@ Future<void> seedTrips() async {
 Uint8List demoCarJpeg() => File('video_production/assets/demo_car.jpg').readAsBytesSync();
 
 /// قيم SharedPreferences الأولية لعالم العرض.
-Map<String, Object> demoPrefs({bool withVehicle = true}) => {
+Map<String, Object> demoPrefs({bool withVehicle = true, DateTime? lastActive}) => {
+      if (lastActive != null) 'user_activity_v1.last_active': lastActive.toIso8601String(),
       'live_favorites_v1': ['rpm', 'speed_kph', 'coolant_c', 'battery_v', 'fuel_level_pct', 'engine_load_pct'],
       'vehicle_health_first_scan_v1.$demoHealthId': true,
       if (withVehicle)
@@ -952,6 +1037,7 @@ Map<String, Object> demoPrefs({bool withVehicle = true}) => {
 DemoAppController buildDemoController(VirtualFreematics ble, DemoBackend backend) {
   final client = backend.client;
   return DemoAppController(
+    DemoDtcAnalysisService(),
     bleService: ble,
     vehicleDetailsRepository: VehicleDetailsRepository(api: HttpVehicleManagementApi(client: client)),
     healthRepository: LocalHealthRecordRepository(),
@@ -960,6 +1046,7 @@ DemoAppController buildDemoController(VirtualFreematics ble, DemoBackend backend
     systemNotifier: NoopSystemNotifier(),
     backgroundHost: NoopBackgroundMonitorHost(supported: true),
     vehicleImageFiles: MemoryImageFileStore(),
+    tripRouteStorage: demoRouteStorage,
   );
 }
 
