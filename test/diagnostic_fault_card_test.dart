@@ -222,7 +222,7 @@ void main() {
       await _end(tester, controller);
     });
 
-    testWidgets('existing sections are all still on the screen',
+    testWidgets('shows the faults only: no freeze frame, clearing or PDF card',
         (tester) async {
       _size(tester, height: 6000);
       final controller = _Faults([_dtc('P0171', DtcState.stored)],
@@ -232,10 +232,11 @@ void main() {
       expect(find.text('تم اكتشاف أعطال'), findsOneWidget);
       expect(
           find.byTooltip('فحص جديد (يتطلب الاتصال بالجهاز)'), findsOneWidget);
-      expect(find.textContaining('المساعد'), findsWidgets);
-      expect(find.textContaining('إطار التجميد'), findsWidgets);
-      expect(find.textContaining('مسح'), findsWidgets);
-      expect(find.textContaining('PDF'), findsWidgets);
+      expect(find.text('اسأل AI'), findsWidgets);
+      expect(find.byType(DiagnosticFaultCard), findsOneWidget);
+      expect(find.textContaining('إطار التجميد'), findsNothing);
+      expect(find.textContaining('مسح'), findsNothing);
+      expect(find.textContaining('PDF'), findsNothing);
       await _end(tester, controller);
     });
 

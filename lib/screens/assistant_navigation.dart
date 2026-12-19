@@ -254,6 +254,11 @@ Future<void> runAssistantAction(
 String? assistantSourceBlockReason(
     AppController controller, AssistantSource source,
     {bool en = false}) {
+  // مصادر محادثة الأسطول: الكود لسيارة بعينها، وقد لا تكون المعروضة الآن.
+  if (source.vehicleId?.startsWith('fleet:') ?? false) {
+    return _t(en, 'افتح السيارة من قائمة الأسطول',
+        'Open the vehicle from the fleet list');
+  }
   final vehicleId = controller.assistantVehicleId;
   if (vehicleId == null) {
     return _t(en, 'لا مركبة مختارة.', 'No vehicle selected.');

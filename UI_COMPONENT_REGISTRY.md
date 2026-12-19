@@ -9,7 +9,7 @@ Status values used below:
 - **Modified**: an existing component that changed.
 - **Reused**: an existing component used as is.
 
-Last updated: 2026-12-11 (`AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`, on top of `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`, on top of `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`, on top of `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
+Last updated: 2026-12-17 (`AUTHENTICATION_AND_FLEET_MANAGEMENT_IMPLEMENTATION.md`, on top of `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`, on top of `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`, on top of `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`, on top of `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
 
 ---
 
@@ -32,9 +32,11 @@ The owner asked for no screenshots or videos, so this numbered diagram replaces 
 │   │ ✎ ⇄ (_HeroAction ×2)        badge         │              │
 │   │                         nickname / make   │              │
 │   └───────────────────────────────────────────┘              │
-│   year │ odometer  ·  VIN (copy)  ·  specs  ·  history ×2    │
+│   odometer                                                   │
+│   [ عرض المزيد ▾ ] year · VIN (copy) · specs · history ×2     │
 ├──────────────────────────────────────────────┤
 │ ① VehicleOverviewCarousel  (swipe ← →)                       │
+│   ② VehicleOverviewPageIndicator (المقاييس│الحالة│الصيانة)    │
 │   ┌ page 1 ③ FavoriteLiveGaugesPage ──────────┐              │
 │   │ header + ⑥ OpenLiveDataButton             │              │
 │   │ ④ FavoriteSensorGaugeCard × n             │              │
@@ -45,7 +47,6 @@ The owner asked for no screenshots or videos, so this numbered diagram replaces 
 │   │ ⑫ MaintenanceItemCard × ≤3                │              │
 │   │ ⑬ ViewMoreMaintenanceButton               │              │
 │   └───────────────────────────────────────────┘              │
-│   ② VehicleOverviewPageIndicator  ● ━━ ●                     │
 ├──────────────────────────────────────────────┤
 │ ㉚ HomeQuickToolsSection: ㉛ QuickToolCard ×3                 │
 │    (ComprehensiveScan · MaintenanceCenter · Trips)           │
@@ -78,13 +79,10 @@ Source: `lib/screens/home_widgets/vehicle_overview_carousel.dart`, unless stated
 - **Actions:** Swipe; tap the indicator.
 
 ### ② `VehicleOverviewPageIndicator`
-- **Arabic / English:** مؤشر صفحات الدوّار / Carousel page indicator
-- **Status:** New
-- **Location / parent:** Below the pages. Parent: `VehicleOverviewCarousel`.
-- **Responsibility:** One pill per page. The active pill widens (8 → 26 pt) and its color blends from the border color to the primary color, driven by the swipe position itself.
-  - Each pill is a 44 pt button labelled "Page n of 3: name".
-  - Keys: `carousel-indicator-0` … `carousel-indicator-2`.
-- **Actions:** Tap → `animateToPage` (300 ms, `AppMotion.move`), or `jumpToPage` under Reduced Motion.
+- **Arabic / English:** شريط التبديل فوق البطاقات / Switch above the cards
+- **Status:** Modified (2026-12-17): a three-part switch above the cards instead of dots below them
+- **Source:** `lib/screens/home_widgets/vehicle_overview_carousel.dart`
+- **Responsibility:** Names the three pages. The highlight follows the swipe position, and tapping a part opens its page. Keys `carousel-indicator-0..2`. Height 48.
 
 ### ③ `FavoriteLiveGaugesPage`
 - **Arabic / English:** صفحة المقاييس المفضلة / Favorite gauges page
@@ -183,13 +181,13 @@ Source: `lib/screens/home_widgets/vehicle_overview_carousel.dart`, unless stated
 - **Arabic / English:** شبكة كل الأدوات / All tools grid
 - **Status:** Modified (tools task). It is no longer on Home.
 - **Source:** `lib/screens/home_widgets/vehicle_overview.dart`
-- **Responsibility:** A responsive `AdaptiveTileGrid` of all 12 tools from `appTools()`, each an `ActionTile` (= `ToolGridItem`, reused, with press scale). Keys `tool-grid-item:<id>`. The former «المزيد من الأدوات» expandable is replaced by showing all 12. Shown inside ㉞ `AllToolsScreen`.
+- **Responsibility:** A responsive `AdaptiveTileGrid` of all 14 tools from `appTools()`, each an `ActionTile` (= `ToolGridItem`, reused, with press scale). Keys `tool-grid-item:<id>`. The grid starts from the left in both languages (owner decision, 2026-12-17). The former «المزيد من الأدوات» expandable is replaced by showing all 12. Shown inside ㉞ `AllToolsScreen`.
 
 ### ⑰ `HomeVehicleCard`
 - **Arabic / English:** بطاقة المركبة / Vehicle card
 - **Status:** Modified in the hero-card task
 - **Source:** `lib/screens/home_widgets/vehicle_card.dart`
-- **Responsibility:** Full-bleed photo with nickname and make/model, switch-vehicle and edit-photo buttons (`_HeroAction`, keys `hero-switch-vehicle` and `hero-edit-image`), year and odometer, VIN with copy, specs, Health and Diagnostic history buttons.
+- **Responsibility:** Full-bleed photo with nickname and make/model, switch-vehicle and edit-photo buttons (`_HeroAction`, keys `hero-switch-vehicle` and `hero-edit-image`) and the odometer. Year, VIN with copy, specs, Health and Diagnostic history buttons are inside a `MotionExpandable` (key `vehicle-card-more`), folded by default; its subtitle carries the VIN mismatch warning.
 
 ### ⑱ Welcome card (`_DashboardHero`)
 - **Arabic / English:** بطاقة الترحيب / Welcome card
@@ -285,24 +283,26 @@ Source: `lib/screens/home_widgets/vehicle_overview_carousel.dart`, unless stated
 
 ## Tools, navigation and accent (`TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`)
 
-### The 12 tools (`appTools()` / `AppToolEntry`, `lib/screens/home_widgets/vehicle_overview.dart`)
+### The 14 tools, now with `faults` and `health` (`appTools()` / `AppToolEntry`, `lib/screens/home_widgets/vehicle_overview.dart`)
 
 This is the single source of the tool list. Each entry opens its existing screen through `AppToolEntry.open`.
 
 | # | id | Arabic | English | Screen |
 |---|---|---|---|---|
-| 1 | `comprehensive_scan` | الفحص الشامل | Comprehensive Scan | `DiagnosticScannerScreen` |
-| 2 | `live_data` | البيانات الحية | Live Data | `LiveDataScreen` |
-| 3 | `ai_assistant` | المساعد الذكي للمركبة | AI Vehicle Assistant | `VehicleAssistantScreen(source: 'vehicle_dashboard')` |
-| 4 | `maintenance_center` | مركز الصيانة | Maintenance Center | `MaintenanceCenterScreen` (`_MaintenanceRoute`) |
-| 5 | `reports` | مركز التقارير | Reports | `ReportsCenterScreen` |
-| 6 | `device_management` | إدارة الجهاز | Device Management | `DeviceManagementScreen` |
-| 7 | `vehicle_systems` | أنظمة المركبة | Vehicle Systems | `VehicleSystemsScreen` |
+| 1 | `ai_assistant` | اسأل AI | Ask AI | `VehicleAssistantScreen(source: 'vehicle_dashboard')` |
+| 2 | `maintenance_center` | مركز الصيانة | Maintenance Center | `MaintenanceCenterScreen` (`_MaintenanceRoute`) |
+| 3 | `live_data` | البيانات الحية | Live Data | `LiveDataScreen` |
+| 4 | `vehicle_systems` | أنظمة المركبة | Vehicle Systems | `VehicleSystemsScreen` |
+| 5 | `comprehensive_scan` | الفحص الشامل | Comprehensive Scan | `DiagnosticScannerScreen` |
+| 6 | `reports` | مركز التقارير | Reports | `ReportsCenterScreen` |
+| 7 | `health` | الصحة | Health | `HealthScreen` |
 | 8 | `trips` | الرحلات | Trips | `TripsScreen` |
 | 9 | `baseline` | خط الأساس | Baseline | `BaselineScreen` |
-| 10 | `notifications` | التنبيهات | Notifications | `NotificationsScreen` (`buildNotificationsScreen`), with unread badge |
-| 11 | `ai_analysis` | التحليل الذكي للجلسات | AI Session Analysis | `AiAnalysisScreen` |
-| 12 | `sync` | المزامنة مع الخادم | Server Sync | `SyncStatusScreen` |
+| 10 | `faults` | الأعطال | Faults | `FaultsScreen`, with the fault count badge |
+| 11 | `notifications` | التنبيهات | Notifications | `NotificationsScreen` (`buildNotificationsScreen`), with unread badge |
+| 12 | `ai_analysis` | التحليل الذكي للجلسات | AI Session Analysis | `AiAnalysisScreen` |
+| 13 | `device_management` | إدارة الجهاز | Device Management | `DeviceManagementScreen` |
+| 14 | `sync` | المزامنة مع الخادم | Server Sync | `SyncStatusScreen` |
 
 ### ㉚ `HomeQuickToolsSection`
 - **Arabic / English:** أدوات الرئيسية / Home quick tools
@@ -324,12 +324,12 @@ This is the single source of the tool list. Each entry opens its existing screen
 ### ㉝ `ToolsNavigationTab`
 - **Arabic / English:** تبويب الأدوات / Tools tab
 - **Status:** New
-- **Source:** `lib/screens/main_shell.dart` (`kToolsTabIndex = 2`, directly after `kFaultsTabIndex = 1`)
+- **Source:** `lib/screens/main_shell.dart` (`kToolsTabIndex = 1`)
 - **Responsibility:** «الأدوات» / "Tools", icon `grid_view_outlined` / `grid_view_rounded`. Shows ㉞.
-  - Tab order: Home, Faults, Tools, Health (`kHealthTabIndex = 3`), AI Assistant (`kAssistantTabIndex = 4`), Settings (5).
+  - Tab order: Home, Tools (1), Driving mode (`kDriveTabIndex = 2`), AI Assistant (`kAssistantTabIndex = 3`), Settings (4). The fault count badge sits on Tools.
   - **Six-tab spacing:** when a tab would get under 64 pt (e.g. 320 pt phones), `labelBehavior` becomes `onlyShowSelected`. Icons and 48 pt targets stay; unselected labels are hidden visually but still read by screen readers. On 390–402 pt phones all labels show.
   - The selected icon pops with the accent indicator.
-- **Routes:** `openToolsTab`, `openFaultsTab`, `openHealthTab`, `openAssistantTab` use the named indexes; there are no hard-coded numbers in screens.
+- **Routes:** `openToolsTab` and `openAssistantTab` select a tab; `openFaults` and `openHealth` open a screen; there are no hard-coded numbers in screens.
 
 ### ㉞ `AllToolsScreen`
 - **Arabic / English:** شاشة كل الأدوات / All tools screen
@@ -506,3 +506,110 @@ Full behaviour: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Cards are in `
 | `AIResponseDetailMode` | `lib/models/ai_assistant.dart` |
 | `FaultObservation`, `FaultInsight` | `lib/models/fault_insight.dart` |
 | `DtcAnalysisContext` | `lib/models/dtc_analysis_context.dart` |
+
+## Appearance and colours (2026-12-16)
+
+| Component | Status | Notes |
+|---|---|---|
+| `AppearanceScreen` | New | `lib/screens/appearance_screen.dart`. Draft of mode and colours; the page is its own preview |
+| `ThemePreviewCard` | New | Real components with sample values; ignores touch |
+| `PaletteCard` | New | One palette, drawn in its own colours |
+| `AppColorPicker` | New | `lib/widgets/app_color_picker.dart`. Shade area, hue slider, hex field; no package |
+| `ColorDot` | New | Colour sample |
+| `AskAssistantButton` | Modified | The label is always «اسأل AI»; `hint` (was `label`) describes the question for screen readers and long press |
+
+## 3D car view (2026-12-16)
+
+| Component | Status | Notes |
+|---|---|---|
+| `VehicleHeroImage` | Modified | `VehicleImageCard` with the name and buttons over it. The 3D car is in the «وضع القيادة» tab |
+| `Vehicle3DModel`, `VehicleStage` | New | `lib/widgets/vehicle_3d/vehicle_3d_view.dart`. The car at one angle and colour; the studio background |
+| `Vehicle3DPainter`, `VehiclePose` | New | `lib/widgets/vehicle_3d/vehicle_3d_painter.dart`. Projection and lighting on a normal `Canvas` |
+| `VehicleMesh` | New | `lib/widgets/vehicle_3d/vehicle_mesh.dart`. Builds each body from its dimensions. To adjust a shape, edit its entry in `_shapes` |
+| `VehicleImageBadge` | Modified | Was private (`_Badge`); shared by the photo and the model |
+
+Saved in `SharedPreferences`: `vehicle_paint_v1` (colour per vehicle id).
+
+## 3D Virtual Garage (2026-12-16)
+
+| Component | Source | Notes |
+|---|---|---|
+| `VirtualGarageScreen` | `lib/screens/virtual_garage_screen.dart` | «وضع القيادة», a tab in `MainShell` (`embedded: true`) |
+| `_Header` | same | Logo, name, model, match chip, live strip, notices |
+| `_MatchChip`, `_MatchDetails` | same | «شكل تقريبي» and its explanation, accept and refuse |
+| `_PhaseOverlay` | same | Preparing, approval, failure, photo |
+| `_Dock`, `_DockItem` | same | Bottom bar: الزوايا، التخصيص، المكان، التفاعل، الصحة |
+| `GarageViewsPanel` | `lib/widgets/virtual_garage/garage_panels.dart` | Camera views, auto-rotate, free orbit |
+| `GarageCustomizePanel` | same | Paint, wheels, glass, interior; undo, compare, restore, save |
+| `GarageEnvironmentPanel` | same | Scene cards |
+| `GarageInteractPanel` | same | Doors, lights, wheels, steering |
+| `showActualAppearance` | same | «ألوان سيارتي الحقيقية» |
+| `GarageHealthPanel`, `showGarageSystem` | `lib/widgets/virtual_garage/garage_health_panel.dart` | Systems list and one system's details |
+| `GarageLiveStrip` | same | Existing live readings |
+| `GarageGlass`, `GarageRoundButton`, `GarageChoice`, `GarageLabel`, `ColorSwatchButton`, `GarageColorRow` | `lib/widgets/virtual_garage/garage_controls.dart` | Shared controls |
+| `GarageStrings` | `lib/widgets/virtual_garage/garage_strings.dart` | All Arabic and English text |
+| `GarageEngine`, `WebGarageEngine` | `lib/widgets/virtual_garage/garage_engine.dart` | The 3D view |
+| `Vehicle3DStage` | `lib/widgets/vehicle_3d/vehicle_3d_stage.dart` | Built-in renderer: «أساسية» quality and fallback |
+| `GarageMotionChip` | `lib/widgets/virtual_garage/garage_motion_panel.dart` | «تتحرك الآن»، «المحرك يعمل»، «متوقفة»، «لا بيانات حية» |
+| `GarageDriveCluster` | same | Speed and RPM gauges, «أنا راكب», driving cameras |
+| `showGarageSettings` | same | «إعدادات المرآب»: live motion, what the car sends, quality |
+| `GarageBodyStrip`, `bodySignalIcon` | `lib/widgets/virtual_garage/garage_body_strip.dart` | Badges for what is open or lit in the real car |
+| `BodySignalsScreen`, `_SignalTile`, `_LearnSheet` | `lib/screens/body_signals_screen.dart` | «أبواب سيارتي وأضواؤها»: state, setup in three steps, reason when unavailable |
+
+Saved in `SharedPreferences`: `body_signals_v1` (learned bits per vehicle).
+
+## Accounts and sign-in (2026-12-17)
+
+Sign-in is mandatory since 2026-12-17: `AccountGate` shows it before the app. `AUTH_REQUIRED=false` makes it optional. The account page opens from Settings → account card.
+
+| Component | Source | Notes |
+|---|---|---|
+| `AccountGate` | `lib/screens/auth/account_gate.dart` | Chooses sign-in, code, first password or the app. Asks whether to move the phone's data into the account |
+| `AuthFlowScreen` | `lib/screens/auth/auth_flow_screen.dart` | Holds the sign-in steps and their transitions |
+| `LoginScreen` | same | Username, password, keep me signed in |
+| `RegistrationScreen` | same | Username, email, phone, password, terms |
+| `OtpVerificationScreen`, `OtpPanel` | same | Six-digit code, countdown, resend, change email |
+| `PasswordRecoveryScreen`, `ResetPasswordScreen` | same | Forgotten password |
+| `FirstPasswordScreen`, `NewPasswordForm` | same | Replaces a temporary password |
+| `AccountEntryCard` | `lib/screens/auth/account_screen.dart` | Card in `SettingsScreen` |
+| `AccountScreen` | same | Profile, phone, password, sessions, sign out |
+| `ChangePasswordScreen` | same | |
+| `SessionManagementScreen` | same | Signed-in devices |
+| `TermsScreen` | `lib/screens/auth/terms_screen.dart` | **Draft text**, needs the owner's approval |
+| `AuthScaffold`, `SubmitButton`, `FormMessage` | `lib/widgets/auth/auth_form.dart` | Page frame, button with progress, message above the form |
+| `CredentialField`, `PasswordField`, `PhoneField`, `OtpCodeField` | same | Inputs. The phone field has the country code |
+| `PasswordStrengthMeter` | same | Text and bar |
+| `ServerWakeNotice` | `lib/widgets/auth/auth_form.dart` | «جارٍ الاتصال بالخادم…» while the server wakes |
+| `SignInNotice` | `lib/widgets/auth/vehicle_claim_notice.dart` | Home: why nothing syncs without an account |
+| `VehicleClaimNotice` | same | Home: state of linking an older car to the account |
+| `_DeviceDataDialog` | `lib/screens/auth/account_gate.dart` | Choice of the phone's cars by name |
+| `AuthStrings` | `lib/widgets/auth/auth_strings.dart` | All Arabic and English text |
+
+## Fleet (2026-12-17)
+
+Opened from Tools → «الأسطول». Everything shown comes from the server, which does not offer it yet.
+
+| Component | Source | Notes |
+|---|---|---|
+| `FleetHomeScreen`, `FleetDashboardScreen` | `lib/screens/fleet/fleet_home_screen.dart` | Entry and dashboard |
+| `FleetOverviewCard` | same | Totals. Missing numbers show «لا بيانات» |
+| `FleetVehiclesScreen` | `lib/screens/fleet/fleet_vehicles_screen.dart` | Search, state filter, add a car |
+| `openFleetVehicle`, `pickFleetVehicles` | same | Opens a car in the existing screens; chooses several cars |
+| `FleetFormScreen` | `lib/screens/fleet/fleet_form_screen.dart` | Create and edit a fleet |
+| `FleetMembersScreen`, `FleetMemberCard` | `lib/screens/fleet/fleet_members_screen.dart` | Users |
+| `DriverAccountScreen` | same | Create a user |
+| `FleetPermissionsScreen`, `FleetAccessEditor` | same | Role, permissions, cars |
+| `showTemporaryCredentials`, `confirmSensitivePermissions` | same | Password shown once; confirmation |
+| `VehicleAssignmentScreen` | `lib/screens/fleet/vehicle_assignment_screen.dart` | Current and past assignments |
+| `FleetMapScreen` | `lib/screens/fleet/fleet_map_screen.dart` | Live, last known, stale, missing |
+| `FleetAlertsScreen` | `lib/screens/fleet/fleet_alerts_screen.dart` | Uses `buildNotificationCard` |
+| `FleetReportsScreen` | `lib/screens/fleet/fleet_reports_screen.dart` | Periods, comparisons, PDF |
+| `FleetSettingsScreen`, `FleetAuditScreen` | `lib/screens/fleet/fleet_settings_screen.dart` | Location consent, log |
+| `FleetVehicleSwitcher` | `lib/widgets/fleet/fleet_vehicle_switcher.dart` | Quick switch, also from Home |
+| `FleetVehicleCard`, `FleetStateBadge` | `lib/widgets/fleet/fleet_widgets.dart` | Car row; state with icon and text |
+| `FleetLoadView`, `FleetNotice`, `FleetSearchField` | same | Loading, empty, error, search |
+| `ViewOnlyNotice` | same | Home notice: the device is not assumed to be in this car |
+| `PermissionGate` | same | Explains a missing permission instead of the screen |
+| `FleetStrings` | `lib/widgets/fleet/fleet_strings.dart` | All Arabic and English text |
+
+Existing components changed: `HomeScreen` (switcher, view-only notice), `appTools` (tool «الأسطول», permission per tool), `MainShell` (`PermissionGate`), `SettingsScreen` (account card), `VehicleAssistantScreen` (fleet scope), `VehicleImageCard` (`compact`), `buildNotificationCard` (was inside the notifications screen).

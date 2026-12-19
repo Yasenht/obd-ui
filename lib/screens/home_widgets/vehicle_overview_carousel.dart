@@ -49,6 +49,13 @@ class _Strings {
         _t('حالة المركبة', 'Vehicle status'),
         _t('الصيانة', 'Maintenance'),
       ];
+
+  /// أسماء قصيرة لشريط التبديل: ثلاثة في عرض 320.
+  List<String> get tabNames => [
+        _t('المقاييس', 'Gauges'),
+        _t('حالة المركبة', 'Status'),
+        _t('الصيانة', 'Maintenance'),
+      ];
   String pageOf(int index, int count) => _t(
       'الصفحة ${index + 1} من $count: ${pageNames[index]}',
       'Page ${index + 1} of $count: ${pageNames[index]}');
@@ -107,7 +114,7 @@ class _Strings {
       : state.label;
 }
 
-/// VehicleOverviewCarousel — الدوّار الرئيسي (3 صفحات + مؤشر).
+/// VehicleOverviewCarousel — الدوّار الرئيسي (شريط تبديل + 3 صفحات).
 class VehicleOverviewCarousel extends StatefulWidget {
   const VehicleOverviewCarousel({super.key});
 
@@ -195,6 +202,15 @@ class _VehicleOverviewCarouselState extends State<VehicleOverviewCarousel> {
         children: [
           AnimatedBuilder(
             animation: _controller,
+            builder: (context, _) => VehicleOverviewPageIndicator(
+              count: pages.length,
+              page: _page,
+              onSelect: _goTo,
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AnimatedBuilder(
+            animation: _controller,
             builder: (context, child) {
               final page = _page;
               final settled = (page - page.round()).abs() < .001;
@@ -226,15 +242,6 @@ class _VehicleOverviewCarouselState extends State<VehicleOverviewCarousel> {
                 onMeasured: (height) => _onMeasured(index, height),
                 child: pages[index],
               ),
-            ),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => VehicleOverviewPageIndicator(
-              count: pages.length,
-              page: _page,
-              onSelect: _goTo,
             ),
           ),
         ],
@@ -334,11 +341,11 @@ class _RenderSizeReporter extends RenderProxyBox {
 }
 
 // ============================================================
-// VehicleOverviewPageIndicator — مؤشر الصفحات المتحرك
+// VehicleOverviewPageIndicator — شريط التبديل فوق البطاقات
 // ============================================================
 
-/// مؤشر الصفحات: كبسولة تتمدد للصفحة الحالية ويتدرّج لونها مع موضع السحب
-/// نفسه (لا حركة مستقلة متأخرة). كل نقطة زر مستقل بمساحة لمس 44.
+/// شريط بثلاثة أقسام فوق البطاقات: يسمّي ما يمكن السحب إليه، وكبسولته تتبع
+/// موضع السحب نفسه (لا حركة مستقلة متأخرة). الضغط على قسم ينتقل إليه.
 class VehicleOverviewPageIndicator extends StatelessWidget {
   const VehicleOverviewPageIndicator({
     super.key,
@@ -355,43 +362,78 @@ class VehicleOverviewPageIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final s = _Strings.of(context);
-    final inactive = palette.border.withValues(alpha: palette.isDark ? .9 : 1);
-    // المؤشر النشط بلون الإبراز (AppAccentColor) — ≥ 3:1 في الوضعين.
-    final accent = AppAccentColor.of(context).accentForegroundColor;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < count; i++)
-          Builder(builder: (context) {
-            final t = 1 - math.min(1.0, (page - i).abs()).toDouble();
-            final selected = page.round() == i;
-            return Semantics(
-              button: true,
-              selected: selected,
-              label: s.pageOf(i, count),
-              excludeSemantics: true,
-              child: GestureDetector(
-                key: ValueKey('carousel-indicator-$i'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onSelect(i),
-                child: SizedBox(
-                  width: 30 + 16 * t,
-                  height: 44,
-                  child: Center(
-                    child: Container(
-                      width: 8 + 18 * t,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: Color.lerp(inactive, accent, t),
-                        borderRadius: AppRadius.pillAll,
+    final accent = AppAccentColor.of(context);
+    final position = page.clamp(0.0, count - 1.0);
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: AppRadius.pillAll,
+        border: Border.all(color: palette.border),
+      ),
+      child: Stack(
+        children: [
+          Align(
+            alignment: AlignmentDirectional(
+                count < 2 ? 0 : position / (count - 1) * 2 - 1, 0),
+            child: FractionallySizedBox(
+              widthFactor: 1 / count,
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.xs),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: accent.accentColor,
+                    borderRadius: AppRadius.pillAll,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < count; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: page.round() == i,
+                    inMutuallyExclusiveGroup: true,
+                    label: s.pageOf(i, count),
+                    onTap: () => onSelect(i),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: ValueKey('carousel-indicator-$i'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelect(i),
+                      child: Padding(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              s.tabNames[i],
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: AppFontSize.bodySmall,
+                                fontWeight: FontWeight.w800,
+                                color: Color.lerp(
+                                    palette.text,
+                                    accent.onAccentColor,
+                                    1 - math.min(1.0, (page - i).abs())),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            );
-          }),
-      ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -102,6 +102,9 @@ class FirmwareInfo {
   /// OBDRESET/PROTO=/PROTOCLR/PHINT=).
   bool get supportsDetection => commands.contains('DET?');
 
+  /// فيرموير 5.3.0+: استقبال ما تبثه السيارة (الأبواب والأضواء).
+  bool get supportsBodySignals => commands.contains('MON?');
+
   bool flag(String key) => capabilities[key] == '1';
 
   String get displayVersion {
@@ -437,6 +440,8 @@ class BleObdService {
     // 5.2.0: كشف البروتوكول وأدوات الاتصال
     'DET?', 'PROTOS?', 'DETLOG?', 'DETECT', 'DETECT FULL', 'OBDRESET',
     'PROTOCLR',
+    // 5.3.0: استقبال حالة الأبواب والأضواء (لا إرسال إلى السيارة)
+    'MON?', 'MON=0', 'MONV?', 'MONRAW?',
   };
 
   static const Set<String> _firmwareSupportedPrefixes = {
@@ -452,6 +457,10 @@ class BleObdService {
     'DETLOG? ',
     'PROTO=',
     'PHINT=',
+    // 5.3.0
+    'MON+',
+    'MONSCAN=',
+    'MONP=',
   };
 
   static bool isCommandSupported(String command) {

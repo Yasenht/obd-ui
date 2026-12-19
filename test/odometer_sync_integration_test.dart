@@ -33,8 +33,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// بلوتوث خامل (محاكاة برمجية فقط، لا جهاز فعلي).
 class _IdleBle extends BleObdService {
+  _IdleBle({this.connected = false});
+
+  final bool connected;
+
   @override
-  Stream<ObdConnectionStatus> get status => const Stream.empty();
+  Stream<ObdConnectionStatus> get status => connected
+      ? Stream.value(ObdConnectionStatus.connected)
+      : const Stream.empty();
   @override
   Stream<List<DiscoveredObdDevice>> get scanResults => const Stream.empty();
   @override
@@ -92,7 +98,7 @@ void main() {
     Future<void> settle() =>
         Future<void>.delayed(const Duration(milliseconds: 60));
 
-    Future<AppController> launch() async {
+    Future<AppController> launch({bool connected = false}) async {
       final client = MockClient((request) async {
         if (!online) throw http.ClientException('offline');
         requests.add(request);
@@ -114,7 +120,7 @@ void main() {
             headers: {'content-type': 'application/json; charset=utf-8'});
       });
       final controller = AppController(
-        bleService: _IdleBle(),
+        bleService: _IdleBle(connected: connected),
         healthRepository: LocalHealthRecordRepository(),
         remoteHealthRepository: RemoteHealthRecordRepository(client: client),
         healthBackendApi: HealthBackendApi(
@@ -207,7 +213,7 @@ void main() {
 
     test('التسجيل التلقائي مفعّل افتراضياً: قيادة بلا ضغط زر تحدّث العداد',
         () async {
-      final c = await launch();
+      final c = await launch(connected: true);
       expect(c.tripLog.autoRecord, isTrue);
       await initial(c, 1000);
       final start = DateTime.now().toUtc();
@@ -233,7 +239,7 @@ void main() {
 
     test('إيقاف محفوظ من إصدار سابق يُتجاهل: التسجيل تلقائي دائماً', () async {
       SharedPreferences.setMockInitialValues({TripStore.autoRecordKey: false});
-      final c = await launch();
+      final c = await launch(connected: true);
       expect(c.tripLog.autoRecord, isTrue);
       expect(c.tripRoutes.enabled, isTrue);
       c.tripLog.onLiveSample(LiveSample(

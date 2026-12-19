@@ -28,8 +28,8 @@ class _Strings {
   String get placeholder =>
       en ? 'Ask about your vehicle...' : 'اسأل عن سيارتك...';
   String get semantics => en
-      ? 'Ask about your vehicle. Opens the AI Vehicle Assistant'
-      : 'اسأل عن سيارتك. يفتح المساعد الذكي للمركبة';
+      ? 'Ask about your vehicle. Opens Ask AI'
+      : 'اسأل عن سيارتك. يفتح صفحة اسأل AI';
   String get start => en ? 'Start conversation' : 'بدء المحادثة';
   String get history => en ? 'History' : 'السجل';
 }

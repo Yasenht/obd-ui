@@ -26,6 +26,8 @@ dependencies:
   flutter_foreground_task: ^11.0.0
   image: ^4.13.1
   crypto: ^3.0.8
+  webview_flutter: ^4.14.1
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
@@ -51,3 +53,7 @@ flutter:
     - assets/sounds/
     # كتالوج المركبات بلا إنترنت (يولَّد عبر tool/vehicle_catalog/build_catalog.dart)
     - assets/vehicle_catalog/
+    # المرآب الافتراضي: محرّك العرض والبيئات والنماذج (tool/virtual_garage/)
+    - assets/virtual_garage/
+    - assets/virtual_garage/models/
+    - assets/virtual_garage/places/

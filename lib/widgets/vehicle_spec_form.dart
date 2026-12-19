@@ -1140,7 +1140,7 @@ class _VehicleSpecFormState extends State<VehicleSpecForm> {
           ),
         ],
         AnimatedSize(
-          duration: AppMotion.duration(context, AppMotion.card),
+          duration: AppMotion.sizeDuration(context, AppMotion.card),
           curve: AppMotion.standard,
           alignment: AlignmentDirectional.topStart,
           child: showDetails || widget.identityLocked

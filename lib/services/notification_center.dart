@@ -66,6 +66,7 @@ class NotificationCenter extends ChangeNotifier {
         return const Duration(hours: 24);
       case VehicleNotificationType.deviceDisconnected:
       case VehicleNotificationType.vehicleCommunicationLost:
+      case VehicleNotificationType.tripCompleted:
         return const Duration(minutes: 10);
       case VehicleNotificationType.healthScoreDropped:
       case VehicleNotificationType.baselineDeviation:

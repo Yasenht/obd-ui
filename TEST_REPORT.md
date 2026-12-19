@@ -1473,3 +1473,118 @@ Welcome card: fill `#EEEEEE` / `#222831`, `#FFD369` border and button. `home_her
 - `flutter analyze lib test`: no issues.
 - `flutter test -j 2`: **1108 passed**.
 - Not tested with the production server.
+
+# Part 27 — Appearance and colours, and «اسأل AI» everywhere (2026-12-16)
+
+- `test/theme_customization_test.dart` (33 new tests):
+  - Contrast of every palette, and of 128 arbitrary user colours, in light and dark mode: text 4.5:1, controls 3:1.
+  - Interface colours stay distinguishable from the critical red; status colours are the same in every palette.
+  - Saving, restoring after a restart, reset, and damaged or wrong-type saved values.
+  - The page: every palette, preview before applying, cancel, back with unsaved changes, colour code, dragging the picker, light mode, Arabic RTL and English LTR, no overflow at 320, 390 and 1024 px with text up to 1.4×.
+  - The full app changes colour without a restart.
+- Default theme compared with the previous version: 2,482 lines of theme properties, identical.
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1141 passed**.
+- iOS simulator (iPhone 17 Pro): in the running app, the page opened, all nine choices were selected, Electric Blue was applied and survived a restart, then the original was restored. No errors in the log. Checked through the app's state, without captures, by instruction.
+- Clipping measured with a real Arabic font: none in Arabic. In English at 320 px with 1.4× text, the page title and "System" are cut.
+- Not tested on Android or a real phone, and the colours have not been reviewed by eye.
+
+# Part 28 — 3D car view (2026-12-16)
+
+- `test/vehicle_3d_test.dart` (34 new tests): every body type gives a sound, symmetric model with realistic size, standing on the ground; the body type follows the user's specifications, then the catalogue; swiping in Arabic and English, also from over the car's name; the last page and the colour survive a restart; damaged saved values; rotating, zooming, resetting, reduced motion; no overflow at 320 px with 1.6× text, in landscape and on a tablet; nothing is redrawn while the car is still.
+- Three existing test files now look for `VehicleHeroImage` instead of `VehicleImageCard`, because the photo is the second page.
+- Found and fixed while testing: wheel wells reached below the ground, a wrong accessibility annotation, and an error when closing the 3D page without touching it.
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1175 passed**.
+- iOS simulator: the app restarted, switched 3D → photo → 3D, opened the 3D page, spun the car and closed it. No errors in the log.
+- The bare models were reviewed in temporary images outside the project. No app captures were made.
+- Not tested on Android or a real phone; drawing speed on weak phones is not measured.
+
+# Part 29 — 3D Virtual Garage (2026-12-16)
+
+- `test/garage_logic_test.dart` (27 new tests): bundled models match their checksums and contain the required parts; the engine page allows no network; matching in every category; 5,000 models; damaged or dangerous files refused; download progress, offline use, one download for two requests, cancelling, size limit; saved settings; health map never calls an unscanned system healthy.
+- `test/virtual_garage_screen_test.dart` (33 new tests): approval and refusal, colour without reloading, undo, compare, restore, save, unsupported controls hidden, vehicle switching, moving car, phones without WebGL, failures and retry, health details, full screen, repeated opening, and no overflow in Arabic and English, light and dark, at 320 px, landscape and tablet.
+- `flutter analyze lib test tool/virtual_garage`: no issues.
+- `flutter test -j 2`: **1235 passed**.
+- iOS simulator and performance: `3D_VIRTUAL_GARAGE_IMPLEMENTATION_REPORT.md` §7 and §8.
+- Not tested on Android, a real phone, with a connected car, or with a screen reader.
+
+# Part 30 — Earlier 3D page removed (2026-12-16)
+
+- `Vehicle3DScreen` and its text were deleted with the owner's approval. The Virtual Garage replaced it and nothing opened it.
+- Its rotation, zoom and reduced-motion tests now run on `Vehicle3DStage`, which the garage uses. The custom colour test moved to the garage screen.
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1235 passed**.
+
+# Part 31 — Live motion in the garage (2026-12-16)
+
+- `test/vehicle_motion_tracker_test.dart` (12 new), 14 new in `virtual_garage_screen_test.dart`, 1 in `garage_logic_test.dart`, and 7 engine tests (`npm test` in `tool/virtual_garage/engine`).
+- `flutter analyze lib test tool/virtual_garage`: no issues.
+- `flutter test -j 2`: **1262 passed**.
+- iOS simulator with the demo drive: 59 frames a second in every scene, no errors.
+- Not tested with a real car, device or phone. What needs them: `REALTIME_3D_VEHICLE_MOTION_IMPLEMENTATION_REPORT.md` §8.
+
+# Part 32 — Driving mode tab, modern cars, trips (2026-12-17)
+
+- `flutter analyze lib test tool/virtual_garage`: no issues. `flutter test -j 2`: **1275 passed**. Engine tests: 7 passed.
+- New tests: the five tabs, Faults and Health from Tools, driving mode built on first visit only, back button, engine released and reloaded, trip ending on three kinds of disconnect, late readings after a disconnect, every place's files, credits of every licensed model.
+- iOS simulator: 59 frames a second in all garage places and all five roads, no errors in the log.
+- Not tested: a phone, Android, a real car, or a real disconnect.
+
+# Part 33 — Simpler session analysis (2026-12-17)
+
+- New in `test/ai_reports_sync_screens_test.dart`: filters behind one icon at two screen sizes, five sessions a page, selection kept across pages, page reset by a filter. Folded session details, timeline and result cards, safety cue on a closed card, disclaimer at the top.
+- `test/virtual_garage_screen_test.dart`: one test now waits for its message instead of a fixed time; it failed once under load.
+
+# Part 34 — Switch above the Home cards (2026-12-17)
+
+- New in `test/vehicle_overview_carousel_test.dart`: the switch is above the cards, names them, follows a drag and opens a page on tap, in Arabic and English, down to 320 points.
+
+# Part 35 — Tools order and faults screen (2026-12-17)
+
+- New in `test/tools_navigation_accent_test.dart`: the tools start from the left in the requested order, in both languages. `test/widget_test.dart` and `test/diagnostic_fault_card_test.dart` check that the faults screen has no other cards.
+
+# Part 36 — Real doors and lights in Driving Mode (2026-12-17)
+
+- **Firmware 5.3.0, host simulation:** library 38 tests / 219 checks, engine 34 tests / 454 checks, 0 failures. 14 new `monitor_*` tests: line forms, ambiguous lines rejected, nothing but `ATH1/ATM1/ATM0/ATH0` sent, idle without a client, refused on K-Line, refused while moving, paged scan, longest reply fits, silent bus, unreadable lines, co-processor stuck in listening mode, OBD errors have priority, BLE answered during a scan.
+- **Firmware build:** PlatformIO, `espressif32@5.2.0`: success, RAM 54,120 B (16.5 %), Flash 1,528,629 B (48.6 %).
+- **App:** new `test/body_signals_test.dart`, `test/body_signals_screen_test.dart`, 3 tests in `test/virtual_garage_screen_test.dart`, 2 in `test/automatic_live_data_test.dart` (device to Driving Mode through the real controller; older firmware never receives a `MON` command).
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1324 passed**.
+- iOS simulator: the app restarts without errors in the log. The demo drive (development build) now includes a door, the trunk and lights.
+- **Device (2026-12-17):** 5.3.0 flashed to the ONE+ after a full, verified backup. It boots, keeps its settings, finds GNSS and runs the detection rounds: 75 s over serial, one boot, no crash. With no car attached it reports no ECU, as before. Its stored protocol is CAN 11-bit 500k, so the last car it connected to uses CAN.
+- **Not tested: the `MON` commands over Bluetooth, and any real car.** The text form of received frames is an assumption until then.
+
+**Vehicle test (after flashing 5.3.0, car parked, ignition on, CAN car):**
+
+| # | Step | Pass |
+|---|---|---|
+| B1 | Connect. Live data, DTC and VIN as before | Same as 5.2.1 |
+| B2 | Open «أبواب سيارتي وأضواؤها» | No reason shown, or a clear one (`NOT_CAN`, `SILENT`, `FORMAT`) |
+| B3 | Set up the driver door, then every other door | «تم التعريف» |
+| B4 | Open and close each door, watch the list and Driving Mode | Right door within about 4 s |
+| B5 | Repeat with headlights and both turn signals | Same |
+| B6 | Keep Driving Mode open for 10 minutes with the engine running | Live data does not stop; `MON?` shows `ERR=NONE` |
+| B7 | If `FORMAT`: copy the messages | Send them, to adapt the parser |
+
+# Part 37 — Accounts and fleet management (2026-12-17)
+
+- New: `test/auth_test.dart` (31), `test/fleet_test.dart` (28), `test/account_fleet_screens_test.dart` (36), on an isolated fake server (`test/support/fake_account_server.dart`). No production data and no real server.
+- Covered: registration, code limits and expiry, sign-in, recovery, token renewal and reuse, offline limits, account switching, tokens never leaving for another address, data separation, roles and ceilings, lost access, view-only cars, telemetry rate and consent, paging, search races, every screen in both languages, themes and three sizes.
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1419 passed**, twice.
+- One earlier run failed in `test/vin_registration_test.dart`: the fleet telemetry service did not tolerate broken phone storage. Fixed there and in the fleet controller, with a test.
+- iOS simulator: build succeeded. 16 new screens in 3 combinations with isolated data: 0 errors. Keychain write, read and clear work. The real app starts with its existing data and 0 errors.
+- **Not tested:** the real server (it has no accounts or fleets), email delivery, Android, a real phone, a screen reader, the OBD device, a real car.
+
+# Part 38 — Matched to the new server (2026-12-17)
+
+- New: `test/server_reply_test.dart` (10), 7 tests in `test/account_fleet_screens_test.dart`. They cover the server team's suggested app tests: expired token (one refresh, one repeat), a car saved before the account (same id, waiting trips uploaded), sign-out without an old token, first password, fleet assistant ids, sleeping server.
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1436 passed**.
+- iOS simulator: both builds (optional and `AUTH_REQUIRED=true`) start with 0 errors. The mandatory build opens no car before sign-in.
+- **Live server, read only:** `auth/username-availability` 200. `auth/me`, `auth/sessions`, `fleets/{id}`, `vehicles/search/`, `vehicles/{id}/`, `health/…/odometer` and `health/…/trips` answer `401 UNAUTHENTICATED` without a token.
+- **Not tested:** registration, emailed codes and sign-in on the live server (no account was created), two real accounts side by side, a real phone, Android.
+
+# Part 39 — Mandatory sign-in (2026-12-17)
+
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1437 passed**.
+- iOS simulator, default build with existing data and no account: sign-in only, no car opened, no refused requests, 0 errors, the phone's data unchanged.
+- **Not tested:** registration with an emailed code on the live server.

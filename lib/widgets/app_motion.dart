@@ -52,6 +52,11 @@ abstract final class AppMotion {
   static Duration duration(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 
+  /// مدة [AnimatedSize]: لا تُمرَّر لها [duration] مباشرة لأنها ترمي خطأ
+  /// تخطيط بمدة صفرية. عند تقليل الحركة يتغيّر الحجم في الإطار التالي.
+  static Duration sizeDuration(BuildContext context, Duration duration) =>
+      reduced(context) ? const Duration(milliseconds: 1) : duration;
+
   /// نمط حركة الأوراق السفلية والحوارات (صفر عند تقليل الحركة).
   static AnimationStyle sheetStyle(BuildContext context) => reduced(context)
       ? AnimationStyle.noAnimation
@@ -974,7 +979,7 @@ class _MotionExpandableState extends State<MotionExpandable> {
         ),
         ClipRect(
           child: AnimatedSize(
-            duration: duration,
+            duration: AppMotion.sizeDuration(context, AppMotion.card),
             curve: AppMotion.emphasized,
             alignment: AlignmentDirectional.topStart,
             child: _expanded

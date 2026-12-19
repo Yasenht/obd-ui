@@ -12,6 +12,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+/// يفتح «عرض المزيد» في بطاقة المركبة (السنة والهيكل والمواصفات والسجلات).
+Future<void> _openCardDetails(WidgetTester tester) async {
+  final more = find.byKey(const ValueKey('vehicle-card-more'));
+  // وسط الشاشة: بعيداً عن شريط التطبيق العلوي.
+  await Scrollable.ensureVisible(tester.element(more), alignment: .5);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(
+      find.descendant(of: more, matching: find.byType(InkWell)).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   testWidgets('vehicle card opens the health record in a new page',
       (tester) async {
@@ -36,6 +48,7 @@ void main() {
     await tester.pumpWidget(AppScope(
         controller: controller, child: const MaterialApp(home: MainShell())));
     await tester.pump();
+    await _openCardDetails(tester);
     // زر «سجل الصحة» في بطاقة المركبة (بأيقونته — مستقل عن لغة الواجهة).
     final button =
         find.widgetWithIcon(OutlinedButton, Icons.health_and_safety_outlined);

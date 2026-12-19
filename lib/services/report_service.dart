@@ -69,7 +69,13 @@ class DiagnosticReportData {
     this.healthScoreLine,
     this.scanCompletenessLabel,
     this.extraSections = const <ReportSection>[],
+    this.title,
+    this.subtitle,
   });
+
+  /// تقرير لا يخص مركبة واحدة (الأسطول): عنوانه هنا، وبلا قسم المركبة.
+  final String? title;
+  final String? subtitle;
 
   final String? vehicleLabel;
 
@@ -318,8 +324,10 @@ class DiagnosticReportService {
         build: (context) => [
           _header(data),
           pw.SizedBox(height: 14),
-          _KeepTogether(_vehicleSection(data)),
-          pw.SizedBox(height: 14),
+          if (data.title == null) ...[
+            _KeepTogether(_vehicleSection(data)),
+            pw.SizedBox(height: 14),
+          ],
           if (options.includeSummary && scanBased) ...[
             _KeepTogether(_summarySection(data)),
             pw.SizedBox(height: 14),
@@ -525,7 +533,7 @@ class DiagnosticReportService {
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text(
-                _t('DriveScope — ${_options.type.label}'),
+                _t('DriveScope — ${data.title ?? _options.type.label}'),
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                   fontSize: 18,
@@ -534,7 +542,8 @@ class DiagnosticReportService {
               ),
               pw.SizedBox(height: 4),
               pw.Text(
-                _t('نتائج فحص OBD-II الفعلي عبر جهاز التشخيص'),
+                _t(data.subtitle ??
+                    'نتائج فحص OBD-II الفعلي عبر جهاز التشخيص'),
                 style: pw.TextStyle(fontSize: 10, color: PdfColors.white),
               ),
             ],

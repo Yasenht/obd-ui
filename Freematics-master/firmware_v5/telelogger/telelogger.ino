@@ -47,9 +47,14 @@
     5.2.1 changes no command: a failed K-Line init reply split over several
     lines ("BUS\rINIT:\r...ERROR", seen on a Golf Mk4) is now recognised as
     BUS_INIT, so the K-Line compatibility pass (ATKW0, ATST FF) runs.
+    5.3.0 only adds commands: MON?, MON=0, MON+, MONV?, MONSCAN=, MONP=,
+    MONRAW? (receive-only body signals: doors, lights), advertised as MON? in
+    CAP? CMDS. Without them the behaviour is that of 5.2.1.
+    5.3.1 changes no command: an engine running at 400 rpm or more keeps the
+    device out of standby while the car is parked (see obdShowsActivity()).
 *******************************************************************************/
 #define FIRMWARE_NAME "telelogger"
-#define FIRMWARE_VERSION "5.2.1"
+#define FIRMWARE_VERSION "5.3.1"
 #define BLE_PROTOCOL_VERSION 2
 
 // states
@@ -145,6 +150,9 @@ bool processGPS(CBuffer* buffer);
 // transaction with the co-processor is in flight. Commands that need the
 // OBD link are then deferred instead of being nested into that transaction.
 void processBLE(int timeout, bool obdSafe = true);
+// receive-only body signals (5.3.0); declared here because the Arduino builder
+// puts the prototypes of all functions before the first one
+struct MON_ENTRY;
 
 class State {
 public:
@@ -577,6 +585,437 @@ static void detLinkIdle()
 #endif
 // host-test-extract: engine end
 
+/*******************************************************************************
+  Receive-only body signals (5.3.0)
+  Listens to the frames the car already broadcasts on its CAN bus (doors,
+  lights...) in short windows between OBD cycles. Nothing is transmitted to the
+  vehicle here: only the adapter commands ATH1/ATM1/ATM0/ATH0 are used.
+  The firmware does not know what a bit means; the app does, per vehicle.
+  See FIRMWARE_MODIFICATIONS.md §55 and BLUETOOTH_PROTOCOL_SPECIFICATION.md §8.8.
+*******************************************************************************/
+// host-test-extract: monitor begin
+#if ENABLE_OBD
+#define MON_MAX_WATCH 6           /* CAN IDs the app can watch at once */
+#define MON_SCAN_MAX 128          /* distinct CAN IDs kept by one scan */
+#define MON_WINDOW 400            /* ms of listening per window */
+#define MON_PERIOD 1500           /* ms between the starts of two windows */
+#define MON_QUIET_PERIOD 10000    /* ms between windows once the bus proved silent */
+#define MON_QUIET_LIMIT 5         /* empty windows before that */
+#define MON_CLIENT_TIMEOUT 15000  /* ms without a MON command: stop listening */
+#define MON_SCAN_MIN 500          /* ms */
+#define MON_SCAN_LIMIT 5000       /* ms, longest pause of live data */
+#define MON_SPEED_MAX_AGE 15000   /* ms, a speed reading younger than this counts */
+#define MON_LINE_SIZE 56
+#define MON_RAW_LINES 4
+
+enum { MON_OK = 0, MON_ERR_SILENT, MON_ERR_FORMAT, MON_ERR_LINK, MON_ERR_CONFLICT };
+static const char* const MON_ERR_NAMES[] = {"NONE", "SILENT", "FORMAT", "LINK", "CONFLICT"};
+// how the co-processor prints the identifier when it is split in bytes
+enum { MON_LAYOUT_UNKNOWN = 0, MON_LAYOUT_2BYTES, MON_LAYOUT_4BYTES };
+
+struct MON_ENTRY {
+  uint32_t id;
+  uint16_t count;   // frames in this window, 0 = not seen
+  uint8_t dlc;
+  uint8_t all[8];   // AND of the payloads: bit set = always 1
+  uint8_t any[8];   // OR of the payloads: bit clear = always 0
+};
+
+typedef struct {
+  uint8_t count;        // watched IDs
+  uint8_t err;
+  uint8_t bits;         // identifier length the layout below belongs to
+  uint8_t layout;
+  uint8_t quiet;        // consecutive windows without a frame
+  bool scanned;         // monScan holds a finished scan
+  uint16_t windows;
+  uint16_t frames;      // last window
+  uint16_t bad;         // last window: lines that could not be read
+  uint16_t scanCount;
+  uint16_t scanFrames;
+  uint32_t lastWindow;  // millis() at its end
+  uint32_t lastClient;
+} MON_STATUS;
+
+static MON_STATUS mon = {};
+static MON_ENTRY monWatch[MON_MAX_WATCH] = {};
+static MON_ENTRY* monScan = 0;  // allocated by the first scan
+static uint16_t monScanMs = 0;  // requested scan, 0 = none
+static bool monScanning = false;
+static char monRaw[MON_RAW_LINES][MON_LINE_SIZE] = {};
+
+static int monHexValue(const char* s, int len, uint32_t* value)
+{
+  uint32_t v = 0;
+  if (len < 1 || len > 8) return 0;
+  for (int i = 0; i < len; i++) {
+    char c = toupper((unsigned char)s[i]);
+    if (c >= '0' && c <= '9') v = v << 4 | (uint32_t)(c - '0');
+    else if (c >= 'A' && c <= 'F') v = v << 4 | (uint32_t)(c - 'A' + 10);
+    else return 0;
+  }
+  *value = v;
+  return 1;
+}
+
+// Reads one line of the listening mode into an identifier and its payload.
+// Returns the payload length or -1. The text form is not documented for this
+// co-processor, so every plausible one is accepted ("7E8 03 41", "07 E8 03 41",
+// "00 00 07 E8 03 41", "$7E8,03,41", "7E80341") and whatever could be read in
+// two ways is rejected: a wrong door state is worse than none.
+static int monParseLine(const char* line, uint8_t bits, uint8_t* layout, uint32_t* id, uint8_t* data)
+{
+  char buf[MON_LINE_SIZE];
+  strncpy(buf, line, sizeof(buf) - 1);
+  buf[sizeof(buf) - 1] = 0;
+  char* mark = strchr(buf, '<');
+  if (mark) {
+    // "<DATA ERROR" only says the payload is not an OBD message
+    if (!strstr(mark, "DATA ERROR")) return -1;
+    *mark = 0;
+  }
+  const uint32_t idMax = bits == 29 ? 0x1FFFFFFFu : 0x7FFu;
+  const char* tok[14];
+  int len[14];
+  int n = 0;
+  const char* p = buf;
+  while (*p == ' ' || *p == '$') p++;
+  while (*p) {
+    if (n == 14) return -1;
+    tok[n] = p;
+    while (*p && *p != ' ' && *p != ',') {
+      if (!isxdigit((unsigned char)*p)) return -1;
+      p++;
+    }
+    len[n] = (int)(p - tok[n]);
+    if (len[n] == 0) return -1;
+    n++;
+    while (*p == ' ' || *p == ',') p++;
+  }
+  if (n == 0) return -1;
+
+  uint32_t v;
+  int first;   // token where the payload starts
+  if (n == 1) {
+    // no separators: an 11-bit identifier makes the length odd
+    int idLen = bits == 29 ? 8 : 3;
+    int rest = len[0] - idLen;
+    if (rest < 2 || rest > 16 || (rest & 1)) return -1;
+    if (!monHexValue(tok[0], idLen, id) || *id > idMax) return -1;
+    for (int i = 0; i < rest / 2; i++) {
+      monHexValue(tok[0] + idLen + i * 2, 2, &v);
+      data[i] = (uint8_t)v;
+    }
+    return rest / 2;
+  }
+  if (len[0] == 2) {
+    uint32_t b[4] = {0};
+    for (int i = 0; i < 4 && i < n; i++) if (len[i] != 2 || !monHexValue(tok[i], 2, &b[i])) return -1;
+    // only a full frame (8 data bytes) tells the two forms apart
+    if (n == 12 && (bits == 29 || (!b[0] && !b[1] && b[2] <= 7))) *layout = MON_LAYOUT_4BYTES;
+    else if (n == 10 && bits == 11 && b[0] <= 7 && *layout == MON_LAYOUT_UNKNOWN) *layout = MON_LAYOUT_2BYTES;
+    if (*layout == MON_LAYOUT_4BYTES) {
+      first = 4;
+      *id = b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3];
+    } else if (*layout == MON_LAYOUT_2BYTES) {
+      first = 2;
+      *id = b[0] << 8 | b[1];
+    } else {
+      return -1;
+    }
+  } else if (len[0] == 3 || len[0] == 4 || len[0] == 8) {
+    if (bits == 29 && len[0] != 8) return -1;
+    first = 1;
+    monHexValue(tok[0], len[0], id);
+  } else {
+    return -1;
+  }
+  int dlc = n - first;
+  if (dlc < 1 || dlc > 8 || *id > idMax) return -1;
+  for (int i = 0; i < dlc; i++) {
+    if (len[first + i] != 2) return -1;
+    monHexValue(tok[first + i], 2, &v);
+    data[i] = (uint8_t)v;
+  }
+  return dlc;
+}
+
+static void monAccept(MON_ENTRY* e, const uint8_t* data, int dlc)
+{
+  // a shorter frame than before is a line that lost its end
+  if (e->count && dlc < e->dlc) return;
+  if (!e->count || dlc > e->dlc) {
+    e->count = 0;
+    e->dlc = dlc;
+    memset(e->all, 0xFF, sizeof(e->all));
+    memset(e->any, 0, sizeof(e->any));
+  }
+  for (int i = 0; i < dlc; i++) {
+    e->all[i] &= data[i];
+    e->any[i] |= data[i];
+  }
+  if (e->count < 999) e->count++;
+}
+
+// Identifier length of the current session, 0 when it is not CAN
+static uint8_t monCanBits()
+{
+  if (det.bits) return det.bits;
+  switch (det.active) {
+  case PROTO_ISO15765_11B_500K:
+  case PROTO_ISO15765_11B_250K:
+    return 11;
+  case PROTO_ISO15765_29B_500K:
+  case PROTO_ISO15765_29B_250K:
+    return 29;
+  }
+  return 0;
+}
+
+// Leaves the listening mode and restores the header setting the OBD polling
+// needs. false = the co-processor did not confirm.
+static bool monLeave()
+{
+  char tmp[48];
+  for (int attempt = 0; attempt < 3; attempt++) {
+    obd.link->send("ATM0\r");
+    uint32_t start = millis(), last = start;
+    while (millis() - last < 40 && millis() - start < 600) {
+      if (obd.link->read() != -1) last = millis();
+    }
+    obd.link->flushInput();
+    int n = obd.link->sendCommand("ATH0\r", tmp, sizeof(tmp), 500);
+    if (n > 0 && strstr(tmp, "OK")) return true;
+  }
+  return false;
+}
+
+// Listens for `ms`. With `scan` every identifier is collected, otherwise the
+// watched ones.
+static bool monListen(uint32_t ms, bool scan)
+{
+  uint8_t bits = monCanBits();
+  if (!obd.link || !bits) return false;
+  if (bits != mon.bits) {
+    mon.bits = bits;
+    mon.layout = MON_LAYOUT_UNKNOWN;
+  }
+  MON_ENTRY* table = scan ? monScan : monWatch;
+  uint16_t used = scan ? 0 : mon.count;
+  for (int i = 0; i < mon.count && !scan; i++) monWatch[i].count = 0;
+  for (int i = 0; i < MON_RAW_LINES; i++) monRaw[i][0] = 0;
+
+  char line[MON_LINE_SIZE];
+  int n = 0, raw = 0;
+  bool overrun = false;
+  uint32_t frames = 0, bad = 0;
+  obd.link->flushInput();
+  obd.link->sendCommand("ATH1\r", line, sizeof(line), 1000);
+  obd.link->send("ATM1\r");
+  uint32_t start = millis(), lastBle = start;
+  while (millis() - start < ms && !obdResetRequested) {
+    int c = obd.link->read();
+    bool end = c == '\r' || c == '\n' || c == '>';
+    if (!end && c != -1) {
+      if (n < (int)sizeof(line) - 1) line[n++] = (char)c;
+      else overrun = true;
+      continue;
+    }
+    if (end && n > 0) {
+      line[n] = 0;
+      if (raw < MON_RAW_LINES) strcpy(monRaw[raw++], line);
+      uint32_t id = 0;
+      uint8_t data[8];
+      int dlc = overrun ? -1 : monParseLine(line, bits, &mon.layout, &id, data);
+      if (dlc > 0) {
+        frames++;
+        int i = 0;
+        while (i < used && table[i].id != id) i++;
+        if (i == used && scan && used < MON_SCAN_MAX) {
+          memset(&table[used], 0, sizeof(table[0]));
+          table[used++].id = id;
+        }
+        if (i < used) monAccept(&table[i], data, dlc);
+      } else if (strcmp(line, "OK") && strncmp(line, "AT", 2)) {
+        bad++;
+      }
+    }
+    if (end) {
+      n = 0;
+      overrun = false;
+    }
+    // keep BLE answered; a command that needs the OBD link is deferred
+    if (n == 0 && millis() - lastBle >= 80) {
+      lastBle = millis();
+      processBLE(0, false);
+    }
+  }
+  bool left = monLeave();
+
+  mon.frames = frames > 0xFFFF ? 0xFFFF : frames;
+  mon.bad = bad > 0xFFFF ? 0xFFFF : bad;
+  mon.lastWindow = millis();
+  if (scan) {
+    mon.scanCount = used;
+    mon.scanFrames = mon.frames;
+  }
+  if (frames) {
+    mon.quiet = 0;
+    mon.err = MON_OK;
+  } else if (bad) {
+    mon.err = MON_ERR_FORMAT;
+  } else {
+    if (mon.quiet < 255) mon.quiet++;
+    if (scan || mon.quiet >= MON_QUIET_LIMIT) mon.err = MON_ERR_SILENT;
+  }
+  if (!left) {
+    // the polling cannot read replies in this mode: start a clean session
+    Serial.println("[MON] co-processor did not leave the listening mode");
+    mon.count = 0;
+    mon.err = MON_ERR_LINK;
+    obdResetRequested = true;
+    return false;
+  }
+  return true;
+}
+
+static bool monActive()
+{
+  return mon.count && state.check(STATE_OBD_READY) && monCanBits() &&
+    millis() - mon.lastClient < MON_CLIENT_TIMEOUT;
+}
+
+static bool monMoving()
+{
+  return obdData[0].ts && millis() - obdData[0].ts < MON_SPEED_MAX_AGE && obdData[0].value > 0;
+}
+
+// ms until listening is due, 0xFFFFFFFF when nothing is requested
+static uint32_t monWait()
+{
+  if (monScanMs) return 0;
+  if (!monActive()) return 0xFFFFFFFF;
+  uint32_t pause = mon.quiet >= MON_QUIET_LIMIT ? MON_QUIET_PERIOD : MON_PERIOD - MON_WINDOW;
+  uint32_t past = millis() - mon.lastWindow;
+  return !mon.windows || past >= pause ? 0 : pause - past;
+}
+
+// Called between OBD cycles only (end of process())
+static void monPoll()
+{
+  if (monWait()) return;
+  if (monScanMs) {
+    uint32_t ms = monScanMs;
+    monScanMs = 0;
+    if (!state.check(STATE_OBD_READY) || monMoving()) return;
+    if (!monScan) monScan = (MON_ENTRY*)calloc(MON_SCAN_MAX, sizeof(MON_ENTRY));
+    if (!monScan) return;
+    monScanning = true;
+    mon.scanned = monListen(ms, true);
+    monScanning = false;
+    return;
+  }
+  if (monListen(MON_WINDOW, false) && ++mon.windows == 0) mon.windows = 1;
+}
+
+// OBD errors are about to trigger a recovery. If listening was running it is
+// the first suspect: stop it, the existing functions have priority.
+static void monOnObdErrors()
+{
+  if (!mon.count || !mon.windows || millis() - mon.lastWindow > MON_QUIET_PERIOD) return;
+  mon.count = 0;
+  mon.err = MON_ERR_CONFLICT;
+}
+
+static int monFormatEntry(const MON_ENTRY* e, char* out, int outSize)
+{
+  int n = snprintf(out, outSize, ";%X:%u:%u:", (unsigned int)e->id, (unsigned int)e->dlc, (unsigned int)e->count);
+  if (!e->count) return n + snprintf(out + n, outSize - n, "-:-");
+  for (int i = 0; i < e->dlc; i++) n += snprintf(out + n, outSize - n, "%02X", e->all[i]);
+  n += snprintf(out + n, outSize - n, ":");
+  for (int i = 0; i < e->dlc; i++) n += snprintf(out + n, outSize - n, "%02X", e->any[i]);
+  return n;
+}
+#define MON_ENTRY_TEXT 52         /* longest text of one entry */
+
+// MON?, MON=0, MON+<id>, MONV?, MONSCAN=<ms>, MONP=<index>, MONRAW?
+// None of them uses the OBD link: they report or queue work for monPoll().
+static int monCommand(const char* cmd, char* out, int outSize)
+{
+  mon.lastClient = millis();
+  if (!strcmp(cmd, "MON?")) {
+    int n = snprintf(out, outSize, "MON=%u;MAX=%d;BITS=%u;N=%u;FR=%u;BAD=%u;LAY=%u;ERR=%s;SCAN=%s;IDS=",
+      mon.count, MON_MAX_WATCH, monCanBits(), mon.windows, mon.frames, mon.bad, mon.layout,
+      MON_ERR_NAMES[mon.err], monScanning || monScanMs ? "RUN" : mon.scanned ? "DONE" : "NONE");
+    for (int i = 0; i < mon.count; i++) {
+      n += snprintf(out + n, outSize - n, i ? ",%X" : "%X", (unsigned int)monWatch[i].id);
+    }
+    return n;
+  }
+  if (!strcmp(cmd, "MON=0")) {
+    mon.count = 0;
+    mon.windows = 0;
+    mon.quiet = 0;
+    mon.err = MON_OK;
+    return snprintf(out, outSize, "OK");
+  }
+  if (!strcmp(cmd, "MONV?")) {
+    int n = snprintf(out, outSize, "N=%u;AGE=%lu;ERR=%s", mon.windows,
+      mon.windows ? (unsigned long)(millis() - mon.lastWindow) : 0ul, MON_ERR_NAMES[mon.err]);
+    for (int i = 0; i < mon.count && mon.windows; i++) n += monFormatEntry(&monWatch[i], out + n, outSize - n);
+    return n;
+  }
+  if (!strcmp(cmd, "MONRAW?")) {
+    int n = snprintf(out, outSize, "RAW=");
+    for (int i = 0; i < MON_RAW_LINES && monRaw[i][0]; i++) {
+      n += snprintf(out + n, outSize - n, i ? "|%s" : "%s", monRaw[i]);
+    }
+    return n;
+  }
+  if (!strncmp(cmd, "MONP=", 5)) {
+    if (monScanning || monScanMs) return snprintf(out, outSize, "ERR:BUSY");
+    if (!mon.scanned || !monScan) return snprintf(out, outSize, "ERR:NO_SCAN");
+    int index = atoi(cmd + 5);
+    if (index < 0) return snprintf(out, outSize, "ERR:FORMAT");
+    int n = snprintf(out, outSize, "OFF=%d;TOT=%u;FR=%u;BAD=%u;ERR=%s", index, mon.scanCount,
+      mon.scanFrames, mon.bad, MON_ERR_NAMES[mon.err]);
+    while (index < mon.scanCount && outSize - n > MON_ENTRY_TEXT + 12) {
+      n += monFormatEntry(&monScan[index++], out + n, outSize - n);
+    }
+    return n + snprintf(out + n, outSize - n, ";NEXT=%d", index < mon.scanCount ? index : -1);
+  }
+
+  // the rest starts listening
+  if (!state.check(STATE_OBD_READY)) return snprintf(out, outSize, "ERR:NO_OBD");
+  uint8_t bits = monCanBits();
+  if (!bits) return snprintf(out, outSize, "ERR:NOT_CAN");
+  if (!strncmp(cmd, "MON+", 4)) {
+    uint32_t id = 0;
+    if (!monHexValue(cmd + 4, strlen(cmd + 4), &id) || id > (bits == 29 ? 0x1FFFFFFFu : 0x7FFu)) {
+      return snprintf(out, outSize, "ERR:FORMAT");
+    }
+    for (int i = 0; i < mon.count; i++) if (monWatch[i].id == id) return snprintf(out, outSize, "OK");
+    if (mon.count >= MON_MAX_WATCH) return snprintf(out, outSize, "ERR:FULL");
+    memset(&monWatch[mon.count], 0, sizeof(monWatch[0]));
+    monWatch[mon.count++].id = id;
+    mon.err = MON_OK;
+    mon.quiet = 0;
+    return snprintf(out, outSize, "OK");
+  }
+  if (!strncmp(cmd, "MONSCAN=", 8)) {
+    int ms = atoi(cmd + 8);
+    if (ms < MON_SCAN_MIN || ms > MON_SCAN_LIMIT) return snprintf(out, outSize, "ERR:FORMAT");
+    if (monMoving()) return snprintf(out, outSize, "ERR:MOVING");
+    if (monScanning || monScanMs) return snprintf(out, outSize, "ERR:BUSY");
+    mon.scanned = false;
+    monScanMs = ms;
+    return snprintf(out, outSize, "OK");
+  }
+  return snprintf(out, outSize, "ERROR");
+}
+#endif
+// host-test-extract: monitor end
+
 void printTimeoutStats()
 {
   Serial.print("Timeouts: OBD:");
@@ -648,6 +1087,25 @@ int handlerLiveData(UrlHandlerParam* param)
 /*******************************************************************************
   Reading and processing OBD data
 *******************************************************************************/
+// host-test-extract: activity begin
+/*
+  5.3.1: what counts as "activity" for the stationary timer (STATIONARY_TIME_TABLE).
+  Upstream counted only a speed of 2 km/h or more, so a parked car with its
+  engine running (a workshop check, waiting with the A/C on) went into standby
+  after 180 s. An engine turning at ENGINE_RUNNING_RPM or more now counts too.
+  The RPM reading must be recent: a value older than ENGINE_RPM_MAX_AGE ms
+  (reads failing, PID not polled) does not keep the device awake.
+  Engine off with the ignition on reports 0 rpm, so the 180 s timer runs as before.
+*/
+#define ENGINE_RUNNING_RPM 400    /* rpm: below normal idle, above cranking */
+#define ENGINE_RPM_MAX_AGE 10000  /* ms */
+bool obdShowsActivity(int kph, int rpm, uint32_t rpmTs, uint32_t now)
+{
+  if (kph >= 2) return true;
+  return rpmTs != 0 && rpm >= ENGINE_RUNNING_RPM && now - rpmTs <= ENGINE_RPM_MAX_AGE;
+}
+// host-test-extract: activity end
+
 #if ENABLE_OBD
 void processOBD(CBuffer* buffer)
 {
@@ -682,8 +1140,11 @@ void processOBD(CBuffer* buffer)
     }
     if (tier > 1) break;
   }
-  int kph = obdData[0].value;
-  if (kph >= 2) lastMotionTime = millis();
+  // obdData[0] = PID_SPEED, obdData[1] = PID_RPM (both tier 1)
+  uint32_t now = millis();
+  if (obdShowsActivity(obdData[0].value, obdData[1].value, obdData[1].ts, now)) {
+    lastMotionTime = now;
+  }
 }
 #endif
 
@@ -1101,6 +1562,7 @@ void process()
   if (state.check(STATE_OBD_READY)) {
     processOBD(buffer);
     if (obd.errors >= MAX_OBD_ERRORS) {
+      monOnObdErrors();
       // 5.2.0: same protocol first, then the automatic search (was obd.init())
       if (!detRecoverSession()) {
         Serial.println("[OBD] ECU OFF");
@@ -1214,7 +1676,16 @@ void process()
 #endif
   do {
     long t = dataInterval - (millis() - startTime);
-    processBLE(t > 0 ? t : 0);
+    if (t < 0) t = 0;
+#if ENABLE_OBD
+    // 5.3.0: receive-only listening, outside any OBD transaction
+    uint32_t due = monWait();
+    if (due < (uint32_t)t) t = due;
+#endif
+    processBLE(t);
+#if ENABLE_OBD
+    monPoll();
+#endif
   } while (millis() - startTime < dataInterval);
 }
 
@@ -2208,7 +2679,7 @@ static void bleHandleCommand(char* raw, bool obdSafe)
         BLE_PROTOCOL_VERSION, ENABLE_OBD ? 1 : 0, GNSS != GNSS_NONE ? 1 : 0,
         ENABLE_MEMS ? 1 : 0, STORAGE != STORAGE_NONE ? 1 : 0, ENABLE_WIFI ? 1 : 0,
         (unsigned int)sys.devType, ble_get_mtu(),
-        ENABLE_OBD ? ",DET?,PROTOS?,DETLOG?,DETECT,OBDRESET,PROTO=,PROTOCLR,PHINT=" : "",
+        ENABLE_OBD ? ",DET?,PROTOS?,DETLOG?,DETECT,OBDRESET,PROTO=,PROTOCLR,PHINT=,MON?" : "",
         BLE_RESP_MAX);
   } else if (!strcmp(cmd, "STAT?")) {
     n += snprintf(buf + n, bufsize - n,
@@ -2258,6 +2729,9 @@ static void bleHandleCommand(char* raw, bool obdSafe)
     n += detClear(buf + n, bufsize - n);
   } else if (!strncmp(cmd, "PHINT=", 6)) {
     n += detHint(cmd + 6, buf + n, bufsize - n);
+  // ---------- receive-only body signals (5.3.0) ----------
+  } else if (!strncmp(cmd, "MON", 3)) {
+    n += monCommand(cmd, buf + n, bufsize - n);
 #endif
   // -------------------------------------------------------
   } else if (!memcmp(cmd, "01", 2)) {

@@ -433,17 +433,41 @@ class PendingSubmissionQueue extends ChangeNotifier {
     final index = _failed.indexWhere((item) => item.id == id);
     if (index < 0 || _disposed) return false;
     final item = _failed.removeAt(index);
-    _insertByCreatedAt(item.copyWith(
-      attempts: 0,
-      lastError: null,
-      lastErrorKind: null,
-      nextAttemptAt: null,
-      failedAt: null,
-    ));
+    _insertByCreatedAt(_due(item));
     _notify();
     await _persist();
     return true;
   }
+
+  /// صارت السيارات [vehicleIds] متاحة للحساب: ما رُفض لأنها غير معروفة أو
+  /// أُجّل يعود مستحقاً الآن.
+  Future<void> release(Set<String> vehicleIds) async {
+    await _ensureLoaded();
+    if (_disposed) return;
+    for (final item in List.of(_failed)) {
+      if (vehicleIds.contains(item.vehicleId) &&
+          item.lastErrorKind == 'notFound') {
+        _failed.remove(item);
+        _insertByCreatedAt(_due(item));
+      }
+    }
+    for (var i = 0; i < _pending.length; i++) {
+      if (vehicleIds.contains(_pending[i].vehicleId) &&
+          _pending[i].nextAttemptAt != null) {
+        _pending[i] = _due(_pending[i]);
+      }
+    }
+    _notify();
+    await _persist();
+  }
+
+  static PendingSubmission _due(PendingSubmission item) => item.copyWith(
+        attempts: 0,
+        lastError: null,
+        lastErrorKind: null,
+        nextAttemptAt: null,
+        failedAt: null,
+      );
 
   /// يحذف عنصراً نهائياً (معلّقاً أو فاشلاً). الواجهة مسؤولة عن التأكيد.
   Future<bool> discard(String id) async {
@@ -506,14 +530,17 @@ class PendingSubmissionQueue extends ChangeNotifier {
   ///   تأجيل أُسّي حتى 6 ساعات؛ أخطاء الشبكة/المهلة توقف الدورة الحالية
   ///   لأن البقية ستفشل غالباً للسبب نفسه.
   ///
+  /// [hold]: سيارة لم تُربط بالحساب بعد. عناصرها تنتظر بلا محاولة تفشل.
+  ///
   /// استدعاء متزامن أثناء دورة جارية يعيد نتيجة الدورة الجارية نفسها.
   Future<int> flush(
     Future<void> Function(PendingSubmission submission) sender, {
     DateTime? now,
+    bool Function(String vehicleId)? hold,
   }) async {
     final running = _flushFuture;
     if (running != null) return running;
-    final future = _flush(sender, now);
+    final future = _flush(sender, now, hold);
     _flushFuture = future;
     _notify();
     try {
@@ -527,6 +554,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
   Future<int> _flush(
     Future<void> Function(PendingSubmission submission) sender,
     DateTime? now,
+    bool Function(String vehicleId)? hold,
   ) async {
     await _ensureLoaded();
     final at = (now ?? _now()).toUtc();
@@ -534,6 +562,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
     for (final item in List<PendingSubmission>.of(_pending)) {
       if (_disposed) break;
       if (!item.isDueAt(at)) continue;
+      if (hold?.call(item.vehicleId) ?? false) continue;
       if (!_pending.any((current) => identical(current, item))) continue;
       try {
         await sender(item);
@@ -610,6 +639,10 @@ class PendingSubmissionQueue extends ChangeNotifier {
     }
     if (error is HealthRepositoryException) {
       final status = error.statusCode;
+      // 404 برمز: السيارة غير متاحة للحساب. بلا رمز: المسار غير منشور.
+      if (status == 404 && error.code != null) {
+        return _FailureAction.moveToFailed;
+      }
       if (status == 404 || status == 405 || status == 501) {
         return _FailureAction.deferUnavailable;
       }
@@ -626,7 +659,9 @@ class PendingSubmissionQueue extends ChangeNotifier {
       return error.isResourceNotFound ? 'notFound' : error.kind.name;
     }
     if (error is HealthRepositoryException && error.statusCode != null) {
-      return 'http${error.statusCode}';
+      return error.statusCode == 404 && error.code != null
+          ? 'notFound'
+          : 'http${error.statusCode}';
     }
     return null;
   }

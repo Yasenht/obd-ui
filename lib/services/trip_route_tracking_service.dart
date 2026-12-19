@@ -123,6 +123,9 @@ class TripRouteTrackingService extends ChangeNotifier {
   int get recordedPoints => _recorded;
   String? get activeTripId => _tripId;
 
+  /// آخر نقطة مقبولة في الرحلة الجارية.
+  TripLocationPoint? get last => _filter.last;
+
   Future<void> load() async {
     try {
       final value = (await _preferencesLoader()).get(consentKey);

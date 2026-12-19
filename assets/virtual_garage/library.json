@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "version": "2.0.0",
+  "models": [
+    {
+      "id": "modern-sedan",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_sedan.glb",
+      "sizeBytes": 344780,
+      "sha256": "6831f8d5333721db93b7ff74164f4377e3a84ad53407ad408926dab0d9a2d15b",
+      "dimensions": {
+        "length": 4.76,
+        "width": 2.27,
+        "height": 1.38
+      },
+      "triangles": 65895,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "sedan"
+      },
+      "source": "denniswoo1993 (Sketchfab)",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "SHC MC Free Promotion Car by denniswoo1993, CC BY 4.0 (modified). Cabin: Yukon Compact T2 by oakar258, CC BY 4.0 (modified). Wheels include parts of Car Concept, CC BY 4.0 (modified).",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-sedan-wagon",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_sedan.glb",
+      "sizeBytes": 344780,
+      "sha256": "6831f8d5333721db93b7ff74164f4377e3a84ad53407ad408926dab0d9a2d15b",
+      "dimensions": {
+        "length": 4.76,
+        "width": 2.27,
+        "height": 1.38
+      },
+      "triangles": 65895,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "wagon"
+      },
+      "source": "denniswoo1993 (Sketchfab)",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "SHC MC Free Promotion Car by denniswoo1993, CC BY 4.0 (modified). Cabin: Yukon Compact T2 by oakar258, CC BY 4.0 (modified). Wheels include parts of Car Concept, CC BY 4.0 (modified).",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-sedan-liftback",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_sedan.glb",
+      "sizeBytes": 344780,
+      "sha256": "6831f8d5333721db93b7ff74164f4377e3a84ad53407ad408926dab0d9a2d15b",
+      "dimensions": {
+        "length": 4.76,
+        "width": 2.27,
+        "height": 1.38
+      },
+      "triangles": 65895,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "liftback"
+      },
+      "source": "denniswoo1993 (Sketchfab)",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "SHC MC Free Promotion Car by denniswoo1993, CC BY 4.0 (modified). Cabin: Yukon Compact T2 by oakar258, CC BY 4.0 (modified). Wheels include parts of Car Concept, CC BY 4.0 (modified).",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-coupe",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_coupe.glb",
+      "sizeBytes": 1137660,
+      "sha256": "f040cadc41957b6d5ef46ce6b7a81095bb4ede08c7471d937cc834610f68ea73",
+      "dimensions": {
+        "length": 4.36,
+        "width": 2.34,
+        "height": 1.15
+      },
+      "triangles": 117771,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "coupe"
+      },
+      "source": "Khronos glTF Sample Assets",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "Car Concept by Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0 (modified, logos removed). Wheels include parts of SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-convertible",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_convertible.glb",
+      "sizeBytes": 1111444,
+      "sha256": "c529848894fd1abb3aa2f5ccaf1815eb4b13b5a7cea348eb8dc95a703cdce1d2",
+      "dimensions": {
+        "length": 4.36,
+        "width": 2.34,
+        "height": 1.14
+      },
+      "triangles": 114551,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "convertible"
+      },
+      "source": "Khronos glTF Sample Assets",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "Car Concept by Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0 (modified, logos removed). Wheels include parts of SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-convertible-roadster",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_convertible.glb",
+      "sizeBytes": 1111444,
+      "sha256": "c529848894fd1abb3aa2f5ccaf1815eb4b13b5a7cea348eb8dc95a703cdce1d2",
+      "dimensions": {
+        "length": 4.36,
+        "width": 2.34,
+        "height": 1.14
+      },
+      "triangles": 114551,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "roadster"
+      },
+      "source": "Khronos glTF Sample Assets",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "Car Concept by Eric Chadwick / Darmstadt Graphics Group, CC BY 4.0 (modified, logos removed). Wheels include parts of SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-hatchback",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_hatchback.glb",
+      "sizeBytes": 255568,
+      "sha256": "4c73d776d5c5296b52ad7a06ad339bca8dd006d0d890413e4ca01a20ab066ac2",
+      "dimensions": {
+        "length": 4.11,
+        "width": 2.13,
+        "height": 1.42
+      },
+      "triangles": 48090,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "hatchback"
+      },
+      "source": "oakar258 (Sketchfab)",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "Yukon Compact T2 by oakar258, CC BY 4.0 (modified). Wheels include parts of Car Concept and SHC MC Free Promotion Car, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-suv",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_suv.glb",
+      "sizeBytes": 308056,
+      "sha256": "3b12b824dcd02ad6654714e493bfaeb46ca74df260007c4783c51f232b406391",
+      "dimensions": {
+        "length": 4.75,
+        "width": 2.09,
+        "height": 1.66
+      },
+      "triangles": 42258,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "suv"
+      },
+      "source": "mk2design (Sketchfab)",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "Lowpoly Generic SUV by mk2design, CC BY 4.0 (modified). Seats: Yukon Compact T2 by oakar258, CC BY 4.0. Wheels include parts of Car Concept, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "modern-suv-crossover",
+      "version": "2.0.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/modern_suv.glb",
+      "sizeBytes": 308056,
+      "sha256": "3b12b824dcd02ad6654714e493bfaeb46ca74df260007c4783c51f232b406391",
+      "dimensions": {
+        "length": 4.75,
+        "width": 2.09,
+        "height": 1.66
+      },
+      "triangles": 42258,
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "crossover"
+      },
+      "source": "mk2design (Sketchfab)",
+      "license": {
+        "name": "CC BY 4.0",
+        "attribution": "Lowpoly Generic SUV by mk2design, CC BY 4.0 (modified). Seats: Yukon Compact T2 by oakar258, CC BY 4.0. Wheels include parts of Car Concept, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "generic-pickup",
+      "version": "1.1.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/pickup.glb",
+      "sizeBytes": 239168,
+      "sha256": "30a30de42044bdbd37f2ed877182deeabac7ee420a3adf3f7c3a35b4c80d7eb5",
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "pickup"
+      },
+      "dimensions": {
+        "length": 5.35,
+        "width": 1.92,
+        "height": 1.79
+      },
+      "triangles": 56598,
+      "source": "DriveScope",
+      "license": {
+        "name": "DriveScope original work; wheels CC BY 4.0",
+        "attribution": "Wheels include parts of Car Concept, SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "generic-minivan",
+      "version": "1.1.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/minivan.glb",
+      "sizeBytes": 254064,
+      "sha256": "e0c1723fe5ed0c8e3a4b659b9863dc05df1892ef593ce4297e8422018e305245",
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "minivan"
+      },
+      "dimensions": {
+        "length": 4.95,
+        "width": 1.94,
+        "height": 1.76
+      },
+      "triangles": 59288,
+      "source": "DriveScope",
+      "license": {
+        "name": "DriveScope original work; wheels CC BY 4.0",
+        "attribution": "Wheels include parts of Car Concept, SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "generic-van",
+      "version": "1.1.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/van.glb",
+      "sizeBytes": 210840,
+      "sha256": "31db9139d315d9239da453b765713071c914bd77d3bfb4ae2bca8a5437b3c24e",
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "van"
+      },
+      "dimensions": {
+        "length": 5.4,
+        "width": 2.02,
+        "height": 2.26
+      },
+      "triangles": 53668,
+      "source": "DriveScope",
+      "license": {
+        "name": "DriveScope original work; wheels CC BY 4.0",
+        "attribution": "Wheels include parts of Car Concept, SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "generic-bus",
+      "version": "1.1.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/bus.glb",
+      "sizeBytes": 269724,
+      "sha256": "092ff43a5812bb8be93ee06c3abfb8e479aad415604d8abecaf358d35ee87ce8",
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "bus"
+      },
+      "dimensions": {
+        "length": 8.6,
+        "width": 2.36,
+        "height": 2.86
+      },
+      "triangles": 72316,
+      "source": "DriveScope",
+      "license": {
+        "name": "DriveScope original work; wheels CC BY 4.0",
+        "attribution": "Wheels include parts of Car Concept, SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    },
+    {
+      "id": "generic-truck",
+      "version": "1.1.0",
+      "format": "glb",
+      "asset": "assets/virtual_garage/models/truck.glb",
+      "sizeBytes": 198752,
+      "sha256": "4ada40e0bb3e2800073fcf9db33089532815b066d13c00e6097c4e665adbbc0a",
+      "coverage": {
+        "kind": "bodyType",
+        "bodyType": "truck"
+      },
+      "dimensions": {
+        "length": 6.4,
+        "width": 2.12,
+        "height": 0.85
+      },
+      "triangles": 52502,
+      "source": "DriveScope",
+      "license": {
+        "name": "DriveScope original work; wheels CC BY 4.0",
+        "attribution": "Wheels include parts of Car Concept, SHC MC Free Promotion Car and Yukon Compact T2, CC BY 4.0.",
+        "redistributable": true
+      },
+      "verification": "approved",
+      "publication": "published"
+    }
+  ]
+}

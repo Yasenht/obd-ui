@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../controllers/app_scope.dart';
+import '../models/fleet.dart' show FleetPermission;
 import '../models/trip.dart';
 import '../models/trip_location.dart';
 import '../services/street_tile_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/fleet/fleet_widgets.dart' show PermissionGate;
 import '../widgets/common.dart';
 import '../widgets/page_information.dart';
 import 'trip_street_layer.dart';
@@ -69,7 +71,10 @@ class _Strings {
 
 Future<void> openTripRoute(BuildContext context, TripSummary trip) =>
     Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => TripRouteScreen(trip: trip)));
+        MaterialPageRoute<void>(
+            builder: (_) => PermissionGate(
+                permission: FleetPermission.viewRoutes,
+                child: TripRouteScreen(trip: trip))));
 
 class TripRouteScreen extends StatefulWidget {
   const TripRouteScreen({super.key, required this.trip, this.route});

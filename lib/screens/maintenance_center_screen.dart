@@ -99,7 +99,7 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
             actions: [
               if (hasVehicle && widget.onAskAssistant != null)
                 IconButton(
-                  tooltip: 'اسأل المساعد الذكي',
+                  tooltip: 'اسأل AI',
                   onPressed: () => widget.onAskAssistant!(null),
                   icon: const Icon(Icons.psychology_alt_rounded),
                 ),
@@ -562,7 +562,6 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
           'المصنّعة.');
     }
   }
-
 }
 
 // ============================================================
@@ -694,7 +693,7 @@ Color _stateColor(MaintenanceDueState state, Palette palette) {
     case MaintenanceDueState.upcoming:
       return AppColors.warning;
     case MaintenanceDueState.ok:
-      return palette.isDark ? AppColors.oliveLight : AppColors.success;
+      return palette.healthy;
     case MaintenanceDueState.unknown:
       return palette.textMuted;
   }
@@ -981,7 +980,7 @@ class _OdometerCard extends StatelessWidget {
   Color _sourceColor(OdometerSource source, Palette palette) {
     switch (source) {
       case OdometerSource.ecu:
-        return palette.isDark ? AppColors.oliveLight : AppColors.success;
+        return palette.healthy;
       case OdometerSource.manual:
         return palette.onPrimary;
       case OdometerSource.estimated:
@@ -1332,7 +1331,7 @@ class _PlanItemCard extends StatelessWidget {
                     if (onAsk != null)
                       const PopupMenuItem(
                         value: 'ask',
-                        child: Text('اسأل المساعد عن أهميته'),
+                        child: Text('اسأل AI'),
                       ),
                     if (!disabled && onServiced != null)
                       const PopupMenuItem(
@@ -2170,9 +2169,8 @@ class _OdometerDecreaseDialogState extends State<_OdometerDecreaseDialog> {
         ),
         FilledButton(
           key: const ValueKey('odometer-decrease-confirm'),
-          onPressed: result == null
-              ? null
-              : () => Navigator.pop(context, result),
+          onPressed:
+              result == null ? null : () => Navigator.pop(context, result),
           child: const Text('تأكيد الإنقاص'),
         ),
       ],

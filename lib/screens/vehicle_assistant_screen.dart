@@ -53,7 +53,10 @@ Future<void> openVehicleAssistant(
 typedef AssistantAttachmentsBuilder = List<AssistantAttachment?> Function(
     AppController controller, String language);
 
-/// زر "اسأل المساعد الذكي" الموحّد للشاشات الأخرى (§11).
+/// زر «اسأل AI» الموحّد للشاشات الأخرى (§11).
+///
+/// النص الظاهر واحد في كل مكان؛ [hint] يصف لقارئ الشاشة وعند الضغط المطوّل ما
+/// سيُسأل عنه في هذه الشاشة.
 class AskAssistantButton extends StatelessWidget {
   const AskAssistantButton({
     super.key,
@@ -61,7 +64,7 @@ class AskAssistantButton extends StatelessWidget {
     this.attachments,
     this.promptAr,
     this.promptEn,
-    this.label,
+    this.hint,
     this.compact = false,
   });
 
@@ -70,13 +73,13 @@ class AskAssistantButton extends StatelessWidget {
   final AssistantAttachmentsBuilder? attachments;
   final String? promptAr;
   final String? promptEn;
-  final String? label;
+  final String? hint;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final s = AssistantStrings.of(context);
-    final text = label ?? (s.en ? 'Ask AI Assistant' : 'اسأل المساعد الذكي');
+    final text = s.askAi;
     void open() {
       final controller = context.controller;
       openVehicleAssistant(
@@ -90,16 +93,20 @@ class AskAssistantButton extends StatelessWidget {
 
     if (compact) {
       return IconButton(
-        tooltip: text,
+        tooltip: hint ?? text,
         icon: const Icon(Icons.psychology_alt_rounded),
         onPressed: open,
       );
     }
-    return OutlinedButton.icon(
+    final button = OutlinedButton.icon(
       onPressed: open,
       icon: const Icon(Icons.psychology_alt_rounded, size: 18),
       label: Text(text),
     );
+    final description = hint;
+    return description == null
+        ? button
+        : Tooltip(message: description, child: button);
   }
 }
 
@@ -107,10 +114,35 @@ class AskAssistantButton extends StatelessWidget {
 // الصفحة الرئيسية للمساعد (§13.1)
 // ============================================================
 
+/// أي مساعد تستخدمه الشاشات تحته: مساعد الأسطول، أو مساعد المركبة الحالية.
+class AssistantScope extends InheritedWidget {
+  const AssistantScope(
+      {super.key, required this.assistant, required super.child});
+
+  final VehicleAssistantController assistant;
+
+  @override
+  bool updateShouldNotify(AssistantScope oldWidget) =>
+      assistant != oldWidget.assistant;
+}
+
+/// مساعد الأسطول إن كانت الشاشة له، وإلا مساعد المركبة الحالية.
+VehicleAssistantController assistantOf(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<AssistantScope>()?.assistant ??
+    context.controller.assistant;
+
+bool _isFleet(BuildContext context) =>
+    context.getInheritedWidgetOfExactType<AssistantScope>() != null;
+
 class VehicleAssistantScreen extends StatefulWidget {
-  const VehicleAssistantScreen({super.key, this.source});
+  const VehicleAssistantScreen(
+      {super.key, this.source, this.fleetId, this.fleetName});
 
   final String? source;
+
+  /// أسئلة عن الأسطول كله بدل المركبة الحالية.
+  final String? fleetId;
+  final String? fleetName;
 
   @override
   State<VehicleAssistantScreen> createState() => _VehicleAssistantScreenState();
@@ -125,6 +157,10 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    if (widget.fleetId case final id?) {
+      context.controller.fleetAssistant
+          .setVehicle('fleet:$id', label: widget.fleetName);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
@@ -132,13 +168,20 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
     if (!mounted) return;
     final controller = context.controller;
     final s = AssistantStrings.of(context);
-    final assistant = controller.assistant;
+    final assistant = _assistant;
     if (!assistant.hasVehicle) return;
     await Future.wait<void>(<Future<void>>[
       assistant.loadConversations(),
       assistant.loadSuggestions(
         language: s.language,
-        local: controller.assistantLocalSuggestions(s.language),
+        local: widget.fleetId == null
+            ? controller.assistantLocalSuggestions(s.language)
+            : <AssistantSuggestion>[
+                for (final question in s.fleetQuestions)
+                  AssistantSuggestion(
+                      text: question,
+                      origin: AssistantSuggestionOrigin.general),
+              ],
         source: widget.source ?? 'assistant_home',
       ),
     ]);
@@ -150,34 +193,45 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
     super.dispose();
   }
 
-  void _openConversation(String id) {
-    final assistant = context.controller.assistant;
-    unawaited(assistant.openConversation(id));
+  VehicleAssistantController get _assistant => widget.fleetId == null
+      ? context.controller.assistant
+      : context.controller.fleetAssistant;
+
+  /// شاشة المحادثة مسار جديد، فيُمرَّر إليها مساعد الأسطول صراحة.
+  void _pushConversation() {
+    final fleet = widget.fleetId == null ? null : _assistant;
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const AssistantConversationScreen()));
+        builder: (_) => fleet == null
+            ? const AssistantConversationScreen()
+            : AssistantScope(
+                assistant: fleet, child: const AssistantConversationScreen())));
+  }
+
+  void _openConversation(String id) {
+    unawaited(_assistant.openConversation(id));
+    _pushConversation();
   }
 
   void _newConversation({AssistantSuggestion? suggestion}) {
-    final assistant = context.controller.assistant;
-    assistant.prepare(
+    _assistant.prepare(
       source: widget.source ?? 'assistant_home',
       attachments: suggestion?.attachments ?? const <AssistantAttachment>[],
       prompt: suggestion?.text,
     );
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const AssistantConversationScreen()));
+    _pushConversation();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
     final s = AssistantStrings.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(s.title)),
+    final fleetId = widget.fleetId;
+    final screen = Scaffold(
+      appBar: AppBar(title: Text(widget.fleetName ?? s.title)),
       body: ListenableBuilder(
-        listenable: controller.assistant,
+        listenable: _assistant,
         builder: (context, _) {
-          final assistant = controller.assistant;
+          final assistant = _assistant;
           if (!assistant.hasVehicle) {
             return EmptyState(
               icon: Icons.directions_car_outlined,
@@ -185,7 +239,8 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
               message: s.vehicleNotSelectedMessage,
             );
           }
-          final overview = controller.assistantOverview();
+          final overview =
+              fleetId == null ? controller.assistantOverview() : null;
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -228,6 +283,9 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
         },
       ),
     );
+    return fleetId == null
+        ? screen
+        : AssistantScope(assistant: _assistant, child: screen);
   }
 }
 
@@ -525,7 +583,7 @@ class _ConversationMenu extends StatelessWidget {
 Future<void> renameAssistantConversation(
     BuildContext context, AssistantConversation conversation) async {
   final s = AssistantStrings.of(context);
-  final assistant = context.controller.assistant;
+  final assistant = assistantOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final field = TextEditingController(text: conversation.title);
   final title = await showDialog<String>(
@@ -558,7 +616,7 @@ Future<void> renameAssistantConversation(
 Future<bool> deleteAssistantConversation(
     BuildContext context, AssistantConversation conversation) async {
   final s = AssistantStrings.of(context);
-  final assistant = context.controller.assistant;
+  final assistant = assistantOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
@@ -656,7 +714,7 @@ class _AssistantConversationScreenState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final assistant = context.controller.assistant;
+    final assistant = assistantOf(context);
     if (!identical(assistant, _assistant)) {
       _assistant?.removeListener(_onChange);
       _assistant = assistant;
@@ -734,19 +792,21 @@ class _AssistantConversationScreenState
     final text = _input.text.trim();
     if (text.isEmpty) return;
     _input.clear();
-    final reason = controller.assistant.attachments
-            .any((item) => item.type == AssistantAttachmentType.liveSnapshot)
+    final assistant = assistantOf(context);
+    final reason = _isFleet(context) ||
+            assistant.attachments.any(
+                (item) => item.type == AssistantAttachmentType.liveSnapshot)
         ? null
         : controller.assistantLiveUnavailableReason(s.language);
-    await controller.assistant
-        .send(text, language: s.language, liveUnavailableReason: reason);
+    await assistant.send(text,
+        language: s.language, liveUnavailableReason: reason);
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
     final s = AssistantStrings.of(context);
-    final assistant = controller.assistant;
+    final assistant = assistantOf(context);
     return ListenableBuilder(
       listenable: assistant,
       builder: (context, _) {
@@ -815,7 +875,9 @@ class _AssistantConversationScreenState
   Widget _buildNotices(AppController controller,
       VehicleAssistantController assistant, AssistantStrings s) {
     final notices = <Widget>[];
-    final liveReason = controller.assistantLiveUnavailableReason(s.language);
+    final liveReason = _isFleet(context)
+        ? null
+        : controller.assistantLiveUnavailableReason(s.language);
     if (liveReason != null && !_liveNoticeDismissed) {
       notices.add(Row(
         children: [
@@ -1734,7 +1796,7 @@ Future<void> shareAssistantAnswer(
   final bytes = await controller.generateSectionReport(
     options: ReportOptions.forType(ReportType.aiAnalysis),
     sections: <ReportSection>[
-      ReportSection(title: s.title, paragraphs: paragraphs)
+      ReportSection(title: s.reportTitle, paragraphs: paragraphs)
     ],
     referenceTime: message.createdAt,
   );
@@ -1747,7 +1809,7 @@ Future<void> shareAssistantAnswer(
     bytes: bytes,
     filename: 'assistant-answer-'
         '${(message.createdAt ?? DateTime.now()).toIso8601String().split('T').first}.pdf',
-    subject: s.title,
+    subject: s.reportTitle,
   );
 }
 
@@ -1823,13 +1885,15 @@ class _Composer extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  IconButton(
-                    tooltip: s.attach,
-                    icon: const Icon(Icons.attach_file_rounded),
-                    onPressed: sending
-                        ? null
-                        : () => showAssistantAttachSheet(context),
-                  ),
+                  // سجلات الأسطول يجمعها الخادم من السيارات المسموحة.
+                  if (!_isFleet(context))
+                    IconButton(
+                      tooltip: s.attach,
+                      icon: const Icon(Icons.attach_file_rounded),
+                      onPressed: sending
+                          ? null
+                          : () => showAssistantAttachSheet(context),
+                    ),
                   Expanded(
                     child: TextField(
                       controller: input,

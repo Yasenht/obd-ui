@@ -6,6 +6,8 @@
 > - **Part 2** (§28–§53) documents firmware **5.2.0**: vehicle protocol detection, the Golf Mk4 issue, and build, installation and rollback.
 > - **§54** documents firmware **5.2.1**: the K-Line `BUS INIT` reply fix found from the first car log.
 >
+> - **§55** documents firmware **5.3.0**: receive-only body signals (doors, lights). **Flashed to the user's ONE+ on 2026-12-17**; not tested with a car yet.
+>
 > Do not flash without reading §49–§53.
 
 ## 1. Overview of the original firmware
@@ -620,3 +622,93 @@ The NVS partition is not written by either option, so the stored settings are ke
 | `firmware.bin` | `0x10000` | 1,530,400 | `4750c281599cd562b68ea1b172ae1c48f4f5d83c709efff09f91bcb77db00223` |
 
 **Rollback.** Flash `firmware_release/telelogger-5.2.0/` the same way. The stored settings (NVS) are not touched.
+
+## 55. Firmware 5.3.0 — receive-only body signals (doors, lights), 2026-12-17
+
+**Request.** Show in Driving Mode that a door is open or the lights are on. Receiving only; no control command.
+
+**Why a firmware change is needed.** Doors and lights are not in standard OBD-II. Where the car shares them, they are
+periodic frames on its CAN bus. 5.2.1 only sends diagnostic requests and reads the replies. It never reads other frames.
+
+**Design.**
+
+| Topic | Decision | Reason |
+|---|---|---|
+| Listening | `ATH1`, `ATM1`, read lines, `ATM0`, `ATH0` | These are the co-processor commands used by `COBD::sniff()` |
+| Transmission | None. No header, filter, PID or CAN message is sent while listening | Receive only |
+| `ATCF` / `ATCM` filters | **Not used** | A public report (stanleyhuangyc/Freematics issue 127) describes units that lock up after some masks, and a filter left behind could hide the `7E8` replies. IDs are filtered in software |
+| When | 400 ms window, at most every 1.5 s, only between OBD cycles, never inside a transaction | Live data, trips and DTC reads keep working |
+| Who decides | The app adds up to 6 CAN IDs. Listening stops 15 s after the app's last `MON…` command | No cost when Driving Mode is closed |
+| Meaning of bits | Decided in the app per vehicle, not in the firmware | Every manufacturer uses its own layout, and a new car needs no new flash |
+| Safety net | If OBD errors appear right after listening, listening is turned off first (`ERR=CONFLICT`). If the co-processor does not leave listening mode, the session is reset | Existing functions have priority |
+| Non-CAN cars | Refused with `ERR:NOT_CAN` | K-Line carries no broadcast of doors |
+
+**Unverified until a hardware test.** The exact text of a received frame is not documented by Freematics. The parser
+accepts the plausible forms, rejects everything ambiguous, and `MONRAW?` returns the raw lines for diagnosis.
+
+**Change.**
+
+| File | Change |
+|---|---|
+| `firmware_v5/telelogger/telelogger.ino` | `FIRMWARE_VERSION` `5.3.0`. New block "Receive-only body signals" after the detection engine: `monParseLine`, `monListen`, `monLeave`, `monPoll`, `monWait`, `monCommand` and helpers. `process()` listens in its existing waiting loop, and calls `monOnObdErrors()` before a session recovery. `CAP?` advertises `MON?`. |
+| `firmware_tests/fake_coprocessor.h` | Simulated bus frames, `ATM1`/`ATM0`, a co-processor that ignores the stop |
+| `firmware_tests/engine_tests.cpp`, `run_tests.sh` | 14 new tests on the extracted block |
+
+The FreematicsPlus library, existing commands and replies are unchanged. If the app sends no `MON` command, the device behaves as 5.2.1.
+
+**Limits.**
+- Works while the device has a CAN session with the ECU. With the ignition off the device sleeps, as before.
+- The 115,200 baud link cannot carry every frame of a busy 500 kbit/s bus. A periodic door frame is expected to be seen in most windows; one that is missed keeps the last state for up to 10 s.
+- At most 6 identifiers at once.
+
+**Validation.** Host simulation, build, and boot on the device: `TEST_REPORT.md` Part 36. No car yet. +400 B RAM and +3,996 B flash over 5.2.1, plus about 3 KB of heap after the first scan.
+
+**Images** (`firmware_release/telelogger-5.3.0/`, flash with the §50 Option A command from that folder, `--baud 115200` on the CH340 unit):
+
+| File | Offset | Size | SHA-256 |
+|---|---|---|---|
+| `bootloader.bin` | `0x1000` | 18,880 | same as 5.2.1 |
+| `partitions.bin` | `0x8000` | 3,072 | same as 5.2.1 |
+| `boot_app0.bin` | `0xe000` | 8,192 | same as 5.2.1 |
+| `firmware.bin` | `0x10000` | 1,534,400 | `4151469572d2808365c2e9378e4caf38ca29eb50fb2c48f100c838c8a452d210` |
+
+**Flashed (2026-12-17, at the user's request).** Full 16 MB backup first (about 30 minutes with `flash_backup.sh`); its program area is byte-identical to the 5.2.1 image. Then Option A at 115200 baud: all four parts `Hash of data verified`.
+
+**Rollback.** Flash `firmware_release/telelogger-5.2.1/` the same way. Stored settings (NVS) are not touched.
+
+## 56. Firmware 5.3.1 — a running engine keeps the device awake when parked, 2026-12-19
+
+**Request.** The device went into standby 3 minutes after the car stopped, even with the engine running (owner's decision on 2026-12-19: keep it awake while the engine runs).
+
+**Cause.** Upstream `process()` puts the device in standby when `STATIONARY_TIME_TABLE` (`{10, 60, 180}` s) runs out. Its timer
+(`lastMotionTime`) was refreshed only by an OBD or GPS speed of 2 km/h or more. The motion sensor does not refresh it (that code is under
+`#if 0`), and engine speed was not used. So a car parked with its engine running (a workshop check, waiting with the A/C on) went into standby after 180 s.
+
+**Change.**
+
+| File | Change |
+|---|---|
+| `firmware_v5/telelogger/telelogger.ino` | `FIRMWARE_VERSION` `5.3.1`. New `obdShowsActivity()` before `processOBD()`: speed ≥ 2 km/h **or** RPM ≥ `ENGINE_RUNNING_RPM` (400) read within the last `ENGINE_RPM_MAX_AGE` (10 s). `processOBD()` uses it to refresh the timer. |
+| `firmware_tests/engine_tests.cpp`, `run_tests.sh` | The function is extracted (`host-test-extract: activity`) and covered by 4 tests: speed, idle, engine off or cranking, stale RPM and the `millis()` wrap |
+
+No command or reply changes. GPS speed still counts as before.
+
+**Behaviour now.**
+- Driving, or parked with the engine running: no standby.
+- Engine off, ignition on (0 rpm): standby after 180 s, as before.
+- Ignition off: the ECU stops answering, so `ECU OFF` and standby come at once, as before.
+- A car that does not report RPM (PID `0C`): unchanged, speed only.
+- 400 rpm is below every normal idle and above cranking speed (about 200–300 rpm).
+
+**Validation.** Host tests: 38 + 38 tests, 0 failures. Build with `espressif32@5.2.0`: RAM 54,120 B, Flash 1,528,693 B. **Not flashed or tested on a car yet.**
+
+**Images** (`firmware_release/telelogger-5.3.1/`, flash as in §55):
+
+| File | Offset | SHA-256 |
+|---|---|---|
+| `bootloader.bin` | `0x1000` | same as 5.3.0 |
+| `partitions.bin` | `0x8000` | same as 5.3.0 |
+| `boot_app0.bin` | `0xe000` | same as 5.3.0 |
+| `firmware.bin` | `0x10000` | `46e08ea4e435d3beca22790d32f6cf549e01290451ffa884f23f49ea796d8961` |
+
+**Rollback.** Flash `firmware_release/telelogger-5.3.0/`.

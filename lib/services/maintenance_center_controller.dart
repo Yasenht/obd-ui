@@ -29,15 +29,20 @@ class MaintenanceCenterController extends ChangeNotifier {
       DateTime at,
       String notes,
     )? onServiceLogged,
+    bool Function()? manualOdometerAllowed,
     MaintenancePlanner planner = const MaintenancePlanner(),
   })  : _store = store,
         _clock = clock ?? DateTime.now,
         _onServiceLogged = onServiceLogged,
+        _manualOdometerAllowed = manualOdometerAllowed,
         _planner = planner;
 
   final MaintenancePlanStore _store;
   final DateTime Function() _clock;
   final MaintenanceServiceLogger? _onServiceLogged;
+
+  /// صلاحية تعديل العداد يدوياً على مركبة أسطول. قراءة السيارة نفسها لا تُمنع.
+  final bool Function()? _manualOdometerAllowed;
   final MaintenancePlanner _planner;
 
   String? _vehicleId;
@@ -410,6 +415,10 @@ class MaintenanceCenterController extends ChangeNotifier {
   Future<bool> recordOdometer(OdometerReading reading) async {
     final vehicleId = _requireVehicle();
     if (vehicleId == null) return false;
+    if (reading.source == OdometerSource.manual &&
+        !(_manualOdometerAllowed?.call() ?? true)) {
+      return _fail('لا تملك صلاحية تحديث عداد هذه المركبة.');
+    }
     if (!reading.km.isFinite || reading.km < 0) {
       return _fail('قراءة العداد يجب أن تكون رقماً غير سالب.');
     }

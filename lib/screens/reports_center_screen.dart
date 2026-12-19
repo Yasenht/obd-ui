@@ -437,7 +437,7 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
           if (controller.assistantCurrentReportAttachment('ar') != null) ...[
             AskAssistantButton(
               source: 'pdf_reports',
-              label: 'اسأل المساعد عن تقرير التشخيص',
+              hint: 'اسأل AI عن تقرير التشخيص',
               attachments: (c, language) =>
                   [c.assistantCurrentReportAttachment(language)],
               promptAr: 'اشرح لي تقرير التشخيص هذا: ماذا أخبر الميكانيكي؟',

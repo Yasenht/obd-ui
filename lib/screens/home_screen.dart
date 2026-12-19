@@ -9,6 +9,9 @@ import '../models/odometer.dart';
 import '../models/vehicle_management.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import '../widgets/fleet/fleet_vehicle_switcher.dart';
+import '../widgets/auth/vehicle_claim_notice.dart';
+import '../widgets/fleet/fleet_widgets.dart' show ViewOnlyNotice;
 import '../widgets/app_motion.dart';
 import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
@@ -243,8 +246,17 @@ class _HomeScreenState extends State<HomeScreen>
     if (_attemptFailed) AppHaptics.warning(context);
   }
 
-  void _openVehicleSelection(BuildContext context) {
-    showModalBottomSheet<void>(
+  /// عضو في أسطول يختار من سياراته المسموحة. البحث العام في المركبات المسجّلة
+  /// للحساب الشخصي فقط.
+  Future<void> _openVehicleSelection(BuildContext context) async {
+    final app = context.controller;
+    final fleet = app.fleet;
+    if (fleet?.membership != null &&
+        !await showFleetVehicleSwitcher(context, app, fleet!)) {
+      return;
+    }
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
@@ -323,6 +335,12 @@ class _HomeScreenState extends State<HomeScreen>
               ),
               const SizedBox(height: AppSpace.md),
             ],
+            if (controller.viewOnly) ...[
+              const ViewOnlyNotice(),
+              const VehicleClaimNotice(),
+              const SignInNotice(),
+              const SizedBox(height: AppSpace.md),
+            ],
             // SmartWelcomeBackCard: بعد غياب 48 ساعة فقط؛ وإلا بلا مساحة.
             const SmartWelcomeBackCard(),
             MotionEntrance(
@@ -351,8 +369,21 @@ class _HomeScreenState extends State<HomeScreen>
 /// أو إضافة مركبة جديدة عبر [_VehicleRegistrationForm].
 // ============================================================
 
+/// يختار مركبة مسجّلة (أو يسجّل جديدة) ويعيدها دون أن يجعلها المركبة الحالية.
+/// لإضافة مركبة إلى الأسطول بلا نموذج ثانٍ.
+Future<Vehicle?> pickRegisteredVehicle(BuildContext context) =>
+    showModalBottomSheet<Vehicle>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      sheetAnimationStyle: AppMotion.sheetStyle(context),
+      builder: (_) => const _VehicleSelectionSheet(pickOnly: true),
+    );
+
 class _VehicleSelectionSheet extends StatefulWidget {
-  const _VehicleSelectionSheet();
+  const _VehicleSelectionSheet({this.pickOnly = false});
+
+  final bool pickOnly;
 
   @override
   State<_VehicleSelectionSheet> createState() => _VehicleSelectionSheetState();
@@ -485,6 +516,10 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                             vehicle.vin
                           ].whereType<String>().join(' • ')),
                           onTap: () {
+                            if (widget.pickOnly) {
+                              Navigator.pop(context, vehicle);
+                              return;
+                            }
                             controller.selectVehicle(vehicle);
                             Navigator.pop(context);
                           },
@@ -880,7 +915,7 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
                     ),
                   ),
                   AnimatedSize(
-                    duration: AppMotion.duration(context, AppMotion.card),
+                    duration: AppMotion.sizeDuration(context, AppMotion.card),
                     curve: AppMotion.standard,
                     alignment: AlignmentDirectional.topStart,
                     child: _decode == null
@@ -1415,8 +1450,7 @@ class _DashboardHero extends StatelessWidget {
     // الداكن 12.78:1). زر الاتصال بلون الإبراز #FFD369 ونصه داكن (10.43:1).
     final palette = Palette.of(context);
     final accent = AppAccentColor.of(context);
-    final heroFill =
-        palette.isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final heroFill = palette.surface;
     final onHero = palette.text;
     final heroButton = accent.accentColor;
     final onHeroButton = accent.onAccentColor;
@@ -1438,7 +1472,7 @@ class _DashboardHero extends StatelessWidget {
       decoration: BoxDecoration(
         color: heroFill,
         borderRadius: AppRadius.lgAll,
-        border: Border.all(color: AppAccentColor.base, width: 1.5),
+        border: Border.all(color: accent.accentColor, width: 1.5),
         boxShadow: AppElevation.level2(palette.isDark),
       ),
       child: Column(
@@ -1491,7 +1525,7 @@ class _DashboardHero extends StatelessWidget {
           ),
           // رسالة الفشل تظهر وتختفي بحجم متحرك (صفر عند تقليل الحركة).
           AnimatedSize(
-            duration: AppMotion.duration(context, AppMotion.card),
+            duration: AppMotion.sizeDuration(context, AppMotion.card),
             curve: AppMotion.emphasized,
             alignment: AlignmentDirectional.topStart,
             child: failed

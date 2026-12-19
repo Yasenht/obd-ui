@@ -1186,6 +1186,11 @@ class AssistantRequestStatus {
   }
 }
 
+/// موضوع المحادثة: مركبة (`vehicle:<id>`) أو أسطول كامل (`fleet:<id>`).
+bool isAssistantScope(String id) =>
+    (id.startsWith('vehicle:') && id.length > 'vehicle:'.length) ||
+    (id.startsWith('fleet:') && id.length > 'fleet:'.length);
+
 /// سؤال مقترح.
 class AssistantSuggestion {
   const AssistantSuggestion({
@@ -1507,7 +1512,7 @@ class AssistantMessageRequest {
     AIResponseDetailMode? detailMode,
   })  : message = message.trim(),
         detailMode = detailMode ?? AIResponseDetailMode.forQuestion(message) {
-    if (!vehicleId.startsWith('vehicle:') || vehicleId.length <= 8) {
+    if (!isAssistantScope(vehicleId)) {
       throw ArgumentError('vehicleId must be a registered vehicle id');
     }
     if (conversationId.trim().isEmpty || requestId.trim().isEmpty) {
@@ -1579,6 +1584,22 @@ class AssistantMessageRequest {
             'data': item.inline,
           },
     ];
+    if (vehicleId.startsWith('fleet:')) {
+      // الخادم يقرأ سيارات الأسطول بنفسه، ولا يستعمل سياق الهاتف.
+      return <String, dynamic>{
+        'vehicleId': vehicleId,
+        'conversationId': conversationId,
+        'requestId': requestId,
+        'message': message,
+        'language': language,
+        'responseMode': detailMode.name,
+        'context': const <String, dynamic>{},
+        'liveData': const <String, dynamic>{
+          'available': false,
+          'reason': 'fleet',
+        },
+      };
+    }
     return <String, dynamic>{
       'vehicleId': vehicleId,
       'conversationId': conversationId,

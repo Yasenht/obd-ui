@@ -32,6 +32,7 @@ class _ControllerMonitorPort implements VehicleMonitorPort {
       _c._busy ||
       _c._comprehensiveScanning ||
       _c._healthScanning ||
+      _c.bodySignals.scanning ||
       _c._detectionActionBusy;
 
   @override
@@ -181,6 +182,8 @@ extension AppControllerMonitoring on AppController {
   void onAppLifecycleChanged(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(userActivity.onForeground());
+      // صلاحية أو سيارة سُحبت والتطبيق في الخلفية.
+      if (auth?.signedIn ?? false) unawaited(auth!.refreshAccount());
     } else if (state != AppLifecycleState.inactive && !_appInBackground) {
       unawaited(userActivity.onBackground());
       unawaited(tripLog.flush());

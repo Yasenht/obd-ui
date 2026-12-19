@@ -1,5 +1,127 @@
 # Changelog
 
+## [Unreleased] — Firmware 5.3.1: no standby while the engine runs (2026-12-19)
+
+- The device used to go into standby 3 minutes after the car stopped, even with the engine running. An engine at 400 rpm or more now keeps it awake.
+- Engine off or ignition off: standby as before. No command changes; the app needs no update.
+- Built and tested on the host only; not flashed yet. See `FIRMWARE_MODIFICATIONS.md` §56.
+
+## [Unreleased] — Sign-in is mandatory (2026-12-17)
+
+- The app opens only with an account (owner's decision). `--dart-define=AUTH_REQUIRED=false` builds the earlier optional version.
+- People who used the app before accounts see on the sign-in screen that their car and records are safe on the phone, and that they should not delete the app.
+- With a saved session the app still opens offline.
+
+## [Unreleased] — Matched to the new server (2026-12-17)
+
+- Follows `AUTHENTICATION_AND_FLEET_FRONTEND_CHANGES.md` and `LOGIN_FRONTEND_GUIDE.md` from the server team.
+- **The live server now requires an account for every car and health request.** Without one the app keeps working with the data on the phone, and Home explains why nothing syncs, with a sign-in button.
+- Cars saved before the account: the user picks their own by name, the app adds them to the account, then uploads the records that were waiting. Records refused before that are sent again. Nothing on the phone is deleted.
+- Accounts managed by a fleet are not asked about the phone's cars, because the car would become the fleet owner's.
+- Sleeping server: «جارٍ الاتصال بالخادم…» after 3 seconds and up to 90 seconds of waiting, instead of an error.
+- Too many attempts: the button shows the time left. A wrong current password shows at its field. After a second code, the app suggests trying the next day.
+- `404` with a code means "not available to this account"; without one, "not deployed".
+- Fleet cars: maintenance and lost-connection alerts come from the server only. Leaving a fleet removes its chats from the phone.
+
+## [Unreleased] — Accounts and fleet management (2026-12-17)
+
+- Accounts: registration with an email code, sign-in, forgotten password, signed-in devices, sign out from all devices. Open from Settings.
+- Fleet: create a fleet, add cars, create users and drivers, choose permissions, assign cars for a period, dashboard, map, alerts, reports with PDF, administrative log, and questions to the assistant about the whole fleet. Open from Tools → «الأسطول».
+- **The server does not offer accounts or fleets yet**, so these screens say that the service is not available. No sample data is shown.
+- Sign-in is optional. Without an account the app works as before. `--dart-define=AUTH_REQUIRED=true` will make it mandatory.
+- Each account has its own data on the phone. Existing data moves into an account only if the user agrees.
+- A car opened from a fleet is view only until the user confirms that the connected device is in it.
+- The driver's phone can send the car's main values to the fleet, and its location only if the driver agrees.
+- New package: `flutter_secure_storage`, for the session.
+- The vehicle and fault-analysis clients now follow `HEALTH_API_BASE_URL` (`BE-2`, `AI-5`).
+- Documents: `AUTHENTICATION_AND_FLEET_MANAGEMENT_IMPLEMENTATION_REPORT.md`, `AUTHENTICATION_AND_FLEET_MANAGEMENT_BACKEND_REQUIREMENTS.md`, `FLEET_ROLES_AND_PERMISSIONS.md`.
+
+## [Unreleased] — Real doors and lights in Driving Mode (2026-12-17)
+
+- When a door, the trunk or the hood of the real car is open, Driving Mode names it and opens it on the 3D car if the model has that part. Headlights, high beam, turn signals and brake light work the same way; parking brake and driver belt show as badges.
+- Moving with a door open shows a warning.
+- The app learns each signal from the car itself, once: close, open, close («أبواب سيارتي وأضواؤها», from the driving mode settings or the Interact panel). A signal that cannot be told apart from another is not shown.
+- **Receive only.** Nothing is sent to the car.
+- Needs firmware **5.3.0** (flashed to the owner's device on 2026-12-17) and a car that shares these states on the CAN pins of the OBD port. A car without CAN there, such as the Golf Mk4, cannot use it, and the app says so.
+- Not tested with a real car.
+
+## [Unreleased] — Tools order and a simpler faults screen (2026-12-17)
+
+- Tools start from the left: Ask AI, Maintenance Center, Live Data, Vehicle Systems, Comprehensive Scan, Reports, Health, Trips, Baseline, then the rest.
+- The faults screen shows faults only. Freeze frame, clearing codes and the PDF report were removed from it; they remain in the Comprehensive Scan.
+
+## [Unreleased] — Switch above the Home cards (2026-12-17)
+
+- A switch with «المقاييس», «حالة المركبة» and «الصيانة» sits above the three cards. Its highlight follows the swipe, and a tap opens the card. It replaces the three dots below the cards.
+
+## [Unreleased] — Simpler session analysis (2026-12-17)
+
+- Sessions tab: the notice at the top and the search by code are gone.
+- Date, system and severity filters open from one icon. It shows how many are active, and results update at once.
+- Sessions come five to a page, newest first. Selected sessions stay selected across pages.
+- Session details show the status, warning lamp, odometer, codes and notes. Everything else is behind «عرض المزيد».
+- The codes timeline before sending shows three codes, and the rest behind a button.
+- Result cards show their title only until opened. A repair list with a safety item says so on the closed card.
+- The server disclaimer and the app note moved to the top of the result, behind one button. PDF reports still include both.
+
+## [Unreleased] — Driving mode tab and modern cars (2026-12-17)
+
+- New bottom bar: Home, Tools, «وضع القيادة», Ask AI, Settings. The 3D car and the garage moved there from the Home card, which now shows the picture only.
+- «الأعطال» and «الصحة» are tools in the Tools screen. The number of fault codes shows on the Tools icon.
+- Modern cars: sedan, wagon and liftback; coupe; convertible; hatchback; SUV and crossover. The vehicle's type chooses the model. Pickup, minivan, van, bus and truck keep their own bodies, with new lights and wheels.
+- Eleven real places from 360° photos, which also light the car and reflect in its paint. Roads have photographed asphalt and ground.
+- **A trip ends as soon as the device disconnects.** If it reconnects with the engine running, a new trip starts.
+- The 3D engine is released 90 seconds after leaving the tab, and comes back with the same look.
+- Cars and places are free to use commercially. Their authors are credited in the app: driving mode settings, «مصادر السيارات والأماكن».
+- Fixed: the road markings jumped once every 320 metres.
+- Removed the unused 3D page, its «3D | الصورة» switch and its saved setting from the Home card.
+
+## [Unreleased] — Shorter vehicle card (2026-12-16)
+
+- The vehicle card on Home shows the picture and the odometer only. Year, VIN, specifications and the two record buttons are behind «عرض المزيد», folded by default.
+- If the VIN does not match the connected car, the warning stays visible on that button.
+- Fixed: parts that change size raised a layout error when motion is reduced, which the app does by itself while driving: foldable sections, the connection failure message, the VIN result and vehicle details when adding a vehicle, technical details of errors, and the assistant's send button.
+
+## [Unreleased] — Live motion in the garage (2026-12-16)
+
+- The 3D car drives when the real car drives: wheels, road and surroundings follow its speed, and stop when it stops. If data is lost, motion stops with a notice and resumes by itself.
+- Five driving scenes, six cameras, speed and RPM gauges, and settings for all of it.
+- Uses the readings the app already collects: no extra requests, no firmware or server change.
+- Steering, gear, brake and lights do not reach the app; they are listed as not available and not imitated.
+- While moving, the cameras are for passengers only and customizing stays locked.
+- Tested with isolated data, not with a real car. Details: `REALTIME_3D_VEHICLE_MOTION_IMPLEMENTATION_REPORT.md`.
+
+## [Unreleased] — 3D Virtual Garage (2026-12-16)
+
+- Tapping the 3D car on Home opens «المرآب الافتراضي»: rotate, zoom, sit inside, open doors, hood and trunk, use the lights, and change paint, wheels, glass and interior. Nine scenes.
+- Looks are previewed, then saved for each vehicle on this phone. They never change the vehicle's details.
+- A health map shows faults and due maintenance on seven systems, from existing scans. Systems that were not scanned say so.
+- Models show the body type, not the exact car. The app explains this and asks before the first display.
+- Controls stop while the car is moving. Nothing is sent to the car.
+- New dependency: `webview_flutter`. Adds about 2.5 MB (compressed).
+- Not tested on Android or a real phone. Details: `3D_VIRTUAL_GARAGE_IMPLEMENTATION_REPORT.md`.
+
+## [Unreleased] — 3D car view (2026-12-16)
+
+- The vehicle card on Home now has two pages: a 3D model and the car's photo. Swipe between them, or tap «3D» / «الصورة». The last choice is remembered.
+- The model shows the **body type** of the registered car (14 types, from the user's specifications or the catalogue), not the exact model, and the card says so. The photo page is unchanged.
+- New page: drag to rotate, pinch to zoom, and pick the car's colour (12 paints or any colour). The colour is saved per vehicle on this phone only and is not sent to the server.
+- Everything is drawn by the app itself: no subscription, no internet, no model files, no new package.
+- Components: `UI_COMPONENT_REGISTRY.md`. Tests: `TEST_REPORT.md` Part 28.
+
+## [Unreleased] — Appearance and colour customization (2026-12-16)
+
+- New page «المظهر والتخصيص» in Settings: eight palettes, custom colours with a colour picker, light/dark/system mode, and a live preview before applying.
+- The whole app follows the applied colours without a restart, and the choice is kept after closing the app.
+- Fault, warning and healthy colours never change. A chosen colour that looks like the critical red is moved away from it, and colours are adjusted when needed to keep text readable.
+- The original DriveScope look is still the default and is unchanged, except the freeze-frame icon on the Faults page, which was almost invisible in dark mode.
+- Details: `THEME_CUSTOMIZATION_IMPLEMENTATION.md`, `TEST_REPORT.md` Part 27.
+
+## [Unreleased] — One name for the assistant: «اسأل AI» (2026-12-16)
+
+- The bottom tab, the tool card, the page title and every assistant button now say «اسأل AI» (English: "Ask AI").
+- Buttons that ask about something specific (a scan, a freeze frame, a report, an analysis) keep that description for screen readers and on long press.
+
 ## [Unreleased] — Readable maintenance cards in assistant answers (2026-12-16)
 
 - Cards show Maintenance Center names and phrases instead of server keys: «زيت الفرامل — متأخر 9,006 كم», «مستحق الآن • متبقٍ 390 كم», «آخر صيانة: 10 ديسمبر 2026». English follows the app language.

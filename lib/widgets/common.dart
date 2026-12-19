@@ -393,7 +393,7 @@ class _ErrorBannerState extends State<ErrorBanner> {
               ),
             if (details != null)
               AnimatedSize(
-                duration: AppMotion.duration(context, AppMotion.card),
+                duration: AppMotion.sizeDuration(context, AppMotion.card),
                 curve: AppMotion.standard,
                 alignment: AlignmentDirectional.topStart,
                 child: _showDetails
@@ -753,16 +753,16 @@ class ActionTile extends StatelessWidget {
     // أداة فعّالة بلا لون مخصص: مربع الأيقونة بلون الإبراز (#FFD369) والأيقونة
     // داكنة فوقه (10.43:1). المعطّلة تبقى رمادية خفيفة.
     final filled = enabled && accent == null;
+    final accentColor = AppAccentColor.of(context);
     final iconBox = Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: filled ? AppAccentColor.base : palette.tint(iconTone),
+        color: filled ? accentColor.accentColor : palette.tint(iconTone),
         borderRadius: AppRadius.mdAll,
       ),
       child: Icon(icon,
-          size: 22,
-          color: filled ? AppAccentColor.of(context).onAccentColor : iconTone),
+          size: 22, color: filled ? accentColor.onAccentColor : iconTone),
     );
     return Semantics(
       button: true,

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../controllers/app_scope.dart';
+import '../models/fleet.dart' show FleetPermission;
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/fleet/fleet_widgets.dart' show PermissionGate;
 import 'all_tools_screen.dart';
 import 'faults_screen.dart';
 import 'health_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
 import 'vehicle_assistant_screen.dart';
+import 'virtual_garage_screen.dart';
 
 /// وجهة تبويب واحدة (نظام تنقّل واحد يعرض كشريط سفلي أو شريط جانبي).
 class _ShellDestination {
@@ -28,33 +31,32 @@ class _ShellDestination {
 }
 
 /// ترتيب التبويبات (مصدر واحد — لا أرقام ثابتة في الشاشات).
-const int kFaultsTabIndex = 1;
+const int kHomeTabIndex = 0;
 
-/// ToolsNavigationTab: بجوار «الأعطال» مباشرة.
-const int kToolsTabIndex = 2;
-const int kHealthTabIndex = 3;
+/// ToolsNavigationTab: ومنها «الأعطال» و«الصحة».
+const int kToolsTabIndex = 1;
+
+/// وضع القيادة: السيارة ثلاثية الأبعاد والمرآب ([VirtualGarageScreen]).
+const int kDriveTabIndex = 2;
 
 /// AINavigationTab.
-const int kAssistantTabIndex = 4;
+const int kAssistantTabIndex = 3;
 
 const List<_ShellDestination> _destinations = [
   _ShellDestination('الرئيسية', Icons.home_outlined, Icons.home_rounded,
       labelEn: 'Home'),
-  _ShellDestination(
-      'الأعطال', Icons.warning_amber_outlined, Icons.warning_amber_rounded,
-      labelEn: 'Faults'),
   // ToolsNavigationTab: شبكة كل الأدوات (AllToolsScreen).
   _ShellDestination(
       'الأدوات', Icons.grid_view_outlined, Icons.grid_view_rounded,
       labelEn: 'Tools'),
-  _ShellDestination('الصحة', Icons.health_and_safety_outlined,
-      Icons.health_and_safety_rounded,
-      labelEn: 'Health'),
+  _ShellDestination('وضع القيادة', Icons.directions_car_outlined,
+      Icons.directions_car_filled_rounded,
+      labelEn: 'Drive'),
   // AINavigationTab: حلّ محل «السجل» الذي انتقل إلى شريط الرئيسية
   // (HeaderHistoryButton). شاشة السجل ومسارها وبياناتها باقية كما هي.
   _ShellDestination(
-      'المساعد الذكي', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded,
-      labelEn: 'AI Assistant'),
+      'اسأل AI', Icons.auto_awesome_outlined, Icons.auto_awesome_rounded,
+      labelEn: 'Ask AI'),
   _ShellDestination(
       'الإعدادات', Icons.settings_outlined, Icons.settings_rounded,
       labelEn: 'Settings'),
@@ -88,6 +90,11 @@ class MainShellState extends State<MainShell>
   /// تبويب المساعد يُبنى عند أول زيارة فقط: لا طلبات محادثات/اقتراحات
   /// للخادم عند الإقلاع لمن لا يفتحه.
   bool _assistantVisited = false;
+
+  /// كذلك وضع القيادة: محرّكه ثقيل، فلا يعمل إلا لمن يفتحه.
+  bool _driveVisited = false;
+  final GlobalKey<VirtualGarageScreenState> _drive = GlobalKey();
+  bool _driveFullscreen = false;
   late final AnimationController _transition = AnimationController(
     vsync: this,
     duration: AppMotion.page,
@@ -113,6 +120,7 @@ class MainShellState extends State<MainShell>
       _direction = index > _index ? 1 : -1;
       _index = index;
       if (index == kAssistantTabIndex) _assistantVisited = true;
+      if (index == kDriveTabIndex) _driveVisited = true;
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       _transition.value = 1;
@@ -167,7 +175,8 @@ class MainShellState extends State<MainShell>
         child: icon,
       );
     }
-    if (index != kFaultsTabIndex) return icon;
+    // الأعطال داخل الأدوات: عددها يبقى ظاهراً في الشريط.
+    if (index != kToolsTabIndex) return icon;
     final count = context.controller.dtcCodes.length;
     return Semantics(
       label: count == 0 ? null : '$count أكواد أعطال',
@@ -189,17 +198,33 @@ class MainShellState extends State<MainShell>
       child: IndexedStack(
         index: _index,
         children: [
-          _tab(0, const HomeScreen()),
-          _tab(kFaultsTabIndex, const FaultsScreen()),
+          _tab(kHomeTabIndex, const HomeScreen()),
           _tab(kToolsTabIndex, const AllToolsScreen()),
-          _tab(kHealthTabIndex, const HealthScreen()),
+          _tab(
+            kDriveTabIndex,
+            _driveVisited
+                ? PermissionGate(
+                    permission: FleetPermission.useGarage,
+                    child: VirtualGarageScreen(
+                      key: _drive,
+                      app: context.controller,
+                      embedded: true,
+                      onChooseVehicle: () => selectTab(kHomeTabIndex),
+                      onFullscreen: (value) =>
+                          setState(() => _driveFullscreen = value),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           _tab(
             kAssistantTabIndex,
             _assistantVisited
-                ? const VehicleAssistantScreen(source: 'navigation_tab')
+                ? const PermissionGate(
+                    permission: FleetPermission.useAssistant,
+                    child: VehicleAssistantScreen(source: 'navigation_tab'))
                 : const SizedBox.shrink(),
           ),
-          _tab(5, const SettingsScreen()),
+          _tab(4, const SettingsScreen()),
         ],
       ),
       builder: (context, child) {
@@ -220,37 +245,44 @@ class MainShellState extends State<MainShell>
       // الرجوع من أي تبويب غير الرئيسية يعيد للرئيسية أولاً.
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _index != 0) selectTab(0);
+        if (didPop || _index == 0) return;
+        if (_index == kDriveTabIndex &&
+            (_drive.currentState?.handleBack() ?? false)) {
+          return;
+        }
+        selectTab(kHomeTabIndex);
       },
       child: LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppBreakpoints.expanded;
+        final bare = _driveFullscreen && _index == kDriveTabIndex;
         if (wide) {
           return Scaffold(
             body: Row(
               children: [
-                SafeArea(
-                  right: false,
-                  left: false,
-                  child: NavigationRail(
-                    selectedIndex: _index,
-                    onDestinationSelected: selectTab,
-                    groupAlignment: -0.85,
-                    leading: Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                      child: Icon(Icons.directions_car_filled_rounded,
-                          color: palette.onPrimary, size: 28),
+                if (!bare)
+                  SafeArea(
+                    right: false,
+                    left: false,
+                    child: NavigationRail(
+                      selectedIndex: _index,
+                      onDestinationSelected: selectTab,
+                      groupAlignment: -0.85,
+                      leading: Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                        child: Icon(Icons.directions_car_filled_rounded,
+                            color: palette.onPrimary, size: 28),
+                      ),
+                      destinations: [
+                        for (var i = 0; i < _destinations.length; i++)
+                          NavigationRailDestination(
+                            icon: _icon(context, i, selected: false),
+                            selectedIcon: _icon(context, i, selected: true),
+                            label: Text(_destinations[i].labelFor(context)),
+                          ),
+                      ],
                     ),
-                    destinations: [
-                      for (var i = 0; i < _destinations.length; i++)
-                        NavigationRailDestination(
-                          icon: _icon(context, i, selected: false),
-                          selectedIcon: _icon(context, i, selected: true),
-                          label: Text(_destinations[i].labelFor(context)),
-                        ),
-                    ],
                   ),
-                ),
-                VerticalDivider(width: 1, color: palette.border),
+                if (!bare) VerticalDivider(width: 1, color: palette.border),
                 Expanded(child: body),
               ],
             ),
@@ -258,42 +290,47 @@ class MainShellState extends State<MainShell>
         }
         return Scaffold(
           body: body,
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: palette.border)),
-            ),
-            child: NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: selectTab,
-              // ارتفاع يتسع مع تكبير الخط حتى لا تُقص التسميات.
-              height: 66 + (textScale - 1).clamp(0, 1) * 26,
-              animationDuration: AppMotion.duration(context, AppMotion.card),
-              // ستة تبويبات: على الهواتف الضيقة (< 64 لكل تبويب) تظهر تسمية
-              // المختار فقط — لا تسميات متزاحمة أو مقصوصة، والأيقونات
-              // ومساحات اللمس كاملة، وقارئ الشاشة يقرأ كل التسميات.
-              labelBehavior: constraints.maxWidth / _destinations.length < 64
-                  ? NavigationDestinationLabelBehavior.onlyShowSelected
-                  : NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                for (var i = 0; i < _destinations.length; i++)
-                  NavigationDestination(
-                    icon: _icon(context, i, selected: false),
-                    selectedIcon: _icon(context, i, selected: true),
-                    label: _destinations[i].labelFor(context),
+          bottomNavigationBar: bare
+              ? null
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: palette.border)),
                   ),
-              ],
-            ),
-          ),
+                  child: NavigationBar(
+                    selectedIndex: _index,
+                    onDestinationSelected: selectTab,
+                    // ارتفاع يتسع مع تكبير الخط حتى لا تُقص التسميات.
+                    height: 66 + (textScale - 1).clamp(0, 1) * 26,
+                    animationDuration:
+                        AppMotion.duration(context, AppMotion.card),
+                    // خمسة تبويبات: على الهواتف الضيقة (< 70 لكل تبويب) تظهر تسمية
+                    // المختار فقط — لا تسميات متزاحمة أو مقصوصة، والأيقونات
+                    // ومساحات اللمس كاملة، وقارئ الشاشة يقرأ كل التسميات.
+                    labelBehavior: constraints.maxWidth / _destinations.length <
+                            70
+                        ? NavigationDestinationLabelBehavior.onlyShowSelected
+                        : NavigationDestinationLabelBehavior.alwaysShow,
+                    destinations: [
+                      for (var i = 0; i < _destinations.length; i++)
+                        NavigationDestination(
+                          icon: _icon(context, i, selected: false),
+                          selectedIcon: _icon(context, i, selected: true),
+                          label: _destinations[i].labelFor(context),
+                        ),
+                    ],
+                  ),
+                ),
         );
       }),
     );
   }
 }
 
-/// فتح تبويب الأعطال من أي شاشة (مثل زر «عرض الأعطال والتفاصيل» في الرئيسية).
-void openFaultsTab(BuildContext context) {
-  MainShell.maybeOf(context)?.selectTab(kFaultsTabIndex);
-}
+/// فتح شاشة الأعطال (من «الأدوات» أو ملخص الرئيسية).
+void openFaults(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const PermissionGate(
+            permission: FleetPermission.readDtc, child: FaultsScreen())));
 
 /// فتح تبويب الأدوات (ToolsNavigationTab → AllToolsScreen) من أي شاشة —
 /// مسار «عرض المزيد» في الرئيسية.
@@ -306,7 +343,9 @@ void openAssistantTab(BuildContext context) {
   MainShell.maybeOf(context)?.selectTab(kAssistantTabIndex);
 }
 
-/// فتح تبويب الصحة من أي شاشة.
-void openHealthTab(BuildContext context) {
-  MainShell.maybeOf(context)?.selectTab(kHealthTabIndex);
-}
+/// فتح شاشة الصحة (من «الأدوات» أو ملخص الرئيسية أو تنبيه).
+void openHealth(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const PermissionGate(
+            permission: FleetPermission.viewHealthHistory,
+            child: HealthScreen())));

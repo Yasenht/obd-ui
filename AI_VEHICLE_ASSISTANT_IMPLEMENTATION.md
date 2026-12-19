@@ -234,16 +234,16 @@ A source belonging to another vehicle is shown with "يخص مركبة أخرى 
 
 | Screen | Entry point | Context attached |
 |---|---|---|
-| Vehicle dashboard | "المساعد الذكي للمركبة" (AI Vehicle Assistant) tile in the tools grid | — (assistant home) |
+| Vehicle dashboard | "اسأل AI" (Ask AI) tile in the tools grid | — (assistant home) |
 | Diagnostic scanner | "Ask about this scan" button | Current report, active DTCs, freeze frames |
-| DTC details | "اسأل المساعد الذكي" (Ask AI Assistant) | DTC (history, state, description) and its freeze frames |
+| DTC details | "اسأل AI" (Ask AI) | DTC (history, state, description) and its freeze frames |
 | Faults list | Ask button | Active DTCs and current report |
 | Freeze frame details (faults screen) | Ask button | Freeze frames |
 | Vehicle health history | App-bar button | Latest 5 sessions |
 | Diagnostic session details | App-bar button | That session |
 | Live data dashboard | App-bar button | Current snapshot |
 | Sensor details (live sheet) | Button | Session summary of that sensor, and its recorded history |
-| Maintenance centre | App-bar button; per-item menu "اسأل المساعد عن أهميته" (ask the assistant why it matters) | Plan and recent records, or the single item |
+| Maintenance centre | App-bar button; per-item menu "اسأل AI" (asks why the item matters) | Plan and recent records, or the single item |
 | Vehicle health baseline | App-bar button | Baseline report and live session summary |
 | Vehicle health score | Button | Health score and baseline |
 | Notifications | Chip on each vehicle notification | That notification |

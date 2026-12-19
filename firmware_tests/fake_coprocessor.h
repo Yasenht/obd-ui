@@ -11,6 +11,7 @@
 
 #include <Arduino.h>
 #include <deque>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -30,7 +31,16 @@ struct SimVehicle {
     bool dataError = false;           // answers "<DATA ERROR"
 };
 
+// frame the car broadcasts by itself (door state, lamps...)
+struct SimFrame {
+    std::string text;                 // line as the co-processor prints it
+    int periodMs = 100;
+    int firstMs = 10;
+};
+
 struct SimCoproc {
+    bool supportsMonitor = true;      // ATM1
+    bool ignoresMonitorStop = false;  // keeps listening whatever is sent
     bool printsProgress = false;      // "SEARCHING..." / "BUS INIT: ..." text
     // failed K-Line init answered as "BUS\rINIT:\r...ERROR" in one piece, as
     // in the user's exported log (2026-12-05, excerpt "BUS|INIT:|...ERROR")
@@ -47,6 +57,7 @@ public:
     SimVehicle vehicle;
     SimCoproc coproc;
     std::vector<std::string> sent;    // every command written (without CR)
+    std::vector<SimFrame> bus;        // what ATM1 prints
     int stoppedCount = 0;
 
     bool send(const char* str) override {
@@ -106,7 +117,9 @@ public:
 
     int read() override {
         char c;
-        return readAvailable(&c, 1) == 1 ? (unsigned char)c : -1;
+        if (readAvailable(&c, 1) == 1) return (unsigned char)c;
+        g_now += 1;                   // uart_read_bytes() waits one tick
+        return -1;
     }
 
     void flushInput() override {
@@ -121,6 +134,7 @@ private:
     int sessionProto = -1;  // protocol of the established session, -1 = none
     bool sessionAuto = false;
     bool kw0 = false;
+    bool monitoring = false;
 
     int readAvailable(char* out, int max) {
         int n = 0;
@@ -169,6 +183,8 @@ private:
     }
 
     void handle(const std::string& cmd) {
+        if (coproc.ignoresMonitorStop && monitoring && cmd != "ATZ") return;
+        monitoring = false;
         if (busy()) {
             if (coproc.abortOnInput) {
                 // ELM-style: any input aborts the running activity
@@ -180,6 +196,19 @@ private:
             }
         }
         uint64_t t = std::max<uint64_t>(g_now, rx.empty() ? 0 : rx.back().first);
+        if (cmd == "ATM0") {
+            emit("OK\r\r>", t + 5);
+            return;
+        }
+        if (cmd == "ATM1" && coproc.supportsMonitor) {
+            monitoring = true;
+            std::multimap<uint64_t, std::string> lines;
+            for (auto& f : bus) {
+                for (int at = f.firstMs; at < 8000; at += f.periodMs) lines.insert({t + at, f.text + "\r"});
+            }
+            for (auto& l : lines) emit(l.second, l.first);
+            return;
+        }
         if (cmd == "ATZ") {
             rx.clear();
             sessionProto = -1;

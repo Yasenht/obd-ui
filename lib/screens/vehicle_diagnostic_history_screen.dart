@@ -267,6 +267,14 @@ class _DiagnosticRecordDetailsScreenState
   Map<String, dynamic>? _record;
   String? _error;
   bool _busy = false;
+
+  /// خدمة الحساب الحالي، أو الافتراضية خارج شجرة التطبيق.
+  DtcAnalysisService get _analysisService =>
+      context
+          .getInheritedWidgetOfExactType<AppScope>()
+          ?.notifier
+          ?.dtcAnalysisService ??
+      DtcAnalysisService();
   bool _aiLoading = false;
   String? _aiError;
   RecordAiAnalysis? _aiAnalysis;
@@ -364,12 +372,13 @@ class _DiagnosticRecordDetailsScreenState
       setState(() => _error = 'لا يتوفر إصدار السجل المطلوب لحفظ التحليل.');
       return;
     }
+    final service = _analysisService;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final analysis = await DtcAnalysisService().analyzeCodes(codes);
+      final analysis = await service.analyzeCodes(codes);
       final updated = await widget.repository.updateScanAnalysis(
           widget.vehicleId, widget.scanId, version, analysis.toJson());
       if (!mounted) return;
@@ -426,7 +435,7 @@ class _DiagnosticRecordDetailsScreenState
       String? analysisError;
       if (missing.isNotEmpty) {
         try {
-          reportAnalysis = await DtcAnalysisService()
+          reportAnalysis = await _analysisService
               .completeCodes(allCodes, reportAnalysis);
         } catch (error) {
           analysisError = '$error';

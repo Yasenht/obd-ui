@@ -12,9 +12,26 @@ import '../widgets/app_motion.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() => _build(brightness: Brightness.light);
+  static ThemeData light([AppThemeColors colors = AppThemeColors.original]) =>
+      _of(colors, Brightness.light);
 
-  static ThemeData dark() => _build(brightness: Brightness.dark);
+  static ThemeData dark([AppThemeColors colors = AppThemeColors.original]) =>
+      _of(colors, Brightness.dark);
+
+  /// الثيم لا يتغيّر إلا بتغيّر الألوان، بينما جذر التطبيق يُعاد بناؤه كثيراً
+  /// أثناء القراءة الحية: يُبنى مرة ويُعاد استخدامه.
+  static final Map<(AppThemeColors, Brightness), ThemeData> _cache =
+      <(AppThemeColors, Brightness), ThemeData>{};
+  static const int _cacheSize = 8;
+
+  static ThemeData _of(AppThemeColors colors, Brightness brightness) {
+    final key = (colors, brightness);
+    // الأحدث استخداماً آخِراً: سحب منتقي الألوان لا يُخرج ثيم التطبيق الحالي.
+    final cached = _cache.remove(key);
+    if (cached != null) return _cache[key] = cached;
+    if (_cache.length >= _cacheSize) _cache.remove(_cache.keys.first);
+    return _cache[key] = _build(colors: colors, brightness: brightness);
+  }
 
   /// سلّم الطباعة الموحد (أحجام من [AppFontSize]).
   static TextTheme _textTheme(Color text, Color muted) {
@@ -45,11 +62,14 @@ class AppTheme {
     );
   }
 
-  static ThemeData _build({required Brightness brightness}) {
+  static ThemeData _build({
+    required AppThemeColors colors,
+    required Brightness brightness,
+  }) {
     final bool isDark = brightness == Brightness.dark;
-    final Palette palette = isDark ? Palette.dark : Palette.light;
+    final Palette palette = Palette.resolve(colors, brightness);
 
-    final Color primary = isDark ? AppColors.oliveLight : AppColors.olive;
+    final Color primary = palette.onPrimary;
     final Color background = palette.background;
     final Color card = palette.card;
     final Color text = palette.text;
@@ -58,7 +78,7 @@ class AppTheme {
     final Color surface = palette.surface;
     // AppAccentColor: الإبراز للإجراءات والعناصر المختارة فقط. اللون الأساسي
     // (primary) يبقى للنصوص والروابط والحقول والأزرار الثانوية.
-    final AppAccentColor accent = AppAccentColor.forBrightness(brightness);
+    final AppAccentColor accent = AppAccentColor.resolve(colors, palette);
     WidgetStateProperty<Color?> accentFill() =>
         WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
@@ -78,13 +98,13 @@ class AppTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: primary,
-      onPrimary: isDark ? AppColors.oliveDark : Colors.white,
+      onPrimary: ThemeColorMath.onColor(primary),
       primaryContainer: primary.withValues(alpha: isDark ? 0.22 : 0.12),
       onPrimaryContainer: text,
-      secondary: AppColors.secondary,
-      onSecondary: AppColors.lightText,
+      secondary: colors.secondary,
+      onSecondary: ThemeColorMath.onColor(colors.secondary),
       tertiary: palette.accent,
-      onTertiary: isDark ? AppColors.oliveDark : Colors.white,
+      onTertiary: ThemeColorMath.onColor(palette.accent),
       error: palette.error,
       onError: isDark ? AppColors.oliveDark : Colors.white,
       errorContainer: palette.tint(palette.error),
@@ -115,6 +135,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      extensions: <ThemeExtension<dynamic>>[palette, accent],
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: AppPageTransitions(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -270,7 +291,7 @@ class AppTheme {
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) return textMuted;
           if (states.contains(WidgetState.selected)) return Colors.white;
-          return isDark ? AppColors.darkTextMuted : Colors.grey.shade300;
+          return isDark ? textMuted : Colors.grey.shade300;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
@@ -279,7 +300,7 @@ class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return accent.accentControlColor;
           }
-          return isDark ? AppColors.darkBorder : AppColors.lightBorder;
+          return border;
         }),
         // أيقونة داخل المقبض: الحالة لا تُفهم من اللون وحده.
         thumbIcon: WidgetStateProperty.resolveWith((states) =>
@@ -380,10 +401,15 @@ class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? AppColors.darkSurface : AppColors.oliveDark,
+        backgroundColor: isDark ? surface : AppColors.oliveDark,
         contentTextStyle: const TextStyle(
             color: Colors.white, fontSize: AppFontSize.bodySmall, height: 1.4),
-        actionTextColor: isDark ? AppColors.accentOnDark : AppColors.secondary,
+        // الشريط داكن في الوضعين: لون إجرائه من لوحة الوضع الداكن.
+        actionTextColor: isDark
+            ? palette.accent
+            : colors.isOriginal
+                ? AppColors.secondary
+                : Palette.resolve(colors, Brightness.dark).accent,
         behavior: SnackBarBehavior.floating,
         elevation: 2,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),

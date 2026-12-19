@@ -14,11 +14,15 @@ class VehicleApiException implements Exception {
     this.message, {
     this.statusCode,
     this.messages = const <String>[],
+    this.code,
   });
 
   final String message;
   final int? statusCode;
   final List<String> messages;
+
+  /// رمز الخطأ الأول إن أرسله الخادم.
+  final String? code;
 
   bool get isConflict => statusCode == 409;
   bool get isNotFound => statusCode == 404;
@@ -311,6 +315,7 @@ class HttpVehicleManagementApi
     int statusCode,
   ) {
     final messages = <String>[];
+    String? code;
 
     void addMessage(dynamic value) {
       final text = value?.toString().trim();
@@ -323,6 +328,7 @@ class HttpVehicleManagementApi
       for (final item in rawMessages) {
         if (item is Map) {
           addMessage(item['message'] ?? item['msg']);
+          code ??= item['code']?.toString();
         } else {
           addMessage(item);
         }
@@ -338,6 +344,7 @@ class HttpVehicleManagementApi
       message,
       statusCode: statusCode,
       messages: List<String>.unmodifiable(messages),
+      code: code,
     );
   }
 

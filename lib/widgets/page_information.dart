@@ -52,11 +52,11 @@ abstract final class PageOperationPolicyContent {
                   'is not seen.'
             ),
             (
-              'إن انقطع الاتصال أو توقفت المركبة عن الرد دقيقتين، تُحفظ '
-                  'الرحلة بما سُجّل منها. الانقطاع الأقصر لا يُنهيها.',
-              'If the connection is lost or the car stops answering for two '
-                  'minutes, the trip is saved with what was recorded. A '
-                  'shorter dropout does not end it.'
+              'تنتهي الرحلة فور انقطاع الاتصال بالجهاز، وتُحفظ بما سُجّل '
+                  'منها. إن عاد الاتصال والمحرك يعمل تبدأ رحلة جديدة.',
+              'The trip ends as soon as the device disconnects, and is saved '
+                  'with what was recorded. If it reconnects while the engine '
+                  'is running, a new trip starts.'
             ),
             (
               'البرنامج الثابت للجهاز لا يخزّن الرحلات حالياً لاسترجاعها '

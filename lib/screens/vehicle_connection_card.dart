@@ -289,8 +289,7 @@ class _VehicleConnectionCardState extends State<VehicleConnectionCard> {
 
 Color _phaseColor(VehicleConnectionPhase phase, Palette palette) =>
     switch (phase) {
-      VehicleConnectionPhase.ecuConnected =>
-        palette.isDark ? AppColors.oliveLight : AppColors.success,
+      VehicleConnectionPhase.ecuConnected => palette.healthy,
       VehicleConnectionPhase.detecting ||
       VehicleConnectionPhase.protocolDetected ||
       VehicleConnectionPhase.bluetoothConnected ||
@@ -516,7 +515,7 @@ class _DetectedProtocol extends StatelessWidget {
     final palette = Palette.of(context);
     final id = status.activeProtocol;
     final option = c.protocolCatalog?.byId(id);
-    final color = palette.isDark ? AppColors.oliveLight : AppColors.success;
+    final color = palette.healthy;
     final pids = status.supportedPidsInFirstRange;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

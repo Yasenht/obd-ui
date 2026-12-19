@@ -17,7 +17,7 @@ import 'package:drive_scope/screens/live_data_screen.dart';
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/screens/maintenance_center_screen.dart';
 import 'package:drive_scope/theme/app_theme.dart';
-import 'package:drive_scope/widgets/vehicle_image_card.dart';
+import 'package:drive_scope/screens/home_widgets/vehicle_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +87,10 @@ Vehicle _vehicle(String id, String name) {
     updatedAt: now,
   );
 }
+
+/// صفحات الدوّار نفسه (بطاقة المركبة فوقه لها صفحاتها: المجسّم والصورة).
+Finder _carouselPages() => find.descendant(
+    of: find.byType(VehicleOverviewCarousel), matching: find.byType(PageView));
 
 void main() {
   setUpAll(() async {
@@ -213,7 +217,7 @@ void main() {
 
     expect(find.byType(VehicleOverviewCarousel), findsOneWidget);
     expect(tester.getTopLeft(find.byType(VehicleOverviewCarousel)).dy,
-        greaterThan(tester.getBottomLeft(find.byType(VehicleImageCard)).dy));
+        greaterThan(tester.getBottomLeft(find.byType(VehicleHeroImage)).dy));
 
     // الصفحة 1: لا مفضلة بعد — حالة فارغة مع زر البيانات الحية.
     expect(find.byType(FavoriteGaugesEmptyState), findsOneWidget);
@@ -231,11 +235,10 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // السحب أفقياً (RTL: الصفحة السابقة إلى اليسار) يعود للصفحة 2.
-    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+    await tester.fling(_carouselPages(), const Offset(-300, 0), 1200);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    final page =
-        tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+    final page = tester.widget<PageView>(_carouselPages()).controller!.page!;
     expect(page.round(), 1);
     expect(tester.takeException(), isNull);
 
@@ -378,10 +381,61 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('carousel-indicator-2')));
     await tester.pump();
-    final page =
-        tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+    final page = tester.widget<PageView>(_carouselPages()).controller!.page!;
     expect(page, 2);
     expect(tester.takeException(), isNull);
     await teardown(tester, controller, remote);
   });
+
+  for (final (locale, size, mode) in const [
+    (Locale('ar'), Size(390, 2000), ThemeMode.light),
+    (Locale('ar'), Size(320, 2000), ThemeMode.dark),
+    (Locale('en'), Size(320, 2000), ThemeMode.light),
+  ]) {
+    testWidgets(
+        'switch above the cards names the pages and follows the drag '
+        '(${locale.languageCode} ${size.width.toInt()})', (tester) async {
+      final (controller, _, remote) =
+          await setup(tester, locale: locale, size: size, mode: mode);
+      final rtl = locale.languageCode == 'ar';
+      final bar = find.byType(VehicleOverviewPageIndicator);
+      expect(tester.getBottomLeft(bar).dy,
+          lessThanOrEqualTo(tester.getTopLeft(_carouselPages()).dy));
+      expect(tester.getSize(bar).height, greaterThanOrEqualTo(48));
+      for (final label in rtl
+          ? const ['المقاييس', 'حالة المركبة', 'الصيانة']
+          : const ['Gauges', 'Status', 'Maintenance']) {
+        expect(find.descendant(of: bar, matching: find.text(label)),
+            findsOneWidget);
+      }
+      double thumb() => tester
+          .getCenter(find.descendant(
+              of: bar, matching: find.byType(FractionallySizedBox)))
+          .dx;
+      double tab(int i) =>
+          tester.getCenter(find.byKey(ValueKey('carousel-indicator-$i'))).dx;
+
+      expect(thumb(), closeTo(tab(0), 1));
+      // العربية: القسم الأول يميناً.
+      expect(tab(0), rtl ? greaterThan(tab(2)) : lessThan(tab(2)));
+
+      // أثناء السحب: الكبسولة بين القسمين لا تنتظر نهايته.
+      final drag =
+          await tester.startGesture(tester.getCenter(_carouselPages()));
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(Offset(rtl ? 25 : -25, 0));
+        await tester.pump();
+      }
+      expect((thumb() - tab(0)).abs(), greaterThan(10));
+      expect((thumb() - tab(1)).abs(), greaterThan(10));
+      await drag.up();
+      await frames(tester);
+
+      await goToPage(tester, 2);
+      expect(thumb(), closeTo(tab(2), 1));
+      expect(tester.widget<PageView>(_carouselPages()).controller!.page, 2);
+      expect(tester.takeException(), isNull);
+      await teardown(tester, controller, remote);
+    });
+  }
 }

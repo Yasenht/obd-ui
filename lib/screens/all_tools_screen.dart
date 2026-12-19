@@ -4,7 +4,7 @@ import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import 'home_widgets/vehicle_overview.dart' show ToolsHub;
 
-/// AllToolsScreen — شاشة كل أدوات التطبيق (12) في شبكة متجاوبة ([ToolsHub]).
+/// AllToolsScreen — شاشة كل أدوات التطبيق (14) في شبكة متجاوبة ([ToolsHub]).
 ///
 /// تُعرض كتبويب «الأدوات» (ToolsNavigationTab) في [MainShell]، وزر «عرض
 /// المزيد» في الرئيسية ينتقل إلى التبويب نفسه — شاشة واحدة ومسار واحد.

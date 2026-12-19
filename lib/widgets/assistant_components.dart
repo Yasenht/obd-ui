@@ -33,7 +33,30 @@ class AssistantStrings {
   String get language => en ? 'en' : 'ar';
   String _t(String ar, String english) => en ? english : ar;
 
-  String get title => _t('المساعد الذكي للمركبة', 'AI Vehicle Assistant');
+  /// الاسم الموحّد لكل مداخل المساعد: التبويب، البطاقة، الأزرار، والعنوان.
+  static const String askAiAr = 'اسأل AI';
+  static const String askAiEn = 'Ask AI';
+  String get askAi => _t(askAiAr, askAiEn);
+  String get title => askAi;
+
+  /// أسئلة الأسطول المقترحة.
+  List<String> get fleetQuestions => en
+      ? const [
+          'Which vehicles need urgent maintenance?',
+          'Which vehicles have critical faults now?',
+          'Which vehicles have not sent data recently?',
+          'What are the most repeated faults across the fleet?',
+          'Summarize the health of my fleet.',
+        ]
+      : const [
+          'أي السيارات تحتاج صيانة عاجلة؟',
+          'أي السيارات فيها أعطال حرجة الآن؟',
+          'أي السيارات لم ترسل بيانات مؤخراً؟',
+          'ما أكثر الأعطال تكراراً في الأسطول؟',
+          'لخّص لي صحة الأسطول.',
+        ];
+  String get reportTitle =>
+      _t('إجابة مساعد المركبة', 'Vehicle assistant answer');
   String get assistantName => _t('مساعد DriveScope', 'DriveScope Assistant');
   String get subtitle => _t('إجابات مبنية على بيانات مركبتك الفعلية وسجلها',
       'Answers grounded in your vehicle\'s actual data and history');
@@ -1080,7 +1103,7 @@ class AssistantSendButton extends StatelessWidget {
               child: SizedBox(
                 height: AppSizes.minTouchTarget,
                 child: AnimatedSize(
-                  duration: AppMotion.duration(context, AppMotion.short),
+                  duration: AppMotion.sizeDuration(context, AppMotion.short),
                   curve: AppMotion.standard,
                   alignment: AlignmentDirectional.centerEnd,
                   child: Row(

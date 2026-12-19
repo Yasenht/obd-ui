@@ -110,8 +110,13 @@ OBD obd;
 // ---------------------------------------------------------------------
 // the code under test, extracted verbatim from telelogger.ino
 // ---------------------------------------------------------------------
+typedef uint8_t byte;
+typedef struct { byte pid; byte tier; int value; uint32_t ts; } PID_POLLING_INFO;
+PID_POLLING_INFO obdData[] = {{0x0D, 1, 0, 0}};
 #include "det_engine.inc"
+#include "monitor.inc"
 #include "det_commands.inc"
+#include "activity.inc"
 
 static const DET_STATUS g_detInitial = det;
 static FakeLink* g_link = nullptr;
@@ -585,6 +590,292 @@ TEST(co_processor_not_answering)
   detStatus(out, RESP);
   CHECK_STR(out, ";LAST=NO_ADAPTER;");
   obd.begin(g_link);
+}
+
+// =====================================================================
+// receive-only body signals (5.3.0)
+// =====================================================================
+
+static char g_out[RESP];
+static const char* monCmd(const char* cmd)
+{
+  int n = monCommand(cmd, g_out, sizeof(g_out));
+  CHECK(n < (int)sizeof(g_out) - 1);
+  return g_out;
+}
+
+static void monEnv(int proto = 6)
+{
+  resetEnv();
+  mon = MON_STATUS{};
+  memset(monWatch, 0, sizeof(monWatch));
+  monScanMs = 0;
+  obdData[0].value = 0;
+  obdData[0].ts = 0;
+  g_link->vehicle.protocols = {proto};
+  if (proto == 3) g_link->coproc.autoOrder = {3};
+  CHECK_EQ(processRound(DET_MODE_BOOT), proto);
+  g_link->sent.clear();
+}
+
+static int parse(const char* line, uint8_t bits, uint8_t* layout, uint32_t* id, uint8_t* data)
+{
+  memset(data, 0, 8);
+  *id = 0;
+  return monParseLine(line, bits, layout, id, data);
+}
+
+TEST(monitor_line_forms)
+{
+  uint8_t layout = 0, d[8];
+  uint32_t id;
+  CHECK_EQ(parse("680 01 02 03", 11, &layout, &id, d), 3);
+  CHECK_EQ(id, 0x680);
+  CHECK_EQ(d[2], 3);
+  CHECK_EQ(parse("$7E8,03,41", 11, &layout, &id, d), 2);
+  CHECK_EQ(id, 0x7E8);
+  CHECK_EQ(parse("68001A2", 11, &layout, &id, d), 2);
+  CHECK_EQ(id, 0x680);
+  CHECK_EQ(d[1], 0xA2);
+  CHECK_EQ(parse("680 FF 01 <DATA ERROR", 11, &layout, &id, d), 2);
+  CHECK_EQ(parse("18FF1234 01 02", 29, &layout, &id, d), 2);
+  CHECK_EQ(id, 0x18FF1234);
+  CHECK_EQ(parse("18 FF 12 34 01 02 03 04 05 06 07 08", 29, &layout, &id, d), 8);
+  CHECK_EQ(id, 0x18FF1234);
+  CHECK_EQ(layout, MON_LAYOUT_4BYTES);
+}
+
+TEST(monitor_rejects_what_it_cannot_read)
+{
+  uint8_t layout = 0, d[8];
+  uint32_t id;
+  const char* lines[] = {"", "?", "OK", "STOPPED", "680", "680 0", "680 01 1268", "680 01 02 03 04 05 06 07 08 09",
+    "800 01", "680 01 <RX ERROR", "BUFFER FULL", "6800", "68001A"};
+  for (auto line : lines) CHECK_EQ(parse(line, 11, &layout, &id, d), -1);
+  // headers missing: eight data bytes must never pass for "ID + 6 bytes"
+  CHECK_EQ(parse("06 80 01 02 03 04 05 06", 11, &layout, &id, d), -1);
+  // after one complete frame the form is known and short frames are readable
+  CHECK_EQ(parse("06 80 01 02 03 04 05 06 07 08", 11, &layout, &id, d), 8);
+  CHECK_EQ(id, 0x680);
+  CHECK_EQ(parse("05 10 AA BB", 11, &layout, &id, d), 2);
+  CHECK_EQ(id, 0x510);
+}
+
+TEST(monitor_reports_watched_ids)
+{
+  monEnv();
+  g_link->bus = {{"680 01 F0 00", 100, 5}, {"680 01 00 00", 100, 55}, {"123 11 22", 20, 3}};
+  CHECK_STR(monCmd("MON+680"), "OK");
+  CHECK_STR(monCmd("MON+680"), "OK");
+  CHECK_STR(monCmd("MON+5A0"), "OK");
+  CHECK_EQ(monWait(), 0);
+  monPoll();
+  const char* v = monCmd("MONV?");
+  CHECK_STR(v, "N=1;AGE=0;ERR=NONE;680:3:8:010000:01F000");
+  CHECK_STR(v, ";5A0:0:0:-:-");
+  CHECK(monWait() > 1000 && monWait() <= MON_PERIOD);
+  CHECK_STR(monCmd("MON?"), "MON=2;MAX=6;BITS=11;N=1;");
+  CHECK_STR(g_out, ";IDS=680,5A0");
+  // OBD works right after
+  int speed = -1;
+  CHECK(obd.readPID(0x0D, speed));
+  CHECK_EQ(speed, 0);
+}
+
+TEST(monitor_sends_nothing_to_the_car)
+{
+  monEnv();
+  g_link->bus = {{"680 01 02", 50, 5}};
+  monCmd("MON+680");
+  monPoll();
+  monCmd("MONSCAN=1000");
+  monPoll();
+  for (auto& c : g_link->sent) CHECK(c == "ATH1" || c == "ATM1" || c == "ATM0" || c == "ATH0");
+  CHECK(!strcmp(g_link->sent.back().c_str(), "ATH0"));
+}
+
+TEST(monitor_idle_without_a_client)
+{
+  monEnv();
+  CHECK_EQ(monWait(), 0xFFFFFFFF);
+  monCmd("MON+680");
+  CHECK_EQ(monWait(), 0);
+  g_now += MON_CLIENT_TIMEOUT;
+  CHECK_EQ(monWait(), 0xFFFFFFFF);
+  g_link->sent.clear();
+  monPoll();
+  CHECK_EQ(g_link->sent.size(), 0);
+  monCmd("MONV?");
+  CHECK_EQ(monWait(), 0);
+  monCmd("MON=0");
+  CHECK_EQ(monWait(), 0xFFFFFFFF);
+}
+
+TEST(monitor_refused_without_can)
+{
+  monEnv(3);
+  CHECK_STR(monCmd("MON+680"), "ERR:NOT_CAN");
+  CHECK_STR(monCmd("MONSCAN=3000"), "ERR:NOT_CAN");
+  state.clear(STATE_OBD_READY);
+  CHECK_STR(monCmd("MON+680"), "ERR:NO_OBD");
+}
+
+TEST(monitor_argument_checks)
+{
+  monEnv();
+  CHECK_STR(monCmd("MON+"), "ERR:FORMAT");
+  CHECK_STR(monCmd("MON+800"), "ERR:FORMAT");
+  CHECK_STR(monCmd("MON+6G0"), "ERR:FORMAT");
+  CHECK_STR(monCmd("MONSCAN=100"), "ERR:FORMAT");
+  CHECK_STR(monCmd("MONSCAN=9000"), "ERR:FORMAT");
+  CHECK_STR(monCmd("MONP=0"), "ERR:NO_SCAN");
+  CHECK_STR(monCmd("MONX"), "ERROR");
+  const char* add[] = {"MON+1", "MON+2", "MON+3", "MON+4", "MON+5", "MON+6"};
+  for (auto a : add) CHECK_STR(monCmd(a), "OK");
+  CHECK_STR(monCmd("MON+7"), "ERR:FULL");
+  obdData[0].value = 30;
+  obdData[0].ts = millis();
+  CHECK_STR(monCmd("MONSCAN=3000"), "ERR:MOVING");
+}
+
+TEST(monitor_scan_is_paged)
+{
+  monEnv();
+  for (int i = 0; i < 60; i++) {
+    char t[48];
+    snprintf(t, sizeof(t), "%03X 11 22 33 44 55 66 77 %02X", 0x100 + i, i);
+    g_link->bus.push_back({t, 400, 5 + i * 3});
+  }
+  CHECK_STR(monCmd("MONSCAN=3000"), "OK");
+  CHECK_STR(monCmd("MONSCAN=3000"), "ERR:BUSY");
+  CHECK_STR(monCmd("MONP=0"), "ERR:BUSY");
+  monPoll();
+  CHECK_STR(monCmd("MON?"), ";SCAN=DONE;");
+  int index = 0, pages = 0, entries = 0;
+  while (index >= 0 && pages < 30) {
+    char cmd[16];
+    snprintf(cmd, sizeof(cmd), "MONP=%d", index);
+    monCmd(cmd);
+    CHECK_STR(g_out, ";TOT=60;");
+    for (char* p = g_out; (p = strchr(p, ':')); p++) entries++;
+    const char* next = strstr(g_out, ";NEXT=");
+    CHECK(next != 0);
+    index = next ? atoi(next + 6) : -1;
+    pages++;
+  }
+  CHECK_EQ(entries, 60 * 4);
+  CHECK(pages > 1 && pages < 12);
+}
+
+TEST(monitor_full_reply_fits)
+{
+  monEnv(7);
+  for (int i = 0; i < MON_MAX_WATCH; i++) {
+    char t[48], c[16];
+    snprintf(t, sizeof(t), "18FF%04X FF FF FF FF FF FF FF FF", 0x1230 + i);
+    g_link->bus.push_back({t, 10, 1 + i});
+    snprintf(c, sizeof(c), "MON+18FF%04X", 0x1230 + i);
+    CHECK(strlen(c) + 5 <= 20);   // "#1A:" tag and CR on a 20-byte characteristic
+    CHECK_STR(monCmd(c), "OK");
+  }
+  monPoll();
+  monCmd("MONV?");
+  CHECK_STR(g_out, ";18FF1235:8:");
+}
+
+TEST(monitor_silent_bus_backs_off)
+{
+  monEnv();
+  monCmd("MON+680");
+  for (int i = 0; i < MON_QUIET_LIMIT; i++) {
+    monPoll();
+    CHECK_STR(monCmd("MONV?"), i + 1 < MON_QUIET_LIMIT ? "ERR=NONE" : "ERR=SILENT");
+    g_now += MON_PERIOD;
+  }
+  CHECK(monWait() > MON_PERIOD);
+}
+
+TEST(monitor_unreadable_lines_are_reported)
+{
+  monEnv();
+  g_link->bus = {{"01 02 03 04 05 06 07 08", 50, 5}};   // headers off
+  monCmd("MON+102");
+  monPoll();
+  CHECK_STR(monCmd("MONV?"), "ERR=FORMAT;102:0:0:-:-");
+  CHECK_STR(monCmd("MONRAW?"), "RAW=01 02 03 04 05 06 07 08|");
+  g_link->bus.clear();
+  g_link->coproc.supportsMonitor = false;
+  monEnv();
+  g_link->coproc.supportsMonitor = false;
+  monCmd("MON+102");
+  monPoll();
+  CHECK_STR(monCmd("MONV?"), "ERR=FORMAT");
+  CHECK_STR(monCmd("MONRAW?"), "RAW=?");
+}
+
+TEST(monitor_stuck_co_processor_resets_session)
+{
+  monEnv();
+  g_link->bus = {{"680 01 02", 50, 5}};
+  g_link->coproc.ignoresMonitorStop = true;
+  monCmd("MON+680");
+  monPoll();
+  CHECK(obdResetRequested);
+  CHECK_EQ(mon.count, 0);
+  CHECK_STR(monCmd("MON?"), "ERR=LINK");
+}
+
+TEST(monitor_gives_way_to_obd_errors)
+{
+  monEnv();
+  g_link->bus = {{"680 01 02", 50, 5}};
+  monOnObdErrors();
+  CHECK_EQ(mon.err, MON_OK);      // listening was never on
+  monCmd("MON+680");
+  monPoll();
+  monOnObdErrors();
+  CHECK_EQ(mon.count, 0);
+  CHECK_STR(monCmd("MONV?"), "ERR=CONFLICT");
+}
+
+TEST(monitor_keeps_ble_answered)
+{
+  monEnv();
+  g_link->bus = {{"680 01 02 03 04 05 06 07 08", 3, 1}};
+  monCmd("MONSCAN=5000");
+  g_lastBle = g_now;
+  g_maxBleGap = 0;
+  monPoll();
+  CHECK(g_maxBleGap < 150);
+}
+
+// 5.3.1: stationary timer (standby after 180 s without activity)
+TEST(speed_counts_as_activity)
+{
+  CHECK(obdShowsActivity(2, 0, 0, 50000));
+  CHECK(obdShowsActivity(80, 2500, 49000, 50000));
+  CHECK(!obdShowsActivity(1, 0, 49000, 50000));
+}
+
+TEST(parked_with_engine_running_counts_as_activity)
+{
+  CHECK(obdShowsActivity(0, 750, 49000, 50000));       // idle
+  CHECK(obdShowsActivity(0, ENGINE_RUNNING_RPM, 50000, 50000));
+}
+
+TEST(engine_off_or_cranking_does_not_count)
+{
+  CHECK(!obdShowsActivity(0, 0, 49000, 50000));        // ignition on, engine off
+  CHECK(!obdShowsActivity(0, 250, 49000, 50000));      // cranking
+  CHECK(!obdShowsActivity(0, ENGINE_RUNNING_RPM - 1, 49000, 50000));
+}
+
+TEST(stale_or_missing_rpm_does_not_count)
+{
+  CHECK(!obdShowsActivity(0, 800, 0, 50000));          // never read
+  CHECK(obdShowsActivity(0, 800, 50000 - ENGINE_RPM_MAX_AGE, 50000));
+  CHECK(!obdShowsActivity(0, 800, 50000 - ENGINE_RPM_MAX_AGE - 1, 50000));
+  CHECK(obdShowsActivity(0, 800, 0xFFFFF000u, 0x00000100u)); // across millis() wrap
 }
 
 TEST_MAIN()

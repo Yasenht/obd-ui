@@ -344,13 +344,14 @@ void main() {
   });
 
   group('VehicleNotificationType', () {
-    test('detection: only score and baseline need the backend', () {
+    test('detection: only score, baseline and fleet trips need the backend', () {
       final backend = VehicleNotificationType.values
           .where((t) => t.detection == NotificationOrigin.backend)
           .toSet();
       expect(backend, {
         VehicleNotificationType.healthScoreDropped,
         VehicleNotificationType.baselineDeviation,
+        VehicleNotificationType.tripCompleted,
       });
       for (final type in VehicleNotificationType.values) {
         expect(type.label, isNotEmpty);

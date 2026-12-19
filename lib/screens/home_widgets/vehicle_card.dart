@@ -24,7 +24,8 @@ import 'vehicle_specs_editor.dart';
 ///
 /// الترتيب: صورة المركبة من حافة البطاقة إلى حافتها (مع الاسم المخصص
 /// والشركة/الموديل فوق تدرّج داكن، وزرّي تبديل المركبة وتعديل الصورة) ←
-/// سنة الصنع وعداد المسافة ← رقم الهيكل ← المواصفات ← اختصارات السجلات.
+/// عداد المسافة ← «عرض المزيد» (مطوي افتراضياً): سنة الصنع ← رقم الهيكل ←
+/// المواصفات ← اختصارات السجلات.
 /// كل القيم من بيانات فعلية؛ الغائب يظهر «—» ولا يُختلق.
 class HomeVehicleCard extends StatelessWidget {
   const HomeVehicleCard({super.key, required this.onSelectVehicle});
@@ -90,6 +91,8 @@ class _Strings {
   String get healthRecord => _t('سجل الصحة', 'Health record');
   String get diagnosticHistory => _t('سجل التشخيص', 'Diagnostic history');
   String get specs => _t('المواصفات', 'Specifications');
+  String get showMore => _t('عرض المزيد', 'Show more');
+  String get showLess => _t('عرض أقل', 'Show less');
   String get addSpecs => _t(
       'أضف المحرك والوقود وناقل الحركة', 'Add engine, fuel and transmission');
   String get editSpecs => _t('تعديل المواصفات', 'Edit specifications');
@@ -189,7 +192,6 @@ class _VehicleContent extends StatelessWidget {
         value: Text(vehicle.year?.toString() ?? '—',
             style: _heroValueStyle(context)),
       );
-      final odometer = _OdometerTile(vehicleId: vehicle.id);
       final specParts = _specParts(vehicle.specs, s);
       final vin = _VinTile(
         vin: vehicle.vin,
@@ -207,72 +209,83 @@ class _VehicleContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // السنة والعداد متوازنان (السنة في البداية: يمين بالعربية).
-                IntrinsicHeight(
-                  child: Row(
+                _OdometerTile(vehicleId: vehicle.id),
+                const SizedBox(height: AppSpace.xs),
+                MotionExpandable(
+                  key: const ValueKey('vehicle-card-more'),
+                  title: s.showMore,
+                  expandedTitle: s.showLess,
+                  // التحذير لا يختفي مع رقم الهيكل المطوي.
+                  icon: controller.vinMismatch
+                      ? Icons.warning_amber_rounded
+                      : null,
+                  subtitle: controller.vinMismatch
+                      ? '${s.vin}: ${s.vinMismatch}'
+                      : null,
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: year),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(child: odometer),
+                      year,
+                      const SizedBox(height: AppSpace.sm),
+                      vin,
+                      const SizedBox(height: AppSpace.sm),
+                      _SpecTile(
+                        key: const ValueKey('vehicle-specs-tile'),
+                        icon: Icons.tune_rounded,
+                        label: s.specs,
+                        semanticsLabel: specParts.isEmpty
+                            ? s.editSpecs
+                            : '${s.specs}: ${specParts.join('، ')}. ${s.editSpecs}',
+                        value: specParts.isEmpty
+                            ? Text(s.addSpecs,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: AppFontSize.caption,
+                                    color: Palette.of(context).textMuted))
+                            : _SpecLine(parts: specParts),
+                        trailing: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                              end: AppSpace.xs),
+                          child: Icon(Icons.edit_outlined,
+                              size: AppSizes.iconSm,
+                              color: Palette.of(context).textMuted),
+                        ),
+                        onTap: () => showVehicleSpecsEditor(context),
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _RecordButton(
+                              icon: Icons.health_and_safety_outlined,
+                              label: s.healthRecord,
+                              onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => VehicleHealthRecordScreen(
+                                          vehicle: vehicle,
+                                          repository: controller
+                                              .remoteHealthRepository))),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          Expanded(
+                            child: _RecordButton(
+                              icon: Icons.history_rounded,
+                              label: s.diagnosticHistory,
+                              onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          VehicleDiagnosticHistoryScreen(
+                                              vehicle: vehicle,
+                                              repository: controller
+                                                  .remoteHealthRepository))),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                vin,
-                const SizedBox(height: AppSpace.sm),
-                _SpecTile(
-                  key: const ValueKey('vehicle-specs-tile'),
-                  icon: Icons.tune_rounded,
-                  label: s.specs,
-                  semanticsLabel: specParts.isEmpty
-                      ? s.editSpecs
-                      : '${s.specs}: ${specParts.join('، ')}. ${s.editSpecs}',
-                  value: specParts.isEmpty
-                      ? Text(s.addSpecs,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: AppFontSize.caption,
-                              color: Palette.of(context).textMuted))
-                      : _SpecLine(parts: specParts),
-                  trailing: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
-                    child: Icon(Icons.edit_outlined,
-                        size: AppSizes.iconSm,
-                        color: Palette.of(context).textMuted),
-                  ),
-                  onTap: () => showVehicleSpecsEditor(context),
-                ),
-                const SizedBox(height: AppSpace.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _RecordButton(
-                        icon: Icons.health_and_safety_outlined,
-                        label: s.healthRecord,
-                        onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => VehicleHealthRecordScreen(
-                                    vehicle: vehicle,
-                                    repository:
-                                        controller.remoteHealthRepository))),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: _RecordButton(
-                        icon: Icons.history_rounded,
-                        label: s.diagnosticHistory,
-                        onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => VehicleDiagnosticHistoryScreen(
-                                    vehicle: vehicle,
-                                    repository:
-                                        controller.remoteHealthRepository))),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -283,9 +296,9 @@ class _VehicleContent extends StatelessWidget {
   }
 }
 
-/// VehicleHeroImage — صورة المركبة البطل: نفس [VehicleImageCard] (صورة
-/// مخصصة ← افتراضية من API ← بديل) مع التدرّج والهوية وزرّي التبديل والتعديل،
-/// داخل [VehicleHeroImageContainer] المتجاوب.
+/// VehicleHeroImage — واجهة المركبة البطل: [VehicleImageCard] (صورة المستخدم
+/// ← صورة الموديل من API ← بديل) والهوية والأزرار فوقها. السيارة ثلاثية
+/// الأبعاد في تبويب «وضع القيادة» (قرار المالك، 2026-12-16).
 class VehicleHeroImage extends StatelessWidget {
   const VehicleHeroImage({
     super.key,
@@ -300,34 +313,42 @@ class VehicleHeroImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = _Strings.of(context);
     return VehicleHeroImageContainer(
-      builder: (context, height) => VehicleImageCard(
-        vehicleId: vehicle.id,
-        make: vehicle.make,
-        model: vehicle.model,
-        year: vehicle.year,
-        generation: vehicle.specs?.generation,
+      builder: (context, height) => SizedBox(
         height: height,
-        borderRadius: BorderRadius.zero,
-        defaultImageFit: BoxFit.cover,
-        badgesOnTop: true,
-        foreground: _HeroForeground(
-          identity: _Header(vehicle: vehicle),
-          actions: [
-            _HeroAction(
-              key: const ValueKey('hero-switch-vehicle'),
-              icon: Icons.swap_horiz_rounded,
-              tooltip: s.changeVehicle,
-              onPressed: onSelectVehicle,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            VehicleImageCard(
+              vehicleId: vehicle.id,
+              make: vehicle.make,
+              model: vehicle.model,
+              year: vehicle.year,
+              generation: vehicle.specs?.generation,
+              height: height,
+              borderRadius: BorderRadius.zero,
+              defaultImageFit: BoxFit.cover,
+              badgesOnTop: true,
             ),
-            _HeroAction(
-              key: const ValueKey('hero-edit-image'),
-              icon: Icons.edit_outlined,
-              tooltip: s.editImage,
-              onPressed: () => showVehicleImageOptions(
-                context,
-                vehicleKey: 'vehicle:${vehicle.id.trim()}',
-                vehicleName: vehicle.name,
-              ),
+            _HeroForeground(
+              identity: _Header(vehicle: vehicle),
+              actions: [
+                _HeroAction(
+                  key: const ValueKey('hero-switch-vehicle'),
+                  icon: Icons.swap_horiz_rounded,
+                  tooltip: s.changeVehicle,
+                  onPressed: onSelectVehicle,
+                ),
+                _HeroAction(
+                  key: const ValueKey('hero-edit-image'),
+                  icon: Icons.edit_outlined,
+                  tooltip: s.editImage,
+                  onPressed: () => showVehicleImageOptions(
+                    context,
+                    vehicleKey: 'vehicle:${vehicle.id.trim()}',
+                    vehicleName: vehicle.name,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -431,7 +452,10 @@ class _SpecLine extends StatelessWidget {
 /// + أزرار الصورة (أعلى النهاية). المواضع اتجاهية فتنعكس تلقائياً بين
 /// العربية (هوية يمين، أزرار يسار) والإنجليزية.
 class _HeroForeground extends StatelessWidget {
-  const _HeroForeground({required this.identity, required this.actions});
+  const _HeroForeground({
+    required this.identity,
+    required this.actions,
+  });
 
   final Widget identity;
   final List<Widget> actions;
@@ -466,7 +490,7 @@ class _HeroForeground extends StatelessWidget {
           // مساحة لزر «مصدر الصورة» في الزاوية المقابلة إن ظهر.
           end: AppSpace.huge + AppSpace.lg,
           bottom: AppSpace.md + 2,
-          child: identity,
+          child: IgnorePointer(child: identity),
         ),
         PositionedDirectional(
           top: AppSpace.xxs,

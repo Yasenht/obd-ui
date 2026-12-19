@@ -3,11 +3,15 @@ import 'package:flutter/material.dart';
 import '../../controllers/app_controller.dart';
 import '../../controllers/app_controller_assistant.dart';
 import '../../controllers/app_scope.dart';
+import '../../models/fleet.dart' show FleetPermission;
 import '../../models/monitoring.dart';
 import '../../models/backend_analysis.dart' show AssistantAttachment;
 import '../../models/vehicle_health.dart';
 import '../../models/vehicle_notification.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/fleet/fleet_strings.dart';
+import '../../widgets/fleet/fleet_widgets.dart' show PermissionGate;
+import '../fleet/fleet_home_screen.dart';
 import '../../widgets/assistant_components.dart';
 import '../../widgets/app_motion.dart';
 import '../../widgets/common.dart';
@@ -16,6 +20,8 @@ import '../baseline_screen.dart';
 import '../device_management_screen.dart';
 import '../diagnostic_scanner_screen.dart';
 import '../fault_details_screen.dart';
+import '../faults_screen.dart';
+import '../health_screen.dart';
 import '../live_data_screen.dart';
 import '../maintenance_center_screen.dart';
 import '../main_shell.dart';
@@ -81,7 +87,7 @@ class VehicleOverviewCard extends StatelessWidget {
       children: [
         InkWell(
           borderRadius: AppRadius.lgAll,
-          onTap: () => openHealthTab(context),
+          onTap: () => openHealth(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.xs),
             child: ScoreRing(
@@ -107,7 +113,7 @@ class VehicleOverviewCard extends StatelessWidget {
                         : '$confirmed مخزّنة${pending > 0 ? ' • $pending معلّقة' : ''}')
                     : 'لم تُقرأ بعد',
                 tone: faultsTone,
-                onTap: () => openFaultsTab(context),
+                onTap: () => openFaults(context),
               ),
               const SizedBox(height: AppSpace.xs + 2),
               _OverviewStat(
@@ -259,7 +265,7 @@ class _OverviewStat extends StatelessWidget {
   }
 }
 
-/// أداة واحدة من أدوات التطبيق الاثنتي عشرة (المصدر الوحيد لقائمة الأدوات:
+/// أداة واحدة من أدوات التطبيق الأربع عشرة (المصدر الوحيد لقائمة الأدوات:
 /// شبكة كل الأدوات [ToolsHub] وأدوات الرئيسية المختارة HomeQuickToolsSection).
 class AppToolEntry {
   const AppToolEntry({
@@ -271,7 +277,14 @@ class AppToolEntry {
     required this.subtitleEn,
     required this.builder,
     this.badge,
+    this.permission,
   });
+
+  /// الصلاحية المطلوبة على المركبة الحالية. null = متاحة دائماً.
+  final FleetPermission? permission;
+
+  bool allowed(BuildContext context) =>
+      permission == null || context.controller.can(permission!);
 
   /// معرّف ثابت (للاختبارات واختيار أدوات الرئيسية).
   final String id;
@@ -292,8 +305,11 @@ class AppToolEntry {
       _en(context) ? subtitleEn : subtitleAr;
 
   /// يفتح الأداة بمسارها الموجود.
-  void open(BuildContext context) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => builder()));
+  void open(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => permission == null
+              ? builder()
+              : PermissionGate(permission: permission!, child: builder())));
 }
 
 /// معرّفات الأدوات المستخدمة خارج الشبكة.
@@ -301,10 +317,13 @@ abstract final class AppToolIds {
   static const comprehensiveScan = 'comprehensive_scan';
   static const maintenanceCenter = 'maintenance_center';
   static const trips = 'trips';
+  static const faults = 'faults';
+  static const health = 'health';
+  static const fleet = 'fleet';
 }
 
-/// كل أدوات التطبيق (12) بترتيبها المعتاد — نفس الشاشات والمسارات التي كانت
-/// في شبكة «الأدوات» و«المزيد من الأدوات».
+/// كل أدوات التطبيق (14) بترتيب المالك (2026-12-17): من «اسأل AI» إلى «خط
+/// الأساس»، ثم الباقي.
 List<AppToolEntry> appTools(BuildContext context) {
   final controller = context.controller;
   final vehicleId = controller.healthVehicleId;
@@ -313,34 +332,18 @@ List<AppToolEntry> appTools(BuildContext context) {
       : controller.notificationCenter.unreadFor(vehicleId);
   return <AppToolEntry>[
     AppToolEntry(
-      id: AppToolIds.comprehensiveScan,
-      icon: Icons.manage_search_rounded,
-      titleAr: 'الفحص الشامل',
-      titleEn: 'Comprehensive Scan',
-      subtitleAr: 'كل الأنظمة والأكواد',
-      subtitleEn: 'All systems and codes',
-      builder: () => const DiagnosticScannerScreen(),
-    ),
-    AppToolEntry(
-      id: 'live_data',
-      icon: Icons.speed_rounded,
-      titleAr: 'البيانات الحية',
-      titleEn: 'Live Data',
-      subtitleAr: 'قراءات ومقاييس مباشرة',
-      subtitleEn: 'Real-time readings',
-      builder: () => const LiveDataScreen(),
-    ),
-    AppToolEntry(
       id: 'ai_assistant',
+      permission: FleetPermission.useAssistant,
       icon: Icons.forum_rounded,
-      titleAr: 'المساعد الذكي للمركبة',
-      titleEn: 'AI Vehicle Assistant',
+      titleAr: 'اسأل AI',
+      titleEn: 'Ask AI',
       subtitleAr: 'اسأل عن حالة مركبتك',
       subtitleEn: 'Ask about your vehicle',
       builder: () => const VehicleAssistantScreen(source: 'vehicle_dashboard'),
     ),
     AppToolEntry(
       id: AppToolIds.maintenanceCenter,
+      permission: FleetPermission.viewMaintenance,
       icon: Icons.build_rounded,
       titleAr: 'مركز الصيانة',
       titleEn: 'Maintenance Center',
@@ -349,7 +352,38 @@ List<AppToolEntry> appTools(BuildContext context) {
       builder: () => _MaintenanceRoute(controller: controller),
     ),
     AppToolEntry(
+      id: 'live_data',
+      permission: FleetPermission.viewLiveData,
+      icon: Icons.speed_rounded,
+      titleAr: 'البيانات الحية',
+      titleEn: 'Live Data',
+      subtitleAr: 'قراءات ومقاييس مباشرة',
+      subtitleEn: 'Real-time readings',
+      builder: () => const LiveDataScreen(),
+    ),
+    AppToolEntry(
+      id: 'vehicle_systems',
+      permission: FleetPermission.readDtc,
+      icon: Icons.account_tree_outlined,
+      titleAr: 'أنظمة المركبة',
+      titleEn: 'Vehicle Systems',
+      subtitleAr: 'حالة كل نظام',
+      subtitleEn: 'Status of each system',
+      builder: () => const VehicleSystemsScreen(),
+    ),
+    AppToolEntry(
+      id: AppToolIds.comprehensiveScan,
+      permission: FleetPermission.runDiagnostics,
+      icon: Icons.manage_search_rounded,
+      titleAr: 'الفحص الشامل',
+      titleEn: 'Comprehensive Scan',
+      subtitleAr: 'كل الأنظمة والأكواد',
+      subtitleEn: 'All systems and codes',
+      builder: () => const DiagnosticScannerScreen(),
+    ),
+    AppToolEntry(
       id: 'reports',
+      permission: FleetPermission.generateReports,
       icon: Icons.picture_as_pdf_rounded,
       titleAr: 'مركز التقارير',
       titleEn: 'Reports',
@@ -358,22 +392,14 @@ List<AppToolEntry> appTools(BuildContext context) {
       builder: () => const ReportsCenterScreen(),
     ),
     AppToolEntry(
-      id: 'device_management',
-      icon: Icons.developer_board_rounded,
-      titleAr: 'إدارة الجهاز',
-      titleEn: 'Device Management',
-      subtitleAr: 'Bluetooth والبروتوكول',
-      subtitleEn: 'Bluetooth and protocol',
-      builder: () => const DeviceManagementScreen(),
-    ),
-    AppToolEntry(
-      id: 'vehicle_systems',
-      icon: Icons.account_tree_outlined,
-      titleAr: 'أنظمة المركبة',
-      titleEn: 'Vehicle Systems',
-      subtitleAr: 'حالة كل نظام',
-      subtitleEn: 'Status of each system',
-      builder: () => const VehicleSystemsScreen(),
+      id: AppToolIds.health,
+      permission: FleetPermission.viewHealthHistory,
+      icon: Icons.health_and_safety_rounded,
+      titleAr: 'الصحة',
+      titleEn: 'Health',
+      subtitleAr: 'تقييم حالة المركبة',
+      subtitleEn: 'Vehicle health score',
+      builder: () => const HealthScreen(),
     ),
     AppToolEntry(
       id: AppToolIds.trips,
@@ -388,6 +414,7 @@ List<AppToolEntry> appTools(BuildContext context) {
     ),
     AppToolEntry(
       id: 'baseline',
+      permission: FleetPermission.viewHealthHistory,
       icon: Icons.timeline_rounded,
       titleAr: 'خط الأساس',
       titleEn: 'Baseline',
@@ -396,6 +423,17 @@ List<AppToolEntry> appTools(BuildContext context) {
       builder: () => BaselineScreen(
           controller: controller.baseline,
           vehicleLabel: controller.vehicleDetails?.name),
+    ),
+    AppToolEntry(
+      id: AppToolIds.faults,
+      permission: FleetPermission.readDtc,
+      icon: Icons.warning_amber_rounded,
+      titleAr: 'الأعطال',
+      titleEn: 'Faults',
+      subtitleAr: 'الأكواد الحالية وشرحها',
+      subtitleEn: 'Current codes explained',
+      badge: controller.dtcCodes.length,
+      builder: () => const FaultsScreen(),
     ),
     AppToolEntry(
       id: 'notifications',
@@ -409,12 +447,22 @@ List<AppToolEntry> appTools(BuildContext context) {
     ),
     AppToolEntry(
       id: 'ai_analysis',
+      permission: FleetPermission.useAssistant,
       icon: Icons.psychology_alt_rounded,
       titleAr: 'التحليل الذكي للجلسات',
       titleEn: 'AI Session Analysis',
       subtitleAr: 'مقارنة وتحليل',
       subtitleEn: 'Compare and analyze',
       builder: () => const AiAnalysisScreen(),
+    ),
+    AppToolEntry(
+      id: 'device_management',
+      icon: Icons.developer_board_rounded,
+      titleAr: 'إدارة الجهاز',
+      titleEn: 'Device Management',
+      subtitleAr: 'Bluetooth والبروتوكول',
+      subtitleEn: 'Bluetooth and protocol',
+      builder: () => const DeviceManagementScreen(),
     ),
     AppToolEntry(
       id: 'sync',
@@ -425,10 +473,21 @@ List<AppToolEntry> appTools(BuildContext context) {
       subtitleEn: 'Pending uploads',
       builder: () => const SyncStatusScreen(),
     ),
+    // الأسطول يحتاج حساباً؛ بلا جلسة حسابات (الاختبارات) لا مكان له.
+    if (controller.auth != null)
+      AppToolEntry(
+        id: AppToolIds.fleet,
+        icon: Icons.garage_rounded,
+        titleAr: 'إدارة الأسطول',
+        titleEn: 'Fleet Management',
+        subtitleAr: 'السيارات والسائقون',
+        subtitleEn: 'Vehicles and drivers',
+        builder: () => const FleetHomeScreen(),
+      ),
   ];
 }
 
-/// ToolsHub (= AllToolsGrid) — شبكة كل أدوات التطبيق الاثنتي عشرة، متجاوبة
+/// ToolsHub (= AllToolsGrid) — شبكة كل أدوات التطبيق الأربع عشرة، متجاوبة
 /// (أعمدة حسب العرض)، كل أداة [ActionTile] (= ToolGridItem) بضغط متحرك.
 /// تُعرض في AllToolsScreen (تبويب «الأدوات»). البلاطات بارتفاع يتبع المحتوى.
 class ToolsHub extends StatelessWidget {
@@ -437,23 +496,32 @@ class ToolsHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tools = appTools(context);
-    return AdaptiveTileGrid(
-      minTileWidth: 104,
-      maxColumns: 6,
-      children: [
-        for (final tool in tools)
-          KeyedSubtree(
-            key: ValueKey('tool-grid-item:${tool.id}'),
-            child: ActionTile(
-              icon: tool.icon,
-              title: tool.title(context),
-              subtitle: tool.subtitle(context),
-              centered: true,
-              badge: tool.badge,
-              onTap: () => tool.open(context),
+    final direction = Directionality.of(context);
+    // قرار المالك: الترتيب يبدأ من اليسار في اللغتين. النص داخل كل بلاطة
+    // يبقى باتجاه لغته.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: AdaptiveTileGrid(
+        minTileWidth: 104,
+        maxColumns: 6,
+        children: [
+          for (final tool in tools)
+            Directionality(
+              key: ValueKey('tool-grid-item:${tool.id}'),
+              textDirection: direction,
+              child: ActionTile(
+                icon: tool.icon,
+                title: tool.title(context),
+                subtitle: tool.subtitle(context),
+                centered: true,
+                badge: tool.badge,
+                enabled: tool.allowed(context),
+                disabledReason: FleetStrings.of(context).lockedShort,
+                onTap: () => tool.open(context),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -589,9 +657,8 @@ void openNotificationLink(BuildContext context, NotificationLink link) {
       target = const LiveDataScreen();
       break;
     case NotificationLinkKind.healthScore:
-      navigator.popUntil((route) => route.isFirst);
-      openHealthTab(context);
-      return;
+      target = const HealthScreen();
+      break;
   }
   navigator.push(MaterialPageRoute<void>(builder: (_) => target!));
 }

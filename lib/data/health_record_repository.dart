@@ -2,10 +2,13 @@ import '../models/vehicle_health.dart';
 
 /// أخطاء طبقة سجل الصحة.
 class HealthRepositoryException implements Exception {
-  const HealthRepositoryException(this.message, {this.statusCode});
+  const HealthRepositoryException(this.message, {this.statusCode, this.code});
 
   final String message;
   final int? statusCode;
+
+  /// `messages[].code` إن أرسله الخادم.
+  final String? code;
 
   @override
   String toString() => message;

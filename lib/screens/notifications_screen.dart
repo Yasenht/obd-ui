@@ -67,6 +67,8 @@ IconData notificationTypeIcon(VehicleNotificationType type) {
       return Icons.oil_barrel_rounded;
     case VehicleNotificationType.faultStatusChanged:
       return Icons.published_with_changes_rounded;
+    case VehicleNotificationType.tripCompleted:
+      return Icons.flag_rounded;
   }
 }
 
@@ -1012,6 +1014,19 @@ class _DismissBackground extends StatelessWidget {
   }
 }
 
+/// بطاقة التنبيه نفسها لمركز تنبيهات الأسطول: اسم السيارة ظاهر دائماً.
+Widget buildNotificationCard({
+  required VehicleNotification notification,
+  required String vehicleName,
+  required VoidCallback onTap,
+}) =>
+    _NotificationCard(
+      notification: notification,
+      canOpen: notification.link != null,
+      onTap: onTap,
+      vehicleName: vehicleName,
+    );
+
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.notification,
@@ -1258,7 +1273,7 @@ class _NotificationCard extends StatelessWidget {
                                     child: Center(
                                       widthFactor: 1,
                                       child: _Chip(
-                                        label: 'اسأل المساعد',
+                                        label: 'اسأل AI',
                                         color: palette.onPrimary,
                                         icon: Icons.psychology_alt_rounded,
                                       ),
@@ -1391,12 +1406,14 @@ class _Chip extends StatelessWidget {
             Icon(icon, size: 11, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: AppFontSize.micro,
-              fontWeight: FontWeight.w700,
-              color: color,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: AppFontSize.micro,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],

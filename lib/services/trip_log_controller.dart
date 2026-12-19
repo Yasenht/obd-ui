@@ -61,8 +61,9 @@ class TripLogController extends ChangeNotifier {
   /// رمز نوع وقود المركبة (يُحفظ مع الرحلة عند بدئها).
   final String? Function(String vehicleId)? fuelTypeLookup;
 
-  /// صمت المركبة هذه المدة أثناء رحلة = فقد تواصل مؤكد يُنهيها. الأقصر
-  /// (انقطاع بلوتوث عابر، قراءات فائتة) فجوة داخل الرحلة نفسها.
+  /// صمت المركبة هذه المدة والجهاز متصل = فقد تواصل مؤكد يُنهي الرحلة.
+  /// الأقصر (قراءات فائتة) فجوة داخلها. انقطاع الجهاز نفسه لا ينتظرها:
+  /// يصل عبر [onConnectionLost].
   final Duration silenceGrace;
   final bool Function()? isSilenceExcused;
 
@@ -303,6 +304,8 @@ class TripLogController extends ChangeNotifier {
     if (recorder == null || !recorder.isActive) {
       if (rpm != null && rpm <= 0) _autoStartSuppressed = false;
       if (!ready || !_autoRecord || _autoStartSuppressed) return;
+      // قراءة تأخرت عن انقطاع الجهاز لا تبدأ رحلة جديدة.
+      if (isDeviceConnected?.call() == false) return;
       if (rpm == null || rpm <= 0) return;
       recorder = _beginTrip(sample.at);
     }
@@ -340,7 +343,7 @@ class TripLogController extends ChangeNotifier {
 
   /// انقطع الاتصال بالجهاز: تُنهى الرحلة الجارية عند آخر قراءة.
   ///
-  /// الانقطاع العابر لا يستدعي هذه: [silenceGrace] تتولاه.
+  /// يستدعيها التطبيق فور انقطاع الجهاز، مقصوداً كان أو مفاجئاً.
   Future<TripSummary?> onConnectionLost(
       [TripEndReason reason = TripEndReason.connectionLost]) async {
     _autoStartSuppressed = false;

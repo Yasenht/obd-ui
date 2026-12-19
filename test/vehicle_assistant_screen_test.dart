@@ -282,7 +282,7 @@ void main() {
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await _settle(tester);
-    expect(find.text('المساعد الذكي للمركبة'), findsOneWidget);
+    expect(find.text('اسأل AI'), findsOneWidget);
     expect(find.text('سيارة الاختبار'), findsWidgets);
     // لا درجة ولا أعطال مخترعة.
     expect(find.text('غير متاح'), findsWidgets);

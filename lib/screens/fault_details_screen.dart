@@ -676,7 +676,7 @@ class _TechnicalCard extends StatelessWidget {
                 if (frames.isEmpty)
                   Text(
                     'لم يُقرأ إطار تجميد مرتبط بهذا الكود. يمكنك قراءته من '
-                    'تبويب الأعطال عند الاتصال بالجهاز.',
+                    '«الفحص الشامل» عند الاتصال بالجهاز.',
                     style: TextStyle(
                         fontSize: AppFontSize.caption,
                         color: palette.textMuted,

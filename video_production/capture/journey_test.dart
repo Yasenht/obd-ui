@@ -573,6 +573,11 @@ void main() {
       await shot(tester, 'c2_home_vehicle');
     });
     await step('vehicle card details', () async {
+      // التفاصيل مطوية خلف «عرض المزيد» في بطاقة المركبة.
+      final more = find.byKey(const ValueKey('vehicle-card-more'));
+      await scrollTo(tester, more, 'c2_scroll_more', topMargin: 380);
+      await tapOn(tester, find.descendant(of: more, matching: find.text('عرض المزيد')), note: 'show more');
+      await settle(tester, 500);
       await scrollTo(tester, find.text('رقم الهيكل (VIN)'), 'c2_scroll_card', topMargin: 380);
       await shot(tester, 'c2_card');
       markRect(tester, find.text('سنة الصنع'), 'card_year');
@@ -776,7 +781,9 @@ void main() {
       d.c.dtcAnalysisDelay = const Duration(seconds: 6);
       unawaited(d.c.analyzeDtcCodes(d.c.dtcCodes, force: true));
       await tester.pump();
-      await openTab(tester, 'الأعطال', 'c3_to_faults');
+      await openTab(tester, 'الأدوات', 'c3_to_tools');
+      await tapOn(tester, find.byKey(const ValueKey('tool-grid-item:faults')), note: 'faults');
+      await settle(tester, 600);
       await settle(tester, 600);
       await dismissSnack(tester);
       await shot(tester, 'c3_faults_pending');
@@ -1022,7 +1029,8 @@ void main() {
   testWidgets('ch05 history and multi-session AI analysis', (tester) async {
     final d = await boot(tester, 'ch05', scanned: true);
     await step('carousel', () async {
-      final pv = find.byType(PageView);
+      // الأخيرة: صفحات الدوّار (بطاقة المركبة فوقه لها صفحتا المجسّم والصورة).
+      final pv = find.byType(PageView).last;
       await scrollTo(tester, pv, 'c5_scroll_carousel', topMargin: 60);
       await settle(tester, 1500);
       await shot(tester, 'c5_car_fav');
@@ -1130,7 +1138,7 @@ void main() {
   testWidgets('ch06 AI vehicle assistant conversation', (tester) async {
     final d = await boot(tester, 'ch06', scanned: true);
     await step('assistant tab glimpse', () async {
-      await openTab(tester, 'المساعد الذكي', 'c6_to_ai_tab');
+      await openTab(tester, 'اسأل AI', 'c6_to_ai_tab');
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle(tester, 1200);
       await shot(tester, 'c6_ai_tab');
@@ -1278,7 +1286,9 @@ void main() {
       await goBack(tester, 'c7_back_baseline');
     });
     await step('health tab', () async {
-      await openTab(tester, 'الصحة', 'c7_to_health');
+      await openTab(tester, 'الأدوات', 'c7_to_tools');
+      await tapOn(tester, find.byKey(const ValueKey('tool-grid-item:health')), note: 'health');
+      await settle(tester, 600);
       await frames(tester, 'c7_health_anim', total: const Duration(milliseconds: 1200));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle(tester, 800);

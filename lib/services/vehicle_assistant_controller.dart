@@ -210,6 +210,18 @@ class VehicleAssistantController extends ChangeNotifier {
   /// تتغير مع المركبة أو المحادثة المعروضة (الرسائل والطلبات الجارية).
   int _viewEpoch = 0;
 
+  /// انتهت العضوية أو لم يعد الموضوع متاحاً للحساب.
+  VoidCallback? onScopeLost;
+
+  AssistantIssue _issueOf(Object error) {
+    if (error is HealthApiException &&
+        error.statusCode == 404 &&
+        error.code == 'FLEET_NOT_FOUND') {
+      onScopeLost?.call();
+    }
+    return AssistantIssue.fromError(error);
+  }
+
   String? get vehicleId => _vehicleId;
   String? get vehicleLabel => _vehicleLabel;
   bool get hasVehicle => _vehicleId != null;
@@ -218,8 +230,7 @@ class VehicleAssistantController extends ChangeNotifier {
   /// تمسح كل الحالة: لا محادثة ولا مرفق ولا رد ينتقل بين مركبتين.
   void setVehicle(String? vehicleId, {String? label}) {
     final id = vehicleId?.trim();
-    final normalized =
-        id != null && id.startsWith('vehicle:') && id.length > 8 ? id : null;
+    final normalized = id != null && isAssistantScope(id) ? id : null;
     _vehicleLabel = label;
     if (normalized == _vehicleId) {
       notifyListeners();
@@ -327,7 +338,7 @@ class VehicleAssistantController extends ChangeNotifier {
         await loadConversations();
         return;
       }
-      _conversationsIssue = AssistantIssue.fromError(error);
+      _conversationsIssue = _issueOf(error);
     } finally {
       if (_vehicleAlive(epoch, vehicle)) {
         _conversationsLoading = false;
@@ -362,7 +373,7 @@ class VehicleAssistantController extends ChangeNotifier {
       _conversationsHasMore = page.hasMore ?? page.items.length >= pageSize;
     } on HealthApiException catch (error) {
       if (!_vehicleAlive(epoch, vehicle)) return;
-      _conversationsIssue = AssistantIssue.fromError(error);
+      _conversationsIssue = _issueOf(error);
     } finally {
       if (_vehicleAlive(epoch, vehicle)) {
         _conversationsLoading = false;
@@ -407,7 +418,7 @@ class VehicleAssistantController extends ChangeNotifier {
       return true;
     } on HealthApiException catch (error) {
       if (!_vehicleAlive(epoch, vehicle)) return false;
-      _actionIssue = AssistantIssue.fromError(error);
+      _actionIssue = _issueOf(error);
       notifyListeners();
       return false;
     }
@@ -429,7 +440,7 @@ class VehicleAssistantController extends ChangeNotifier {
       return true;
     } on HealthApiException catch (error) {
       if (!_vehicleAlive(epoch, vehicle)) return false;
-      _actionIssue = AssistantIssue.fromError(error);
+      _actionIssue = _issueOf(error);
       notifyListeners();
       return false;
     }
@@ -504,7 +515,7 @@ class VehicleAssistantController extends ChangeNotifier {
       _messagesHasMore = page.hasMore ?? page.items.length >= messagePageSize;
     } on HealthApiException catch (error) {
       if (!_viewAlive(epoch, vehicle)) return;
-      final issue = AssistantIssue.fromError(error);
+      final issue = _issueOf(error);
       _conversationNotFound = issue.kind == AssistantIssueKind.notFound;
       if (_conversationNotFound) _active = null;
       _messagesIssue = issue;
@@ -541,7 +552,7 @@ class VehicleAssistantController extends ChangeNotifier {
       _messagesHasMore = page.hasMore ?? page.items.length >= messagePageSize;
     } on HealthApiException catch (error) {
       if (!_viewAlive(epoch, vehicle)) return;
-      _messagesIssue = AssistantIssue.fromError(error);
+      _messagesIssue = _issueOf(error);
     } finally {
       if (_viewAlive(epoch, vehicle)) {
         _messagesLoading = false;
@@ -850,11 +861,11 @@ class VehicleAssistantController extends ChangeNotifier {
       return outcome == _Outcome.completed;
     } on HealthApiException catch (error) {
       if (!_viewAlive(epoch, vehicle)) return false;
-      _fail(request, ids, AssistantIssue.fromError(error));
+      _fail(request, ids, _issueOf(error));
       return false;
     } on ArgumentError catch (error) {
       if (!_viewAlive(epoch, vehicle)) return false;
-      _fail(request, ids, AssistantIssue.fromError(error));
+      _fail(request, ids, _issueOf(error));
       return false;
     } finally {
       if (_viewAlive(epoch, vehicle) && identical(_activeRequest, request)) {
@@ -918,7 +929,7 @@ class VehicleAssistantController extends ChangeNotifier {
       _restore(ids.assistantId, previous);
       _failed[request.requestId] = request;
       _lastFailedRequestId = request.requestId;
-      _sendIssue = AssistantIssue.fromError(error);
+      _sendIssue = _issueOf(error);
       return false;
     } finally {
       if (_viewAlive(epoch, vehicle) && identical(_activeRequest, request)) {
@@ -977,7 +988,7 @@ class VehicleAssistantController extends ChangeNotifier {
         return _Outcome.cancelled;
       }
       _failAfterStream(
-          request, ids, AssistantIssue.fromError(error), restoreOnFailure);
+          request, ids, _issueOf(error), restoreOnFailure);
       return _Outcome.failed;
     }
   }
@@ -1091,7 +1102,7 @@ class VehicleAssistantController extends ChangeNotifier {
     }
     if (error is HealthApiException && !error.retryable) {
       return _StreamResult(_Outcome.failed,
-          issue: AssistantIssue.fromError(error), fatal: true);
+          issue: _issueOf(error), fatal: true);
     }
     // انقطاع/مهلة/بث ناقص: قابل للاسترداد.
     return const _StreamResult(_Outcome.failed);
@@ -1390,7 +1401,7 @@ class VehicleAssistantController extends ChangeNotifier {
           (m) => previous == null
               ? m.copyWith(clearFeedback: true)
               : m.copyWith(feedback: previous));
-      _actionIssue = AssistantIssue.fromError(error);
+      _actionIssue = _issueOf(error);
       notifyListeners();
       return false;
     }
@@ -1439,7 +1450,7 @@ class VehicleAssistantController extends ChangeNotifier {
       if (!_vehicleAlive(epoch, vehicle)) return;
       _suggestions = local;
       _suggestionsFromServer = false;
-      _suggestionsIssue = AssistantIssue.fromError(error);
+      _suggestionsIssue = _issueOf(error);
     } finally {
       if (_vehicleAlive(epoch, vehicle)) {
         _suggestionsLoading = false;

@@ -93,6 +93,7 @@ class RemoteHealthRecordRepository implements HealthRecordRepository {
           _errorMessage(decoded) ??
               'فشل طلب سجل الصحة (HTTP ${response.statusCode}).',
           statusCode: response.statusCode,
+          code: _errorCode(decoded),
         );
       }
       if (decoded is Map && decoded['status'] == false) {
@@ -123,6 +124,13 @@ class RemoteHealthRecordRepository implements HealthRecordRepository {
         'تعذر الاتصال بخدمة سجل الصحة: $error',
       );
     }
+  }
+
+  static String? _errorCode(dynamic decoded) {
+    final messages = decoded is Map ? decoded['messages'] : null;
+    final first = messages is List ? messages.firstOrNull : null;
+    final code = first is Map ? first['code'] : null;
+    return code is String && code.isNotEmpty ? code : null;
   }
 
   String? _errorMessage(dynamic decoded) {
@@ -313,7 +321,8 @@ class RemoteHealthRecordRepository implements HealthRecordRepository {
       throw HealthRepositoryException(
           _errorMessage(decoded) ??
               'تعذر تأكيد حفظ الفحص على الخادم (HTTP ${response.statusCode}).',
-          statusCode: response.statusCode);
+          statusCode: response.statusCode,
+          code: _errorCode(decoded));
     }
     final data = Map<String, dynamic>.from(decoded['data'] as Map);
     if (data['id'] != scan.id ||

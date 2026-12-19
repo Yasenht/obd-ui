@@ -16,6 +16,18 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// يفتح «عرض المزيد» في بطاقة المركبة (السنة والهيكل والمواصفات والسجلات).
+Future<void> _openCardDetails(WidgetTester tester) async {
+  final more = find.byKey(const ValueKey('vehicle-card-more'));
+  // وسط الشاشة: بعيداً عن شريط التطبيق العلوي.
+  await Scrollable.ensureVisible(tester.element(more), alignment: .5);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(
+      find.descendant(of: more, matching: find.byType(InkWell)).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ar');
@@ -132,7 +144,9 @@ void main() {
     // زرّا الصورة: تبديل المركبة وتعديل الصورة.
     expect(find.byTooltip('تغيير المركبة'), findsOneWidget);
     expect(find.byTooltip('تعديل صورة المركبة'), findsOneWidget);
-    // المعلومات.
+    // المعلومات: العداد ظاهر والباقي خلف «عرض المزيد».
+    expect(find.text('2019'), findsNothing);
+    await _openCardDetails(tester);
     expect(find.text('2019'), findsOneWidget);
     expect(find.text('4T1BF1FK5CU123456'), findsOneWidget);
     expect(find.byTooltip('نسخ رقم الهيكل'), findsOneWidget);
@@ -201,6 +215,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Toyota Camry'), findsOneWidget);
+    await _openCardDetails(tester);
+    expect(tester.takeException(), isNull);
     expect(find.text('4T1BF1FK5CU123456'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

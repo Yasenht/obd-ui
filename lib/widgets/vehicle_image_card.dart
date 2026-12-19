@@ -29,6 +29,7 @@ class VehicleImageCard extends StatefulWidget {
     this.defaultImageFit = BoxFit.contain,
     this.foreground,
     this.badgesOnTop = false,
+    this.compact = false,
   });
 
   /// معرّف المركبة (بصيغة الخادم `id` أو `vehicle:<id>`).
@@ -61,6 +62,9 @@ class VehicleImageCard extends StatefulWidget {
   /// شارات «صورة مخصصة/توضيحية» في الأعلى بدل الأسفل (لترك الأسفل لهوية
   /// المركبة في الصورة البطل).
   final bool badgesOnTop;
+
+  /// صورة مصغّرة في قائمة: بلا شارات المصدر، فلا تتسع لها.
+  final bool compact;
 
   @override
   State<VehicleImageCard> createState() => _VehicleImageCardState();
@@ -182,12 +186,12 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
             child: KeyedSubtree(
                 key: ValueKey(custom?.fileName ?? 'default'), child: content)),
         if (widget.foreground != null) widget.foreground!,
-        if (custom != null)
+        if (custom != null && !widget.compact)
           PositionedDirectional(
             start: 8,
             bottom: widget.badgesOnTop ? null : 8,
             top: widget.badgesOnTop ? 8 : null,
-            child: _Badge(
+            child: VehicleImageBadge(
               icon: custom.syncState == VehicleImageSyncState.synced
                   ? Icons.cloud_done_outlined
                   : Icons.photo_outlined,
@@ -270,36 +274,38 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
           // الصورة تطابق الشركة والموديل؛ بلا تأكيد للسنة/الجيل تُعلَّم
           // «توضيحية» حتى لا تُعرض كأنها صورة هذا الإصدار بالضبط.
           if (!image.exactMatch)
-            PositionedDirectional(
-              start: 8,
-              bottom: widget.badgesOnTop ? null : 8,
-              top: widget.badgesOnTop ? 8 : null,
-              child: _Badge(
-                icon: Icons.image_search_rounded,
-                label: s.illustrative,
+            if (!widget.compact)
+              PositionedDirectional(
+                start: 8,
+                bottom: widget.badgesOnTop ? null : 8,
+                top: widget.badgesOnTop ? 8 : null,
+                child: VehicleImageBadge(
+                  icon: Icons.image_search_rounded,
+                  label: s.illustrative,
+                ),
               ),
-            ),
-          PositionedDirectional(
-              end: 4,
-              bottom: 4,
-              child: IconButton.filledTonal(
-                tooltip: s.source,
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                          title: const Text('مصدر الصورة وترخيصها'),
-                          content: SingleChildScrollView(
-                              child: SelectableText(
-                                  '${image.exactMatch ? '' : 'صورة توضيحية للطراز — قد تختلف عن سنة/جيل مركبتك.\n\n'}'
-                                  '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('إغلاق'))
-                          ],
-                        )),
-              )),
+          if (!widget.compact)
+            PositionedDirectional(
+                end: 4,
+                bottom: 4,
+                child: IconButton.filledTonal(
+                  tooltip: s.source,
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                            title: const Text('مصدر الصورة وترخيصها'),
+                            content: SingleChildScrollView(
+                                child: SelectableText(
+                                    '${image.exactMatch ? '' : 'صورة توضيحية للطراز — قد تختلف عن سنة/جيل مركبتك.\n\n'}'
+                                    '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('إغلاق'))
+                            ],
+                          )),
+                )),
         ]);
       },
     );
@@ -322,8 +328,9 @@ class _ImageStrings {
   String get source => en ? 'Photo source and license' : 'مصدر الصورة وترخيصها';
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge({required this.icon, required this.label});
+/// شارة صغيرة داكنة فوق صورة المركبة أو مجسّمها.
+class VehicleImageBadge extends StatelessWidget {
+  const VehicleImageBadge({super.key, required this.icon, required this.label});
 
   final IconData icon;
   final String label;

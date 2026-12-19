@@ -13,7 +13,6 @@ import 'package:drive_scope/screens/home_widgets/vehicle_card.dart';
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/screens/vehicle_assistant_screen.dart';
 import 'package:drive_scope/theme/app_theme.dart';
-import 'package:drive_scope/widgets/vehicle_image_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,13 +174,13 @@ void main() {
     final (controller, remote) = await setup(tester);
     Finder navLabel(String text) => find.descendant(
         of: find.byType(NavigationBar), matching: find.text(text));
-    expect(navLabel('المساعد الذكي'), findsOneWidget);
+    expect(navLabel('اسأل AI'), findsOneWidget);
     expect(navLabel('السجل'), findsNothing);
     // لا يُبنى قبل الزيارة الأولى (لا طلبات للخادم عند الإقلاع).
     expect(
         find.byType(VehicleAssistantScreen, skipOffstage: false), findsNothing);
 
-    await tester.tap(navLabel('المساعد الذكي'));
+    await tester.tap(navLabel('اسأل AI'));
     await frames(tester);
     expect(find.byType(VehicleAssistantScreen), findsOneWidget);
     expect(
@@ -215,7 +214,7 @@ void main() {
       (tester) async {
     final (controller, remote) = await setup(tester);
     await frames(tester);
-    final rect = tester.getRect(find.byType(VehicleImageCard));
+    final rect = tester.getRect(find.byType(VehicleHeroImage));
     final expected = VehicleHeroImageContainer.heightFor(rect.width, 844);
     expect(rect.height, closeTo(expected, .5));
     expect(rect.height, greaterThan(rect.width * .56));
@@ -238,7 +237,7 @@ void main() {
     expect(
         find.descendant(
             of: find.byType(NavigationBar),
-            matching: find.text('AI Assistant')),
+            matching: find.text('Ask AI')),
         findsOneWidget);
     expect(find.byTooltip('History'), findsOneWidget);
     expect(tester.takeException(), isNull);

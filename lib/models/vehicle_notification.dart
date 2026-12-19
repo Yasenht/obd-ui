@@ -102,6 +102,9 @@ enum VehicleNotificationType {
   lowFuel,
   highOilTemp,
   faultStatusChanged,
+
+  /// من الخادم فقط، لمتابعي الأسطول. التطبيق لا يولّده لصاحب الرحلة.
+  tripCompleted,
 }
 
 extension VehicleNotificationTypeX on VehicleNotificationType {
@@ -141,6 +144,8 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
         return 'ارتفاع حرارة زيت المحرك';
       case VehicleNotificationType.faultStatusChanged:
         return 'تغيّر حالة عطل';
+      case VehicleNotificationType.tripCompleted:
+        return 'انتهاء رحلة';
     }
   }
 
@@ -183,6 +188,8 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
             'المركبة هذا الحساس).';
       case VehicleNotificationType.faultStatusChanged:
         return 'كود عطل انتقل من معلّق إلى مؤكد أو دائم في الفحص التلقائي.';
+      case VehicleNotificationType.tripCompleted:
+        return 'رحلة انتهت لسيارة في أسطولك.';
     }
   }
 
@@ -194,6 +201,7 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
     switch (this) {
       case VehicleNotificationType.healthScoreDropped:
       case VehicleNotificationType.baselineDeviation:
+      case VehicleNotificationType.tripCompleted:
         return NotificationOrigin.backend;
       case VehicleNotificationType.lowFuel:
       case VehicleNotificationType.highOilTemp:
@@ -238,6 +246,8 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
       case VehicleNotificationType.maintenanceUpcoming:
       case VehicleNotificationType.deviceDisconnected:
         return NotificationSeverity.low;
+      case VehicleNotificationType.tripCompleted:
+        return NotificationSeverity.info;
     }
   }
 
@@ -265,6 +275,7 @@ extension VehicleNotificationTypeX on VehicleNotificationType {
         return NotificationCategory.maintenance;
       case VehicleNotificationType.deviceDisconnected:
       case VehicleNotificationType.vehicleCommunicationLost:
+      case VehicleNotificationType.tripCompleted:
         return NotificationCategory.connection;
       case VehicleNotificationType.healthScoreDropped:
         return NotificationCategory.health;

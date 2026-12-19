@@ -112,6 +112,7 @@ The theme cross-fade on light/dark switch also respects the in-app option (`them
 - **Bottom sheets:** `sheetAnimationStyle: AppMotion.sheetStyle(context)` (340 ms in, 220 ms out).
 - **Dialogs:** `confirmAction` uses the same style.
 - **Expandable sections:** `MotionExpandable`, and `ExpansionTile` through `expansionTileTheme.expansionAnimationStyle`.
+- **`AnimatedSize`:** always pass `AppMotion.sizeDuration(context, …)`, not `AppMotion.duration`. A zero duration raises a layout error when motion is reduced.
 - **Vehicle switching:** the vehicle sheet uses the sheet style. Dashboard content that depends on the vehicle cross-fades through `MotionSwitcher` in the hero status line and overview values. Cached data from another vehicle is never animated in. All values come from the controller for the current vehicle.
 
 ---

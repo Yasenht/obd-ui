@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme_settings.dart';
+
+export 'app_theme_settings.dart';
 export 'app_tokens.dart';
 
 /// لوحة ألوان الهوية البصرية ومشتقاتها.
@@ -81,11 +84,14 @@ class AppColors {
 /// التنقل والعناصر المختارة والمفاتيح الفعّالة. لا يستبدل اللون الأساسي ولا
 /// ألوان الحالات الدلالية (حرج/تحذير/سليم) ولا خلفيات الوضع الداكن.
 ///
+/// [light] و[dark] هما الأصل. ألوان المستخدم تُشتق في [resolve] وتصل إلى كل
+/// الشاشات عبر [of] (امتداد `ThemeData`)، فلا تستخدم [base] داخل شاشة.
+///
 /// الاختيار: #FFD369 (أصفر دافئ) من لوحة المالك. النص فوقه #222831
 /// (10.43:1)، ومشتقاته من عائلة الأصفر نفسها. التباين موثّق في
 /// TEST_REPORT.md (الجزء 19).
 @immutable
-class AppAccentColor {
+class AppAccentColor extends ThemeExtension<AppAccentColor> {
   const AppAccentColor._({
     required this.accentColor,
     required this.accentPressedColor,
@@ -159,8 +165,78 @@ class AppAccentColor {
   static AppAccentColor forBrightness(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;
 
-  static AppAccentColor of(BuildContext context) =>
-      forBrightness(Theme.of(context).brightness);
+  static AppAccentColor of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<AppAccentColor>() ?? forBrightness(theme.brightness);
+  }
+
+  /// مشتقات لون الإبراز الذي اختاره المستخدم، بتباين مضمون فوق [palette].
+  static AppAccentColor resolve(AppThemeColors colors, Palette palette) {
+    if (colors.isOriginal) return palette.isDark ? dark : light;
+    final isDark = palette.isDark;
+    // التعبئة تتميّز عن البطاقة (لا زر أبيض على أبيض، ولا أسود على أسود).
+    final fill = ThemeColorMath.keepApart(
+        colors.accent,
+        palette.error,
+        (color) => ThemeColorMath.ensureContrast(
+            color, [(palette.card, isDark ? 1.8 : 1.4)]));
+    final hsl = HSLColor.fromColor(fill);
+    final pressed = hsl
+        .withLightness((hsl.lightness + (hsl.lightness > 0.2 ? -0.07 : 0.07))
+            .clamp(0.0, 1.0))
+        .toColor();
+    final container = Color.lerp(palette.card, fill, isDark ? 0.24 : 0.16)!;
+    final foreground = ThemeColorMath.keepApart(
+        colors.accent,
+        palette.error,
+        (color) => ThemeColorMath.ensureContrast(color, [
+              (palette.card, ThemeColorMath.textContrast),
+              (palette.background, ThemeColorMath.textContrast),
+              (palette.surface, ThemeColorMath.textContrast),
+              (container, ThemeColorMath.controlContrast),
+            ]));
+    final control = isDark
+        ? ThemeColorMath.ensureContrast(
+            fill, [(palette.card, ThemeColorMath.controlContrast)])
+        : foreground;
+    return AppAccentColor._(
+      accentColor: fill,
+      accentPressedColor: pressed,
+      accentContainerColor: container,
+      onAccentColor: ThemeColorMath.onColor(fill),
+      accentForegroundColor: foreground,
+      accentDisabledColor: palette.surface,
+      onAccentDisabledColor: palette.textMuted,
+      accentBorderColor: foreground.withValues(alpha: 0.6),
+      accentControlColor: control,
+      onAccentControlColor: ThemeColorMath.onColor(control),
+    );
+  }
+
+  @override
+  AppAccentColor copyWith() => this;
+
+  @override
+  AppAccentColor lerp(covariant AppAccentColor? other, double t) {
+    if (other == null || identical(this, other)) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppAccentColor._(
+      accentColor: mix(accentColor, other.accentColor),
+      accentPressedColor: mix(accentPressedColor, other.accentPressedColor),
+      accentContainerColor:
+          mix(accentContainerColor, other.accentContainerColor),
+      onAccentColor: mix(onAccentColor, other.onAccentColor),
+      accentForegroundColor:
+          mix(accentForegroundColor, other.accentForegroundColor),
+      accentDisabledColor: mix(accentDisabledColor, other.accentDisabledColor),
+      onAccentDisabledColor:
+          mix(onAccentDisabledColor, other.onAccentDisabledColor),
+      accentBorderColor: mix(accentBorderColor, other.accentBorderColor),
+      accentControlColor: mix(accentControlColor, other.accentControlColor),
+      onAccentControlColor:
+          mix(onAccentControlColor, other.onAccentControlColor),
+    );
+  }
 }
 
 enum StatusTone {
@@ -215,7 +291,11 @@ extension StatusToneX on StatusTone {
 
 /// ألوان "حسب الموضع": تغلّف ألوان الوضع الحالي في كائن واحد
 /// حتى لا تُستدعى `Theme.of(context).brightness` في كل سطر.
-class Palette {
+///
+/// [light] و[dark] هما الأصل. تخصيص المستخدم يغيّر الأساسي والخلفيات والإبراز
+/// فقط ([resolve])؛ ألوان الحالات ثابتة في كل الأطقم.
+@immutable
+class Palette extends ThemeExtension<Palette> {
   const Palette._({
     required this.isDark,
     required this.background,
@@ -255,12 +335,23 @@ class Palette {
   /// لون العناصر المعطّلة (نص/أيقونة).
   Color get disabled => textMuted.withValues(alpha: 0.55);
 
+  /// «متصل / سليم» في شارات الاتصال ومصادر القراءة: أخضر في الفاتح، ورمادي
+  /// هادئ في الداكن (اختيار التصميم الأصلي). لا يتبع تخصيص المستخدم.
+  Color get healthy => isDark ? AppColors.oliveLight : success;
+
   /// خلفية خفيفة لأي لون دلالي (شارات، لافتات).
   Color tint(Color color, [double alpha = 0.10]) =>
       color.withValues(alpha: isDark ? alpha + 0.04 : alpha);
 
   /// النسخة المقروءة من لون دلالي في هذا الوضع.
-  Color readable(Color color) => AppColors.readable(color, isDark: isDark);
+  ///
+  /// ألوان الهوية الثابتة ([AppColors.primary] و[AppColors.accent]) تتحول إلى
+  /// ما اختاره المستخدم.
+  Color readable(Color color) {
+    if (color == AppColors.primary) return onPrimary;
+    if (color == AppColors.accent) return accent;
+    return AppColors.readable(color, isDark: isDark);
+  }
 
   static const Palette light = Palette._(
     isDark: false,
@@ -296,6 +387,90 @@ class Palette {
     accent: AppColors.accentOnDark,
   );
 
-  static Palette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  static Palette of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<Palette>() ??
+        (theme.brightness == Brightness.dark ? dark : light);
+  }
+
+  /// لوحة الوضع المطلوب بألوان المستخدم.
+  ///
+  /// الخلفيات تُصبغ بإضاءتها الأصلية نفسها، فتبقى النصوص وألوان الحالات
+  /// مقروءة فوقها مهما اختار المستخدم.
+  static Palette resolve(AppThemeColors colors, Brightness brightness) {
+    final base = brightness == Brightness.dark ? dark : light;
+    if (colors.isOriginal) return base;
+    Color tint(Color neutral) => ThemeColorMath.tint(
+        neutral, colors.secondary, base.isDark ? 0.75 : 0.6);
+    final background = tint(base.background);
+    final card = base.isDark ? tint(base.card) : base.card;
+    final surface = tint(base.surface);
+    final tinted = Palette._(
+      isDark: base.isDark,
+      background: background,
+      card: card,
+      text: base.text,
+      textMuted: tint(base.textMuted),
+      border: tint(base.border),
+      surface: surface,
+      onPrimary: ThemeColorMath.keepApart(
+          colors.primary,
+          base.error,
+          (color) => ThemeColorMath.ensureContrast(color, [
+                (card, ThemeColorMath.textContrast),
+                (background, ThemeColorMath.textContrast),
+                (surface, ThemeColorMath.textContrast),
+              ])),
+      success: base.success,
+      warning: base.warning,
+      error: base.error,
+      info: base.info,
+      maintenance: base.maintenance,
+      accent: base.accent,
+    );
+    return tinted._withAccent(
+        AppAccentColor.resolve(colors, tinted).accentForegroundColor);
+  }
+
+  Palette _withAccent(Color accent) => Palette._(
+        isDark: isDark,
+        background: background,
+        card: card,
+        text: text,
+        textMuted: textMuted,
+        border: border,
+        surface: surface,
+        onPrimary: onPrimary,
+        success: success,
+        warning: warning,
+        error: error,
+        info: info,
+        maintenance: maintenance,
+        accent: accent,
+      );
+
+  @override
+  Palette copyWith() => this;
+
+  @override
+  Palette lerp(covariant Palette? other, double t) {
+    if (other == null || identical(this, other)) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    return Palette._(
+      isDark: t < 0.5 ? isDark : other.isDark,
+      background: mix(background, other.background),
+      card: mix(card, other.card),
+      text: mix(text, other.text),
+      textMuted: mix(textMuted, other.textMuted),
+      border: mix(border, other.border),
+      surface: mix(surface, other.surface),
+      onPrimary: mix(onPrimary, other.onPrimary),
+      success: mix(success, other.success),
+      warning: mix(warning, other.warning),
+      error: mix(error, other.error),
+      info: mix(info, other.info),
+      maintenance: mix(maintenance, other.maintenance),
+      accent: mix(accent, other.accent),
+    );
+  }
 }

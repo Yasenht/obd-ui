@@ -6,13 +6,16 @@ import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/data/local_health_repository.dart';
 import 'package:drive_scope/data/remote_health_repository.dart';
 import 'package:drive_scope/data/vehicle_image_store.dart';
+import 'package:drive_scope/models/body_signals.dart';
 import 'package:drive_scope/models/monitoring.dart';
 import 'package:drive_scope/models/sensor_anomaly.dart';
 import 'package:drive_scope/models/vehicle_management.dart';
 import 'package:drive_scope/obd_protocol.dart';
 import 'package:drive_scope/services/background_monitor_host.dart';
+import 'package:drive_scope/services/body_signal_service.dart';
 import 'package:drive_scope/services/health_backend_api.dart';
 import 'package:drive_scope/services/system_notifier.dart';
+import 'package:drive_scope/services/vehicle_motion_tracker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -62,10 +65,14 @@ class _SimulatedEcu extends BleObdService {
   Stream<List<DiscoveredObdDevice>> get scanResults => const Stream.empty();
   @override
   Stream<String> get debugLogs => const Stream.empty();
+  /// 5.3.0: استقبال الأبواب والأضواء.
+  bool bodySignals = false;
+
   @override
   FirmwareInfo? get firmwareInfo =>
       FirmwareInfo.parseVersion('FW=telelogger 5.1.0;BLEP=2')!.withCapabilities(
-          'BLEP=2;TAGS=1;CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS;'
+          'BLEP=2;TAGS=1;CMDS=VER?,CAP?,STAT?,PROTO?,OBD,OBDH,UDS'
+          '${bodySignals ? ',MON?' : ''};'
           'OBDMODES=01,02,03,05,06,07,09,0A');
   @override
   Future<void> requestPermissions() async {}
@@ -163,6 +170,49 @@ void main() {
     final boost = c.liveValue(AppController.boostKey)!;
     expect(boost.value, -65);
     expect(boost.source, 'calculated');
+    c.dispose();
+  });
+
+  test('a real door reaches Driving Mode inside the live data cycle', () async {
+    SharedPreferences.setMockInitialValues({
+      BodySignalService.storageKey:
+          '{"vehicle:veh_1":{"doorFrontLeft":["680:1:1:1"]}}',
+    });
+    final ecu = _SimulatedEcu()
+      ..bodySignals = true
+      ..responses.addAll({
+        'MON=0': 'OK',
+        'MON+680': 'OK',
+        'MONV?': 'N=1;AGE=50;ERR=NONE;680:2:4:1142:1142',
+      });
+    final c = await connect(ecu);
+    await ticks(c, 2);
+    bool listens(String command) => command.startsWith('MON');
+    expect(ecu.sent.where(listens), isEmpty, reason: 'no screen shows it');
+    expect(VehicleMotionSample.of(c).body, isNull);
+
+    c.bodySignals.watch();
+    await ticks(c, 1);
+    expect(VehicleMotionSample.of(c).body, {BodySignal.doorFrontLeft: true});
+    expect(c.liveValue('coolant_c')?.value, 90, reason: 'OBD data unaffected');
+
+    ecu.states.add(ObdConnectionStatus.disconnected);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(VehicleMotionSample.of(c).body, isNull);
+    c.bodySignals.unwatch();
+    c.dispose();
+  });
+
+  test('older firmware is never sent a listening command', () async {
+    SharedPreferences.setMockInitialValues({
+      BodySignalService.storageKey:
+          '{"vehicle:veh_1":{"doorFrontLeft":["680:1:1:1"]}}',
+    });
+    final ecu = _SimulatedEcu();
+    final c = await connect(ecu);
+    c.bodySignals.watch();
+    await ticks(c, 3);
+    expect(ecu.sent.where((command) => command.startsWith('MON')), isEmpty);
     c.dispose();
   });
 

@@ -71,14 +71,16 @@ Evaluated, not added: it needs a new dependency and location permissions, and th
 
 Every trip is recorded automatically (owner decision, 2026-12-16; the switch was removed). It starts on the first engine-running reading after the device connects. A new connection also clears the pause left by a manual stop.
 
-`TripDisconnectHandler` waits 2 minutes of silence (`silenceGrace`). Shorter dropouts stay inside the same trip as a gap.
+**Losing the device ends the trip at once** (owner decision, 2026-12-16), on purpose or not. If it reconnects with the engine running, a new trip starts, so a short Bluetooth dropout splits one drive into two trips.
+
+When the device stays connected but the car stops answering, `TripDisconnectHandler` waits 2 minutes of silence (`silenceGrace`). Shorter silences stay inside the same trip as a gap.
 
 | End | Reason | Saved as |
 |---|---|---|
 | Engine off 60 s | `engineOff` | complete |
 | User stops | `userStopped` | complete |
 | User disconnects the device | `deviceDisconnected` (immediate) | complete |
-| Bluetooth lost or unplugged | `connectionLost` | complete |
+| Bluetooth lost or unplugged | `connectionLost` (immediate) | complete |
 | Car stops answering while moving | `ecuConnectionLost` | complete |
 | Car stops answering while stopped (key off) | `ecuConnectionLost` | complete |
 | App closed | `appClosed` (recovered at next launch) | complete |

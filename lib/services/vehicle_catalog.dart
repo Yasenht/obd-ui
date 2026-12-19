@@ -540,6 +540,23 @@ class VehicleCatalog extends ChangeNotifier {
     return model.engines;
   }
 
+  /// نوع هيكل الموديل من الكتالوج (الجيل المطابق أولاً، ثم الموديل)، null إن
+  /// لم يُعرف. أول نوع مذكور هو الأساسي للموديل.
+  VehicleBodyType? bodyTypeFor({
+    String? make,
+    String? model,
+    int? year,
+    String? generationId,
+  }) {
+    final match = resolveModel(resolveManufacturer(make), model);
+    if (match == null) return null;
+    final generations = match.generationsFor(year);
+    final generation =
+        generations.where((item) => item.id == generationId).firstOrNull ??
+            generations.firstOrNull;
+    return generation?.bodies.firstOrNull ?? match.bodies.firstOrNull;
+  }
+
   /// معرّف شعار الشركة في car-logos-dataset (أو شعار الشركة الأم)، null إن
   /// لم تُعرف الشركة في الكتالوج.
   String? logoSlugFor(String? make) {

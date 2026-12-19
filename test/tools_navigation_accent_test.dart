@@ -13,7 +13,10 @@ import 'package:drive_scope/screens/diagnostic_scanner_screen.dart';
 import 'package:drive_scope/screens/home_widgets/home_quick_tools.dart';
 import 'package:drive_scope/screens/home_widgets/vehicle_overview.dart';
 import 'package:drive_scope/screens/main_shell.dart';
+import 'package:drive_scope/screens/faults_screen.dart';
+import 'package:drive_scope/screens/health_screen.dart';
 import 'package:drive_scope/screens/trips_screen.dart';
+import 'package:drive_scope/screens/virtual_garage_screen.dart';
 import 'package:drive_scope/theme/app_colors.dart';
 import 'package:drive_scope/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -166,7 +169,7 @@ void main() {
   });
 
   testWidgets(
-      'View More and the Tools tab open the same AllToolsScreen with all 12 '
+      'View More and the Tools tab open the same AllToolsScreen with all 14 '
       'tools', (tester) async {
     final (controller, remote) = await setup(tester);
     expect(find.text('الأدوات'), findsWidgets);
@@ -178,10 +181,10 @@ void main() {
     expect(navBar(tester).selectedIndex, kToolsTabIndex);
     expect(find.byType(AllToolsScreen), findsOneWidget);
     final items = find.byWidgetPredicate((w) =>
-        w is KeyedSubtree &&
+        w is Directionality &&
         w.key is ValueKey<String> &&
         (w.key! as ValueKey<String>).value.startsWith('tool-grid-item:'));
-    expect(items, findsNWidgets(12));
+    expect(items, findsNWidgets(14));
 
     // التبويب نفسه من الشريط: نفس الشاشة (نسخة واحدة في الشجرة).
     await tester.tap(find.descendant(
@@ -203,7 +206,7 @@ void main() {
     await teardown(tester, controller, remote);
   });
 
-  testWidgets('Tools tab sits right after Faults; AI tab and History kept',
+  testWidgets('bottom bar: Home, Tools, Driving mode, Ask AI, Settings',
       (tester) async {
     final (controller, remote) = await setup(tester);
     final labels = [
@@ -212,33 +215,33 @@ void main() {
     ];
     expect(labels, [
       'الرئيسية',
-      'الأعطال',
       'الأدوات',
-      'الصحة',
-      'المساعد الذكي',
+      'وضع القيادة',
+      'اسأل AI',
       'الإعدادات',
     ]);
-    expect(kToolsTabIndex, kFaultsTabIndex + 1);
+    expect(labels[kDriveTabIndex], 'وضع القيادة');
+    expect(labels[kToolsTabIndex], 'الأدوات');
     expect(find.byKey(const ValueKey('header-history-button')), findsOneWidget);
     expect(find.byKey(const ValueKey('quick-ai-conversation-bar')),
         findsOneWidget);
     await teardown(tester, controller, remote);
   });
 
-  testWidgets('all 12 tools build their existing screens (no new tools)',
+  testWidgets('all 14 tools build their existing screens (no new tools)',
       (tester) async {
     final (controller, remote) = await setup(tester);
     final context = tester.element(find.byType(HomeQuickToolsSection));
     final tools = appTools(context);
-    expect(tools, hasLength(12));
-    expect(tools.map((t) => t.id).toSet(), hasLength(12));
+    expect(tools, hasLength(14));
+    expect(tools.map((t) => t.id).toSet(), hasLength(14));
     final types = [for (final tool in tools) tool.builder().runtimeType];
-    expect(types.toSet(), hasLength(12));
+    expect(types.toSet(), hasLength(14));
     await teardown(tester, controller, remote);
   });
 
   testWidgets(
-      'narrow 320pt: six tabs show only the selected label; no overflow',
+      'narrow 320pt: five tabs show only the selected label; no overflow',
       (tester) async {
     final (controller, remote) =
         await setup(tester, size: const Size(320, 640), mode: ThemeMode.dark);
@@ -296,7 +299,7 @@ void main() {
     final grid = find.byType(ToolsHub);
     expect(
         find.descendant(of: grid, matching: find.byWidgetPredicate(yellowBox)),
-        findsNWidgets(12));
+        findsNWidgets(14));
     expect(tester.takeException(), isNull);
     await teardown(tester, controller, remote);
   });
@@ -373,4 +376,91 @@ void main() {
           greaterThanOrEqualTo(4.5));
     });
   });
+
+  testWidgets('Faults and Health open from Tools, and back returns to Tools',
+      (tester) async {
+    final (controller, remote) = await setup(tester);
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('الأدوات')));
+    await frames(tester);
+    for (final (id, screen) in [
+      (AppToolIds.faults, FaultsScreen),
+      (AppToolIds.health, HealthScreen),
+    ]) {
+      await tester.tap(find.byKey(ValueKey('tool-grid-item:$id')));
+      await frames(tester);
+      expect(find.byType(screen), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await frames(tester);
+      expect(find.byType(screen), findsNothing);
+      expect(navBar(tester).selectedIndex, kToolsTabIndex);
+    }
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets(
+      'driving mode is built on its first visit only, and back goes Home',
+      (tester) async {
+    final (controller, remote) = await setup(tester);
+    expect(find.byType(VirtualGarageScreen, skipOffstage: false), findsNothing);
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('وضع القيادة')));
+    await frames(tester);
+    expect(find.byType(VirtualGarageScreen), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    await tester.binding.handlePopRoute();
+    await frames(tester);
+    expect(navBar(tester).selectedIndex, kHomeTabIndex);
+    // يبقى حياً مخفياً: لا يضيع تعديل لم يُحفظ.
+    expect(
+        find.byType(VirtualGarageScreen, skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    testWidgets(
+        'Tools start from the left in the requested order '
+        '(${locale.languageCode})', (tester) async {
+      final (controller, remote) = await setup(tester, locale: locale);
+      final rtl = locale.languageCode == 'ar';
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(rtl ? 'الأدوات' : 'Tools')));
+      await frames(tester);
+      const order = [
+        'ai_assistant',
+        AppToolIds.maintenanceCenter,
+        'live_data',
+        'vehicle_systems',
+        AppToolIds.comprehensiveScan,
+        'reports',
+        AppToolIds.health,
+        AppToolIds.trips,
+        'baseline',
+      ];
+      final tiles = [
+        for (final id in order)
+          find.byKey(ValueKey('tool-grid-item:$id'), skipOffstage: false),
+      ];
+      expect(tester.getTopLeft(tiles.first).dx, lessThan(40));
+      for (var i = 1; i < tiles.length; i++) {
+        final before = tester.getTopLeft(tiles[i - 1]);
+        final at = tester.getTopLeft(tiles[i]);
+        // يمين السابقة في الصف نفسه، أو أول الصف التالي.
+        expect(at.dy > before.dy || at.dx > before.dx, isTrue,
+            reason: order[i]);
+        expect(at.dy, greaterThanOrEqualTo(before.dy), reason: order[i]);
+      }
+      // النص داخل البلاطة باتجاه لغته.
+      expect(
+          Directionality.of(tester.element(find.descendant(
+              of: tiles.first,
+              matching: find.text(rtl ? 'اسأل AI' : 'Ask AI')))),
+          rtl ? TextDirection.rtl : TextDirection.ltr);
+      expect(tester.takeException(), isNull);
+      await teardown(tester, controller, remote);
+    });
+  }
 }

@@ -6,13 +6,24 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothAdapterState;
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble_obd_service.dart';
+import '../data/account_storage.dart';
+import '../data/garage_model_library.dart';
+import '../data/garage_store.dart';
 import '../data/health_record_repository.dart';
 import '../data/local_health_repository.dart';
 import '../data/remote_health_repository.dart';
 import '../history_repository.dart';
+import '../models/fleet.dart';
+import '../services/access_policy.dart';
+import '../services/fleet_api.dart';
+import '../services/fleet_telemetry_reporter.dart';
+import '../services/vehicle_claim_service.dart';
+import 'auth_controller.dart';
+import 'fleet_controller.dart';
 import '../models.dart';
 import '../models/dtc_analysis.dart';
 import '../models/dtc_analysis_context.dart';
@@ -20,6 +31,7 @@ import '../models/fault_insight.dart';
 import '../models/vehicle_health.dart';
 import '../models/vehicle_management.dart';
 import '../obd_protocol.dart';
+import '../services/body_signal_service.dart';
 import '../services/dtc_analysis_service.dart';
 import '../services/health_analysis_engine.dart';
 import '../services/report_service.dart';
@@ -33,6 +45,7 @@ import '../models/backend_analysis.dart';
 import '../services/health_backend_api.dart';
 import '../services/multi_session_aggregator.dart';
 import '../data/maintenance_plan_store.dart';
+import '../data/odometer_ledger_store.dart';
 import '../data/trip_route_storage.dart';
 import '../data/trip_store.dart';
 import '../models/diagnostic_scan.dart';
@@ -77,8 +90,22 @@ import '../services/system_notifier.dart';
 import '../services/vehicle_image_processing.dart';
 import '../services/vehicle_image_repository.dart';
 import '../services/vehicle_monitor.dart';
+import '../theme/app_theme_settings.dart';
 
 part 'app_controller_monitoring.dart';
+
+/// خدمة تحليل الأكواد تغلق عميلها بعد كل طلب؛ عميل الحساب مشترك فلا يُغلق.
+class _Unclosed extends http.BaseClient {
+  _Unclosed(this._inner);
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      _inner.send(request);
+
+  @override
+  void close() {}
+}
 
 /// الحالة المشتركة للتطبيق: الاتصال، الفحص، البيانات الحية،
 /// السجل، وإعدادات المظهر.
@@ -98,40 +125,111 @@ class AppController extends ChangeNotifier {
     MonitoringSettings? monitoringSettings,
     VehicleImageFileStore? vehicleImageFiles,
     VehicleSpecStore? vehicleSpecStore,
+    GarageStore? garageStore,
+    GarageModelLibrary? garageLibrary,
     VehicleCatalog? vehicleCatalog,
     VinDecoder? vinDecoder,
     UserLastActiveTracker? userActivity,
     TripRouteStorage? tripRouteStorage,
     StreetTileService? streetTiles,
     DtcAnalysisService? dtcAnalysisService,
+    this.storage = const AccountStorage.device(),
+    http.Client? apiClient,
+    this.auth,
     this.monitorDtcInterval = const Duration(seconds: 60),
     this.monitorSensorInterval,
   })  : _healthBackendOverride = healthBackendApi,
         systemNotifier = systemNotifier ?? LocalSystemNotifier(),
         backgroundHost = backgroundHost ?? ForegroundServiceMonitorHost(),
-        monitoringSettings = monitoringSettings ?? MonitoringSettings(),
+        _apiClient = apiClient,
+        monitoringSettings = monitoringSettings ??
+            MonitoringSettings(preferencesLoader: storage.prefs),
         _vehicleImageFiles = vehicleImageFiles,
         _tripRouteStorage = tripRouteStorage,
-        streetTiles = streetTiles ?? StreetTileService(),
-        dtcAnalysisService = dtcAnalysisService ?? DtcAnalysisService(),
-        vehicleSpecStore = vehicleSpecStore ?? VehicleSpecStore(),
+        streetTiles =
+            streetTiles ?? StreetTileService(preferencesLoader: storage.prefs),
+        dtcAnalysisService = dtcAnalysisService ??
+            DtcAnalysisService(
+                endpoint: '${const HealthApiConfig().baseUrl}/analyze/dtc',
+                clientFactory:
+                    apiClient == null ? null : () => _Unclosed(apiClient)),
+        vehicleSpecStore =
+            vehicleSpecStore ?? VehicleSpecStore(preferences: storage.prefs),
+        garageStore = garageStore ?? GarageStore(preferences: storage.prefs),
+        _garageLibrary = garageLibrary,
         vehicleCatalog = vehicleCatalog ?? VehicleCatalog.shared,
         vinDecoder = vinDecoder ?? VinDecoder.shared,
-        userActivity = userActivity ?? UserLastActiveTracker(),
+        userActivity = userActivity ??
+            UserLastActiveTracker(preferencesLoader: storage.prefs),
         vehicleDetailsRepository =
-            vehicleDetailsRepository ?? VehicleDetailsRepository(),
-        healthRepository = healthRepository ?? LocalHealthRecordRepository(),
+            vehicleDetailsRepository ??
+                VehicleDetailsRepository(
+                    api: HttpVehicleManagementApi(
+                        baseUrl: const HealthApiConfig().baseUrl,
+                        client: apiClient)),
+        healthRepository = healthRepository ??
+            LocalHealthRecordRepository(preferencesLoader: storage.prefs),
         remoteHealthRepository =
-            remoteHealthRepository ?? RemoteHealthRecordRepository(),
+            remoteHealthRepository ??
+                RemoteHealthRecordRepository(client: apiClient),
         bleService = bleService ?? BleObdService();
 
+  /// مكان بيانات هذا الحساب على الهاتف. المتحكم كله يُبنى لحساب واحد، ويُستبدل
+  /// عند تبديله (`AccountHost`): لا حالة في الذاكرة تنتقل بين حسابين.
+  final AccountStorage storage;
+
+  /// الجلسة التي بُني لها هذا المتحكم. null = بلا حسابات (الاختبارات القائمة).
+  final AuthController? auth;
+
+  /// أساطيل هذا الحساب. null حين لا توجد جلسة.
+  late final FleetController? fleet = switch (auth) {
+    null => null,
+    final auth => FleetController(
+        api: FleetApi(healthBackend),
+        account: () => storage.accountId == null ? null : auth.account,
+        refreshAccount: auth.refreshAccount,
+        preferences: storage.prefs,
+      ),
+  };
+
+  /// متابعة سيارات الأسطول عن بعد، من هاتف السائق.
+  late final FleetTelemetryReporter fleetTelemetry = FleetTelemetryReporter(
+    send: FleetApi(healthBackend).sendTelemetry,
+    preferences: storage.prefs,
+  );
+
+  /// يضيف رمز الحساب إلى طلبات الخادم. null = بلا حساب.
+  final http.Client? _apiClient;
+
   final BleObdService bleService;
-  final HistoryRepository historyRepository = HistoryRepository();
+  late final HistoryRepository historyRepository =
+      HistoryRepository(preferencesLoader: storage.prefs);
   final DtcAnalysisService dtcAnalysisService;
   final VehicleDetailsRepository vehicleDetailsRepository;
 
   /// مواصفات المركبات المسجّلة (الجيل، المحرك، الوقود...) — محلية أولاً.
   final VehicleSpecStore vehicleSpecStore;
+
+  /// أبواب السيارة وأضواؤها كما تبثها (فيرموير 5.3.0). استقبال فقط.
+  late final BodySignalService bodySignals = BodySignalService(
+    send: (command) => bleService.sendCommand(
+      command,
+      timeout: const Duration(seconds: 8),
+      priority: CommandPriority.normal,
+    ),
+    preferences: storage.prefs,
+  );
+
+  /// مظهر كل مركبة في المرآب الافتراضي — محلي فقط.
+  final GarageStore garageStore;
+  final GarageModelLibrary? _garageLibrary;
+
+  /// مكتبة النماذج ثلاثية الأبعاد. فهرس الخادم معطّل حتى تتوفر نقاطه.
+  late final GarageModelLibrary garageLibrary = _garageLibrary ??
+      GarageModelLibrary(
+          remote: GarageModelRemote.enabled
+              ? GarageModelRemote(api: healthBackend)
+              : null);
 
   /// كتالوج المركبات (الافتراضي المشترك؛ قابل للاستبدال في الاختبارات).
   final VehicleCatalog vehicleCatalog;
@@ -148,7 +246,8 @@ class AppController extends ChangeNotifier {
   // ---- وحدات المواصفة الموسّعة (فحص شامل، تنبيهات، صيانة، رحلات، خط أساس) ----
   late final DiagnosticScanService scanService =
       DiagnosticScanService(bleService);
-  final NotificationCenter notificationCenter = NotificationCenter();
+  late final NotificationCenter notificationCenter =
+      NotificationCenter(preferencesLoader: storage.prefs);
   final LocalAlertRules alertRules = LocalAlertRules();
 
   /// الحدود الفعّالة لكل مركبة (ما ضبطه المستخدم ← الخادم ← العامة).
@@ -178,7 +277,8 @@ class AppController extends ChangeNotifier {
 
   /// سجل شذوذ الحساسات ودورة حياته (يستهلك ناتج [_liveAlerts]).
   late final SensorAnomalyTracker anomalyTracker =
-      SensorAnomalyTracker(onSync: _enqueueAnomalySync);
+      SensorAnomalyTracker(
+          preferencesLoader: storage.prefs, onSync: _enqueueAnomalySync);
   late final AlertDispatcher alertDispatcher = AlertDispatcher(
     center: notificationCenter,
     settings: monitoringSettings,
@@ -194,7 +294,9 @@ class AppController extends ChangeNotifier {
 
   /// صور المركبات (المخصصة لها الأولوية على الافتراضية).
   late final VehicleImageRepository vehicleImages = VehicleImageRepository(
-    files: _vehicleImageFiles ?? AppSupportImageFileStore(),
+    files: _vehicleImageFiles ??
+        AppSupportImageFileStore(baseDirectory: storage.directory),
+    preferencesLoader: storage.prefs,
     remote: HealthApiVehicleImageRemote(healthBackend),
     onSyncNeeded: _enqueueVehicleImageSync,
   );
@@ -229,7 +331,8 @@ class AppController extends ChangeNotifier {
   bool _backgroundSyncAgain = false;
   late final MaintenanceCenterController maintenanceCenter =
       MaintenanceCenterController(
-    store: MaintenancePlanStore(),
+    store: MaintenancePlanStore(preferencesLoader: storage.prefs),
+    manualOdometerAllowed: () => can(FleetPermission.updateOdometer),
     // الخدمة المنجزة من خطة الصيانة تُسجَّل في سجل الصيانة الموجود نفسه
     // (MaintenanceRecord) — سجل صيانة واحد بلا نسخة ثانية.
     onServiceLogged: (item, km, at, notes) async {
@@ -247,7 +350,7 @@ class AppController extends ChangeNotifier {
     },
   );
   late final TripLogController tripLog = TripLogController(
-    store: TripStore(),
+    store: TripStore(preferencesLoader: storage.prefs),
     // قرار المالك (2026-12-16): كل رحلة ومسارها يُسجَّلان تلقائياً دائماً.
     alwaysAutoRecord: true,
     odometerLookup: (vehicleId) =>
@@ -273,7 +376,9 @@ class AppController extends ChangeNotifier {
   /// مسار الرحلة من GNSS جهاز Freematics (تلقائي مع كل رحلة).
   late final TripRouteTrackingService tripRoutes = TripRouteTrackingService(
     alwaysOn: true,
-    storage: _tripRouteStorage,
+    storage: _tripRouteStorage ??
+        FileTripRouteStorage(baseDirectory: storage.directory),
+    preferencesLoader: storage.prefs,
     gnss: FreematicsGNSSService(
       send: (command) => bleService.sendCommand(command,
           timeout: const Duration(seconds: 2), priority: CommandPriority.low),
@@ -284,6 +389,7 @@ class AppController extends ChangeNotifier {
   /// سجل العداد نفسه داخل [maintenanceCenter].
   late final OdometerSynchronizationService odometerSync =
       OdometerSynchronizationService(
+    store: OdometerLedgerStore(preferencesLoader: storage.prefs),
     maintenance: maintenanceCenter,
     onSubmit: (vehicleId, submissionId, reading) => _enqueueSubmission(
       id: submissionId,
@@ -300,12 +406,31 @@ class AppController extends ChangeNotifier {
   /// عميل خادم محقون (للاختبارات)؛ null = العميل الافتراضي.
   final HealthBackendApi? _healthBackendOverride;
   late final HealthBackendApi healthBackend =
-      _healthBackendOverride ?? HealthBackendApi();
+      _healthBackendOverride ?? HealthBackendApi(client: _apiClient);
 
   /// المساعد الذكي للمركبة: محادثات مستقلة لكل مركبة مسجّلة (عبر الخادم).
   late final VehicleAssistantController assistant =
       VehicleAssistantController(api: healthBackend);
-  final PendingSubmissionQueue outbox = PendingSubmissionQueue();
+
+  /// المساعد نفسه بموضوع آخر: أسطول كامل. محادثاته منفصلة عن محادثات المركبة.
+  late final VehicleAssistantController fleetAssistant =
+      VehicleAssistantController(api: healthBackend)
+        ..onScopeLost = () => unawaited(auth?.refreshAccount());
+  /// سيارات سُجّلت قبل الحساب ووافق المستخدم على ربطها به.
+  late final VehicleClaimService vehicleClaims = VehicleClaimService(
+    preferences: storage.prefs,
+    register: (claim) async => (await vehicleDetailsRepository.register(
+      name: claim.name,
+      vin: claim.vin,
+      vinSource: 'manual',
+      make: claim.make,
+      model: claim.model,
+      year: claim.year,
+    ))
+        .id,
+  );
+  late final PendingSubmissionQueue outbox =
+      PendingSubmissionQueue(preferencesLoader: storage.prefs);
   Timer? _outboxTimer;
   Timer? _maintenancePlanDebounce;
 
@@ -319,6 +444,12 @@ class AppController extends ChangeNotifier {
   static const String _themekey = 'app_theme_mode_v1';
   ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
+
+  // ---- ألوان التطبيق التي اختارها المستخدم — محفوظة محلياً ----
+  // لا واجهة خادم لتفضيلات الواجهة ولا حسابات مستخدمين: لا مزامنة.
+  static const String _themeColorsKey = 'app_theme_colors_v1';
+  AppThemeSettings _themeSettings = AppThemeSettings.original;
+  AppThemeSettings get themeSettings => _themeSettings;
 
   // ---- تفضيلات الحركة والاهتزاز (واجهة فقط) — محفوظة محلياً ----
   static const String _reduceMotionKey = 'ui_reduce_motion_v1';
@@ -343,7 +474,7 @@ class AppController extends ChangeNotifier {
     if (value == _reduceMotion) return;
     _reduceMotion = value;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await storage.prefs();
     await prefs.setBool(_reduceMotionKey, value);
   }
 
@@ -351,7 +482,7 @@ class AppController extends ChangeNotifier {
     if (value == _hapticsEnabled) return;
     _hapticsEnabled = value;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await storage.prefs();
     await prefs.setBool(_hapticsKey, value);
   }
 
@@ -414,7 +545,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _persistVehicle() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await storage.prefs();
     if (_vehicleMake == null) {
       await prefs.remove(_vehicleMakeKey);
       await prefs.remove(_vehicleModelKey);
@@ -444,7 +575,15 @@ class AppController extends ChangeNotifier {
   String? get vehicleDetailsError => _vehicleDetailsError;
 
   /// اختيار مركبة من نتائج البحث كمركبة حالية (دون إعادة تسجيلها).
-  void selectVehicle(Vehicle vehicle) {
+  ///
+  /// [viewOnly]: من قائمة الأسطول. عرض المركبة لا يعني أن الجهاز موصول بها.
+  void selectVehicle(Vehicle vehicle, {bool viewOnly = false}) {
+    if (accessTo(vehicle.id).blocked) {
+      _vehicleDetailsError = permissionDenied;
+      notifyListeners();
+      return;
+    }
+    _viewOnly = viewOnly;
     _stopLive();
     _switchRegisteredHealthIdentity(vehicle.id);
     _dtcCodes = <String>[];
@@ -540,6 +679,7 @@ class AppController extends ChangeNotifier {
         _hasReadDtc = false;
         _lastScanCompletedAt = null;
         _resetDtcAnalysis();
+        _viewOnly = false;
         _vehicleDetails = record;
         log('VEHICLE DETAILS: تم تسجيل المركبة "$trimmedName" '
             '(VIN=$trimmedVin، id=${record.id}) في قاعدة البيانات');
@@ -569,6 +709,7 @@ class AppController extends ChangeNotifier {
   Future<bool> updateVehicleSpecs(VehicleSpecs specs) async {
     final details = _vehicleDetails;
     if (details == null || details.id.trim().isEmpty) return false;
+    if (!_allowed(FleetPermission.editVehicle)) return false;
     final stamped = specs.copyWith(updatedAt: DateTime.now().toUtc());
     final saved = await vehicleSpecStore.save(details.id, stamped);
     if (_vehicleDetails?.id != details.id) return saved;
@@ -608,7 +749,8 @@ class AppController extends ChangeNotifier {
       } else {
         kind = HealthApiErrorKind.server;
       }
-      throw HealthApiException(error.message, kind: kind, statusCode: status);
+      throw HealthApiException(error.message,
+          kind: kind, statusCode: status, code: error.code);
     }
   }
 
@@ -625,7 +767,8 @@ class AppController extends ChangeNotifier {
 
   Future<void> loadPreferences() async {
     unawaited(_loadVehicleSpecs());
-    final prefs = await SharedPreferences.getInstance();
+    unawaited(garageStore.load());
+    final prefs = await storage.prefs();
     final saved = prefs.getString(_themekey);
     if (saved == 'light') {
       _themeMode = ThemeMode.light;
@@ -634,6 +777,9 @@ class AppController extends ChangeNotifier {
     } else if (saved == 'dark') {
       _themeMode = ThemeMode.dark;
     }
+    // `get` لا `getString`: نوع مخزّن خاطئ لا يوقف الإقلاع.
+    _themeSettings = AppThemeSettings.decode(prefs.get(_themeColorsKey));
+    _loadVehicleView(prefs);
     _reduceMotion = prefs.getBool(_reduceMotionKey) ?? false;
     _hapticsEnabled = prefs.getBool(_hapticsKey) ?? true;
 
@@ -664,10 +810,68 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- عرض السيارة ثلاثي الأبعاد — تفضيلات على هذا الهاتف فقط ----
+  static const String _vehiclePaintKey = 'vehicle_paint_v1';
+  final Map<String, Color> _vehiclePaints = <String, Color>{};
+
+  /// لون السيارة الذي اختاره المستخدم، null إن لم يختر.
+  Color? vehiclePaint(String vehicleId) => _vehiclePaints[vehicleId.trim()];
+
+  Future<void> setVehiclePaint(String vehicleId, Color color) async {
+    final id = vehicleId.trim();
+    if (id.isEmpty || _vehiclePaints[id] == color) return;
+    _vehiclePaints[id] = color;
+    notifyListeners();
+    final prefs = await storage.prefs();
+    await prefs.setString(
+        _vehiclePaintKey,
+        jsonEncode(<String, String>{
+          for (final MapEntry(:key, :value) in _vehiclePaints.entries)
+            key: ThemeColorMath.toHex(value),
+        }));
+  }
+
+  void _loadVehicleView(SharedPreferences prefs) {
+    final raw = prefs.get(_vehiclePaintKey);
+    if (raw is! String) return;
+    try {
+      final map = jsonDecode(raw);
+      if (map is! Map) return;
+      for (final MapEntry(:key, :value) in map.entries) {
+        final color = ThemeColorMath.tryParseHex(value);
+        if (color != null) _vehiclePaints['$key'] = color;
+      }
+    } on FormatException {
+      // قيمة تالفة: اللون الافتراضي حتى يختار من جديد.
+    }
+  }
+
+  /// يطبّق وضع العرض والألوان معاً بإشعار واحد (شاشة «المظهر والتخصيص»)، ثم
+  /// يحفظهما.
+  Future<void> applyAppearance({
+    required ThemeMode mode,
+    required AppThemeSettings settings,
+  }) async {
+    final colorsChanged = settings != _themeSettings;
+    _themeSettings = settings;
+    if (mode != _themeMode) {
+      // يحفظ الوضع ويُشعر بعده؛ الإشعار أدناه يطبّقه فوراً مع الألوان.
+      unawaited(setThemeMode(mode));
+    }
+    notifyListeners();
+    if (!colorsChanged) return;
+    final prefs = await storage.prefs();
+    if (settings == AppThemeSettings.original) {
+      await prefs.remove(_themeColorsKey);
+    } else {
+      await prefs.setString(_themeColorsKey, settings.encode());
+    }
+  }
+
   Future<void> setThemeMode(ThemeMode mode) async {
     if (mode == _themeMode) return;
     _themeMode = mode;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await storage.prefs();
     final String value;
     switch (mode) {
       case ThemeMode.light:
@@ -696,7 +900,98 @@ class AppController extends ChangeNotifier {
       VehicleVin.normalize(_vin!) != VehicleVin.normalize(_vehicleDetails!.vin);
 
   bool get canDiagnose =>
-      connected && _hasRegisteredVehicle && !vehicleUnsupported && !vinMismatch;
+      connected &&
+      _hasRegisteredVehicle &&
+      !vehicleUnsupported &&
+      !vinMismatch &&
+      !viewOnly;
+
+  // ---- صلاحيات الحساب على المركبة المختارة ----
+
+  AccessPolicy accessTo(String? vehicleId) =>
+      fleet?.accessTo(vehicleId) ?? const AccessPolicy.unrestricted();
+
+  AccessPolicy get access => accessTo(_vehicleDetails?.id);
+
+  bool can(FleetPermission permission) => access.can(permission);
+
+  static const String permissionDenied =
+      'لا تملك صلاحية هذه العملية على هذه المركبة. اطلبها من مالك الأسطول.';
+
+  bool _allowed(FleetPermission permission) {
+    if (can(permission)) return true;
+    _error = permissionDenied;
+    notifyListeners();
+    return false;
+  }
+
+  /// تغيّر الحساب أو صلاحياته: مركبة أُلغي الوصول إليها تُغلق فوراً.
+  void _onAccountChanged() {
+    final fleet = this.fleet;
+    if (_disposed || fleet == null) return;
+    unawaited(fleet.onAccountChanged());
+    if (_vehicleDetails != null && access.blocked) deselectVehicle();
+    // محادثات أسطول خرج منه المستخدم لا تبقى على الهاتف.
+    final scope = fleetAssistant.vehicleId;
+    if (scope != null &&
+        !fleet.memberships.any((m) =>
+            'fleet:${m.fleetId}' == scope &&
+            m.can(FleetPermission.useAssistant) &&
+            m.can(FleetPermission.viewStatistics))) {
+      fleetAssistant.setVehicle(null);
+    }
+    notifyListeners();
+  }
+
+  /// يغلق المركبة الحالية: تتوقف قراءاتها وتختفي بياناتها من الشاشات.
+  void deselectVehicle() {
+    _stopLive();
+    _viewOnly = false;
+    _vehicleDetails = null;
+    _dtcCodes = <String>[];
+    _freezeFrameCodes = <String>[];
+    _scannedDtcs = <ScannedDtc>[];
+    _freezeFrames = <FreezeFrameRecord>[];
+    _lastScanResult = null;
+    _hasReadDtc = false;
+    _lastScanCompletedAt = null;
+    _resetDtcAnalysis();
+    unawaited(_forgetSelectedVehicle());
+    notifyListeners();
+    _onActiveVehicleChanged();
+    unawaited(_syncHealthIdentity());
+  }
+
+  Future<void> _forgetSelectedVehicle() async {
+    try {
+      await (await storage.prefs()).remove(_selectedVehicleKey);
+    } catch (error) {
+      log('VEHICLE: تعذر نسيان المركبة المختارة: $error');
+    }
+  }
+
+  // ---- عرض مركبة دون أن يكون الجهاز فيها ----
+
+  static const String _viewOnlyKey = 'vehicle_view_only_v1';
+  bool _viewOnly = false;
+
+  /// فُتحت المركبة من قائمة الأسطول ولم يتأكد أن الجهاز المتصل موصول بها. لا
+  /// تُنسب إليها أي قراءة حتى يطابق رقم الهيكل أو يؤكد المستخدم.
+  bool get viewOnly =>
+      _viewOnly &&
+      !(_vin != null &&
+          _vehicleDetails != null &&
+          VehicleVin.normalize(_vin!) ==
+              VehicleVin.normalize(_vehicleDetails!.vin));
+
+  /// أكد المستخدم أن الجهاز موصول بالمركبة المعروضة.
+  Future<void> confirmDeviceInVehicle() async {
+    _viewOnly = false;
+    notifyListeners();
+    await (await storage.prefs()).remove(_viewOnlyKey);
+    await _associateDeviceWithVehicle();
+    _refreshMonitoring();
+  }
 
   bool _guardDiagnostics() {
     if (canDiagnose) return true;
@@ -706,7 +1001,9 @@ class AppController extends ChangeNotifier {
             ? 'اختر مركبة مسجّلة أولاً.'
             : vinMismatch
                 ? 'رقم الهيكل المقروء لا يطابق المركبة المختارة. اختر المركبة الصحيحة قبل متابعة الفحص.'
-                : 'المركبة المختارة غير مدعومة للفحص.';
+                : viewOnly
+                    ? viewOnlyReason
+                    : 'المركبة المختارة غير مدعومة للفحص.';
     notifyListeners();
     return false;
   }
@@ -904,6 +1201,9 @@ class AppController extends ChangeNotifier {
   void startServices() {
     if (_started) return;
     _started = true;
+    auth?.addListener(_onAccountChanged);
+    unawaited(fleet?.load());
+    unawaited(fleetTelemetry.load());
 
     _scanSubscription = bleService.scanResults.listen((devices) {
       _devices = devices;
@@ -916,13 +1216,13 @@ class AppController extends ChangeNotifier {
       // انقطاع الاتصال يوقف قسم البيانات الحية تلقائياً (لا مثمن للطلب).
       if (status != ObdConnectionStatus.connected) {
         _stopLive();
+        bodySignals.onDisconnected();
         if (previous == ObdConnectionStatus.connected) {
-          // فصل مقصود يُنهي الرحلة الآن. الانقطاع المفاجئ ينتظر
-          // [TripLogController.silenceGrace] فقد يعود الاتصال خلالها.
-          if (_userRequestedDisconnect) {
-            unawaited(
-                tripLog.onConnectionLost(TripEndReason.deviceDisconnected));
-          }
+          // قرار المالك (2026-12-16): انقطاع الجهاز يُنهي الرحلة فوراً، مقصوداً
+          // كان أو مفاجئاً. إن عاد الاتصال والمحرك يعمل بدأت رحلة جديدة.
+          unawaited(tripLog.onConnectionLost(_userRequestedDisconnect
+              ? TripEndReason.deviceDisconnected
+              : TripEndReason.connectionLost));
           // تنبيه فقط للانقطاع غير المقصود (ليس عند ضغط المستخدم "فصل").
           final alert = alertRules.deviceDisconnected(
             _healthVehicleId,
@@ -990,23 +1290,48 @@ class AppController extends ChangeNotifier {
   @override
   void notifyListeners() {
     if (_disposed) return;
+    bodySignals.setVehicle(_activeVehicleKey);
     super.notifyListeners();
+  }
+
+  /// قبل تبديل الحساب: الرحلة الجارية وما لم يُكتب بعد يُحفظان للحساب الذي
+  /// سجّلهما.
+  Future<void> prepareToClose() async {
+    _userRequestedDisconnect = true;
+    _stopLive();
+    try {
+      await tripLog.onConnectionLost(TripEndReason.deviceDisconnected);
+      await Future.wait([
+        tripLog.flush(),
+        tripRoutes.flush(),
+        baseline.flush(),
+        flushHealthReadings(),
+      ]);
+    } on Exception catch (error) {
+      log('ACCOUNT: تعذر حفظ بعض البيانات قبل الإغلاق: $error');
+    }
   }
 
   @override
   void dispose() {
     _disposed = true;
+    auth?.removeListener(_onAccountChanged);
+    fleet?.dispose();
+    fleetTelemetry.dispose();
     _scanSubscription?.cancel();
     _statusSubscription?.cancel();
     _debugLogSubscription?.cancel();
     _debugNotifyTimer?.cancel();
     _infoSubscription?.cancel();
+    bodySignals.dispose();
     _outboxTimer?.cancel();
     _maintenancePlanDebounce?.cancel();
     _disposeMonitoringServices();
     _multiAnalysisPollCancelled = true;
     outbox.dispose();
     assistant.dispose();
+    fleetAssistant.dispose();
+    vehicleClaims.dispose();
     healthBackend.close();
     maintenanceCenter.removeListener(_onMaintenanceChanged);
     odometerSync.dispose();
@@ -1311,6 +1636,7 @@ class AppController extends ChangeNotifier {
       String vehicleRecordId, OdometerReading reading) async {
     final id = vehicleRecordId.trim();
     if (id.isEmpty) return false;
+    if (!accessTo(id).can(FleetPermission.updateOdometer)) return false;
     final vehicleId = 'vehicle:$id';
     final ok = await maintenanceCenter.recordOdometerFor(vehicleId, reading);
     if (ok) {
@@ -1369,6 +1695,7 @@ class AppController extends ChangeNotifier {
   /// [readDtcFreezeFrame] أدناه.
   Future<String?> readDtc() async {
     if (!_requireRegisteredVehicleForDiagnostics()) return null;
+    if (!_allowed(FleetPermission.readDtc)) return null;
     final sessionVehicle = _vehicleDetails!;
     // فيرموير v2: قراءة 03/07/0A مع نسب الأكواد إلى ECU.
     if (firmwareV2) return _readDtcV2(sessionVehicle);
@@ -1547,6 +1874,7 @@ class AppController extends ChangeNotifier {
   /// سرعة مقروءة أكبر من صفر (الفيرموير v2 يرفضه أيضاً بـ ERR:MOVING).
   /// السجل التاريخي للأكواد لا يُحذف؛ يُسجَّل حدث المسح لتتبع عودة الأكواد.
   Future<String?> clearFaultCodes() async {
+    if (!_allowed(FleetPermission.clearDtc)) return null;
     final speed = liveSpeed;
     if (speed != null && speed > 0) {
       _error = 'لا يمكن مسح الأكواد أثناء حركة المركبة (السرعة الحالية '
@@ -1752,6 +2080,11 @@ class AppController extends ChangeNotifier {
     List<ReportSection> extraSections = const <ReportSection>[],
   }) async {
     if (_reportGenerating) return null;
+    if (!can(FleetPermission.generateReports)) {
+      _reportError = permissionDenied;
+      notifyListeners();
+      return null;
+    }
     if (!_hasReadDtc) {
       _reportError = 'لا يوجد فحص سابق — نفّذ فحص أكواد الأعطال أولاً '
           'لإنشاء التقرير.';
@@ -2073,8 +2406,12 @@ class AppController extends ChangeNotifier {
       return 'رقم الهيكل المقروء لا يطابق المركبة المختارة.';
     }
     if (vehicleUnsupported) return 'المركبة المختارة غير مدعومة للفحص.';
+    if (viewOnly) return viewOnlyReason;
     return null;
   }
+
+  static const String viewOnlyReason =
+      'أنت تعرض هذه المركبة فقط. أكّد أن الجهاز موصول بها قبل القراءة منها.';
 
   bool get _hasRegisteredVehicle =>
       _vehicleDetails != null &&
@@ -2739,7 +3076,7 @@ class AppController extends ChangeNotifier {
     final vehicleId = _healthVehicleId;
     if (vehicleId == null || !_connected) return;
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await storage.prefs();
     final key = '$_firstScanDonePrefix$vehicleId';
     if (prefs.getBool(key) == true) return;
 
@@ -3140,6 +3477,11 @@ class AppController extends ChangeNotifier {
     String workshop = '',
     String notes = '',
   }) async {
+    if (!can(FleetPermission.createMaintenance)) {
+      _healthError = permissionDenied;
+      notifyListeners();
+      return null;
+    }
     await _syncHealthIdentity(allowDefault: true);
     final vehicleId = _healthVehicleId;
     if (vehicleId == null) {
@@ -3416,6 +3758,7 @@ class AppController extends ChangeNotifier {
         _liveFetching ||
         _comprehensiveScanning ||
         _healthScanning ||
+        bodySignals.scanning ||
         vehicleUnsupported) {
       return false;
     }
@@ -3448,11 +3791,49 @@ class AppController extends ChangeNotifier {
         }
         await tripRoutes.poll(vehicleId: trip.vehicleId, tripId: trip.id);
       }
+      if (supportsBodySignals && !vinMismatch) await bodySignals.poll();
+      _reportToFleet();
       return values.isNotEmpty;
     } finally {
       _liveFetching = false;
       notifyListeners();
     }
+  }
+
+  /// لقطة للأسطول من القراءات نفسها. بلا انتظار: لا تؤخر القراءة التالية.
+  void _reportToFleet() {
+    final id = _vehicleDetails?.id;
+    final membership = access.membership;
+    if (id == null || membership == null || !canDiagnose) return;
+    final now = DateTime.now();
+    double? fresh(String key) {
+      final value = _liveValues[key];
+      return value == null || now.difference(value.updatedAt) > liveStaleAfter
+          ? null
+          : value.value.toDouble();
+    }
+
+    final point = tripLog.activeTrip == null ? null : tripRoutes.last;
+    unawaited(fleetTelemetry.offer(
+      membership.fleetId,
+      FleetSample(
+        vehicleId: id,
+        at: now,
+        speedKmh: fresh(HealthSensorKeys.speed),
+        fuelPercent: fresh(HealthSensorKeys.fuelLevel),
+        batteryVoltage: fresh(HealthSensorKeys.battery),
+        coolantC: fresh(HealthSensorKeys.coolant),
+        activeFaults: _hasReadDtc ? _dtcCodes.length : null,
+        location: point == null
+            ? null
+            : FleetLocation(
+                latitude: point.latitude,
+                longitude: point.longitude,
+                at: point.at,
+                heading: point.headingDeg?.toDouble(),
+              ),
+      ),
+    ));
   }
 
   Future<T?> _readLiveMetric<T extends num>({
@@ -3524,6 +3905,10 @@ class AppController extends ChangeNotifier {
   /// الفيرموير يدعم DET?/PROTOS?/DETLOG? وأدوات الاتصال.
   bool get supportsDetection =>
       connected && (firmwareInfo?.supportsDetection ?? false);
+
+  /// الفيرموير يستقبل ما تبثه السيارة (الأبواب والأضواء).
+  bool get supportsBodySignals =>
+      connected && (firmwareInfo?.supportsBodySignals ?? false);
   DetectionStatus? get detectionStatus => bleService.detectionStatus;
   ObdProtocolCatalog? get protocolCatalog => bleService.protocolCatalog;
 
@@ -3654,7 +4039,7 @@ class AppController extends ChangeNotifier {
 
   Future<Map<String, dynamic>> _readVehicleProtocols() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       final raw = prefs.getString(_vehicleProtocolKey);
       final decoded = raw == null ? null : jsonDecode(raw);
       return decoded is Map ? Map<String, dynamic>.from(decoded) : {};
@@ -3675,7 +4060,7 @@ class AppController extends ChangeNotifier {
     }
     _savedVehicleProtocol = protocolId;
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       await prefs.setString(_vehicleProtocolKey, jsonEncode(map));
     } catch (error) {
       log('DET: تعذر حفظ بروتوكول المركبة: $error');
@@ -3757,7 +4142,8 @@ class AppController extends ChangeNotifier {
           (link == VehicleLinkState.noResponse ||
               link == VehicleLinkState.standby) &&
           connected &&
-          vehicleId != null) {
+          vehicleId != null &&
+          !serverAlerts(vehicleId)) {
         unawaited(notificationCenter.post(alertRules.vehicleCommunicationLost(
           vehicleId,
           link == VehicleLinkState.standby
@@ -3835,8 +4221,9 @@ class AppController extends ChangeNotifier {
 
   Future<void> _persistSelectedVehicle(VehicleDetailsRecord details) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       await prefs.setString(_selectedVehicleKey, jsonEncode(details.toJson()));
+      await prefs.setBool(_viewOnlyKey, _viewOnly);
     } catch (error) {
       log('VEHICLE: تعذر حفظ المركبة المختارة: $error');
     }
@@ -3856,11 +4243,14 @@ class AppController extends ChangeNotifier {
     if (_vehicleDetails != null) return;
     await vehicleSpecStore.load();
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       final raw = prefs.getString(_selectedVehicleKey);
       if (raw == null) return;
       final record = _decodeVehicle(jsonDecode(raw));
       if (record == null || _vehicleDetails != null) return;
+      // سُحبت المركبة من السائق وهو خارج التطبيق.
+      if (accessTo(record.id).blocked) return;
+      _viewOnly = prefs.get(_viewOnlyKey) == true;
       _applyRestoredVehicle(record, 'restore');
     } catch (error) {
       log('VEHICLE: تعذر استعادة آخر مركبة: $error');
@@ -3882,9 +4272,9 @@ class AppController extends ChangeNotifier {
   Future<void> _associateDeviceWithVehicle() async {
     final device = bleService.connectedDevice;
     final details = _vehicleDetails;
-    if (device == null || details == null) return;
+    if (device == null || details == null || viewOnly) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       final raw = prefs.getString(_deviceVehicleMapKey);
       final map = raw == null
           ? <String, dynamic>{}
@@ -3896,22 +4286,41 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// الجهاز نفسه رُبط سابقاً بهذه المركبة: لا حاجة لتأكيد جديد.
+  Future<void> _clearViewOnlyIfKnown(String deviceId) async {
+    final raw = (await storage.prefs()).getString(_deviceVehicleMapKey);
+    if (raw == null) return;
+    try {
+      final map = jsonDecode(raw);
+      final record = _decodeVehicle(map is Map ? map[deviceId] : null);
+      if (record != null && record.id == _vehicleDetails?.id) {
+        _viewOnly = false;
+        notifyListeners();
+      }
+    } on FormatException {
+      // ربط تالف: يبقى العرض فقط حتى يؤكد المستخدم.
+    }
+  }
+
   /// عند الاتصال: إن لم تُختر مركبة، تُستعاد المركبة المرتبطة بهذا الجهاز.
   Future<void> _autoAssociateVehicle() async {
     final device = bleService.connectedDevice;
     if (device == null) return;
     if (_vehicleDetails != null) {
+      if (_viewOnly) await _clearViewOnlyIfKnown(device.remoteId.toString());
       await _associateDeviceWithVehicle();
       return;
     }
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       final raw = prefs.getString(_deviceVehicleMapKey);
       if (raw == null) return;
       final map = jsonDecode(raw);
       if (map is! Map) return;
       final record = _decodeVehicle(map[device.remoteId.toString()]);
-      if (record != null && _vehicleDetails == null) {
+      if (record != null &&
+          _vehicleDetails == null &&
+          !accessTo(record.id).blocked) {
         _applyRestoredVehicle(record, 'device association');
       }
     } catch (error) {
@@ -4087,6 +4496,7 @@ class AppController extends ChangeNotifier {
   }) async {
     if (_comprehensiveScanning) return null;
     if (!_requireRegisteredVehicleForDiagnostics()) return null;
+    if (!_allowed(FleetPermission.runDiagnostics)) return null;
     if (vehicleUnsupported || !_guardDiagnostics()) return null;
     final sessionVehicle = _vehicleDetails!;
     _comprehensiveScanning = true;
@@ -4323,6 +4733,21 @@ class AppController extends ChangeNotifier {
     )));
   }
 
+  /// رفع الخطة يستبدلها كاملة على الخادم. سيارة الأسطول لها أكثر من هاتف:
+  /// لا يرفعها إلا من يملك صلاحية الصيانة، ولا تُرفع خطة هاتف جديد فارغة.
+  @visibleForTesting
+  bool mayUploadMaintenancePlan(String vehicleId) {
+    final policy = accessTo(vehicleId);
+    return policy.can(FleetPermission.createMaintenance) &&
+        (policy.membership == null || maintenanceCenter.items.isNotEmpty);
+  }
+
+  /// سيارة أسطول: تنبيهات الصيانة وفقدان الاتصال يصدرها الخادم مرة واحدة
+  /// للجميع، فلا ينشئها كل هاتف.
+  @visibleForTesting
+  bool serverAlerts(String vehicleId) =>
+      accessTo(vehicleId).membership != null;
+
   void _onMaintenanceChanged() {
     final vehicleId = maintenanceCenter.vehicleId;
     if (vehicleId != null &&
@@ -4333,6 +4758,7 @@ class AppController extends ChangeNotifier {
       _maintenancePlanDebounce?.cancel();
       _maintenancePlanDebounce = Timer(const Duration(seconds: 5), () {
         if (maintenanceCenter.vehicleId != vehicleId) return;
+        if (!mayUploadMaintenancePlan(vehicleId)) return;
         unawaited(_enqueueSubmission(
           id: 'maintenancePlan:$vehicleId',
           kind: PendingSubmissionKind.maintenancePlan,
@@ -4341,7 +4767,7 @@ class AppController extends ChangeNotifier {
         ));
       });
     }
-    if (vehicleId != null) {
+    if (vehicleId != null && !serverAlerts(vehicleId)) {
       final alerts = alertRules.evaluateMaintenance(
         vehicleId: vehicleId,
         items: maintenanceCenter.dueSoon,
@@ -4398,8 +4824,8 @@ class AppController extends ChangeNotifier {
     if (tripIds.isEmpty) return;
     for (final id in tripIds) {
       // إرسال معلّق لها سيرفضه الخادم بـ TRIP_DELETED على أي حال.
-      if (outbox.items.any((item) =>
-          item.id == id && item.kind == PendingSubmissionKind.trip)) {
+      if (outbox.items.any(
+          (item) => item.id == id && item.kind == PendingSubmissionKind.trip)) {
         await outbox.discard(id);
       }
       await tripLog.removeDeletedTrip(vehicleId, id);
@@ -4408,7 +4834,7 @@ class AppController extends ChangeNotifier {
   }
 
   BaselineController _createBaselineController() => BaselineController(
-        store: BaselineStore(),
+        store: BaselineStore(preferencesLoader: storage.prefs),
         odometer: () => maintenanceCenter.currentOdometer,
         // يُرسل مباشرة (لا عبر الصندوق المؤجل): المتحكم يحتفظ بالنافذة
         // عند الفشل ويعرض رسالة الخطأ بنفسه.
@@ -4431,6 +4857,11 @@ class AppController extends ChangeNotifier {
     DateTime? referenceTime,
   }) async {
     if (_reportGenerating) return null;
+    if (!can(FleetPermission.generateReports)) {
+      _reportError = permissionDenied;
+      notifyListeners();
+      return null;
+    }
     if (!_requireRegisteredVehicleForDiagnostics()) {
       _reportError = _error;
       return null;
@@ -4812,7 +5243,9 @@ class AppController extends ChangeNotifier {
       offset += result.items.length;
       final total = result.totalCount;
       if (result.items.isEmpty ||
-          (total != null ? offset >= total : result.items.length < _tripsPageSize)) {
+          (total != null
+              ? offset >= total
+              : result.items.length < _tripsPageSize)) {
         break;
       }
     }
@@ -4824,6 +5257,20 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  /// يربط سيارات ما قبل الحساب أولاً: سجلاتها مرفوضة (404) قبل ذلك.
+  Future<void> _linkVehicles() async {
+    if (storage.accountId == null) return;
+    final linked = await vehicleClaims.run();
+    if (_disposed || linked.isEmpty) return;
+    await outbox.release(linked);
+    final details = _vehicleDetails;
+    if (details == null || !linked.contains('vehicle:${details.id}')) return;
+    // طلبات الإقلاع سبقت الربط ورُفضت.
+    unawaited(_pullRemoteOdometer('vehicle:${details.id}'));
+    unawaited(refreshBackendNotifications());
+    unawaited(refreshRemoteHealthScore());
+  }
+
   bool _syncing = false;
 
   /// إرسال ما في صندوق الإرسال المؤجل (عند بدء التطبيق، دورياً، بعد كل
@@ -4832,8 +5279,10 @@ class AppController extends ChangeNotifier {
     if (_syncing) return 0;
     _syncing = true;
     try {
+      await _linkVehicles();
       final touched = <String>{};
-      final sent = await outbox.flush((item) async {
+      final sent = await outbox.flush(hold: vehicleClaims.isPending,
+          (item) async {
         await _sendPending(item);
         if (item.kind == PendingSubmissionKind.trip ||
             item.kind == PendingSubmissionKind.tripDelete ||
@@ -4864,7 +5313,8 @@ class AppController extends ChangeNotifier {
           // حُذفت الرحلة (من أي جهاز): تُحذف محلياً ويُزال العنصر بلا رسالة.
           if (!error.isTripDeleted) rethrow;
           await _dropServerDeletedTrips(item.vehicleId, <String>[item.id]);
-          await odometerSync.markTripsDeleted(item.vehicleId, <String>[item.id]);
+          await odometerSync
+              .markTripsDeleted(item.vehicleId, <String>[item.id]);
         }
         return;
       case PendingSubmissionKind.tripDelete:
@@ -5256,7 +5706,7 @@ class AppController extends ChangeNotifier {
     if (identical(_multiAnalysisResult, result)) _multiAnalysisResult = null;
     notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       await prefs.setString(
         '$_multiAnalysisPrefix$vehicleId',
         jsonEncode(_multiAnalysisHistory.map((item) => item.toJson()).toList()),
@@ -5281,7 +5731,7 @@ class AppController extends ChangeNotifier {
           item.analysisId == null || item.analysisId != result.analysisId),
     ].take(10).toList();
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       await prefs.setString(
         '$_multiAnalysisPrefix$vehicleId',
         jsonEncode(_multiAnalysisHistory.map((item) => item.toJson()).toList()),
@@ -5299,7 +5749,7 @@ class AppController extends ChangeNotifier {
     _multiAnalysisSelectionKey = null;
     _multiAnalysisRequestId = null;
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       final raw = prefs.getString('$_multiAnalysisPrefix$vehicleId');
       final decoded = raw == null ? null : jsonDecode(raw);
       if (decoded is List && _activeVehicleKey == vehicleId) {
@@ -5374,7 +5824,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> _loadLiveFavorites() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       _favoriteLiveKeys =
           (prefs.getStringList(_liveFavoritesKey) ?? const <String>[]).toSet();
       notifyListeners();
@@ -5387,7 +5837,7 @@ class AppController extends ChangeNotifier {
     if (!_favoriteLiveKeys.remove(key)) _favoriteLiveKeys.add(key);
     notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       await prefs.setStringList(_liveFavoritesKey, _favoriteLiveKeys.toList());
     } catch (error) {
       log('LIVE: تعذر حفظ المفضلة: $error');
@@ -5634,7 +6084,7 @@ class AppController extends ChangeNotifier {
 
   void _onLiveSample(LiveSample sample) {
     final vehicleId = _healthVehicleId;
-    tripLog.onLiveSample(sample);
+    if (can(FleetPermission.recordTrips)) tripLog.onLiveSample(sample);
     baseline.onLiveSample(sample);
     if (vehicleId != null && vehicleId.startsWith('vehicle:')) {
       // مقارنة خط الأساس المحلي لنفس اللقطة (إن كان خط الأساس لهذه المركبة).
@@ -5775,7 +6225,7 @@ class AppController extends ChangeNotifier {
       ));
     }
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       await prefs.setString(
           '$_liveRecordingsPrefix$vehicleId', jsonEncode(_liveRecordings));
     } catch (error) {
@@ -5802,7 +6252,7 @@ class AppController extends ChangeNotifier {
       return;
     }
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await storage.prefs();
       final raw = prefs.getString('$_liveRecordingsPrefix$vehicleId');
       final decoded = raw == null ? null : jsonDecode(raw);
       _liveRecordings = decoded is List

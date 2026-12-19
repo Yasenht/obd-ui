@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
 import 'package:drive_scope/main.dart';
+import 'package:drive_scope/screens/faults_screen.dart';
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/services/vehicle_catalog.dart';
 import 'package:drive_scope/theme/app_theme.dart';
@@ -110,10 +111,13 @@ void main() {
     Finder navLabel(String text) => find.descendant(
         of: find.byType(NavigationBar), matching: find.text(text));
     expect(navLabel('الرئيسية'), findsOneWidget);
-    expect(navLabel('الأعطال'), findsOneWidget);
+    expect(navLabel('وضع القيادة'), findsOneWidget);
+    // «الأعطال» و«الصحة» داخل «الأدوات».
+    expect(navLabel('الأعطال'), findsNothing);
+    expect(navLabel('الصحة'), findsNothing);
     // AINavigationTab حلّ محل «السجل» في الشريط السفلي، والسجل انتقل إلى
     // شريط الرئيسية (HeaderHistoryButton).
-    expect(navLabel('المساعد الذكي'), findsOneWidget);
+    expect(navLabel('اسأل AI'), findsOneWidget);
     expect(navLabel('السجل'), findsNothing);
     expect(find.byKey(const ValueKey('header-history-button')), findsOneWidget);
     expect(navLabel('الإعدادات'), findsOneWidget);
@@ -122,8 +126,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets(
-      'قسم مسح الأكواد وزر «مسح الأكواد المخزنة» يظهران في تبويب الأعطال',
+  testWidgets('شاشة الأعطال من «الأدوات» تعرض الأعطال فقط، بلا أقسام أخرى',
       (WidgetTester tester) async {
     final controller = AppController();
     await tester.pumpWidget(
@@ -147,20 +150,25 @@ void main() {
       ),
     );
 
-    // الانتقال إلى تبويب «الأعطال» من شريط التنقل.
+    // الانتقال إلى «الأعطال» من «الأدوات».
     await tester.tap(find.descendant(
-        of: find.byType(NavigationBar), matching: find.text('الأعطال')));
+        of: find.byType(NavigationBar), matching: find.text('الأدوات')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('tool-grid-item:faults')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
-    // القسمان مُضافان مع زرّيهما — بلا اتصال، الزران ظاهران لكنهما
-    // معطّلان بعنوان «اتصل بالجهاز أولاً».
-    expect(find.text('إطار التجميد (Mode 02)'), findsOneWidget);
-    expect(find.byIcon(Icons.photo_camera_rounded), findsOneWidget);
-    expect(find.text('مسح أكواد الأعطال (أمر DTCCLR)'), findsOneWidget);
-    // زرّا القسمين معاً (كلاهما معطّل بلا اتصال).
-    expect(find.text('اتصل بالجهاز أولاً'), findsNWidgets(2));
-    expect(find.byIcon(Icons.delete_sweep_rounded), findsOneWidget);
-    expect(find.text('إلغاء'), findsNothing); // نافذة التأكيد غير مفتوحة
+    // الأعطال فقط: إطار التجميد والمسح والتقرير في «الفحص الشامل».
+    expect(find.byType(FaultsScreen), findsOneWidget);
+    expect(find.text('لم يُجرَ فحص بعد'), findsOneWidget);
+    expect(find.text('فحص أكواد الأعطال الآن'), findsOneWidget);
+    for (final gone in const [
+      'إطار التجميد (Mode 02)',
+      'مسح أكواد الأعطال (أمر DTCCLR)',
+      'تقرير تشخيص PDF',
+    ]) {
+      expect(find.text(gone, skipOffstage: false), findsNothing, reason: gone);
+    }
 
     controller.dispose();
   });

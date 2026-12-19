@@ -835,18 +835,44 @@ void main() {
       c.dispose();
     });
 
-    test('انقطاع مفاجئ عابر لا يُنهي الرحلة', () async {
-      final c = await launch();
-      c.tripLog.startTrip();
-      feed(c);
-      ble.states.add(ObdConnectionStatus.reconnecting);
-      await settle();
-      expect(c.tripLog.isRecording, isTrue);
-      ble.states.add(ObdConnectionStatus.connected);
-      await settle();
-      expect(c.tripLog.isRecording, isTrue);
-      c.dispose();
-    });
+    for (final status in [
+      ObdConnectionStatus.reconnecting,
+      ObdConnectionStatus.disconnected,
+      ObdConnectionStatus.error,
+    ]) {
+      test('انقطاع مفاجئ (${status.name}) يُنهي الرحلة فوراً ويحفظها',
+          () async {
+        final c = await launch();
+        c.tripLog.startTrip();
+        feed(c);
+        final id = c.tripLog.activeTrip!.id;
+        final last = c.tripLog.lastSampleAt!;
+        ble.states.add(status);
+        await Future<void>.delayed(Duration.zero);
+        expect(c.tripLog.isRecording, isFalse);
+
+        // قراءة كانت في الطريق لا تبدأ رحلة جديدة والجهاز منقطع.
+        c.tripLog.onLiveSample(live(DateTime.now().toUtc()));
+        expect(c.tripLog.isRecording, isFalse);
+
+        await settle(150);
+        final trip = c.tripLog.trips.single;
+        expect(trip.id, id);
+        expect(trip.endReason, TripEndReason.connectionLost);
+        expect(trip.completeness, TripCompleteness.complete);
+        expect(trip.endedAt!.millisecondsSinceEpoch,
+            last.millisecondsSinceEpoch);
+        expect((await TripStore().loadTrips(car)).trips, hasLength(1));
+
+        // عاد الاتصال والمحرك يعمل: رحلة جديدة مستقلة.
+        ble.states.add(ObdConnectionStatus.connected);
+        await settle();
+        c.tripLog.onLiveSample(live(DateTime.now().toUtc()));
+        expect(c.tripLog.isRecording, isTrue);
+        expect(c.tripLog.activeTrip!.id, isNot(id));
+        c.dispose();
+      });
+    }
 
     test('الموقع يُقرأ ضمن الدورة الحية: أثناء رحلة تلقائياً وبأولوية منخفضة',
         () async {

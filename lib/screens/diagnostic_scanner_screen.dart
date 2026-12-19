@@ -263,7 +263,7 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: AskAssistantButton(
                     source: 'diagnostic_scanner',
-                    label: 'اسأل المساعد عن نتيجة هذا الفحص',
+                    hint: 'اسأل AI عن نتيجة هذا الفحص',
                     attachments: (c, language) => [
                       c.assistantCurrentReportAttachment(language),
                       ...c.assistantActiveDtcAttachments(language),
@@ -307,8 +307,7 @@ class _ScannerHeaderCard extends StatelessWidget {
             vehicle.year?.toString(),
           ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
     final linkColor = switch (c.vehicleLink) {
-      VehicleLinkState.active =>
-        palette.isDark ? AppColors.oliveLight : AppColors.success,
+      VehicleLinkState.active => palette.healthy,
       VehicleLinkState.noResponse ||
       VehicleLinkState.standby =>
         AppColors.warning,

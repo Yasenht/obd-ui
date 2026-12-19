@@ -639,8 +639,7 @@ class _VehicleCommCard extends StatelessWidget {
     final status = c.deviceStatus;
     final scan = c.lastScanResult;
     final linkColor = switch (c.vehicleLink) {
-      VehicleLinkState.active =>
-        palette.isDark ? AppColors.oliveLight : AppColors.success,
+      VehicleLinkState.active => palette.healthy,
       VehicleLinkState.noResponse ||
       VehicleLinkState.standby =>
         AppColors.warning,

@@ -739,7 +739,7 @@ class _CommunicationChip extends StatelessWidget {
     final link = controller.vehicleLink;
     final (color, icon) = switch (link) {
       VehicleLinkState.active => (
-          palette.isDark ? AppColors.oliveLight : AppColors.success,
+          palette.healthy,
           Icons.link_rounded,
         ),
       VehicleLinkState.noResponse => (

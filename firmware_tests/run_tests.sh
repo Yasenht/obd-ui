@@ -17,7 +17,9 @@ mkdir -p "$GEN"
 
 awk '/host-test-extract: engine begin/{f=1;next} /host-test-extract: engine end/{f=0} f' "$INO" > "$GEN/det_engine.inc"
 awk '/host-test-extract: commands begin/{f=1;next} /host-test-extract: commands end/{f=0} f' "$INO" > "$GEN/det_commands.inc"
-[ -s "$GEN/det_engine.inc" ] && [ -s "$GEN/det_commands.inc" ] || { echo "extraction from telelogger.ino failed"; exit 1; }
+awk '/host-test-extract: monitor begin/{f=1;next} /host-test-extract: monitor end/{f=0} f' "$INO" > "$GEN/monitor.inc"
+awk '/host-test-extract: activity begin/{f=1;next} /host-test-extract: activity end/{f=0} f' "$INO" > "$GEN/activity.inc"
+[ -s "$GEN/det_engine.inc" ] && [ -s "$GEN/det_commands.inc" ] && [ -s "$GEN/monitor.inc" ] && [ -s "$GEN/activity.inc" ] || { echo "extraction from telelogger.ino failed"; exit 1; }
 
 "$CXX" $FLAGS -I "$HERE/stubs" -I "$LIB" -I "$HERE" \
   "$HERE/obd_tests.cpp" "$LIB/FreematicsOBD.cpp" -o "$OUT"

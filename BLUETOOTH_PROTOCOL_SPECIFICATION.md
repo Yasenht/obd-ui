@@ -340,6 +340,25 @@ Flags: `A` = part of automatic detection; `M` = may be selected manually; `X` = 
 - **Responses:** `OK`. **Errors:** `ERR:FORMAT`, `ERR:UNSUPPORTED`.
 - **App:** the app stores the protocol that worked for each registered vehicle. It sends `PHINT=` once per vehicle and connection, only when the device has no ECU session, no manual selection and no round running, and neither its cached protocol nor its current hint is the remembered one (e.g. a second device, or after `PROTOCLR`). Experimental protocols are never hinted.
 
+### 8.8 Receive-only body signals (5.3.0)
+
+Available when `CAP?` `CMDS` contains `MON?`. The device listens to frames the car already broadcasts on CAN. No command here sends anything to the car. None of them waits for the OBD link. Listening stops 15 s after the last `MON…` command.
+
+| Request | Reply | Notes |
+|---|---|---|
+| `MON?` | `MON=2;MAX=6;BITS=11;N=14;FR=31;BAD=0;LAY=0;ERR=NONE;SCAN=NONE;IDS=680,5A0` | `BITS` 0 = not a CAN session. `SCAN`: `NONE`, `RUN`, `DONE` |
+| `MON+<id>` | `OK` | Watches one CAN identifier (hex). `ERR:FULL` above 6 |
+| `MON=0` | `OK` | Clears the list and the error |
+| `MONV?` | `N=14;AGE=220;ERR=NONE;680:8:4:<all>:<any>;5A0:0:0:-:-` | Last window. Each entry is `id:length:frames:all:any` |
+| `MONSCAN=<ms>` | `OK` | 500–5000 ms, every identifier (up to 128). Live data pauses. `ERR:MOVING`, `ERR:BUSY` |
+| `MONP=<index>` | `OFF=0;TOT=60;FR=900;BAD=0;ERR=NONE;<entries>;NEXT=8` | One page of the scan. `NEXT=-1` ends it. `ERR:BUSY`, `ERR:NO_SCAN` |
+| `MONRAW?` | `RAW=<line>|<line>` | Up to 4 lines as received, for diagnosis |
+
+- `all` is the AND of the payloads in the window and `any` is their OR: a bit set in `all` was always 1, a bit clear in `any` was always 0, anything else changed.
+- `ERR`: `NONE`; `SILENT` (no frame); `FORMAT` (lines that cannot be read); `LINK` (the co-processor did not leave listening mode, session reset); `CONFLICT` (OBD errors followed, listening stopped).
+- Common errors: `ERR:NO_OBD`, `ERR:NOT_CAN`, `ERR:FORMAT`.
+- **App:** `BodySignalService` polls `MONV?` inside the live data cycle while a screen shows the signals. Which bit means what is learned per vehicle and stored on the phone (`body_signals_v1`).
+
 ## 9. Timeouts & retries summary
 
 | Layer | Operation | Timeout | Retry |
@@ -350,6 +369,8 @@ Flags: `A` = part of automatic detection; `M` = may be selected manually; `X` = 
 | App | `OBD/OBDH 03/07/0A` | 14 s | once on `ERR:BUSY` |
 | App | Legacy v1 commands | 3–30 s (as before) | — |
 | App | BLE reconnect | backoff 2, 4, 8, 15, 30, 30, 60, 60 s, then every 60 s | stops only on success or user disconnect; paused while the phone Bluetooth is off |
+| App (5.3.0) | `MON…` | 8 s | next live cycle |
+| Firmware (5.3.0) | Listening window | 400 ms every 1.5 s (10 s after 5 silent windows) | — |
 | Firmware | passthrough | 3000 / 5000 ms | — |
 | Firmware | AT helpers (`ATH1/ATH0/ATSH/ATDPN`) | 1000 ms | — |
 | App (5.2.0) | `DET?`, `PROTOS?` | 4 s | `DET?` polled every 2 s while running or visible |
@@ -370,6 +391,8 @@ Flags: `A` = part of automatic detection; `M` = may be selected manually; `X` = 
 | New app | New firmware (v2) | Full feature set. |
 | Old app (5.1.0) | Firmware 5.2.0 | Works. New reply fields are ignored, new commands are never sent. Detection runs on its own in the firmware. |
 | New app | Firmware 5.1.0 | Works. The detection tools are hidden behind a notice asking for 5.2.0. The connection state uses `STAT?`/OBD replies as before. |
-| New app | Firmware 5.2.0 | Full feature set, including the protocol detection tools (§8.7). |
+| New app | Firmware 5.2.x | Everything except real doors and lights; the setup screen asks for 5.3.0. |
+| New app | Firmware 5.3.0 | Full feature set (§8.7, §8.8). |
+| Old app (5.2.x) | Firmware 5.3.0 | Works. It never sends `MON` commands, so the device never listens. |
 
 There are **no breaking changes**. The legacy `02` command keeps its (misleading) v1 response for old apps; the new app never presents it as freeze-frame data.

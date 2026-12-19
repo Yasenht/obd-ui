@@ -93,6 +93,12 @@ The semantic colours (critical, warning, healthy, info, maintenance) are **uncha
 - Secondary actions stay on `primary` (outlined/text buttons).
 - Never use the accent for a fault, warning or health value.
 
+### 1.1b User palettes (`lib/theme/app_theme_settings.dart`)
+
+The values above are the default theme. The user can replace primary, secondary and accent; `Palette.resolve` and `AppAccentColor.resolve` derive the rest with guaranteed contrast. Semantic colours are never affected.
+
+In a screen, always read `Palette.of(context)` and `AppAccentColor.of(context)`. `AppColors.primary`, `AppAccentColor.base`, `Palette.light` and similar constants ignore the user's choice. For «connected / healthy» badges use `Palette.healthy`. Details: `THEME_CUSTOMIZATION_IMPLEMENTATION.md`.
+
 ### 1.2 Semantic colours
 
 Each semantic colour has a light value and a separate dark value. Contrast is at least **4.5:1** on the card colour in both themes; `test/ui_design_system_test.dart` checks this.

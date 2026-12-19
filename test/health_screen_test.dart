@@ -37,10 +37,13 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('الصحة'), findsOneWidget);
-    await tester.tap(find.text('الصحة'));
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('الأدوات')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('tool-grid-item:health')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('صحة المركبة'), findsOneWidget);
     expect(find.text('لا يوجد تقييم صحي بعد'), findsOneWidget);

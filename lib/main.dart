@@ -5,9 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'controllers/account_host.dart';
 import 'controllers/app_controller.dart';
 import 'controllers/app_scope.dart';
+import 'controllers/auth_controller.dart';
 import 'models/vehicle_notification.dart';
+import 'screens/auth/account_gate.dart';
 import 'screens/home_widgets/vehicle_overview.dart'
     show buildNotificationsScreen, openNotificationLink;
 import 'screens/main_shell.dart';
@@ -20,14 +23,13 @@ import 'widgets/app_motion.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ar');
-  final controller = AppController();
-  await controller.loadPreferences();
-  unawaited(controller.loadHistory());
-  unawaited(controller.loadHealthData());
+  final auth = AuthController();
+  // بلا انتظار: قد يسأل الخادم. [AccountHost] يعرض التحميل حتى تُعرف الجلسة.
+  unawaited(auth.restore());
   // كتالوج المركبات المضمّن: تحميل مسبق في الخلفية حتى تفتح شاشة إضافة
   // المركبة فوراً (حتى اكتماله تعمل القائمة الأصلية).
   unawaited(VehicleCatalog.shared.load());
-  runApp(AppScope(controller: controller, child: const ObdScannerApp()));
+  runApp(AccountHost(auth: auth, child: const ObdScannerApp()));
 }
 
 class ObdScannerApp extends StatefulWidget {
@@ -59,8 +61,8 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
       themeMode: controller.themeMode,
       themeAnimationDuration:
           controller.reduceMotion ? Duration.zero : AppMotion.card,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(controller.themeSettings.colors),
+      darkTheme: AppTheme.dark(controller.themeSettings.colors),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -85,7 +87,9 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
           ),
         ),
       ),
-      home: _showSplash ? const SplashScreen() : _BootShell(),
+      home: _showSplash
+          ? const SplashScreen()
+          : const AccountGate(child: _BootShell()),
     );
   }
 }
@@ -128,6 +132,7 @@ class _BootShellState extends State<_BootShell> {
       final pending = controller.takePendingNotificationOpen();
       if (pending != null) _openNotification(pending);
       _syncCriticalBanner();
+      unawaited(AccountGate.afterOpen(context, controller));
     });
   }
 

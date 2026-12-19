@@ -12,10 +12,11 @@ import 'package:drive_scope/data/remote_health_repository.dart';
 import 'package:drive_scope/models/vehicle_catalog_data.dart';
 import 'package:drive_scope/models/vehicle_management.dart';
 import 'package:drive_scope/models/vehicle_specs.dart';
+import 'package:drive_scope/obd_protocol.dart';
 import 'package:drive_scope/screens/home_widgets/home_connection.dart';
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/theme/app_theme.dart';
-import 'package:drive_scope/widgets/vehicle_image_card.dart';
+import 'package:drive_scope/screens/home_widgets/vehicle_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -80,7 +81,10 @@ class _ScriptedBle extends BleObdService {
   Future<String> sendCommand(String command,
           {Duration timeout = const Duration(seconds: 30),
           CommandPriority priority = CommandPriority.normal}) async =>
-      'NO DATA';
+      command == ObdCommands.vin ? vinReply : 'NO DATA';
+
+  /// رد الجهاز على قراءة رقم الهيكل.
+  String vinReply = 'NO DATA';
 
   @override
   Future<void> dispose() => states.close();
@@ -118,6 +122,18 @@ Vehicle _sonata() {
       driveType: VehicleDriveType.fwd,
     ),
   );
+}
+
+/// يفتح «عرض المزيد» في بطاقة المركبة (السنة والهيكل والمواصفات والسجلات).
+Future<void> _openCardDetails(WidgetTester tester) async {
+  final more = find.byKey(const ValueKey('vehicle-card-more'));
+  // وسط الشاشة: بعيداً عن شريط التطبيق العلوي.
+  await Scrollable.ensureVisible(tester.element(more), alignment: .5);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(
+      find.descendant(of: more, matching: find.byType(InkWell)).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
@@ -191,11 +207,7 @@ void main() {
     expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
     expect(find.text('بوي'), findsOneWidget);
     expect(find.text('Hyundai Sonata'), findsOneWidget);
-    expect(find.text('2011'), findsOneWidget);
-    expect(find.text('KMHEC41BBBA229520'), findsOneWidget);
-    expect(find.text('4 cyl'), findsOneWidget);
-    expect(find.text('2.0L'), findsOneWidget);
-    expect(find.text('FWD'), findsOneWidget);
+    expect(find.text('عداد المسافة'), findsOneWidget);
     expect(find.text('غير متصل'), findsOneWidget);
 
     // الضغط: حالة «جارٍ الاتصال…» حقيقية من الخدمة، والزر معطّل.
@@ -220,9 +232,9 @@ void main() {
     expect(find.text('متصل'), findsNothing);
 
     // إعادة المحاولة تنجح: تبدأ الحركة الموحّدة.
-    final imageBefore = tester.getSize(find.byType(VehicleImageCard));
+    final imageBefore = tester.getSize(find.byType(VehicleHeroImage));
     final vehicleTopBefore =
-        tester.getTopLeft(find.byType(VehicleImageCard)).dy;
+        tester.getTopLeft(find.byType(VehicleHeroImage)).dy;
     await tester.tap(connectButton());
     await tester.pump();
     ble.nextReconnect = true;
@@ -234,8 +246,8 @@ void main() {
 
     // منتصف الحركة: الصورة بنفس الحجم تماماً، وبطاقة المركبة صاعدة.
     await tester.pump(const Duration(milliseconds: 160));
-    expect(tester.getSize(find.byType(VehicleImageCard)), imageBefore);
-    final vehicleTopMid = tester.getTopLeft(find.byType(VehicleImageCard)).dy;
+    expect(tester.getSize(find.byType(VehicleHeroImage)), imageBefore);
+    final vehicleTopMid = tester.getTopLeft(find.byType(VehicleHeroImage)).dy;
     expect(vehicleTopMid, lessThan(vehicleTopBefore));
 
     // النهاية (~350ms): البطاقة أُزيلت، والطبقة اختفت، والشارة «متصل».
@@ -243,8 +255,8 @@ void main() {
     expect(find.byType(WelcomeFlightLayer), findsNothing);
     expect(find.text('مرحباً بك في DriveScope'), findsNothing);
     expect(find.text('متصل'), findsOneWidget);
-    expect(tester.getSize(find.byType(VehicleImageCard)), imageBefore);
-    final vehicleTopAfter = tester.getTopLeft(find.byType(VehicleImageCard)).dy;
+    expect(tester.getSize(find.byType(VehicleHeroImage)), imageBefore);
+    final vehicleTopAfter = tester.getTopLeft(find.byType(VehicleHeroImage)).dy;
     expect(vehicleTopAfter, lessThan(vehicleTopMid));
     expect(tester.takeException(), isNull);
 
@@ -264,9 +276,9 @@ void main() {
     expect(find.text('بوي'), findsOneWidget);
     // بطاقة المركبة نزلت مجدداً تحت بطاقة الترحيب (أقصر الآن بلا رسالة
     // الفشل)، وصورتها بنفس الحجم.
-    expect(tester.getTopLeft(find.byType(VehicleImageCard)).dy,
+    expect(tester.getTopLeft(find.byType(VehicleHeroImage)).dy,
         greaterThan(vehicleTopAfter + 100));
-    expect(tester.getSize(find.byType(VehicleImageCard)), imageBefore);
+    expect(tester.getSize(find.byType(VehicleHeroImage)), imageBefore);
     expect(tester.takeException(), isNull);
 
     await teardown(tester, controller, remote);
@@ -411,28 +423,30 @@ void main() {
         expect(find.text('Welcome to DriveScope'), findsOneWidget);
         expect(find.text('Connect to Device'), findsOneWidget);
         expect(find.text('Disconnected'), findsOneWidget);
-        expect(find.text('Year'), findsOneWidget);
         expect(find.text('Odometer'), findsOneWidget);
+        expect(find.text('Show more'), findsOneWidget);
       }
-      final image = tester.getRect(find.byType(VehicleImageCard));
+      final image = tester.getRect(find.byType(VehicleHeroImage));
       final identity = tester.getRect(find.text('بوي'));
       final switchButton =
           tester.getRect(find.byKey(const ValueKey('hero-switch-vehicle')));
-      final year = tester.getRect(find.text('2011'));
-      final vin = tester.widget<Text>(find.text('KMHEC41BBBA229520'));
-      expect(vin.textDirection, TextDirection.ltr);
       // الهوية أسفل الصورة، والأزرار أعلاها.
       expect(identity.center.dy, greaterThan(image.center.dy));
       expect(switchButton.center.dy, lessThan(image.center.dy));
       if (en) {
         expect(identity.center.dx, lessThan(image.center.dx));
         expect(switchButton.center.dx, greaterThan(image.center.dx));
-        expect(year.center.dx, lessThan(image.center.dx)); // السنة يساراً
       } else {
         expect(identity.center.dx, greaterThan(image.center.dx));
         expect(switchButton.center.dx, lessThan(image.center.dx));
-        expect(year.center.dx, greaterThan(image.center.dx)); // السنة يميناً
       }
+      await _openCardDetails(tester);
+      if (en) expect(find.text('Year'), findsOneWidget);
+      final year = tester.getRect(find.text('2011'));
+      expect(year.center.dx,
+          en ? lessThan(image.center.dx) : greaterThan(image.center.dx));
+      final vin = tester.widget<Text>(find.text('KMHEC41BBBA229520'));
+      expect(vin.textDirection, TextDirection.ltr);
       expect(tester.takeException(), isNull);
       await teardown(tester, controller, remote);
     }
@@ -451,6 +465,7 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
     final (controller, _, remote) = await setup(tester, mode: ThemeMode.dark);
+    await _openCardDetails(tester);
     await tester.ensureVisible(find.byTooltip('نسخ رقم الهيكل'));
     await tester.tap(find.byTooltip('نسخ رقم الهيكل'));
     await tester.pump();
@@ -476,7 +491,79 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
     expect(find.text('الاتصال بالجهاز'), findsOneWidget);
+    await _openCardDetails(tester);
+    expect(tester.takeException(), isNull);
     expect(find.text('KMHEC41BBBA229520'), findsOneWidget);
+    await teardown(tester, controller, remote);
+  });
+
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+        'card shows only the odometer; the rest is behind «عرض المزيد» '
+        '(reduceMotion: $reduceMotion)', (tester) async {
+      final (controller, _, remote) =
+          await setup(tester, reduceMotion: reduceMotion);
+      void expectDetails(Matcher matcher) {
+        for (final text in [
+          '2011',
+          'KMHEC41BBBA229520',
+          '4 cyl',
+          '2.0L',
+          'FWD',
+          'سجل الصحة',
+          'سجل التشخيص',
+        ]) {
+          expect(find.text(text), matcher, reason: text);
+        }
+      }
+
+      expect(find.text('عداد المسافة'), findsOneWidget);
+      expectDetails(findsNothing);
+
+      await _openCardDetails(tester);
+      expectDetails(findsOneWidget);
+      expect(find.text('عداد المسافة'), findsOneWidget);
+      expect(find.text('عرض أقل'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await _openCardDetails(tester);
+      expectDetails(findsNothing);
+      expect(find.text('عرض أقل'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await teardown(tester, controller, remote);
+    });
+  }
+
+  testWidgets('VIN mismatch stays visible while the details are folded',
+      (tester) async {
+    final (controller, ble, remote) = await setup(tester);
+    const warning = 'رقم الهيكل (VIN): لا يطابق السيارة المتصلة';
+    expect(find.text(warning), findsNothing);
+    ble.vinReply = '1HGCM82633A004352';
+    ble.emit(ObdConnectionStatus.connected);
+    await tester.pump();
+    unawaited(controller.readVin());
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(controller.vinMismatch, isTrue);
+    expect(find.text('KMHEC41BBBA229520'), findsNothing);
+    expect(find.text(warning), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await teardown(tester, controller, remote);
+  });
+
+  testWidgets('reduced motion: the connection failure message appears safely',
+      (tester) async {
+    final (controller, ble, remote) = await setup(tester, reduceMotion: true);
+    await tester.tap(connectButton());
+    await tester.pump();
+    ble.nextReconnect = false;
+    ble.finishReconnect();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('تعذّر الاتصال بجهاز التشخيص'), findsOneWidget);
     await teardown(tester, controller, remote);
   });
 }
