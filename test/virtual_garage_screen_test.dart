@@ -52,6 +52,7 @@ class _Engine extends GarageEngine {
   final bool readable;
   final List<(String, Map<String, Object?>)> log = [];
   final List<int> loads = [];
+  final List<Map<String, Object?>?> fits = [];
   bool active = true;
   bool disposed = false;
   bool _ready = false;
@@ -79,8 +80,10 @@ class _Engine extends GarageEngine {
       const ColoredBox(key: ValueKey('engine'), color: Colors.black);
   @override
   Future<void> loadModel(Uint8List bytes,
-      {Map<String, List<String>> materialMapping = const {}}) async {
+      {Map<String, List<String>> materialMapping = const {},
+      Map<String, Object?>? fit}) async {
     loads.add(bytes.length);
+    fits.add(fit);
     if (!supported) return notifyListeners();
     _ready = readable;
     _failed = !readable;
@@ -218,6 +221,52 @@ class _FailingLibrary extends GarageModelLibrary {
     }
     return super.load(model, onProgress: onProgress);
   }
+}
+
+/// نموذج CarImagesAPI كما يصفه خادمنا: قطعة واحدة مولَّدة من صورة. الملف
+/// المعروض في الاختبار هو السيدان المضمّن، فلا شيء يأتي من الإنترنت.
+class _ProviderLibrary extends GarageModelLibrary {
+  static final GarageModelInfo provided = GarageModelInfo.fromJson({
+    'id': 'carimages-test',
+    'version': '1',
+    'format': 'glb',
+    'url': 'https://cdn.example.test/car.glb',
+    'sizeBytes': 10,
+    'sha256': 'a' * 64,
+    'coverage': {
+      'kind': 'vehicle',
+      'make': 'Toyota',
+      'model': 'Camry',
+      'bodyType': 'sedan',
+    },
+    'source': 'CarImagesAPI',
+    'license': {'name': 'CarImagesAPI subscription'},
+    'verification': 'approved',
+    'publication': 'published',
+    'provider': {
+      'id': 'carimagesapi',
+      'watermarked': true,
+      'generatedFromImage': true,
+    },
+  })!;
+
+  static final GarageModelInfo sedanFile = GarageModelInfo.fromJson({
+    ...?provided.record,
+    'id': 'sedan-file',
+    'asset': 'assets/virtual_garage/models/modern_sedan.glb',
+    'provider': null,
+  }, trusted: true)!;
+
+  @override
+  Future<GarageMatch> match(GarageVehicleQuery query) async =>
+      GarageMatch(GarageMatchKind.generation,
+          model: provided,
+          differences: const [GarageDifference.generatedFromPhoto]);
+
+  @override
+  GarageModelRequest load(GarageModelInfo model,
+          {ValueChanged<double>? onProgress}) =>
+      super.load(model.id == provided.id ? sedanFile : model);
 }
 
 void main() {
@@ -752,8 +801,11 @@ void main() {
       expect(find.byKey(const ValueKey('drive-chase')), findsNothing);
       await tap(tester, 'garage-passenger');
       expect(engine().last('enable'), {'on': true});
+      // الكاميرات في ورقة، لا صف أزرار فوق السيارة.
+      await tap(tester, 'drive-cameras');
       await tap(tester, 'drive-chase');
       expect(engine().last('view'), {'name': 'chase'});
+      await tap(tester, 'drive-cameras');
       await tap(tester, 'drive-cinematic');
       expect(engine().last('cinematic'), {'on': true});
       expect(app.garageStore.motion.camera, GarageDriveCamera.chase);
@@ -1040,6 +1092,73 @@ void main() {
       await settle(tester);
       // مركبة أخرى: موافقة جديدة على الشكل التقريبي.
       expect(find.byKey(const ValueKey('garage-accept')), findsOneWidget);
+      await done(tester);
+    });
+  });
+
+  group('شريط القيادة ونماذج المزوّد', () {
+    testWidgets('الحرارة المرتفعة بلون التنبيه، والقراءة الغائبة «لا تصل»',
+        (tester) async {
+      await pump(tester);
+      app.drive(70);
+      app.live[HealthSensorKeys.coolant] = LiveValue(
+          key: HealthSensorKeys.coolant,
+          label: 'حرارة',
+          unit: '°C',
+          value: 112,
+          at: DateTime.now(),
+          decimals: 0);
+      app.touch();
+      await settle(tester);
+      expect(find.byType(GarageDriveCluster), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('الحرارة: 112 °C — تحتاج انتباهاً')),
+          findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('البطارية: لا تصل')), findsOneWidget);
+      expect(find.bySemanticsLabel('بيانات حية'), findsOneWidget);
+      await done(tester);
+    });
+
+    testWidgets('ملء الشاشة أثناء القيادة يبقي السرعة وحالة البيانات',
+        (tester) async {
+      await pump(tester);
+      app.drive(88);
+      await settle(tester);
+      await tap(tester, 'drive-fullscreen');
+      expect(find.byType(GarageDriveHud), findsOneWidget);
+      expect(find.byType(GarageDriveCluster), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('مجسّم المزوّد: طول حقيقي، وضبط مادته، وملاحظة العجلات',
+        (tester) async {
+      app.dispose();
+      app = _App(garageLibrary: _ProviderLibrary());
+      await pump(tester, accept: false);
+      expect(engine().fits.last, {'length': 4.75, 'normalize': true});
+      app.drive(60);
+      await settle(tester);
+      expect(find.textContaining('العجلات لا تدور'), findsOneWidget);
+      await done(tester);
+    });
+
+    testWidgets('«نوع الهيكل بعجلات تدور» يبدّل المجسّم مرة عند بدء الحركة',
+        (tester) async {
+      app.dispose();
+      app = _App(garageLibrary: _ProviderLibrary());
+      await app.garageStore.load();
+      await app.garageStore.setMotion(const GarageMotionSettings(
+          drivingModel: GarageDrivingModel.animated));
+      await pump(tester, accept: false);
+      expect(engine().loads, hasLength(1));
+      app.drive(60);
+      await settle(tester);
+      expect(engine().loads, hasLength(2));
+      expect(engine().fits.last, isNull, reason: 'النموذج المضمّن بوحداته');
+      expect(
+          find.textContaining('نموذج نوع الهيكل بعجلات تدور'), findsOneWidget);
+      app.drive(80);
+      await settle(tester);
+      expect(engine().loads, hasLength(2), reason: 'لا إعادة تحميل كل قراءة');
       await done(tester);
     });
   });

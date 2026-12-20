@@ -136,3 +136,24 @@ export function applyLamps(slots, lamps, blinkOn) {
   lit('turn_left', blinkOn && (lamps.left || lamps.hazard), '#ff6a00', 2.2);
   lit('turn_right', blinkOn && (lamps.right || lamps.hazard), '#ff6a00', 2.2);
 }
+
+/** Provider models (one mesh, one unnamed material, colour photo baked in).
+ * glTF's default metalness is 1, which turns a painted car almost black
+ * under image lighting, and files without normals render faceted. Only
+ * shading values change: the texture, and any watermark in it, stay as they
+ * are. */
+export function normalizeProviderModel(root) {
+  root.traverse((object) => {
+    if (!object.isMesh) return;
+    const geometry = object.geometry;
+    if (!geometry.attributes.normal) geometry.computeVertexNormals();
+    for (const material of [object.material].flat()) {
+      if (!material?.isMeshStandardMaterial) continue;
+      if (!material.metalnessMap) material.metalness = Math.min(material.metalness, 0.08);
+      if (!material.roughnessMap) material.roughness = Math.min(material.roughness, 0.62);
+      material.flatShading = false;
+      material.envMapIntensity = 0.85;
+      material.needsUpdate = true;
+    }
+  });
+}

@@ -10,7 +10,7 @@ import { detectCapabilities, mapMaterials } from './capabilities.js';
 import { GarageEnvironment } from './environment.js';
 import { Files } from './files.js';
 import { Hotspots } from './hotspots.js';
-import { applyCustomization, applyLamps, upgradeMaterials } from './materials.js';
+import { applyCustomization, applyLamps, normalizeProviderModel, upgradeMaterials } from './materials.js';
 
 // Quality tiers: pixel ratio cap, shadow map, mirrored floor.
 const QUALITY = {
@@ -103,6 +103,9 @@ class Garage {
 
   step(elapsed) {
     const dt = Math.min(0.05, elapsed);
+    const rush = this.drive.effects && !this.camera.reducedMotion && !this.camera.inside
+      ? Math.min(1, Math.max(0, (this.drive.speed - 8) / 28)) : 0;
+    this.camera.rushTarget = rush;
     this.camera.update(dt);
     if (this.drive.active) {
       const metres = this.drive.update(dt);
@@ -221,7 +224,7 @@ class Garage {
     if (token === this.loadToken) this.chunks.push(data);
   }
 
-  async endLoad({ token, mapping }) {
+  async endLoad({ token, mapping, fit }) {
     if (token !== this.loadToken) return;
     const started = performance.now();
     const text = this.chunks;
@@ -240,7 +243,7 @@ class Garage {
       return;
     }
     if (token !== this.loadToken) { this.release(gltf.scene); return; }
-    this.install(gltf, mapping);
+    this.install(gltf, mapping, fit);
     // The car appears in its place, not before it.
     await Promise.race([this.arranged, new Promise((done) => { setTimeout(done, 5000); })]);
     if (token !== this.loadToken) return;
@@ -252,9 +255,10 @@ class Garage {
     });
   }
 
-  install(gltf, mapping) {
+  install(gltf, mapping, fit) {
     this.clearVehicle();
     const root = gltf.scene;
+    if (fit?.normalize) normalizeProviderModel(root);
     this.slots = mapMaterials(root, mapping);
     upgradeMaterials(root, this.slots);
     this.capabilities = detectCapabilities(gltf, this.slots);
@@ -262,7 +266,13 @@ class Garage {
     // Any licensed model: metres, centred, standing on the floor.
     const box = new Box3().setFromObject(root);
     const raw = box.getSize(new Vector3());
-    if (raw.z > 30 || raw.z < 1) root.scale.setScalar(4.7 / Math.max(raw.x, raw.z));
+    const length = Number(fit?.length);
+    if (length >= 2 && length <= 20) {
+      // Provider files have no real units (about 1 long): the app gives the length.
+      root.scale.setScalar(length / Math.max(raw.x, raw.z));
+    } else if (raw.z > 30 || raw.z < 1) {
+      root.scale.setScalar(4.7 / Math.max(raw.x, raw.z));
+    }
     box.setFromObject(root);
     const middle = box.getCenter(new Vector3());
     root.position.sub(new Vector3(middle.x, box.min.y, middle.z));

@@ -19,6 +19,7 @@ import '../widgets/vehicle_image_card.dart';
 import '../widgets/virtual_garage/garage_body_strip.dart';
 import '../widgets/virtual_garage/garage_controls.dart';
 import '../widgets/virtual_garage/garage_engine.dart';
+import '../widgets/virtual_garage/garage_provider_photo.dart';
 import '../widgets/virtual_garage/garage_health_panel.dart';
 import '../widgets/virtual_garage/garage_motion_panel.dart';
 import '../widgets/virtual_garage/garage_panels.dart';
@@ -230,7 +231,7 @@ class VirtualGarageScreenState extends State<VirtualGarageScreen>
     _garage.setBottomInset(_fullscreen || wide
         ? 0
         : _driving
-            ? 210
+            ? 262
             : _panel == null
                 ? 0
                 : size.height * .40);
@@ -251,6 +252,13 @@ class VirtualGarageScreenState extends State<VirtualGarageScreen>
         fit: StackFit.expand,
         children: [
           stage,
+          // ملء الشاشة لا يخفي السرعة ولا حالة البيانات أثناء القيادة.
+          if (_driving)
+            PositionedDirectional(
+              start: AppSpace.md,
+              bottom: insets.bottom + AppSpace.md,
+              child: GarageDriveHud(garage: _garage),
+            ),
           PositionedDirectional(
             top: insets.top + AppSpace.sm,
             end: AppSpace.md,
@@ -299,7 +307,8 @@ class VirtualGarageScreenState extends State<VirtualGarageScreen>
     final dock = !ready
         ? null
         : _driving
-            ? GarageDriveCluster(garage: _garage)
+            ? GarageDriveCluster(
+                garage: _garage, onFullscreen: () => _setFullscreen(true))
             : _Dock(
                 panel: _panel,
                 garage: _garage,
@@ -357,7 +366,8 @@ class VirtualGarageScreenState extends State<VirtualGarageScreen>
                 if (side != null && _panel == null)
                   Align(alignment: AlignmentDirectional.centerEnd, child: side),
                 const SizedBox(height: AppSpace.sm),
-                dock,
+                // على الشاشات القصيرة يتقلص اللوح ويُمرَّر بدل أن يتجاوز.
+                Flexible(child: dock),
               ],
             ),
           ),
@@ -369,22 +379,36 @@ class VirtualGarageScreenState extends State<VirtualGarageScreen>
     final engine = _garage.engine;
     final showEngine =
         !_garage.basic && engine != null && _garage.phase == GaragePhase.ready;
+    final preview = _garage.providerPreview;
     if (_garage.phase == GaragePhase.photo) {
       final vehicle = _garage.vehicle;
       return VehicleStage(
         child: vehicle == null
             ? null
-            : Center(
-                child: VehicleImageCard(
-                  vehicleId: vehicle.id,
-                  make: vehicle.make,
-                  model: vehicle.model,
-                  year: vehicle.year,
-                  generation: vehicle.specs?.generation,
-                  height: 260,
-                  borderRadius: BorderRadius.zero,
-                ),
-              ),
+            : preview != null
+                ? GarageProviderPhoto(
+                    url: preview,
+                    fallback: VehicleImageCard(
+                      vehicleId: vehicle.id,
+                      make: vehicle.make,
+                      model: vehicle.model,
+                      year: vehicle.year,
+                      generation: vehicle.specs?.generation,
+                      height: 260,
+                      borderRadius: BorderRadius.zero,
+                    ),
+                  )
+                : Center(
+                    child: VehicleImageCard(
+                      vehicleId: vehicle.id,
+                      make: vehicle.make,
+                      model: vehicle.model,
+                      year: vehicle.year,
+                      generation: vehicle.specs?.generation,
+                      height: 260,
+                      borderRadius: BorderRadius.zero,
+                    ),
+                  ),
       );
     }
     return Stack(
@@ -400,7 +424,19 @@ class VirtualGarageScreenState extends State<VirtualGarageScreen>
             enabled: !_garage.locked,
           )
         else
-          const VehicleStage(),
+          VehicleStage(
+            // صورة المزوّد للسيارة نفسها ريثما يجهز المجسّم: لا انتظار أمام
+            // مسرح فارغ، ولا تقدّم مزيّف.
+            child: preview != null &&
+                    (_garage.phase == GaragePhase.matching ||
+                        _garage.phase == GaragePhase.loading)
+                ? Opacity(
+                    opacity: .55,
+                    child: GarageProviderPhoto(
+                        url: preview, fallback: const SizedBox.shrink()),
+                  )
+                : null,
+          ),
         if (engine != null && !_garage.basic)
           AnimatedOpacity(
             opacity: showEngine ? 1 : 0,
@@ -861,7 +897,37 @@ class _MatchDetails extends StatelessWidget {
               ),
             ),
         ],
-        if (onDone != null && model != null) ...[
+        if (model?.provider case final provider?) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+              [
+                '${s.source}: ${s.providerName(provider.id)}'
+                    '${provider.generation == null ? '' : ' · ${provider.generation}'}',
+                if (provider.watermarked) s.watermarkNote,
+                if (model!.rigid) s.rigidNote,
+              ].join('\n'),
+              style: muted),
+        ],
+        if (garage.suggestedPreviewPaint case final paint?) ...[
+          const SizedBox(height: AppSpace.xs),
+          TextButton.icon(
+            key: const ValueKey('garage-preview-paint'),
+            onPressed: () => garage
+                .setPreviewPaint(garage.previewPaint == null ? paint : null),
+            icon: const Icon(Icons.palette_outlined, size: 18),
+            label: Text(
+                garage.previewPaint == null
+                    ? s.nearestPaint(paint)
+                    : s.originalPaint,
+                textAlign: TextAlign.center),
+          ),
+          Text(s.paintPhotoOnly, style: muted),
+        ],
+        if (match.catalogIssue case final issue?) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(s.catalogIssue(issue), style: muted),
+        ],
+        if (onDone != null && model != null && model.provider == null) ...[
           const SizedBox(height: AppSpace.sm),
           Text(
               '${s.source}: ${model.source}\n'

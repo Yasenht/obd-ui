@@ -9,6 +9,8 @@ import '../models/vehicle_catalog_data.dart';
 class GarageModelMatcher {
   GarageModelMatcher(Iterable<GarageModelInfo> library) {
     for (final model in library) {
+      // بديل المزوّد العام ليس سيارة أحد: لا يدخل المطابقة أبداً.
+      if (model.provider?.placeholder ?? false) continue;
       final coverage = model.coverage;
       if (coverage.generic) {
         (_generic[coverage.bodyType!] ??= []).add(model);
@@ -109,6 +111,10 @@ class GarageModelMatcher {
       differences.add(GarageDifference.trimUnknown);
     } else if (!c.trims.any((item) => _same(item, trim))) {
       differences.add(GarageDifference.trimDiffers);
+    }
+
+    if (model.provider?.fromPhoto ?? false) {
+      differences.add(GarageDifference.generatedFromPhoto);
     }
 
     final market = q.market;

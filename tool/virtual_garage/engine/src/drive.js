@@ -48,11 +48,15 @@ export class Drive {
       hub.add(blur);
       this.wheels.push({ spin: object, blur, radius, side: hub.name.includes('right') ? -1 : 1 });
     });
+    // One-piece models (provider files made from a photo): the tyres are part
+    // of the body, so leaning the body would push them into the road.
+    this.rigid = this.wheels.length === 0;
   }
 
   clear() {
     this.wheels = [];
     this.chassis = null;
+    this.rigid = false;
     this.speed = this.target = this.rate = 0;
     this.pitch = { at: 0, velocity: 0 };
   }
@@ -91,14 +95,14 @@ export class Drive {
 
     const real = dt > 0 ? (this.speed - before) / dt : 0;
     this.acceleration += (real - this.acceleration) * (1 - Math.exp(-dt * 5));
-    const lean = this.effects ? clamp(-this.acceleration * 0.0042, -0.03, 0.036) : 0;
+    const lean = this.effects && !this.rigid ? clamp(-this.acceleration * 0.0042, -0.03, 0.036) : 0;
     const spring = this.pitch;
     spring.velocity += ((lean - spring.at) * 52 - spring.velocity * 9.5) * dt;
     spring.at += spring.velocity * dt;
     if (!this.chassis) return metres;
     let lift = 0;
     let roll = 0;
-    if (this.effects) {
+    if (this.effects && !this.rigid) {
       // Suspension: follows the road travelled, not the clock.
       const d = this.distance;
       const load = clamp(this.speed / 25, 0, 1);

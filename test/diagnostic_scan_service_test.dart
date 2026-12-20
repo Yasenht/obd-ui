@@ -22,11 +22,15 @@ class _ScriptedDevice extends BleObdService {
   Future<DeviceRuntimeStatus?> refreshDeviceStatus() async =>
       DeviceRuntimeStatus(receivedAt: DateTime.utc(2026), obdReady: obdReady);
 
+  /// يُستدعى مع كل أمر قبل الرد (لمحاكاة ضغط «إلغاء الفحص» أثناء خطوة بعينها).
+  void Function(String command)? onSend;
+
   @override
   Future<String> sendCommand(String command,
       {Duration timeout = const Duration(seconds: 30),
       CommandPriority priority = CommandPriority.normal}) async {
     sent.add(command);
+    onSend?.call(command);
     return responses[command] ?? 'NO DATA';
   }
 }
@@ -182,6 +186,26 @@ void main() {
         isEmpty);
     expect(device.sent, isEmpty);
   });
+
+  // كان الإلغاء قبل خطوة Mode 06 يرمي «Null check operator» عند midReply!،
+  // فتظهر رسالة «تعذر إكمال الفحص الشامل» بدل نتيجة الإلغاء.
+  for (final at in ['OBDH 0100', 'OBDH 03', 'VIN', 'OBD 0131']) {
+    test('الإلغاء أثناء "$at" ينتهي بنتيجة ملغاة جزئية بلا استثناء', () async {
+      final device = _ScriptedDevice(_v2Responses, firmware: _v2());
+      final service = DiagnosticScanService(device,
+          clock: () => DateTime.utc(2026, 12, 1, 10));
+      device.onSend = (command) {
+        if (command == at) service.cancel();
+      };
+      final result = await service.run();
+      expect(result.cancelled, isTrue);
+      expect(result.completeness, ScanCompleteness.partial);
+      expect(device.sent, isNot(contains('OBD 0600')));
+      final mode06 = result.steps.singleWhere((s) => s.id == 'mode06');
+      expect(mode06.status, ScanStepStatus.skipped);
+      expect(mode06.detail, 'أُلغي الفحص قبل هذه الخطوة.');
+    });
+  }
 
   test('فيرموير v1: مسار محدود يوسم الميزات غير المتاحة', () async {
     final device = _ScriptedDevice(const {

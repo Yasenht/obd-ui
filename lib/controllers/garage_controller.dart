@@ -9,6 +9,7 @@ import '../data/garage_store.dart';
 import '../models.dart';
 import '../models/body_signals.dart';
 import '../models/garage_model.dart';
+import '../models/vehicle_catalog_data.dart' show VehicleBodyType;
 import '../services/demo_drive.dart';
 import '../services/garage_health_map.dart';
 import '../services/vehicle_motion_tracker.dart';
@@ -140,6 +141,47 @@ class GarageController extends ChangeNotifier {
   GarageView _view = GarageView.frontThreeQuarter;
   GarageView get view => _view;
 
+  /// نموذج نوع الهيكل أثناء القيادة بدل نموذج بلا عجلات تدور، إن اختار
+  /// المستخدم ذلك ([GarageDrivingModel.animated]).
+  GarageModelInfo? _substitute;
+  bool get substituting => _substitute != null;
+
+  /// النموذج المعروض الآن.
+  GarageModelInfo? get shownModel => _substitute ?? _match?.model;
+
+  /// صورة المزوّد للسيارة المطابقة: معاينة أثناء التحميل، وبديل حين لا
+  /// يُعرض مجسّم. من مضيف مسموح فقط.
+  Uri? get providerPreview {
+    final provider = _match?.model?.provider;
+    final url = provider?.previews[_previewPaint] ?? provider?.preview;
+    final remote = library.remote;
+    return url != null && remote != null && remote.allows(url) ? url : null;
+  }
+
+  /// لون صورة المزوّد الذي وافق عليه المستخدم، أو null للون الأصلي. للعرض
+  /// هنا فقط: لا يغيّر لون السيارة المسجّل ولا المجسّم.
+  String? _previewPaint;
+  String? get previewPaint => _previewPaint;
+
+  /// أقرب لون متاح لصور المزوّد إلى لون السيارة المسجّل، يُقترح ولا يُطبَّق
+  /// إلا بموافقة. null إن لم يسجّل المستخدم لوناً أو لم يقرب لون.
+  String? get suggestedPreviewPaint {
+    final id = _vehicle?.id;
+    final paint = id == null ? null : app.vehiclePaint(id);
+    final previews = _match?.model?.provider?.previews ?? const {};
+    if (paint == null || previews.isEmpty) return null;
+    final name = GarageProviderPaint.nearest(paint);
+    return previews.containsKey(name) ? name : null;
+  }
+
+  void setPreviewPaint(String? name) {
+    _previewPaint = name;
+    _notify();
+  }
+
+  /// تجديد الرابط الموقَّع المنتهي مرة واحدة لكل تحميل.
+  bool _renewed = false;
+
   GarageModelRequest? _request;
   int _generation = 0;
   bool _disposed = false;
@@ -237,6 +279,9 @@ class GarageController extends ChangeNotifier {
     _vehicle = app.vehicleDetails;
     _moving = app.vehicleInMotion;
     _match = null;
+    _substitute = null;
+    _previewPaint = null;
+    _renewed = false;
     _failure = null;
     _progress = null;
     _undo.clear();
@@ -303,11 +348,59 @@ class GarageController extends ChangeNotifier {
     _set(GaragePhase.photo);
   }
 
-  Future<void> retry() =>
-      _match == null ? _open() : _loadModel(restartEngine: true);
+  Future<void> retry() {
+    if (_match == null) return _open();
+    // رابط منتهٍ: الإعادة تطلب رابطاً جديداً من الخادم، لا الرابط نفسه.
+    if (_failure == GarageModelFailure.expired) {
+      _renewed = false;
+      return _renew();
+    }
+    return _loadModel(restartEngine: true);
+  }
+
+  /// يطلب من الخادم رابطاً جديداً للنموذج نفسه، بلا إعادة ضبط المظهر أو
+  /// الحركة.
+  Future<void> _renew() async {
+    final generation = _generation;
+    _renewed = true;
+    _set(GaragePhase.loading);
+    final match = await library.match(query);
+    if (_disposed || generation != _generation) return;
+    final before = _match?.model;
+    _match = match;
+    if (match.model?.id != before?.id) {
+      // تغيّر ما يعرضه الفهرس: مسار الفتح الكامل يقرر الموافقة من جديد.
+      return _open();
+    }
+    await _loadModel();
+  }
+
+  /// الطول الذي يُكبَّر إليه نموذج مزوّد بلا وحدات حقيقية.
+  static double typicalLength(VehicleBodyType? type) => switch (type) {
+        VehicleBodyType.hatchback => 4.2,
+        VehicleBodyType.liftback => 4.6,
+        VehicleBodyType.coupe => 4.5,
+        VehicleBodyType.convertible => 4.4,
+        VehicleBodyType.roadster => 4.0,
+        VehicleBodyType.suv => 4.7,
+        VehicleBodyType.crossover => 4.45,
+        VehicleBodyType.pickup => 5.3,
+        VehicleBodyType.van => 5.1,
+        VehicleBodyType.minivan => 4.9,
+        VehicleBodyType.truck => 7.5,
+        VehicleBodyType.bus => 11.0,
+        VehicleBodyType.sedan || VehicleBodyType.wagon || null => 4.75,
+      };
+
+  Map<String, Object?>? _fitFor(GarageModelInfo model) => model.provider == null
+      ? null
+      : {
+          'length': model.lengthMetres ?? typicalLength(query.bodyType),
+          'normalize': true,
+        };
 
   Future<void> _loadModel({bool restartEngine = false}) async {
-    final model = _match?.model;
+    final model = shownModel;
     if (model == null) return;
     final generation = _generation;
     _failure = null;
@@ -335,13 +428,17 @@ class GarageController extends ChangeNotifier {
       final bytes = await request.result;
       if (_disposed || generation != _generation) return;
       _progress = null;
-      await _engine?.loadModel(bytes, materialMapping: model.materialMapping);
+      await _engine?.loadModel(bytes,
+          materialMapping: model.materialMapping, fit: _fitFor(model));
     } on Exception catch (error) {
       if (_disposed || generation != _generation) return;
       final failure = error is GarageModelException
           ? error.failure
           : GarageModelFailure.corrupted;
       if (failure == GarageModelFailure.cancelled) return;
+      if (failure == GarageModelFailure.expired && !_renewed) {
+        return _renew();
+      }
       _failure = failure;
       _set(GaragePhase.failed);
     }
@@ -538,7 +635,10 @@ class GarageController extends ChangeNotifier {
     if (!_motion.onRoad && !locked) _passenger = false;
     _sendLock();
     if (_motion != before) _sendMotion();
-    if (onRoad != wasOnRoad) _changeScene();
+    if (onRoad != wasOnRoad) {
+      _changeScene();
+      unawaited(_syncDrivingModel());
+    }
     return _motion != before || onRoad != wasOnRoad || _lockSent != wasLocked;
   }
 
@@ -623,6 +723,25 @@ class GarageController extends ChangeNotifier {
     });
   }
 
+  /// يبدّل إلى نموذج نوع الهيكل أثناء القيادة، ويعود عند الوقوف، إن طلب
+  /// المستخدم ذلك وكان نموذج سيارته قطعة واحدة. تبديل واحد لكل رحلة: الطريق
+  /// يبقى 25 ث بعد التوقف، فإشارة المرور لا تعيد التحميل.
+  Future<void> _syncDrivingModel() async {
+    final matched = _match?.model;
+    final want = onRoad &&
+        motionSettings.drivingModel == GarageDrivingModel.animated &&
+        (matched?.rigid ?? false);
+    if (want == substituting) return;
+    if (_phase != GaragePhase.ready && _phase != GaragePhase.loading) return;
+    final generation = _generation;
+    final next = want ? await library.animatedFor(query.bodyType) : null;
+    if (_disposed || generation != _generation) return;
+    if (want && next == null) return;
+    _substitute = next;
+    _request?.cancel();
+    await _loadModel();
+  }
+
   void _changeScene() {
     _sendEnvironment(fade: true);
     if (onRoad) {
@@ -657,6 +776,9 @@ class GarageController extends ChangeNotifier {
     if (_disposed) return;
     _syncMotion();
     _sendMotion();
+    if (value.drivingModel != before.drivingModel) {
+      unawaited(_syncDrivingModel());
+    }
     if (onRoad != wasOnRoad) {
       _changeScene();
     } else if (onRoad) {

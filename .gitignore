@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Real secrets (backend or local tooling). Only the example is tracked.
+.env
+.env.*
+!.env.example

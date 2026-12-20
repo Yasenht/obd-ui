@@ -15,6 +15,9 @@ const VIEWS = {
   // Driving. pan is a fraction of the car's size; the car stays in view.
   chase: { theta: Math.PI, phi: 1.44, zoom: 0.78, pan: [0, 0.42, 0.1] },
   wheel: { theta: 0.95, phi: 1.46, zoom: 0.36, pan: [0.42, -0.24, 0.3] },
+  // Close to the road, looking slightly up at the front corner. The camera
+  // height is clamped above the floor in #place, so it never goes under it.
+  low: { theta: 0.62, phi: 1.5, zoom: 0.82, pan: [0, -0.2, 0] },
 };
 
 // Cinematic: slow shots, one after another, always moving the same way round.
@@ -56,6 +59,10 @@ export class GarageCamera {
     this.move = null;
     this.inset = { now: 0, target: 0 };
     this.shot = null;
+    // 0..1 from the real speed: the lens opens a little on the open road.
+    // Decoration only; main.js keeps it 0 when effects or motion are off.
+    this.rush = 0;
+    this.rushTarget = 0;
     this.pointers = new Map();
     this.#listen();
   }
@@ -188,7 +195,8 @@ export class GarageCamera {
 
   get isMoving() {
     return Boolean(this.move) || Boolean(this.shot) || this.inset.now !== this.inset.target || this.autoRotate || this.dragging
-      || Math.abs(this.velocity.theta) > 1e-4 || Math.abs(this.velocity.phi) > 1e-4;
+      || Math.abs(this.velocity.theta) > 1e-4 || Math.abs(this.velocity.phi) > 1e-4
+      || this.rush !== this.rushTarget;
   }
 
   goTo(view) {
@@ -275,6 +283,10 @@ export class GarageCamera {
       this.velocity.phi *= decay;
       if (this.autoRotate && !this.inside) this.theta += dt * 0.28;
     }
+    // Eased, so a jump in speed never snaps the lens.
+    const gap = this.rushTarget - this.rush;
+    this.rush = Math.abs(gap) < 1e-3 || this.reducedMotion
+      ? this.rushTarget : this.rush + gap * (1 - Math.exp(-dt * 1.5));
     this.#offset(dt);
     this.#place();
   }
@@ -295,8 +307,8 @@ export class GarageCamera {
     }
     // A tall, narrow view needs a wider lens, or the place behind the car
     // would shrink to a strip.
-    const fov = camera.aspect < 0.7 ? 42 : 32;
-    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const fov = (camera.aspect < 0.7 ? 42 : 32) + 4 * this.rush;
+    if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const d = this.distance;
     const target = new Vector3(0, this.size.y * 0.43, 0).add(this.pan);
     camera.position.set(

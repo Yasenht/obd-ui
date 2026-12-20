@@ -28,6 +28,8 @@ import 'package:drive_scope/models/trip.dart';
 import 'package:drive_scope/models/vehicle_health.dart';
 import 'package:drive_scope/services/background_monitor_host.dart';
 import 'package:drive_scope/services/dtc_analysis_service.dart';
+import 'package:drive_scope/services/body_signal_service.dart';
+import 'package:drive_scope/models/body_signals.dart';
 import 'package:drive_scope/services/health_backend_api.dart';
 import 'package:drive_scope/services/system_notifier.dart';
 import 'package:drive_scope/services/vehicle_management_api.dart';
@@ -117,6 +119,18 @@ class VirtualFreematics extends BleObdService {
   /// هل يرد ECU بقراءة العداد (PID A6)؟ false في فصل سجل العداد، حتى تبقى
   /// القراءة المؤكدة المزروعة مرجعاً وتُضاف إليها الرحلات اللاحقة.
   bool reportsOdometer = true;
+
+  /// ردود بديلة لأوامر بعينها (لإظهار فحص جزئي أو VIN مختلف في فيديو
+  /// حالات الفحص الشامل). تُقرأ قبل الردود الثابتة.
+  final Map<String, String> overrides = {};
+
+  /// الجهاز متصل بالهاتف لكنه لا يتواصل مع المركبة (المفتاح مطفأ):
+  /// STAT? يرد OBD=0;STBY=1 فيتوقف الفحص الشامل في خطوته الأولى.
+  bool obdLinkDown = false;
+
+  /// تأخير لأوامر Mode 01 المفردة (لقطة الحساسات في آخر الفحص)، ليمكن إلغاء
+  /// الفحص بعد خطوة Mode 06 في فيديو حالات الفحص الشامل.
+  Duration mode01Delay = Duration.zero;
   static const _noDtc = {
     'OBDH 0101': '7E8 06 41 01 00 07 65 00\n7E9 06 41 01 00 00 00 00\n7EA 06 41 01 00 00 00 00',
     'OBDH 03': '7E8 02 43 00\n7E9 02 43 00\n7EA 02 43 00',
@@ -219,7 +233,7 @@ class VirtualFreematics extends BleObdService {
       'RX=AUTO ISO 15765-4 (CAN 11/500)\n'
       '#2,T=1800,R=1,K=V,P=6,Q=0902,RES=OK,PR=1,RT=120,D=140,X=1/0,RX=VIN OK';
 
-  String get _stat => 'OBD=1;STBY=0;GPS=1;MEMS=1;STOR=1;V=${battVolts.toStringAsFixed(1)};'
+  String get _stat => '${obdLinkDown ? 'OBD=0;STBY=1' : 'OBD=1;STBY=0'};GPS=1;MEMS=1;STOR=1;V=${battVolts.toStringAsFixed(1)};'
       'UP=5400000;OBDERR=0;OBDTO=1;VIN=1;DET=OK;PROTO=6';
 
   final Map<String, String> _scanResponses = {
@@ -376,6 +390,11 @@ class VirtualFreematics extends BleObdService {
     }
     if (c == 'PROTOS?') return _protos;
     if (c.startsWith('DETLOG?')) return _detLog;
+    final forced = overrides[c];
+    if (forced != null) {
+      if (scanDelay > Duration.zero && c.startsWith('OBDH')) await Future<void>.delayed(scanDelay);
+      return forced;
+    }
     final fixed = (!dtcsPresent ? _noDtc[c] : null) ?? _scanResponses[c];
     if (fixed != null) {
       if (scanDelay > Duration.zero && c.startsWith('OBDH')) await Future<void>.delayed(scanDelay);
@@ -400,6 +419,7 @@ class VirtualFreematics extends BleObdService {
     final m = RegExp(r'^OBD 01((?:[0-9A-F]{2})+)$').firstMatch(c);
     if (m != null) {
       if (!engineRunning) return 'NO DATA';
+      if (mode01Delay > Duration.zero) await Future<void>.delayed(mode01Delay);
       final hex = m.group(1)!;
       final parts = <String>['41'];
       for (var i = 0; i < hex.length; i += 2) {
@@ -490,11 +510,23 @@ Map<String, dynamic> demoAnalysisJson(List<String> codes) {
 class DemoDtcAnalysisService extends DtcAnalysisService {
   /// زمن «التحليل الذكي» الاصطناعي (يُطال في الالتقاط ليظهر الإرشاد المبدئي أولاً).
   Duration delay = const Duration(milliseconds: 600);
+
+  /// خطأ يُرمى بدل النتيجة (لإظهار «التحليل الذكي غير متاح مؤقتاً»).
+  Object? failure;
   @override
   Future<DtcAnalysisResult> analyzeCodes(List<String> codes, {DtcAnalysisContext? context}) async {
     await Future<void>.delayed(delay);
+    if (failure != null) throw failure!;
     return DtcAnalysisResult.fromJson(demoAnalysisJson(codes.map((c) => c.toUpperCase()).toList()));
   }
+}
+
+/// أبواب وأضواء وهمية (فيديو «وضع القيادة»): نفس نمط test/virtual_garage_screen_test.dart.
+class DemoBodySignals extends BodySignalService {
+  DemoBodySignals() : super(send: (_) async => 'ERROR');
+  Map<BodySignal, bool> now = const {};
+  @override
+  Map<BodySignal, bool> get states => now;
 }
 
 /// متحكم التطبيق الحقيقي مع خدمة تحليل الأكواد الوهمية (لأن الأصلية لا تقبل حقن عميل HTTP).
@@ -513,6 +545,17 @@ class DemoAppController extends AppController {
   }) : super(dtcAnalysisService: _dtc);
   final DemoDtcAnalysisService _dtc;
   set dtcAnalysisDelay(Duration value) => _dtc.delay = value;
+  DemoDtcAnalysisService get dtcService => _dtc;
+
+  final DemoBodySignals _body = DemoBodySignals();
+  @override
+  DemoBodySignals get bodySignals => _body;
+
+  /// يضبط إشارات الأبواب والأضواء ويبلغ الواجهة.
+  void setBody(Map<BodySignal, bool> value) {
+    _body.now = value;
+    notifyListeners();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -531,6 +574,30 @@ class DemoBackend {
   String? lastAssistantRequestId;
   bool vehicleRegistered = false;
   bool assistantHasHistory = true;
+
+  // ---- مفاتيح فيديوهات حالات الميزات (المزامنة، خط الأساس) ----
+  /// لا إنترنت لطلبات الكتابة (POST/PUT/PATCH/DELETE): يرمي SocketException.
+  bool offline = false;
+
+  /// رمز HTTP يُعاد لطلبات الكتابة (503 خادم، 401 غير مصرّح، 422 رفض)، مع جسم اختياري.
+  int? failStatus;
+  Map<String, dynamic>? failBody;
+
+  /// أي الطلبات يطالها offline/failStatus/gate (افتراضياً طلبات الكتابة فقط).
+  bool Function(http.BaseRequest r) failWhen = _isWrite;
+  static bool _isWrite(http.BaseRequest r) => r.method != 'GET';
+
+  /// يُنتظر قبل الرد على طلبات الكتابة (لإظهار «جارٍ المزامنة…»).
+  Completer<void>? gate;
+
+  /// خط الأساس لدى الخادم: تأخير الجلب، وجسم بديل، ورمز خطأ.
+  Duration baselineDelay = Duration.zero;
+  Map<String, dynamic>? baselineOverride;
+  int? baselineErrorStatus;
+
+  /// درجة الخادم: رمز خطأ (404 غير منشورة، 500) أو جسم بديل (مثل بيانات غير كافية).
+  int? healthScoreStatus;
+  Map<String, dynamic>? healthScoreOverride;
 
   final DateTime now = DateTime.now();
 
@@ -564,6 +631,23 @@ class DemoBackend {
     final m = r.method;
     bool ends(String s) => p.endsWith(s);
 
+    if (failWhen(r)) {
+      if (gate != null) await gate!.future;
+      if (offline) throw const SocketException('Network is unreachable');
+      if (failStatus != null) {
+        return http.StreamedResponse(
+          Stream<List<int>>.value(utf8.encode(jsonEncode(failBody ?? {'status': false}))),
+          failStatus!,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+    }
+    if (ends('/baseline') && m == 'GET') {
+      if (baselineDelay > Duration.zero) await Future<void>.delayed(baselineDelay);
+      if (baselineErrorStatus != null) return _status(baselineErrorStatus!);
+      return _json(baselineOverride ?? _baseline);
+    }
+
     // ---- سجل صحة المركبة على الخادم: نفس بيانات المستودع المحلي (عالم العرض) ----
     if (m == 'GET' && p.contains('/health/vehicles/')) {
       final local = await _localHealthRecord(p);
@@ -583,7 +667,10 @@ class DemoBackend {
     if (p.contains('/assistant/')) return _assistant(r, body);
 
     // ---- الصحة ----
-    if (ends('/health-score')) return _json(_healthScore);
+    if (ends('/health-score')) {
+      if (healthScoreStatus != null) return _status(healthScoreStatus!);
+      return _json(healthScoreOverride ?? _healthScore);
+    }
     if (ends('/health-score/history')) {
       return _json([
         for (final e in [[150, 84], [120, 81], [90, 79], [60, 76], [30, 74], [10, 71], [0, 68]])

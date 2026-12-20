@@ -33,8 +33,12 @@ abstract class GarageEngine extends ChangeNotifier {
 
   Widget buildView(BuildContext context);
 
+  /// [fit]: لملفات المزوّدين: `length` الطول الحقيقي بالمتر، و`normalize`
+  /// لضبط مادة واحدة بلا أسماء (معدنية خاطئة، بلا اتجاهات سطح). لا يمس
+  /// الصور ولا علامة المزوّد.
   Future<void> loadModel(Uint8List bytes,
-      {Map<String, List<String>> materialMapping = const {}});
+      {Map<String, List<String>> materialMapping = const {},
+      Map<String, Object?>? fit});
 
   void send(String command, [Map<String, Object?> data = const {}]);
 
@@ -79,6 +83,7 @@ class WebGarageEngine extends GarageEngine {
   Timer? _watchdog;
   Uint8List? _bytes;
   Map<String, List<String>> _mapping = const {};
+  Map<String, Object?>? _fit;
 
   /// آخر قيمة لكل أمر حالة، لتُعاد بعد استئناف المحرّك.
   final Map<String, Map<String, Object?>> _state = {};
@@ -176,7 +181,7 @@ class WebGarageEngine extends GarageEngine {
         }
         if (!_active) _run('pause', const {});
         if (_bytes case final bytes?) {
-          unawaited(loadModel(bytes, materialMapping: _mapping));
+          unawaited(loadModel(bytes, materialMapping: _mapping, fit: _fit));
         }
         _notify();
       case 'unsupported':
@@ -270,9 +275,11 @@ class WebGarageEngine extends GarageEngine {
 
   @override
   Future<void> loadModel(Uint8List bytes,
-      {Map<String, List<String>> materialMapping = const {}}) async {
+      {Map<String, List<String>> materialMapping = const {},
+      Map<String, Object?>? fit}) async {
     _bytes = bytes;
     _mapping = materialMapping;
+    _fit = fit;
     _modelReady = false;
     _modelFailed = false;
     final token = '${++_token}';
@@ -288,7 +295,11 @@ class WebGarageEngine extends GarageEngine {
       });
       await Future<void>.delayed(Duration.zero);
     }
-    _run('endLoad', {'token': token, 'mapping': materialMapping});
+    _run('endLoad', {
+      'token': token,
+      'mapping': materialMapping,
+      if (fit != null) 'fit': fit,
+    });
   }
 
   @override

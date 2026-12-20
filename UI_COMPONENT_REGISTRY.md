@@ -9,7 +9,7 @@ Status values used below:
 - **Modified**: an existing component that changed.
 - **Reused**: an existing component used as is.
 
-Last updated: 2026-12-17 (`AUTHENTICATION_AND_FLEET_MANAGEMENT_IMPLEMENTATION.md`, on top of `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`, on top of `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`, on top of `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`, on top of `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
+Last updated: 2026-12-20 (`DRIVING_MODE_3D_REDESIGN_IMPLEMENTATION_REPORT.md`, on top of `AUTHENTICATION_AND_FLEET_MANAGEMENT_IMPLEMENTATION.md`, on top of `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`, on top of `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`, on top of `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`, on top of `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`, on top of `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`, `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md` and `HOME_SCREEN_HERO_CARD_REDESIGN.md`).
 
 ---
 
@@ -551,12 +551,37 @@ Saved in `SharedPreferences`: `vehicle_paint_v1` (colour per vehicle id).
 | `GarageEngine`, `WebGarageEngine` | `lib/widgets/virtual_garage/garage_engine.dart` | The 3D view |
 | `Vehicle3DStage` | `lib/widgets/vehicle_3d/vehicle_3d_stage.dart` | Built-in renderer: «أساسية» quality and fallback |
 | `GarageMotionChip` | `lib/widgets/virtual_garage/garage_motion_panel.dart` | «تتحرك الآن»، «المحرك يعمل»، «متوقفة»، «لا بيانات حية» |
-| `GarageDriveCluster` | same | Speed and RPM gauges, «أنا راكب», driving cameras |
+| `GarageDriveCluster` | same | **Modified 2026-12-20**: the «شريط العدادات» (instrument rail); see the section below |
 | `showGarageSettings` | same | «إعدادات المرآب»: live motion, what the car sends, quality |
 | `GarageBodyStrip`, `bodySignalIcon` | `lib/widgets/virtual_garage/garage_body_strip.dart` | Badges for what is open or lit in the real car |
 | `BodySignalsScreen`, `_SignalTile`, `_LearnSheet` | `lib/screens/body_signals_screen.dart` | «أبواب سيارتي وأضواؤها»: state, setup in three steps, reason when unavailable |
 
 Saved in `SharedPreferences`: `body_signals_v1` (learned bits per vehicle).
+
+## Driving Mode redesign and CarImagesAPI (2026-12-20)
+
+From `DRIVING_MODE_3D_REDESIGN_CARIMAGES_API.md`. The owner chose the «شريط العدادات» (instrument rail) layout on 2026-12-20. Full details: `DRIVING_MODE_3D_REDESIGN_IMPLEMENTATION_REPORT.md`.
+
+| Component | Status | Source | Notes |
+|---|---|---|---|
+| `GarageDriveCluster` | Modified | `lib/widgets/virtual_garage/garage_motion_panel.dart` | Rail while driving: speed and RPM `LiveGauge`s, `GarageReadouts`, `GarageLinkState`, camera button, full-screen button. Scrolls on short screens |
+| `GarageReadouts` | New | same | Coolant, battery, fuel (thresholds from `activeVehicleThresholds`), trip distance and trip time (`tripLog.activeTrip`). 5 per row, 3 below 340 px |
+| `GarageReadout`, `GarageReadoutLevel` | New | same | One compact reading. «—» when not reported, clock icon when stale, warning/alarm colours from `Palette` |
+| `GarageLinkState` | New | same | Dot and text: «بيانات حية» / «القراءات متأخرة» / «البيانات الحية غير متاحة». Live region for screen readers |
+| `GarageDriveHud` | New | same | Speed and data state over the scene in full screen while driving |
+| `showGarageCameraSheet` | New | same | Driving camera picker (10 angles + cinematic). Keys `drive-cameras`, `drive-<camera>`, `drive-cinematic`. Changing angle never reloads the model |
+| `showGarageSettings` → «المجسّم أثناء القيادة» | Modified | same | `GarageDrivingModel` choice. Keys `driving-model-matched`, `driving-model-animated` |
+| `GarageProviderPhoto` | New | `lib/widgets/virtual_garage/garage_provider_photo.dart` | Provider 2D photo: preview while the model loads, fallback before the user's saved photo. Says «صورة من المزوّد، ليست مجسّماً» |
+| `_MatchDetails` | Modified | `lib/screens/virtual_garage_screen.dart` | Provider name and generation, watermark note, one-piece note, catalog issue, nearest-colour photo toggle (`garage-preview-paint`) |
+| `_layout` (full screen, rail inset) | Modified | same | Full screen allowed while driving (keeps `GarageDriveHud`); rail inset 262 px; dock shrinks on short screens |
+| `_scene` | Modified | same | Provider photo under the loading progress and in the photo phase |
+| `GarageDriveCamera` | Modified | `lib/models/garage_model.dart` | Added `rightSide`, `front`, `rear`, `low`, `top`; stored names unchanged |
+| `GarageStrings` | Modified | `lib/widgets/virtual_garage/garage_strings.dart` | Rail, provider, catalog, failure, colour and camera text in Arabic and English |
+| Engine `low` view, speed lens | New | `tool/virtual_garage/engine/src/camera.js`, `main.js` | Low-angle camera; lens widens up to 4° with the real speed (effects only) |
+| Engine `normalizeProviderModel` | New | `tool/virtual_garage/engine/src/materials.js` | Shading fix for provider files; texture and watermark untouched |
+| Scene `drive_minimal` | New | `assets/virtual_garage/environments.json` | «طريق بسيط»: graphite road with studio light, no photo |
+
+Non-UI parts (for reference): `GarageModelProvider`, `GarageProviderPaint`, `GarageCatalogIssue`, `GarageDrivingModel` (`lib/models/garage_model.dart`); `GarageModelCache.stored`, `GarageModelLibrary.animatedFor`, `GarageModelRemote.issueOf` (`lib/data/garage_model_library.dart`); `GarageController.shownModel`, `.providerPreview`, `.typicalLength` (`lib/controllers/garage_controller.dart`).
 
 ## Accounts and sign-in (2026-12-17)
 

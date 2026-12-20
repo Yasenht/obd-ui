@@ -78,6 +78,63 @@ class GarageStrings {
           _t('جيل مختلف', 'Different generation'),
         GarageDifference.marketDiffers =>
           _t('نسخة سوق أخرى', 'Different market version'),
+        GarageDifference.generatedFromPhoto => _t(
+            'شكل أُعيد بناؤه من صورة: قريب من سيارتك وليس نسخة المصنع',
+            'Shape rebuilt from a photo: close to your car, not a factory '
+                'model'),
+      };
+
+  // ---- المزوّد الخارجي ----
+  String providerName(String id) => id == 'carimagesapi' ? 'CarImagesAPI' : id;
+  String get watermarkNote => _t(
+      'علامة المزوّد جزء من المجسّم في الخطة المجانية.',
+      'The provider’s watermark is part of the model on the free plan.');
+  String get rigidNote => _t(
+      'هذا المجسّم قطعة واحدة: العجلات لا تدور، والطريق يتحرك بسرعتك.',
+      'This model is one piece: the wheels don’t turn; the road moves at '
+          'your speed.');
+  String get substituteNote => _t(
+      'أثناء القيادة: نموذج نوع الهيكل بعجلات تدور.',
+      'While driving: the body-type model with turning wheels.');
+  String paintName(String name) => switch (name) {
+        'silver' => _t('فضي', 'silver'),
+        'black' => _t('أسود', 'black'),
+        'grey' => _t('رمادي', 'grey'),
+        'blue' => _t('أزرق', 'blue'),
+        'red' => _t('أحمر', 'red'),
+        'white' => _t('أبيض', 'white'),
+        _ => name,
+      };
+  String nearestPaint(String name) => _t(
+      'عرض الصورة باللون الأقرب لسيارتك: ${paintName(name)} (تقريبي)',
+      'Show the photo in the colour closest to your car: ${paintName(name)} '
+          '(approximate)');
+  String get originalPaint =>
+      _t('عرض الصورة بلونها الأصلي', 'Show the photo in its original colour');
+  String get paintPhotoOnly => _t(
+      'ألوان الصور فقط: مجسّم المزوّد يبقى بلونه الأصلي، ولون سيارتك المسجّل '
+          'لا يتغير.',
+      'Photo colours only: the provider’s 3D model keeps its original paint, '
+          'and your registered car colour does not change.');
+  String get previewNote =>
+      _t('صورة من المزوّد، ليست مجسّماً.', 'Provider photo, not a 3D model.');
+  String catalogIssue(GarageCatalogIssue value) => switch (value) {
+        GarageCatalogIssue.offline => _t(
+            'فهرس المجسّمات غير متاح بلا إنترنت. يظهر ما على الهاتف.',
+            'The model catalog needs the internet. Showing what is on this '
+                'phone.'),
+        GarageCatalogIssue.rateLimited => _t(
+            'بلغ فهرس المجسّمات حد الطلبات مؤقتاً. يظهر ما على الهاتف.',
+            'The model catalog reached its request limit for now. Showing '
+                'what is on this phone.'),
+        GarageCatalogIssue.unauthorized => _t(
+            'فهرس المجسّمات يرفض الوصول (إعداد الخادم). يظهر ما على الهاتف.',
+            'The model catalog refused access (server setup). Showing what '
+                'is on this phone.'),
+        GarageCatalogIssue.unavailable => _t(
+            'فهرس المجسّمات لا يجيب الآن. يظهر ما على الهاتف.',
+            'The model catalog is not answering. Showing what is on this '
+                'phone.'),
       };
   String get approve => _t('عرض الشكل التقريبي', 'Show the approximate shape');
   String get completeSpecs => _t('إكمال المواصفات', 'Complete specifications');
@@ -101,6 +158,15 @@ class GarageStrings {
             'The server did not provide the model. Try again later.'),
         GarageModelFailure.corrupted => _t('ملف المجسّم غير سليم ولم يُعرض.',
             'The model file is damaged and was not shown.'),
+        GarageModelFailure.expired => _t(
+            'انتهت صلاحية رابط المجسّم. أعد المحاولة لطلب رابط جديد.',
+            'The model link expired. Try again to get a new one.'),
+        GarageModelFailure.rateLimited => _t(
+            'بلغ المزوّد حد الطلبات. أعد المحاولة بعد قليل.',
+            'The provider reached its request limit. Try again shortly.'),
+        GarageModelFailure.unauthorized => _t(
+            'رُفض تنزيل المجسّم (إعداد الخادم أو الاشتراك).',
+            'The model download was refused (server or plan setup).'),
         GarageModelFailure.cancelled => '',
       };
 
@@ -216,6 +282,7 @@ class GarageStrings {
     'drive_night_city': ('مدينة ليلاً', 'Night city'),
     'drive_desert': ('طريق صحراوي', 'Desert road'),
     'drive_mountain': ('طريق جبلي', 'Mountain road'),
+    'drive_minimal': ('طريق بسيط', 'Minimal road'),
   };
   String scene(String id) {
     final name = _sceneNames[id];
@@ -268,10 +335,47 @@ class GarageStrings {
   String driveCamera(GarageDriveCamera value) => switch (value) {
         GarageDriveCamera.rearThreeQuarter => _t('خلفية مائلة', 'Rear ¾'),
         GarageDriveCamera.frontThreeQuarter => _t('أمامية مائلة', 'Front ¾'),
-        GarageDriveCamera.side => _t('جانبية', 'Side'),
+        GarageDriveCamera.side => _t('الجانب الأيسر', 'Left side'),
         GarageDriveCamera.chase => _t('متابعة', 'Chase'),
         GarageDriveCamera.wheel => _t('العجلة', 'Wheel'),
+        GarageDriveCamera.rightSide => _t('الجانب الأيمن', 'Right side'),
+        GarageDriveCamera.front => _t('أمامية', 'Front'),
+        GarageDriveCamera.rear => _t('خلفية', 'Rear'),
+        GarageDriveCamera.low => _t('زاوية منخفضة', 'Low angle'),
+        GarageDriveCamera.top => _t('من الأعلى', 'Top'),
       };
+  String get passengerShort => _t('أنا راكب', 'I’m a passenger');
+  String get cameras => _t('كاميرا القيادة', 'Driving camera');
+  String get cameraNote => _t(
+      'تتبدل الزاوية دون إعادة تحميل المجسّم. متاحة للراكب أثناء الحركة.',
+      'The angle changes without reloading the model. For passengers while '
+          'moving.');
+  String get coolant => _t('الحرارة', 'Coolant');
+  String get battery => _t('البطارية', 'Battery');
+  String get fuel => _t('الوقود', 'Fuel');
+  String get tripDistance => _t('الرحلة', 'Trip');
+  String get tripTime => _t('المدة', 'Time');
+  String get km => _t('كم', 'km');
+  String get minutes => _t('د', 'min');
+  String get hours => _t('س', 'h');
+  String get notReported => _t('لا تصل', 'not reported');
+  String get attention => _t('تحتاج انتباهاً', 'needs attention');
+  String get linkLive => _t('بيانات حية', 'Live data');
+  String get linkStale => _t('القراءات متأخرة', 'Readings delayed');
+  String get linkLost =>
+      _t('البيانات الحية غير متاحة', 'Live data unavailable');
+  String get drivingModel => _t('المجسّم أثناء القيادة', 'Model while driving');
+  String drivingModelName(GarageDrivingModel value) => switch (value) {
+        GarageDrivingModel.matched => _t('مجسّم سيارتي', 'My car’s model'),
+        GarageDrivingModel.animated =>
+          _t('نوع الهيكل بعجلات تدور', 'Body type with turning wheels'),
+      };
+  String get drivingModelNote => _t(
+      'لبعض السيارات مجسّم قطعة واحدة لا تدور عجلاته. الخيار الثاني يبدّله '
+          'بنموذج نوع الهيكل عند بدء الحركة، ويعيده عند الوقوف.',
+      'Some cars have a one-piece model whose wheels don’t turn. The second '
+          'option swaps in the body-type model when you start moving, and back '
+          'when you stop.');
   String get cinematic => _t('لقطات سينمائية', 'Cinematic shots');
   String get cinematicNote => _t('تتبدل الكاميرا وحدها. للراكب فقط.',
       'The camera changes by itself. For passengers only.');

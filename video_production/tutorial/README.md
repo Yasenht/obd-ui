@@ -1,3 +1,80 @@
+# فيديو «حالات وضع القيادة» (20 ديسمبر 2026)
+
+أُعيد إنتاجه في 20 ديسمبر بعد إعادة تصميم وضع القيادة (شريط العدادات): 25 مشهداً، 4:47. أُضيفت مشاهد الشريط، وتنبيه الحرارة، وملء الشاشة أثناء القيادة، وورقة الكاميرات العشر، و«طريق بسيط»، وخيار «المجسّم أثناء القيادة». مسار المزوّد (CarImagesAPI) لا يظهر لأن الخادم لم يُبنَ بعد.
+
+**الملف:** `deliverables/DriveScope_DRIVING_MODE_STATES_AR.mp4`، بمقاس 1920×1080، ومدته 4:47، وفيه 25 مشهداً، بنفس نظام الفيديوهات السابقة.
+
+المجسّم في الفيديو مرسوم بمحرّك التطبيق الحقيقي (`assets/virtual_garage/engine.html`)، لا بصورة بديلة:
+
+1. **الالتقاط** (`capture/drive_states_test.dart`، الفصول ch82–ch91، `CAPTURE_OUT=out_drive`). منصة WebView وهمية (`capture/garage_recorder.dart`) تجعل `WebGarageEngine` الحقيقي يعمل كما هو. مكان الصفحة لون مفتاح أخضر، وكل أمر يرسله التطبيق إلى المحرّك يُسجَّل في `out_drive/engine_<ch>.json` مع وقت كل لقطة ومكان المجسّم فيها. لم يُعدَّل `lib/`.
+2. **رسم المجسّم** (`compositor/garage_replay.mjs replay`). يفتح `engine.html` في Chrome بلا واجهة، ويعيد الأوامر نفسها على ساعة يدوية تطابق ساعة الالتقاط، ويلتقط إطار المجسّم لكل لقطة بكثافة 1.25. قدرات النموذج تُقاس بالأمر `garage_replay.mjs probe` وتُحفظ في `out_drive/caps_modern_sedan.json`.
+3. **الدمج** (`compositor/garage_composite.mjs`). ما بقي من الأخضر في كل بكسل هو مقدار ما يظهر من المجسّم. لقطات الواجهة الأصلية تُحفظ في `out_drive/shots_ui/`.
+
+```bash
+for ch in ch82 ch83 ch84 ch85 ch86 ch87 ch88 ch89 ch90 ch91; do CAPTURE_OUT=out_drive flutter test video_production/capture/drive_states_test.dart --plain-name $ch --timeout 480s; done
+```
+
+```bash
+video_production/tools/drive_replay_all.sh
+```
+
+```bash
+video_production/tutorial/make_feature.sh drive DriveScope_DRIVING_MODE_STATES_AR.mp4 "فيديو (حالات وضع القيادة)" 6
+```
+
+أُضيف إلى `demo_world.dart` المفتاح `DemoBodySignals` (الأبواب والأضواء)، مع `DemoAppController.setBody`. وأُضيف إلى `harness.dart` الخطاف `onShotHook`.
+
+ملاحظة: مفتاح «رحلة تجريبية (نسخة التطوير)» يظهر في ورقة الإعدادات لأن الالتقاط يعمل بنسخة التطوير. لا يظهر في نسخة الإصدار.
+
+# فيديوهات حالات الميزات: الصحة، خط الأساس، المزامنة، الأعطال (19 ديسمبر 2026)
+
+أربعة فيديوهات منفصلة بنفس نظام فيديو «الفحص الشامل» (1920×1080، 30 إطاراً/ث، موسيقى فقط، شرح عربي بجانب الهاتف):
+
+| الميزة | الملف في `deliverables/` | الالتقاط | الفصول |
+|---|---|---|---|
+| الصحة | `DriveScope_HEALTH_STATES_AR.mp4` | `capture/health_states_test.dart` | ch41–ch47 |
+| خط الأساس | `DriveScope_BASELINE_STATES_AR.mp4` | `capture/baseline_states_test.dart` | ch51–ch57 |
+| المزامنة مع الخادم | `DriveScope_SYNC_STATES_AR.mp4` | `capture/sync_states_test.dart` | ch61–ch66 |
+| الأعطال | `DriveScope_FAULTS_STATES_AR.mp4` | `capture/faults_states_test.dart` | ch71–ch80 |
+
+لكل ميزة `scenes_<name>.mjs` و`storyboard_<name>.mjs`، واللقطات في `out_<name>/`. الأدوات العامة: `build_timeline_feature.mjs <name>`، و`make_feature.sh <name> <file.mp4> "<title>" 6`، و`FEATURE=<name> tools/sheet_feature.sh`. والمساعدات المشتركة للالتقاط في `capture/feature_helpers.dart`.
+
+مفاتيح جديدة في `demo_world.dart`: في `DemoBackend` (`offline`، `failStatus`، `failBody`، `failWhen`، `gate`، `baselineDelay`، `baselineOverride`، `baselineErrorStatus`، `healthScoreStatus`، `healthScoreOverride`)، وفي `DemoDtcAnalysisService` (`failure`).
+
+```bash
+for ch in ch41 ch42 ch43 ch44 ch45 ch46 ch47; do CAPTURE_OUT=out_health flutter test video_production/capture/health_states_test.dart --plain-name $ch --timeout 480s; done
+```
+
+```bash
+video_production/tutorial/make_feature.sh health DriveScope_HEALTH_STATES_AR.mp4 "فيديو (حالات الصحة)" 6
+```
+
+ملاحظة: `toTop` في `feature_helpers.dart` يصعد بالمسافة المتبقية بالضبط؛ السحب الزائد عند القمة يشغّل «اسحب للتحديث» في شاشات الأعطال والصحة وخط الأساس.
+
+# فيديو «حالات الفحص الشامل» (19 ديسمبر 2026)
+
+**الملف:** `video_production/deliverables/DriveScope_FULL_SCAN_STATES_AR.mp4`، بمقاس 1920×1080 و30 إطاراً في الثانية. مدته 3:52، وفيه 21 مشهداً. موسيقى فقط، وشرح عربي بجانب الهاتف، بنفس مسرح الإصدار الثاني (`stage_v2.html`).
+
+| الملف | الدور |
+|---|---|
+| `capture/scan_states_test.dart` | يلتقط الحالات من التطبيق الحقيقي: الفصول ch21 إلى ch31. |
+| `scenes_scan.mjs` و`storyboard_scan.mjs` | نص المشاهد ولقطاتها. |
+| `build_timeline_scan.mjs` | يكتب `out_scan/timeline_scan.json`. |
+| `make_scan.sh` | يبني الفيديو كاملاً. |
+| `tools/sheet_scan.sh` | ورقة معاينة للقطات من `out_scan/shots`. |
+
+أُضيفت إلى `VirtualFreematics` في `demo_world.dart` ثلاثة مفاتيح: `overrides` (ردود بديلة لأوامر بعينها)، و`obdLinkDown` (المركبة لا ترد)، و`mode01Delay`.
+
+```bash
+for ch in ch21 ch22 ch23 ch24 ch25 ch26 ch27 ch28 ch29 ch30 ch31; do CAPTURE_OUT=out_scan flutter test video_production/capture/scan_states_test.dart --plain-name $ch --timeout 900s; done
+```
+
+```bash
+video_production/tutorial/make_scan.sh 6
+```
+
+**خلل ظهر أثناء التصوير ثم أُصلح (19 ديسمبر 2026):** كان إلغاء الفحص قبل خطوة Mode 06 على مركبة CAN ينتهي برسالة «تعذر إكمال الفحص الشامل» بدل نتيجة «أُلغي الفحص»، بسبب `midReply!` في `lib/services/diagnostic_scan_service.dart`. صارت الخطوة تُسجَّل «متخطاة» عند الإلغاء قبل أول أمر فيها، واختبار الرجوع في `test/diagnostic_scan_service_test.dart` («الإلغاء أثناء …»). المشهد S09 أُعيد تصويره بعد الإصلاح.
+
 # الفيديو التعريفي لـ DriveScope (بدون تعليق صوتي)
 
 ## الإصدار الثاني (14 ديسمبر 2026)

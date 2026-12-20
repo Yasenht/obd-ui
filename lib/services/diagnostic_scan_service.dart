@@ -507,16 +507,26 @@ class DiagnosticScanService {
           monitorTests.addAll(MonitorTestResult.decode(message));
         }
       }
-      steps.add(_step('mode06', 'نتائج مراقبات Mode 06', midReply!,
-          status: midReply.ok
-              ? (monitorTests.isEmpty
-                  ? ScanStepStatus.empty
-                  : ScanStepStatus.ok)
-              : null,
-          detail: monitorTests.isEmpty
-              ? ''
-              : '${monitorTests.length} اختبار، '
-                  '${monitorTests.where((t) => !t.passed).length} خارج الحدود'));
+      if (midReply == null) {
+        // أُلغي الفحص قبل أول أمر في هذه الخطوة: لا رد لتقييمه.
+        steps.add(const ScanStepResult(
+          id: 'mode06',
+          label: 'نتائج مراقبات Mode 06',
+          status: ScanStepStatus.skipped,
+          detail: 'أُلغي الفحص قبل هذه الخطوة.',
+        ));
+      } else {
+        steps.add(_step('mode06', 'نتائج مراقبات Mode 06', midReply,
+            status: midReply.ok
+                ? (monitorTests.isEmpty
+                    ? ScanStepStatus.empty
+                    : ScanStepStatus.ok)
+                : null,
+            detail: monitorTests.isEmpty
+                ? ''
+                : '${monitorTests.length} اختبار، '
+                    '${monitorTests.where((t) => !t.passed).length} خارج الحدود'));
+      }
     } else {
       steps.add(const ScanStepResult(
         id: 'mode06',

@@ -275,7 +275,7 @@ void main() {
           isFalse);
     });
 
-    test('خمسة مشاهد قيادة، لكل منها طريق وضباب', () {
+    test('ستة مشاهد قيادة، لكل منها طريق وضباب', () {
       final json = jsonDecode(
           File('assets/virtual_garage/environments.json').readAsStringSync());
       final roads = json['driving'] as List;
@@ -283,7 +283,7 @@ void main() {
         for (final e in roads) e['id'],
       ], [
         'drive_coast', 'drive_highway', 'drive_night_city', //
-        'drive_desert', 'drive_mountain',
+        'drive_desert', 'drive_mountain', 'drive_minimal',
       ]);
       for (final e in roads) {
         expect(e['road']['lanes'], greaterThan(1));

@@ -130,8 +130,12 @@ Widget buildAppShell(AppController controller, Widget home,
 
 int _shotCounter = 0;
 
+/// يُستدعى قبل كل لقطة (فيديو «وضع القيادة»: يسجّل وقت اللقطة ومكان المجسّم).
+void Function(WidgetTester tester, String name)? onShotHook;
+
 /// حفظ لقطة PNG بدقة الجهاز (1170×2532).
 Future<String> shot(WidgetTester tester, String name, {bool logEntry = true}) async {
+  onShotHook?.call(tester, name);
   if (patchUnstyledParagraphs(tester) > 0) {
     // تخطيط ورسم مباشر بلا إعادة بناء (إعادة البناء تمحو التصحيح في الحركات).
     for (final view in tester.binding.renderViews) {
