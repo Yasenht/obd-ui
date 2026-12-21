@@ -24,6 +24,7 @@ import '../faults_screen.dart';
 import '../health_screen.dart';
 import '../live_data_screen.dart';
 import '../maintenance_center_screen.dart';
+import '../my_cars_viewer_screen.dart';
 import '../main_shell.dart';
 import '../monitoring_settings_screen.dart';
 import '../notifications_screen.dart';
@@ -265,7 +266,7 @@ class _OverviewStat extends StatelessWidget {
   }
 }
 
-/// أداة واحدة من أدوات التطبيق الأربع عشرة (المصدر الوحيد لقائمة الأدوات:
+/// أداة واحدة من أدوات التطبيق الخمس عشرة (المصدر الوحيد لقائمة الأدوات:
 /// شبكة كل الأدوات [ToolsHub] وأدوات الرئيسية المختارة HomeQuickToolsSection).
 class AppToolEntry {
   const AppToolEntry({
@@ -320,10 +321,11 @@ abstract final class AppToolIds {
   static const faults = 'faults';
   static const health = 'health';
   static const fleet = 'fleet';
+  static const myCarsViewer = 'my_cars_viewer';
 }
 
-/// كل أدوات التطبيق (14) بترتيب المالك (2026-12-17): من «اسأل AI» إلى «خط
-/// الأساس»، ثم الباقي.
+/// كل أدوات التطبيق (15، و«إدارة الأسطول» مع الحساب) بترتيب المالك
+/// (2026-12-17): من «اسأل AI» إلى «خط الأساس»، ثم الباقي.
 List<AppToolEntry> appTools(BuildContext context) {
   final controller = context.controller;
   final vehicleId = controller.healthVehicleId;
@@ -473,6 +475,17 @@ List<AppToolEntry> appTools(BuildContext context) {
       subtitleEn: 'Pending uploads',
       builder: () => const SyncStatusScreen(),
     ),
+    // طلب المالك 2026-12-21: نافذة اختبار مجسّمات الخادم (CarImagesAPI).
+    AppToolEntry(
+      id: AppToolIds.myCarsViewer,
+      permission: FleetPermission.useGarage,
+      icon: Icons.view_in_ar_rounded,
+      titleAr: 'عرض سياراتي',
+      titleEn: 'Show my cars',
+      subtitleAr: 'فحص مجسّم سيارتك من الخادم',
+      subtitleEn: 'Test your car model from the server',
+      builder: () => const MyCarsViewerScreen(),
+    ),
     // الأسطول يحتاج حساباً؛ بلا جلسة حسابات (الاختبارات) لا مكان له.
     if (controller.auth != null)
       AppToolEntry(
@@ -487,7 +500,7 @@ List<AppToolEntry> appTools(BuildContext context) {
   ];
 }
 
-/// ToolsHub (= AllToolsGrid) — شبكة كل أدوات التطبيق الأربع عشرة، متجاوبة
+/// ToolsHub (= AllToolsGrid) — شبكة كل أدوات التطبيق، متجاوبة
 /// (أعمدة حسب العرض)، كل أداة [ActionTile] (= ToolGridItem) بضغط متحرك.
 /// تُعرض في AllToolsScreen (تبويب «الأدوات»). البلاطات بارتفاع يتبع المحتوى.
 class ToolsHub extends StatelessWidget {

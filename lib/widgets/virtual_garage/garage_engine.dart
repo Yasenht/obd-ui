@@ -29,6 +29,9 @@ abstract class GarageEngine extends ChangeNotifier {
   /// الملف وصل إلى المحرّك لكنه لم يستطع قراءته.
   bool get modelFailed;
 
+  /// سبب [modelFailed] كما أرسله المحرّك (بالإنجليزية، للتشخيص)، إن وُجد.
+  String? get modelError => null;
+
   set onHotspot(ValueChanged<String>? value);
 
   Widget buildView(BuildContext context);
@@ -74,6 +77,7 @@ class WebGarageEngine extends GarageEngine {
   GarageCapabilities _capabilities = GarageCapabilities.none;
   bool _modelReady = false;
   bool _modelFailed = false;
+  String? _modelError;
   bool _active = true;
   bool _disposed = false;
   int _restarts = 0;
@@ -104,6 +108,8 @@ class WebGarageEngine extends GarageEngine {
   bool get modelReady => _modelReady;
   @override
   bool get modelFailed => _modelFailed;
+  @override
+  String? get modelError => _modelError;
   @override
   set onHotspot(ValueChanged<String>? value) => _onHotspot = value;
 
@@ -190,9 +196,14 @@ class WebGarageEngine extends GarageEngine {
         _capabilities = GarageCapabilities.fromJson(message['capabilities']);
         _modelReady = true;
         _modelFailed = false;
+        _modelError = null;
         _notify();
       case 'loadFailed' when message['token'] == '$_token':
         debugPrint('WebGarageEngine: ${message['message']}');
+        final reason = message['message'];
+        _modelError = reason is String
+            ? reason.substring(0, math.min(reason.length, 300))
+            : null;
         _modelFailed = true;
         _notify();
       case 'need':
@@ -282,6 +293,7 @@ class WebGarageEngine extends GarageEngine {
     _fit = fit;
     _modelReady = false;
     _modelFailed = false;
+    _modelError = null;
     final token = '${++_token}';
     if (_status != GarageEngineStatus.ready) return;
     _run('beginLoad', {'token': token});

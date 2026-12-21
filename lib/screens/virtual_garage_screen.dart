@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -967,6 +968,19 @@ class _MatchDetails extends StatelessWidget {
             onPressed: () => unawaited(_request(context, s)),
             child: Text(s.requestModel, textAlign: TextAlign.center),
           ),
+        // نسخة التطوير فقط: ما وصل من فهرس الخادم ولماذا رُفض، لتشخيص
+        // التكامل على الهاتف بلا سجل تشغيل.
+        if (kDebugMode) ...[
+          const SizedBox(height: AppSpace.md),
+          SelectableText(
+            key: const ValueKey('garage-catalog-report'),
+            garage.library.remote == null
+                ? 'Catalog: off (GARAGE_MODEL_API=false)'
+                : 'Catalog: ${garage.library.remote!.lastReport ?? 'no reply yet'}',
+            textDirection: TextDirection.ltr,
+            style: muted.copyWith(fontSize: AppFontSize.micro),
+          ),
+        ],
       ],
     );
   }

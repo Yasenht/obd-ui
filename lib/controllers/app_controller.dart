@@ -224,11 +224,18 @@ class AppController extends ChangeNotifier {
   final GarageStore garageStore;
   final GarageModelLibrary? _garageLibrary;
 
-  /// مكتبة النماذج ثلاثية الأبعاد. فهرس الخادم معطّل حتى تتوفر نقاطه.
+  /// مكتبة النماذج ثلاثية الأبعاد: المضمّنة، وفهرس الخادم (ومنه CarImagesAPI).
+  ///
+  /// الملفات تُنزَّل بعميل الجلسة نفسه: يضيف رمز الدخول لمضيف الخادم فقط
+  /// (`/api/garage/files/…` يرفض الطلب بدونه)، ويطلب أي مضيف آخر بلا رمز.
   late final GarageModelLibrary garageLibrary = _garageLibrary ??
       GarageModelLibrary(
           remote: GarageModelRemote.enabled
-              ? GarageModelRemote(api: healthBackend)
+              ? GarageModelRemote(
+                  api: healthBackend,
+                  clientFactory: _apiClient == null
+                      ? null
+                      : () => _Unclosed(_apiClient))
               : null);
 
   /// كتالوج المركبات (الافتراضي المشترك؛ قابل للاستبدال في الاختبارات).

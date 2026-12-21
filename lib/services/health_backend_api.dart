@@ -1551,11 +1551,22 @@ class HealthBackendApi {
         if (query.market != null) 'market': query.market!,
       };
 
-  Future<List<Object?>> fetchGarageModels(GarageVehicleQuery query) async {
-    final data =
-        await _send('GET', 'garage/models/', query: _garageQuery(query));
-    final models = data is Map ? data['models'] : null;
-    return models is List ? models : const [];
+  Future<List<Object?>> fetchGarageModels(GarageVehicleQuery query) async =>
+      garageModelsIn(await fetchGarageCatalog(query)) ?? const [];
+
+  /// رد الفهرس كما وصل (`data`)، لنافذة «عرض سياراتي» التي تشرح شكله.
+  Future<dynamic> fetchGarageCatalog(GarageVehicleQuery query) =>
+      _send('GET', 'garage/models/', query: _garageQuery(query));
+
+  /// قائمة السجلات في رد الفهرس، أو null إن لم يكن الرد بشكل مفهوم:
+  /// `data.models` كما في الوثيقة، أو قائمة مباشرة، أو `items`/`results`.
+  static List<Object?>? garageModelsIn(Object? data) {
+    final models = data is List
+        ? data
+        : data is Map
+            ? data['models'] ?? data['items'] ?? data['results']
+            : null;
+    return models is List ? models : null;
   }
 
   Future<void> requestGarageModel(GarageVehicleQuery query) async {

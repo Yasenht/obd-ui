@@ -581,7 +581,16 @@ From `DRIVING_MODE_3D_REDESIGN_CARIMAGES_API.md`. The owner chose the «شريط
 | Engine `normalizeProviderModel` | New | `tool/virtual_garage/engine/src/materials.js` | Shading fix for provider files; texture and watermark untouched |
 | Scene `drive_minimal` | New | `assets/virtual_garage/environments.json` | «طريق بسيط»: graphite road with studio light, no photo |
 
-Non-UI parts (for reference): `GarageModelProvider`, `GarageProviderPaint`, `GarageCatalogIssue`, `GarageDrivingModel` (`lib/models/garage_model.dart`); `GarageModelCache.stored`, `GarageModelLibrary.animatedFor`, `GarageModelRemote.issueOf` (`lib/data/garage_model_library.dart`); `GarageController.shownModel`, `.providerPreview`, `.typicalLength` (`lib/controllers/garage_controller.dart`).
+**«عرض سياراتي» test window (2026-12-21):**
+
+| Component | Status | Source | Notes |
+|---|---|---|---|
+| `MyCarsViewerScreen` | New | `lib/screens/my_cars_viewer_screen.dart` | Tool «عرض سياراتي» (`my_cars_viewer`). Server catalog only. Car chips (`my-car:<id>`), run button (`my-cars-run`), 4:3 viewer, outcome line, step cards, copy report (`my-cars-copy`) |
+| `MyCarEntry` | New | same | Current vehicle plus loaded fleet vehicles, as catalog queries |
+| `_StepCard` | New | same | One step: state icon and label; when failed: title (`my-cars-issue:<reason>`), meaning, fix with owner, records, technical details (LTR, selectable) |
+| `GarageProbeStrings` | New | `lib/widgets/virtual_garage/garage_probe_strings.dart` | Text for 33 reasons and 11 record problems, Arabic and English |
+
+Non-UI parts (for reference): `GarageCatalogProbe` (`lib/controllers/garage_catalog_probe.dart`), `GarageRecordProblem`, `GarageModelProvider`, `GarageProviderPaint`, `GarageCatalogIssue`, `GarageDrivingModel` (`lib/models/garage_model.dart`); `GarageModelCache.stored`, `GarageModelLibrary.animatedFor`, `GarageModelRemote.issueOf` (`lib/data/garage_model_library.dart`); `GarageController.shownModel`, `.providerPreview`, `.typicalLength` (`lib/controllers/garage_controller.dart`).
 
 ## Accounts and sign-in (2026-12-17)
 

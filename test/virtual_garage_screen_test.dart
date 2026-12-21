@@ -200,7 +200,7 @@ class _FailingLibrary extends GarageModelLibrary {
   GarageModelFailure? failure;
   @override
   GarageModelRequest load(GarageModelInfo model,
-      {ValueChanged<double>? onProgress}) {
+      {ValueChanged<double>? onProgress, bool fresh = false}) {
     if (failure case final failure?) {
       // نفس مسار الخطأ الحقيقي: نموذج بعيد من مضيف غير متاح.
       return super.load(
@@ -265,7 +265,7 @@ class _ProviderLibrary extends GarageModelLibrary {
 
   @override
   GarageModelRequest load(GarageModelInfo model,
-          {ValueChanged<double>? onProgress}) =>
+          {ValueChanged<double>? onProgress, bool fresh = false}) =>
       super.load(model.id == provided.id ? sedanFile : model);
 }
 

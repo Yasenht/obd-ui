@@ -169,7 +169,7 @@ void main() {
   });
 
   testWidgets(
-      'View More and the Tools tab open the same AllToolsScreen with all 14 '
+      'View More and the Tools tab open the same AllToolsScreen with all 15 '
       'tools', (tester) async {
     final (controller, remote) = await setup(tester);
     expect(find.text('الأدوات'), findsWidgets);
@@ -184,7 +184,7 @@ void main() {
         w is Directionality &&
         w.key is ValueKey<String> &&
         (w.key! as ValueKey<String>).value.startsWith('tool-grid-item:'));
-    expect(items, findsNWidgets(14));
+    expect(items, findsNWidgets(15));
 
     // التبويب نفسه من الشريط: نفس الشاشة (نسخة واحدة في الشجرة).
     await tester.tap(find.descendant(
@@ -228,15 +228,17 @@ void main() {
     await teardown(tester, controller, remote);
   });
 
-  testWidgets('all 14 tools build their existing screens (no new tools)',
-      (tester) async {
+  testWidgets(
+      'all 15 tools build their screens (only «عرض سياراتي» added, '
+      '2026-12-21)', (tester) async {
     final (controller, remote) = await setup(tester);
     final context = tester.element(find.byType(HomeQuickToolsSection));
     final tools = appTools(context);
-    expect(tools, hasLength(14));
-    expect(tools.map((t) => t.id).toSet(), hasLength(14));
+    expect(tools, hasLength(15));
+    expect(tools.map((t) => t.id).toSet(), hasLength(15));
+    expect(tools.last.id, AppToolIds.myCarsViewer);
     final types = [for (final tool in tools) tool.builder().runtimeType];
-    expect(types.toSet(), hasLength(14));
+    expect(types.toSet(), hasLength(15));
     await teardown(tester, controller, remote);
   });
 
@@ -299,7 +301,7 @@ void main() {
     final grid = find.byType(ToolsHub);
     expect(
         find.descendant(of: grid, matching: find.byWidgetPredicate(yellowBox)),
-        findsNWidgets(14));
+        findsNWidgets(15));
     expect(tester.takeException(), isNull);
     await teardown(tester, controller, remote);
   });

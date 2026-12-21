@@ -173,6 +173,27 @@ class GarageModelProvider {
       cacheUntil != null && now.isBefore(cacheUntil!);
 }
 
+/// سبب رفض سجل من فهرس الخادم ([GarageModelInfo.problemOf]).
+enum GarageRecordProblem {
+  notObject('not an object'),
+  format('format must be "glb"'),
+  id('id missing or not [A-Za-z0-9_-]{1,80}'),
+  version('version missing or not [A-Za-z0-9_.-]{1,32}'),
+  coverage('coverage missing: needs kind + make + model, or kind '
+      '"bodyType" + bodyType'),
+  size('sizeBytes missing'),
+  sha256('sha256 missing or not 64 hex characters'),
+  license('license.name missing'),
+  source('source missing'),
+  url('url missing or not https://'),
+  provider('provider invalid: needs id [a-z0-9_-]');
+
+  const GarageRecordProblem(this.reason);
+
+  /// السبب بالإنجليزية كما يُكتب في سجل التشغيل ولفريق الخادم.
+  final String reason;
+}
+
 @immutable
 class GarageModelInfo {
   const GarageModelInfo({
@@ -233,6 +254,43 @@ class GarageModelInfo {
   static final RegExp _safeId = RegExp(r'^[A-Za-z0-9_\-]{1,80}$');
   static final RegExp _safeVersion = RegExp(r'^[A-Za-z0-9_.\-]{1,32}$');
   static final RegExp _sha = RegExp(r'^[0-9a-f]{64}$');
+
+  /// لماذا يرفض [fromJson] سجلاً من الخادم، بالترتيب نفسه، أو null إن قُبل.
+  /// للتشخيص فقط (لوحة المطابقة في نسخة التطوير، وسجل التشغيل).
+  static String? problem(Object? raw) => problemOf(raw)?.reason;
+
+  /// أول سبب يجعل [fromJson] يرفض سجل الخادم، بترتيب فحصه نفسه.
+  static GarageRecordProblem? problemOf(Object? raw) {
+    if (raw is! Map) return GarageRecordProblem.notObject;
+    if (raw['format'] != 'glb') return GarageRecordProblem.format;
+    final id = _text(raw['id']);
+    if (id == null || !_safeId.hasMatch(id)) return GarageRecordProblem.id;
+    final version = _text(raw['version']);
+    if (version == null || !_safeVersion.hasMatch(version)) {
+      return GarageRecordProblem.version;
+    }
+    if (GarageModelCoverage.fromJson(raw['coverage']) == null) {
+      return GarageRecordProblem.coverage;
+    }
+    final size = _int(raw['sizeBytes']);
+    if (size == null || size <= 0) return GarageRecordProblem.size;
+    final sha = _text(raw['sha256'])?.toLowerCase();
+    if (sha == null || !_sha.hasMatch(sha)) return GarageRecordProblem.sha256;
+    final license = raw['license'];
+    if (license is! Map || _text(license['name']) == null) {
+      return GarageRecordProblem.license;
+    }
+    if (_text(raw['source']) == null) return GarageRecordProblem.source;
+    final url = Uri.tryParse(_text(raw['url']) ?? '');
+    if (url == null || !url.isScheme('https') || url.host.isEmpty) {
+      return GarageRecordProblem.url;
+    }
+    if (raw['provider'] != null &&
+        GarageModelProvider.fromJson(raw['provider']) == null) {
+      return GarageRecordProblem.provider;
+    }
+    return null;
+  }
 
   /// null لأي سجل ناقص أو غير آمن: لا يُعرض نموذج مجهول المصدر أو الترخيص.
   ///

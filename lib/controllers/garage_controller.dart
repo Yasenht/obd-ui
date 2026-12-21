@@ -10,6 +10,7 @@ import '../models.dart';
 import '../models/body_signals.dart';
 import '../models/garage_model.dart';
 import '../models/vehicle_catalog_data.dart' show VehicleBodyType;
+import '../models/vehicle_specs.dart' show VehicleSpecs;
 import '../services/demo_drive.dart';
 import '../services/garage_health_map.dart';
 import '../services/vehicle_motion_tracker.dart';
@@ -221,20 +222,27 @@ class GarageController extends ChangeNotifier {
   GarageLook get shownLook => _comparing ? GarageLook.original : _look;
   Color get shownPaint => shownLook.paint ?? actualPaint;
 
-  GarageVehicleQuery get query {
-    final v = _vehicle;
-    final specs = v?.specs;
+  GarageVehicleQuery get query => queryOf(app,
+      make: _vehicle?.make,
+      model: _vehicle?.model,
+      year: _vehicle?.year,
+      specs: _vehicle?.specs);
+
+  /// ما يُرسل إلى الفهرس لسيارة: نوع الهيكل من المواصفات، أو من كتالوج
+  /// المركبات إن لم يُحدد.
+  static GarageVehicleQuery queryOf(AppController app,
+      {String? make, String? model, int? year, VehicleSpecs? specs}) {
     return GarageVehicleQuery(
-      make: v?.make,
-      model: v?.model,
-      year: v?.year,
+      make: make,
+      model: model,
+      year: year,
       generationId: specs?.generationId,
       trim: specs?.trim,
       bodyType: specs?.bodyType ??
           app.vehicleCatalog.bodyTypeFor(
-            make: v?.make,
-            model: v?.model,
-            year: v?.year,
+            make: make,
+            model: model,
+            year: year,
             generationId: specs?.generationId,
           ),
       market: specs?.productionMarket,
@@ -392,12 +400,18 @@ class GarageController extends ChangeNotifier {
         VehicleBodyType.sedan || VehicleBodyType.wagon || null => 4.75,
       };
 
-  Map<String, Object?>? _fitFor(GarageModelInfo model) => model.provider == null
-      ? null
-      : {
-          'length': model.lengthMetres ?? typicalLength(query.bodyType),
-          'normalize': true,
-        };
+  Map<String, Object?>? _fitFor(GarageModelInfo model) =>
+      fitFor(model, query.bodyType);
+
+  /// ضبط ملف المزوّد: الطول الحقيقي، وتصحيح مادته الوحيدة.
+  static Map<String, Object?>? fitFor(
+          GarageModelInfo model, VehicleBodyType? bodyType) =>
+      model.provider == null
+          ? null
+          : {
+              'length': model.lengthMetres ?? typicalLength(bodyType),
+              'normalize': true,
+            };
 
   Future<void> _loadModel({bool restartEngine = false}) async {
     final model = shownModel;

@@ -61,7 +61,10 @@ class GarageModelRemote {
               ..._cdn,
             };
 
-  static const bool enabled = bool.fromEnvironment('GARAGE_MODEL_API');
+  /// مفعّل افتراضياً منذ 2026-12-20: الخادم ينشر `/api/garage/models`. يُطفأ
+  /// بـ `--dart-define=GARAGE_MODEL_API=false`، فلا يُرسل أي طلب.
+  static const bool enabled =
+      bool.fromEnvironment('GARAGE_MODEL_API', defaultValue: true);
 
   /// مضيف أو أكثر مفصولة بفواصل، مثل `cdn.example.com,cdn.carimagesapi.com`.
   static const String _cdnHosts = String.fromEnvironment('GARAGE_CDN_HOST');
@@ -76,11 +79,62 @@ class GarageModelRemote {
   /// لا تنزيل إلا من خادمنا أو شبكة التوزيع المعلنة له.
   final Set<String> allowedHosts;
 
-  Future<List<GarageModelInfo>> candidates(GarageVehicleQuery query) async => [
-        for (final raw in await api.fetchGarageModels(query))
-          if (GarageModelInfo.fromJson(raw) case final model?)
-            if (allowedHosts.contains(model.url!.host)) model,
-      ];
+  /// آخر رد للفهرس كما فحصه التطبيق، للتشخيص.
+  GarageCatalogReport? lastReport;
+
+  /// رابط نسبي (`/api/garage/files/…`) يُكمَّل بمضيف الخادم.
+  Object? absolute(Object? item) {
+    if (item is! Map) return item;
+    final base = Uri.parse(api.baseUrl);
+    String? fix(Object? value) => value is String && value.startsWith('/')
+        ? base.resolve(value).toString()
+        : value as String?;
+    final copy = Map<String, Object?>.from(item);
+    if (copy['url'] is String) copy['url'] = fix(copy['url']);
+    final provider = copy['provider'];
+    if (provider is Map) {
+      final p = Map<String, Object?>.from(provider);
+      if (p['previewUrl'] is String) p['previewUrl'] = fix(p['previewUrl']);
+      final colours = p['previewUrls'];
+      if (colours is Map) {
+        p['previewUrls'] = {
+          for (final MapEntry(:key, :value) in colours.entries)
+            '$key': value is String ? fix(value) : value,
+        };
+      }
+      copy['provider'] = p;
+    }
+    return copy;
+  }
+
+  Future<List<GarageModelInfo>> candidates(GarageVehicleQuery query) async {
+    final raw = [
+      for (final item in await api.fetchGarageModels(query)) absolute(item)
+    ];
+    final models = <GarageModelInfo>[];
+    final rejected = <(String, String)>[];
+    for (final item in raw) {
+      final name = item is Map ? '${item['id'] ?? '?'}' : '?';
+      final model = GarageModelInfo.fromJson(item);
+      if (model == null) {
+        rejected.add((name, GarageModelInfo.problem(item) ?? 'invalid'));
+      } else if (!allowedHosts.contains(model.url!.host)) {
+        rejected.add((name, 'file host ${model.url!.host} not allowed'));
+      } else {
+        models.add(model);
+      }
+    }
+    lastReport = GarageCatalogReport(
+      at: DateTime.now(),
+      returned: raw.length,
+      accepted: [for (final m in models) m.id],
+      fromProvider: models.where((m) => m.provider != null).length,
+      rejected: rejected,
+    );
+    // للتحقق من التكامل في سجل التشغيل: معرّفات وأسباب فقط، بلا روابط.
+    debugPrint('GarageModelRemote: $lastReport');
+    return models;
+  }
 
   Future<void> requestModel(GarageVehicleQuery query) =>
       api.requestGarageModel(query);
@@ -106,6 +160,39 @@ class GarageModelRemote {
     }
     return GarageCatalogIssue.unavailable;
   }
+}
+
+/// ما وصل من فهرس الخادم وما قبله التطبيق ولماذا رُفض الباقي.
+@immutable
+class GarageCatalogReport {
+  const GarageCatalogReport({
+    required this.at,
+    required this.returned,
+    required this.accepted,
+    required this.fromProvider,
+    required this.rejected,
+    this.error,
+  });
+
+  final DateTime at;
+  final int returned;
+  final List<String> accepted;
+  final int fromProvider;
+
+  /// (المعرّف، السبب).
+  final List<(String, String)> rejected;
+
+  /// الفهرس لم يُجب (اسم الحالة فقط).
+  final String? error;
+
+  @override
+  String toString() => error != null
+      ? 'الفهرس لم يُجب ($error)'
+      : 'الفهرس أعاد $returned، قُبل ${accepted.length} '
+          '(من المزوّد $fromProvider)'
+          '${rejected.isEmpty ? '' : '؛ رُفض: ${[
+              for (final (id, why) in rejected) '$id: $why'
+            ].join('، ')}'}';
 }
 
 /// ملفات النماذج المنزّلة، داخل مجلد خاص بالتطبيق وبحد أقصى للحجم.
@@ -312,6 +399,16 @@ class GarageModelLibrary {
         models.addAll(await remote.candidates(query).timeout(timeout));
       } on Exception catch (error) {
         issue = GarageModelRemote.issueOf(error);
+        remote.lastReport = GarageCatalogReport(
+          at: DateTime.now(),
+          returned: 0,
+          accepted: const [],
+          fromProvider: 0,
+          rejected: const [],
+          error: error is HealthApiException && error.statusCode != null
+              ? '${issue.name}, HTTP ${error.statusCode}'
+              : issue.name,
+        );
         // بلا تفاصيل الخطأ: قد تحمل رابطاً أو رداً من الخادم.
         debugPrint('GarageModelLibrary: تعذر فهرس الخادم (${issue.name})');
         try {
@@ -330,8 +427,9 @@ class GarageModelLibrary {
           .match(GarageVehicleQuery(bodyType: bodyType))
           .model;
 
+  /// [fresh]: من الخادم دائماً، بلا النسخة المخزّنة (نافذة «عرض سياراتي»).
   GarageModelRequest load(GarageModelInfo model,
-      {ValueChanged<double>? onProgress}) {
+      {ValueChanged<double>? onProgress, bool fresh = false}) {
     if (model.asset case final asset?) {
       return GarageModelRequest._(() async {
         final data = await _bundle.load(asset);
@@ -339,10 +437,11 @@ class GarageModelLibrary {
       }(), () {});
     }
     // طلبان للنموذج نفسه يتشاركان تنزيلاً واحداً.
-    final download = _downloads.putIfAbsent(model.cacheKey, () {
+    final key = fresh ? '${model.cacheKey}#fresh' : model.cacheKey;
+    final download = _downloads.putIfAbsent(key, () {
       final created = _Download(remote?._clientFactory() ?? http.Client());
-      created.result = _fetch(model, created).whenComplete(() {
-        _downloads.remove(model.cacheKey);
+      created.result = _fetch(model, created, fresh: fresh).whenComplete(() {
+        _downloads.remove(key);
         created.client.close();
       });
       // الخطأ يصل إلى الطالبين؛ هذا يمنع تسجيله خطأً غير معالج إن ألغوا كلهم.
@@ -357,20 +456,19 @@ class GarageModelLibrary {
       download
         ..cancelled = true
         ..client.close();
-      if (identical(_downloads[model.cacheKey], download)) {
-        _downloads.remove(model.cacheKey);
-      }
+      if (identical(_downloads[key], download)) _downloads.remove(key);
     });
   }
 
-  Future<Uint8List> _fetch(GarageModelInfo model, _Download download) async {
+  Future<Uint8List> _fetch(GarageModelInfo model, _Download download,
+      {bool fresh = false}) async {
     Never fail(GarageModelFailure failure, [Object? detail]) =>
         throw GarageModelException(
             download.cancelled ? GarageModelFailure.cancelled : failure,
             detail?.toString());
     // التخزين المؤقت تحسين فقط: تعذّره لا يمنع العرض.
     try {
-      final cached = await _cache.read(model);
+      final cached = fresh ? null : await _cache.read(model);
       if (cached != null) return cached;
     } on Exception catch (error) {
       debugPrint('GarageModelLibrary: تعذر قراءة المخزّن: $error');
@@ -385,7 +483,7 @@ class GarageModelLibrary {
       fail(GarageModelFailure.server, 'host');
     }
     if (model.sizeBytes > GlbValidator.maxBytes) {
-      fail(GarageModelFailure.corrupted, 'size');
+      fail(GarageModelFailure.corrupted, 'limit');
     }
     final buffer = BytesBuilder(copy: false);
     try {
@@ -416,8 +514,10 @@ class GarageModelLibrary {
       fail(GarageModelFailure.offline, error.runtimeType);
     }
     final bytes = buffer.takeBytes();
-    if (bytes.length != model.sizeBytes ||
-        '${sha256.convert(bytes)}' != model.sha256) {
+    if (bytes.length != model.sizeBytes) {
+      fail(GarageModelFailure.corrupted, 'size ${bytes.length}');
+    }
+    if ('${sha256.convert(bytes)}' != model.sha256) {
       fail(GarageModelFailure.corrupted, 'checksum');
     }
     try {

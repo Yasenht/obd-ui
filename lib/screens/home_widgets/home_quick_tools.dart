@@ -23,7 +23,7 @@ class _Strings {
 
   String get title => en ? 'Tools' : 'الأدوات';
   String get subtitle => en
-      ? 'Most used — all 14 tools in Tools'
+      ? 'Most used — every tool is in Tools'
       : 'الأكثر استخداماً — وكل الأدوات في «الأدوات»';
   String get viewMore => en ? 'View More' : 'عرض المزيد';
 }

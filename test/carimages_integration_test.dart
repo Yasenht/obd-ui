@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/garage_controller.dart';
 import 'package:drive_scope/data/garage_model_library.dart';
 import 'package:drive_scope/models/garage_model.dart';
@@ -378,4 +379,92 @@ void main() {
       expect(model?.coverage.generic, isTrue);
     });
   });
+
+  group('ربط التطبيق بالخادم', () {
+    test('رابط نسبي يُكمَّل بمضيف الخادم، والمرفوض يُذكر سببه', () async {
+      final good = _record()..['url'] = '/api/garage/files/golf/model.glb';
+      final noSha = _record(id: 'no-sha')..remove('sha256');
+      final elsewhere = _record(id: 'elsewhere')
+        ..['url'] = 'https://files.other.test/x.glb';
+      final remote = GarageModelRemote(
+        api: HealthBackendApi(
+            baseUrl: 'https://backend-obd.onrender.com/api',
+            client:
+                MockClient((_) async => _catalog([good, noSha, elsewhere]))),
+      );
+      final models = await remote.candidates(_golf);
+      expect(models.single.url.toString(),
+          'https://backend-obd.onrender.com/api/garage/files/golf/model.glb');
+      final report = remote.lastReport!;
+      expect(report.returned, 3);
+      expect(report.fromProvider, 1);
+      expect(report.rejected, [
+        ('no-sha', 'sha256 missing or not 64 hex characters'),
+        ('elsewhere', 'file host files.other.test not allowed'),
+      ]);
+    });
+
+    test('سبب الرفض يطابق قرار القارئ نفسه', () {
+      final cases = <Map<String, Object?>>[
+        _record(),
+        _record()..remove('coverage'),
+        _record()..['format'] = 'gltf',
+        _record()..['license'] = {},
+        _record()..['url'] = 'http://insecure.test/x.glb',
+        _record(provider: {'id': 'Bad Id'}),
+      ];
+      for (final raw in cases) {
+        expect(GarageModelInfo.problem(raw) == null,
+            GarageModelInfo.fromJson(raw) != null,
+            reason: '$raw');
+      }
+    });
+
+    test('الفهرس والملفات عبر عميل الجلسة نفسه، ولا يُغلق', () async {
+      final bytes = _glb();
+      final record = _record(bytes: bytes)
+        ..['url'] =
+            'https://backend-obd.onrender.com/api/garage/files/golf/model.glb';
+      final seen = <String>[];
+      var closed = false;
+      final client = MockClient((request) async {
+        seen.add(request.url.path);
+        if (request.url.path.contains('/garage/models')) {
+          // شكل بديل: قائمة مباشرة بدل data.models.
+          return http.Response(
+              jsonEncode({
+                'status': true,
+                'data': [record],
+              }),
+              200,
+              headers: {'content-type': 'application/json'});
+        }
+        return http.Response.bytes(bytes, 200);
+      });
+      final app =
+          AppController(apiClient: _Closing(client, () => closed = true));
+      final remote = app.garageLibrary.remote;
+      expect(remote, isNotNull, reason: 'الفهرس مفعّل افتراضياً');
+      final match = await app.garageLibrary.match(_golf);
+      expect(match.model?.provider?.id, 'carimagesapi');
+      expect(await app.garageLibrary.load(match.model!).result, bytes);
+      expect(seen, [
+        '/api/garage/models/',
+        '/api/garage/files/golf/model.glb',
+      ]);
+      expect(closed, isFalse, reason: 'عميل الحساب مشترك: التنزيل لا يغلقه');
+      app.dispose();
+    });
+  });
+}
+
+class _Closing extends http.BaseClient {
+  _Closing(this._inner, this._onClose);
+  final http.Client _inner;
+  final void Function() _onClose;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      _inner.send(request);
+  @override
+  void close() => _onClose();
 }

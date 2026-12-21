@@ -211,9 +211,89 @@ Added `low` (near the road, front corner; the camera height stays above the floo
 - **The baked lighting** in provider textures can disagree slightly with a scene's sun direction.
 - **The rail's inset is fixed at 262 px.** With very large text the rail can cover a little more of the car; it then scrolls.
 
-## 17. Remaining dependencies and decisions
+## 17. Update 2026-12-20 (later the same day): the catalog is on
 
-1. **Backend:** build `CARIMAGES_API_BACKEND_REQUIREMENTS.md`, then build the app with `--dart-define=GARAGE_MODEL_API=true` (and `GARAGE_CDN_HOST`).
+The owner reported that the old shapes still showed. Two causes in the app:
+
+1. **The catalog was off by default.** Without `--dart-define=GARAGE_MODEL_API=true` the app never asked the server. Render's logs confirm it: no call to any garage route in 30 days. Your backend now publishes `GET /api/garage/models`, `POST /api/garage/model-requests` and `GET /api/garage/files/:modelId/:file` (registered 2026-12-20 14:48), so the switch now defaults to **on**. `--dart-define=GARAGE_MODEL_API=false` turns it off.
+2. **Model files were downloaded without the login token.** `/api/garage/files/…` answers 403 without it. Downloads now go through the same session client as every other API call. It adds the token only for the API host, never for other hosts, and the download does not close the shared client.
+
+The catalog list is also accepted as a plain list in `data`, not only in `data.models`. A debug log line `GarageModelRemote: الفهرس أعاد N، قُبل M (من المزوّد K)` shows what came back, with no links or keys.
+
+The server's real reply was **not** checked: it needs a signed-in account, and I can't enter passwords. If the old shapes still show after rebuilding, that log line says why:
+
+- `N = 0`: the server returned no provider model. Check its CarImagesAPI keys and `CARIMAGES_ENABLED`.
+- `M < N`: records were missing required fields (`sizeBytes`, `sha256`, `coverage`, `license`, `source`, or a valid `provider`), or used a host the app doesn't allow.
+
+Tests after the change: `flutter test -j 2` **1,466 passed**, `flutter analyze` no issues.
+
+**Second pass, same day.** Still no change seen by the owner. Two more fixes and two new tools:
+
+- **Relative file links** (`/api/garage/files/…`) used to be dropped; the app now completes them with the API host.
+- **`GarageCatalogReport`:** the reason for every rejected record. It goes to the run log, and in debug builds it shows at the bottom of the match sheet.
+- **`tool/garage/check_catalog.mjs`:** runs the app's exact checks against the real server with a test user's token. Self-tested against a mock; it caught all 3 planted faults.
+- **`CARIMAGES_API_BACKEND_VERIFICATION.md`:** what to send to the backend team.
+
+`flutter test -j 2`: 1,468 passed.
+
+## 19. Update 2026-12-21: the «عرض سياراتي» test window
+
+The owner asked for a separate window in the Tools tab to test the server's models, using only the latest API, with every error explained when the car doesn't appear.
+
+**Where:** Tools → «عرض سياراتي» (tool id `my_cars_viewer`, last in the grid, before «إدارة الأسطول»). Same permission as Driving mode (`garage.use`).
+
+**What it uses:** only `GET /api/garage/models/` and the file it points to, fetched now. It never uses the models built into the app or a copy stored on the phone. A run is one catalog request and one file download, so each check spends CarImagesAPI quota on the backend.
+
+**What it shows:**
+
+- **My cars:** the current vehicle, plus fleet vehicles already loaded. Make, model, year and body type are sent the same way Driving mode sends them.
+- **The viewer:** the 3D car, rotatable, in the showroom scene.
+- **Six steps, each marked passed, passed with a note, failed or not run:**
+  1. setup
+  2. catalog request
+  3. record checks
+  4. matching
+  5. file download
+  6. 3D display
+- **When a step fails**, it shows:
+  - the reason's title;
+  - what it means;
+  - what to do, and who does it (you, the server team, or the model provider);
+  - the technical details (HTTP code, server code, field name, record ids).
+- **Under record checks:** every record, with its own verdict.
+- **«نسخ التقرير»** copies a plain-text report for the server team. It contains no links and no token.
+
+**Reasons it can name (33):**
+
+| Step | Reasons |
+|---|---|
+| Setup | access off (`GARAGE_MODEL_API=false`), not signed in, no car, make or model missing |
+| Catalog | no connection, timeout (Render free plan waking up), 401, 403, route missing (404/405/501), 429, server error (5xx), unexpected code, reply shape not understood (lists the keys it saw), empty catalog |
+| Records | every record rejected (reason per record: format, id, version, coverage, sizeBytes, sha256, license, source, url, provider, or file host not allowed) |
+| Matching | records for another car (lists what each covers), generic stand-in only, under review, approximate (shown with a note) |
+| File | signed link expired (before the request, or 410), 401, 403, 429, other HTTP code or redirect, connection cut, over 24 MB, size differs (bytes received), checksum differs, not a usable GLB (Draco, KTX2, limits) |
+| Display | no WebGL, the viewer couldn't read the file (with its message), no answer in 40 s |
+
+**Files:**
+
+| File | Change |
+|---|---|
+| `lib/screens/my_cars_viewer_screen.dart` | New screen, `MyCarEntry`, `probeReportText` |
+| `lib/controllers/garage_catalog_probe.dart` | New: runs the steps; `GarageProbeIssue`, `GarageProbeStep`, `GarageProbeRecord` |
+| `lib/widgets/virtual_garage/garage_probe_strings.dart` | New: title, meaning, fix and owner for every reason, Arabic and English |
+| `lib/screens/home_widgets/vehicle_overview.dart` | Tool entry added |
+| `lib/models/garage_model.dart` | `GarageRecordProblem` enum; `problem()` now reads it (same words) |
+| `lib/data/garage_model_library.dart` | `load(fresh: true)` skips the stored copy. The size and checksum failures are now told apart: before, both were "checksum" |
+| `lib/services/health_backend_api.dart` | `fetchGarageCatalog` returns the reply as it came; `fetchGarageModels` unchanged in behaviour |
+| `lib/widgets/virtual_garage/garage_engine.dart` | `modelError`: the viewer's own failure message |
+| `lib/controllers/garage_controller.dart` | `queryOf` and `fitFor` shared with the new window (same results) |
+| `lib/screens/home_widgets/home_quick_tools.dart` | English subtitle no longer says "14 tools" |
+
+**Tests:** `test/my_cars_viewer_test.dart` has 39 tests. They cover every reason above, the success path, and that no stored copy is used. On screen they check the success state, the failure explanation, the copied report, no car, and 320 px with text at ×1.4. `test/tools_navigation_accent_test.dart` now expects 15 tools. Full suite: 1,507 passed; `flutter analyze` clean. Not checked on a phone: this Mac has no Android emulator, and the iOS build is still blocked (§18.5).
+
+## 18. Remaining dependencies and decisions
+
+1. **Backend:** the garage routes exist now (§17). Make sure `GET /api/garage/models` returns CarImagesAPI records in the shape of `CARIMAGES_API_BACKEND_REQUIREMENTS.md` §3. The app needs no flag any more; add `GARAGE_CDN_HOST` only if files are not on the API host.
 2. **Credentials:** follow `CARIMAGES_API_SETUP_GUIDE.md` §2–§5. They go in the backend only.
 3. **Plan:** free (watermarked) or paid. This is your decision; nothing was bought.
 4. **Licence:** get the provider's written answer on mobile 3D use before a store release (setup guide §9).

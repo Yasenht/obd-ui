@@ -76,10 +76,10 @@ Then run the integration tests in `CARIMAGES_API_BACKEND_REQUIREMENTS.md` §15. 
 
 1. Backend: set `CARIMAGES_ENABLED=true` and deploy.
 2. Check `GET /garage/models/?make=Volkswagen&model=Golf&year=1999&bodyType=hatchback` as a signed-in user. It should return a record with `"provider": {"id": "carimagesapi", …}`.
-3. App: build with the switch, and the file host if the files are not on the API host:
+3. App: the catalog is on by default since 2026-12-20, so just rebuild. Pass the file host only if the files are not on the API host:
 
 ```bash
-flutter run --dart-define=GARAGE_MODEL_API=true --dart-define=GARAGE_CDN_HOST=cdn.drivescope.example
+flutter run --dart-define=GARAGE_CDN_HOST=cdn.drivescope.example
 ```
 
 Several hosts are separated by commas. Use `cdn.carimagesapi.com` only if the backend hands out the provider's own URLs (not recommended, see the backend file §7).
@@ -131,7 +131,7 @@ Estimated use for DriveScope: about 4 provider requests the first time a car gen
 
 | What you see | Likely cause | Fix |
 |---|---|---|
-| The app always shows «شكل تقريبي» | `GARAGE_MODEL_API` not set, or the backend returns no provider record | Build with the flag; check §6 step 2 |
+| The app always shows «شكل تقريبي» | The backend returns no provider record, or the app rejected it | Read the run log line `GarageModelRemote: الفهرس أعاد N، قُبل M (من المزوّد K)`: `N = 0` → check the backend's CarImagesAPI keys; `M < N` → fields missing (backend file §3); `K = 0` → no `provider` object |
 | «فهرس المجسّمات يرفض الوصول» | Our endpoint returns 401 or 403 | The user is not signed in, or the backend refused them |
 | «بلغ فهرس المجسّمات حد الطلبات مؤقتاً» | Our endpoint returns 429 | Per-user limit; wait |
 | «الخادم لم يقدّم المجسّم» | File host error or a host not allowed in the app | Check `GARAGE_CDN_HOST` matches the host in `url` exactly |

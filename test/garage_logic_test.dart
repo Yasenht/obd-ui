@@ -655,8 +655,9 @@ void main() {
           'bodyType',
           'market'
         ]));
-    expect(GarageModelRemote.enabled, isFalse,
-        reason: 'الخادم لا يدعمها بعد: معطّلة افتراضياً');
+    expect(GarageModelRemote.enabled, isTrue,
+        reason:
+            'الخادم ينشر /api/garage/models منذ 2026-12-20: مفعّلة افتراضياً');
   });
 
   group('الحفظ', () {

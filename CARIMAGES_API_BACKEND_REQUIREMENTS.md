@@ -2,7 +2,7 @@
 
 From `DRIVING_MODE_3D_REDESIGN_CARIMAGES_API.md` §14. Written 2026-12-20.
 
-**Status: none of this exists on the server yet.** The app side is written and tested against a simulated server. It stays off until the server is ready and the app is built with `GARAGE_MODEL_API=true`. Until then, Driving Mode keeps using the bundled models and makes no request.
+**Status (updated 2026-12-20):** the server now publishes `GET /api/garage/models`, `POST /api/garage/model-requests` and `GET /api/garage/files/:modelId/:file`, and the app calls them by default. Whether they return CarImagesAPI records in the shape below is not verified from the app side yet. Originally: none of this existed on the server. The app side is written and tested against a simulated server. It stays off until the server is ready and the app is built with `GARAGE_MODEL_API=true`. Until then, Driving Mode keeps using the bundled models and makes no request.
 
 The app never talks to CarImagesAPI directly and never holds its key or secret. Only the backend calls the provider.
 
@@ -158,6 +158,7 @@ The app then compares years, generation and body. «تطابق تام» is impos
 
 - Store the GLB on our storage while the plan allows it ([pricing FAQ](https://carimagesapi.com/pricing): caching on your servers is allowed and recommended while the subscription is active). Serve it from our CDN with `Content-Length` equal to `sizeBytes`.
 - One path per `version`; never overwrite.
+- Files on our API host (`/api/garage/files/:modelId/:file`) receive the user's `Authorization: Bearer` token from the app, exactly like other API calls. Files on another host are requested without it, so they must be public or signed.
 - If our CDN links are public, `urlExpiresAt` may be omitted. If they are signed, sign with our own CDN key for `CARIMAGES_SIGNED_URL_TTL_SECONDS` (default 900 s) and set `urlExpiresAt`.
 - The app treats `403` and `410` from the file host as «expired», asks `GET /garage/models/` again once, and then shows «انتهت صلاحية رابط المجسّم».
 - Serving the provider's CDN URL directly is possible: add `cdn.carimagesapi.com` to the app's `GARAGE_CDN_HOST`. It is not recommended, because the provider's URL and its watermark state may change without a version change.
