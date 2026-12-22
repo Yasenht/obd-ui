@@ -9,21 +9,21 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_blue_plus: 2.3.12
-  shared_preferences: 2.5.3
-  http: ^1.2.0
+  flutter_blue_plus: 2.3.17
+  shared_preferences: 2.5.6
+  http: ^1.7.0
   intl: 0.20.2
-  permission_handler: ^12.0.1
-  pdf: ^3.13.1
-  printing: ^5.15.1
+  permission_handler: ^13.1.1
+  pdf: ^3.14.0
+  printing: ^5.16.0
   flutter_localizations:
     sdk: flutter
 
   cupertino_icons: 1.0.8
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.2.0
   image_picker: ^1.2.4
   path_provider: ^2.1.6
-  flutter_foreground_task: ^11.0.0
+  flutter_foreground_task: ^11.0.3
   image: ^4.13.1
   crypto: ^3.0.8
   cryptography: ^2.9.0

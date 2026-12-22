@@ -1177,7 +1177,7 @@ class DemoPrinting extends PrintingPlatform {
 
   @override
   Future<bool> layoutPdf(Printer? printer, LayoutCallback onLayout, String name, PdfPageFormat format, bool dynamicLayout,
-          bool usePrinterSettings, OutputType outputType, bool forceCustomPrintPaper, bool windowsModernDialog) async =>
+          bool usePrinterSettings, OutputType outputType, bool forceCustomPrintPaper, bool windowsModernDialog, PrinterPaper? paper) async =>
       true;
   @override
   Future<List<Printer>> listPrinters() async => const [];
