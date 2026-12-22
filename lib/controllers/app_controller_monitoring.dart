@@ -675,6 +675,7 @@ extension AppControllerMonitoring on AppController {
           ],
         },
         'dtcs': read.dtcs.map((d) => d.toJson()).toList(),
+        'unread': read.unread.map((state) => state.name).toList(),
       },
       rawCommand: 'AUTO ${read.modes.join('/')}',
       notes: 'فحص تلقائي دوري (قراءة فقط) — حُفظ لأن الأعطال تغيّرت عن '

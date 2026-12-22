@@ -23,6 +23,7 @@ import '../widgets/drive_verdict_card.dart';
 import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
+import 'scan_comparison_screen.dart';
 import 'vehicle_assistant_screen.dart';
 import 'vehicle_systems_screen.dart';
 import '../models/protocol_detection.dart';
@@ -260,6 +261,11 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
                 const SizedBox(height: 12),
               ],
               _driveVerdict(c, result),
+              if (!c.comprehensiveScanning)
+                CompareScansButton(
+                  scanId: c.lastScanSessionId,
+                  onNewScan: () => Navigator.of(context).pop(),
+                ),
               _ResultHeaderCard(result: result),
               _SummaryMetrics(result: result),
               const SizedBox(height: 12),

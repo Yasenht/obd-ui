@@ -92,6 +92,7 @@ import '../services/monitoring_settings.dart';
 import '../services/sensor_anomaly_tracker.dart';
 import '../services/sensor_reference.dart';
 import '../services/system_notifier.dart';
+import '../services/scan_comparison.dart';
 import '../services/vehicle_image_processing.dart';
 import '../services/vehicle_image_repository.dart';
 import '../services/vehicle_monitor.dart';
@@ -3730,6 +3731,32 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// فحص ما قبل الإصلاح. إن حُذف من السجل أو لم تكن فيه كل أكواد السجل
+  /// (لقطة حية مثلاً)، تُستخدم الأكواد المحفوظة مع سجل الصيانة نفسه.
+  DiagnosticScanSession _scanBeforeRepair(MaintenanceRecord record) {
+    final saved = _healthScans
+        .where((scan) => scan.id == record.scanIdBefore)
+        .firstOrNull;
+    if (saved != null &&
+        ScanComparison.usable(saved) &&
+        ScanFaults.fromSession(saved)
+            .states
+            .keys
+            .toSet()
+            .containsAll(record.dtcCodesBefore)) {
+      return saved;
+    }
+    return DiagnosticScanSession(
+      id: record.scanIdBefore ?? '',
+      vehicleId: record.vehicleId,
+      mode: ScanMode.manual,
+      startedAt: record.createdAt,
+      status: ScanStatus.completed,
+      readOnly: true,
+      dtcCodes: record.dtcCodesBefore,
+    );
+  }
+
   /// التحقق من إصلاح بمقارنة الأكواد والدرجة قبل/بعد فحص لاحق.
   Future<MaintenanceRecord?> verifyMaintenanceRecord(String recordId) async {
     await flushHealthReadings();
@@ -3747,24 +3774,30 @@ class AppController extends ChangeNotifier {
       return null;
     }
 
-    final hasLaterScan = _healthScans.any((scan) =>
-        scan.status == ScanStatus.completed &&
-        (scan.completedAt ?? scan.startedAt).isAfter(record!.createdAt));
-    if (!hasLaterScan) {
+    final createdAt = record.createdAt;
+    final laterScans = _healthScans
+        .where((scan) =>
+            scan.status == ScanStatus.completed &&
+            ScanComparison.usable(scan) &&
+            (scan.completedAt ?? scan.startedAt).isAfter(createdAt))
+        .toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    if (laterScans.isEmpty) {
       _healthError =
           'يلزم إجراء فحص مكتمل بعد تسجيل الصيانة قبل التحقق من الإصلاح.';
       notifyListeners();
       return null;
     }
 
-    final currentCodes = _healthDtcRecords
-        .where((item) => item.activeInLatestScan)
-        .map((item) => item.code)
-        .toSet();
-    final beforeCodes = record.dtcCodesBefore.toSet();
-    final resolved = beforeCodes.difference(currentCodes).toList()..sort();
-    final persisting = beforeCodes.intersection(currentCodes).toList()..sort();
-    final added = currentCodes.difference(beforeCodes).toList()..sort();
+    final after = laterScans.first;
+    final comparison = ScanComparison.of(_scanBeforeRepair(record), after);
+    final resolved = <String>[
+      ...comparison.codes(FaultFate.confirmed),
+      ...comparison.codes(FaultFate.waiting),
+      ...comparison.codes(FaultFate.notTestable),
+    ]..sort();
+    final persisting = comparison.codes(FaultFate.stayed);
+    final added = comparison.codes(FaultFate.appeared);
     final scoreBefore = record.scoreBefore;
     final scoreAfter = _healthAssessment?.overallScore;
 
@@ -3773,6 +3806,10 @@ class AppController extends ChangeNotifier {
       outcome = RepairOutcome.insufficientData;
     } else if (added.isNotEmpty || scoreAfter < scoreBefore - 1) {
       outcome = RepairOutcome.worse;
+    } else if (comparison.unconfirmed ||
+        comparison.count(FaultFate.notComparable) > 0) {
+      // اختفاء الكود وحده قد يكون مسحاً لا إصلاحاً.
+      outcome = RepairOutcome.insufficientData;
     } else if (resolved.isNotEmpty || scoreAfter > scoreBefore + 1) {
       outcome = RepairOutcome.improved;
     } else {
@@ -3782,16 +3819,25 @@ class AppController extends ChangeNotifier {
     final verification = RepairVerification(
       verifiedAt: DateTime.now().toUtc(),
       outcome: outcome,
-      scanId: _healthScans.isEmpty ? '' : _healthScans.first.id,
+      scanId: after.id,
       scoreBefore: scoreBefore,
       scoreAfter: scoreAfter,
       confidenceAfter: _healthAssessment?.overallConfidence,
       resolvedCodes: resolved,
       persistingCodes: persisting,
       newCodes: added,
-      notes: outcome == RepairOutcome.insufficientData
+      notes: scoreBefore == null || scoreAfter == null
           ? 'لا تتوفر درجة قبل وبعد — يلزم فحص قبل الإصلاح وفحص لاحق.'
-          : 'التحقق يعتمد على بيانات هذا الجهاز وقد يتأثر بمسح الأكواد أو دورة القيادة.',
+          : outcome != RepairOutcome.insufficientData
+              ? 'التحقق يعتمد على بيانات هذا الجهاز وقد يتأثر بمسح الأكواد أو دورة القيادة.'
+              : comparison.count(FaultFate.waiting) > 0
+                  ? 'اختفت الأعطال ولم تكمل السيارة اختبار نفسها. قُدها عدة '
+                      'أيام، ثم أجرِ فحصاً شاملاً وتحقق مرة أخرى.'
+                  : comparison.unconfirmed
+                      ? 'لا تختبر السيارة هذا النوع من الأعطال بنفسها. اطلب من '
+                          'الورشة تأكيد الإصلاح.'
+                      : 'لم تُقرأ كل أنواع الأعطال في الفحصين. أجرِ فحصاً '
+                          'شاملاً وتحقق مرة أخرى.',
     );
 
     final updated = record.copyWith(verification: verification);
@@ -4698,6 +4744,8 @@ class AppController extends ChangeNotifier {
           ecuByCode: _ecuOf(dtcs),
           details: <String, dynamic>{
             'dtcs': quick.dtcs.map((d) => d.toJson()).toList(),
+            // ما لم يُقرأ ليس خالياً: تحتاجه مقارنة الفحوص لاحقاً.
+            'unread': quick.unread.map((state) => state.name).toList(),
           },
           rawCommand: 'OBDH 03/07/0A',
         );
@@ -5298,7 +5346,7 @@ class AppController extends ChangeNotifier {
           if (verification == null)
             'لم يُتحقق من الإصلاح بعد — يلزم فحص مكتمل بعد الإصلاح.'
           else
-            'نتيجة التحقق: ${verification.outcome.label}. ${verification.notes}',
+            'نتيجة التحقق: ${verification.label}. ${verification.notes}',
           'اختفاء الكود أو مسحه لا يثبت نجاح الإصلاح بحد ذاته.',
         ],
         headers: const <String>['البند', 'قبل', 'بعد'],

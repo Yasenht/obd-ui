@@ -18,6 +18,7 @@ import '../widgets/common.dart';
 import '../widgets/diagnostic_fault_card.dart';
 import 'ai_analysis_screen.dart';
 import 'diagnostic_common.dart';
+import 'scan_comparison_screen.dart';
 import 'vehicle_assistant_screen.dart';
 
 /// Remote history is public on the currently documented backend.
@@ -121,6 +122,9 @@ class _VehicleDiagnosticHistoryScreenState
                   message: 'السجل البعيد عام حالياً ولا يتمتع بخصوصية حساب.',
                 ),
                 const SizedBox(height: AppSpace.md),
+                // المقارنة تقرأ الفحوص المحفوظة في الهاتف للمركبة الحالية.
+                if (AppScope.maybeOf(context)?.assistantVehicleId == _vehicleId)
+                  const CompareScansButton(),
                 // المقارنة بين الجلسات موجودة في «التحليل الذكي للجلسات»
                 // (اختيار متعدد + جدول مقارنة) — نصل إليها بدل تكرارها.
                 if (_records.length >= 2)

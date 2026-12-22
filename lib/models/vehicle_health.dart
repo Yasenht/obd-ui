@@ -1071,7 +1071,8 @@ class DtcRecord {
         'description': description,
         if (firstSeenOdometerKm != null)
           'firstSeenOdometerKm': firstSeenOdometerKm,
-        if (lastSeenOdometerKm != null) 'lastSeenOdometerKm': lastSeenOdometerKm,
+        if (lastSeenOdometerKm != null)
+          'lastSeenOdometerKm': lastSeenOdometerKm,
         'reappearanceCount': reappearanceCount,
         if (manuallyClearedAt != null)
           'manuallyClearedAt': manuallyClearedAt!.toIso8601String(),
@@ -1243,6 +1244,17 @@ class RepairVerification {
   final List<String> persistingCodes;
   final List<String> newCodes;
   final String notes;
+
+  /// اختفت أكواد دون أن تؤكد المركبة زوالها. تُستنتج من [outcome] ولا تُضاف
+  /// إليه: الخادم يقبل قيمه الأربع فقط ويرفض السجل بغيرها. السجلات الأقدم
+  /// لا تجمع «بيانات غير كافية» مع درجتين معروفتين، فلا تتغير.
+  bool get awaitingConfirmation =>
+      outcome == RepairOutcome.insufficientData &&
+      resolvedCodes.isNotEmpty &&
+      scoreBefore != null &&
+      scoreAfter != null;
+
+  String get label => awaitingConfirmation ? 'لم يتأكد بعد' : outcome.label;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'verifiedAt': verifiedAt.toIso8601String(),

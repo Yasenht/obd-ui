@@ -697,6 +697,9 @@ class ObdParser {
     'المكونات الرئيسية',
   ];
 
+  /// المراقبات المستمرة (بايت B) — لا تنتظر دورة قيادة كالبقية.
+  static List<String> get continuousReadinessTests => _readinessCommon;
+
   static const List<String> _readinessSpark = <String>[
     'المحفّز (Catalyst)',
     'المحفّز المسخّن',

@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../widgets/common.dart';
 import '../widgets/page_information.dart';
 import 'diagnostic_common.dart';
+import 'scan_comparison_screen.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/health_chart.dart';
 import '../widgets/remote_health_score_card.dart';
@@ -374,6 +375,7 @@ class HealthScreen extends StatelessWidget {
             icon: Icons.fact_check_outlined,
           ),
           const SizedBox(height: 8),
+          const CompareScansButton(),
           _ScanSessions(scans: controller.healthScans),
         ],
       ),
@@ -1556,12 +1558,14 @@ class _MaintenanceCard extends StatelessWidget {
     final verification = record.verification;
     final outcomeColor = verification == null
         ? palette.textMuted
-        : switch (verification.outcome) {
-            RepairOutcome.improved => palette.success,
-            RepairOutcome.unchanged => palette.warning,
-            RepairOutcome.worse => palette.error,
-            RepairOutcome.insufficientData => palette.textMuted,
-          };
+        : verification.awaitingConfirmation
+            ? palette.warning
+            : switch (verification.outcome) {
+                RepairOutcome.improved => palette.success,
+                RepairOutcome.unchanged => palette.warning,
+                RepairOutcome.worse => palette.error,
+                RepairOutcome.insufficientData => palette.textMuted,
+              };
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1671,7 +1675,7 @@ class _MaintenanceCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'نتيجة التحقق: ${verification.outcome.label}',
+                    'نتيجة التحقق: ${verification.label}',
                     style: TextStyle(
                       fontSize: AppFontSize.micro,
                       fontWeight: FontWeight.w700,
@@ -1713,6 +1717,13 @@ class _MaintenanceCard extends StatelessWidget {
                       color: palette.textMuted,
                     ),
                   ),
+                  if (verification.awaitingConfirmation) ...[
+                    const SizedBox(height: 6),
+                    OutlinedButton(
+                      onPressed: () => _verify(context),
+                      child: const Text('تحقق مرة أخرى'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1729,7 +1740,7 @@ class _MaintenanceCard extends StatelessWidget {
         content: Text(
           updated?.verification == null
               ? (controller.healthError ?? 'تعذر التحقق من الإصلاح.')
-              : 'نتيجة التحقق: ${updated!.verification!.outcome.label}',
+              : 'نتيجة التحقق: ${updated!.verification!.label}',
         ),
       ),
     );

@@ -376,7 +376,7 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
                             DiagTag(
                               label: record.verification == null
                                   ? 'لم يُتحقق بعد'
-                                  : 'تحقق: ${record.verification!.outcome.label}',
+                                  : 'تحقق: ${record.verification!.label}',
                               color: record.verification == null
                                   ? AppColors.warning
                                   : palette.onPrimary,
