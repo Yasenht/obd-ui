@@ -1,34 +1,73 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:drive_scope/controllers/account_host.dart';
 import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
+import 'package:drive_scope/controllers/auth_controller.dart';
+import 'package:drive_scope/data/session_store.dart';
 import 'package:drive_scope/main.dart';
+import 'package:drive_scope/screens/auth/auth_flow_screen.dart';
 import 'package:drive_scope/screens/faults_screen.dart';
 import 'package:drive_scope/screens/main_shell.dart';
+import 'package:drive_scope/screens/splash_screen.dart';
 import 'package:drive_scope/services/vehicle_catalog.dart';
 import 'package:drive_scope/theme/app_theme.dart';
 import 'package:drive_scope/widgets/vehicle_picker.dart';
+
+/// جلسة لا تُقرأ حتى يُطلب ذلك.
+class _SlowStore implements SessionStore {
+  final answer = Completer<StoredSession?>();
+  @override
+  Future<StoredSession?> read() => answer.future;
+  @override
+  Future<void> write(StoredSession session) async {}
+  @override
+  Future<void> clear() async {}
+}
 
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ar');
   });
 
-  testWidgets('تظهر شاشة الترحيب عند الإقلاع', (WidgetTester tester) async {
-    final controller = AppController();
-    await tester.pumpWidget(
-      AppScope(controller: controller, child: const ObdScannerApp()),
-    );
-
+  testWidgets('شاشة الترحيب مدة التحميل فقط، ثم التطبيق فوراً',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _SlowStore();
+    final auth = AuthController(store: store);
+    unawaited(auth.restore());
+    await tester.pumpWidget(AccountHost(
+      auth: auth,
+      create: (auth, _) => AppController(auth: auth),
+      child: const ObdScannerApp(),
+    ));
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.text('DriveScope'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byType(SplashScreen), findsOneWidget,
+        reason: 'لم يجهز بعد: لا شاشة فارغة');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget,
+        reason: 'طال التحميل');
 
-    // إزالة الشجرة قبل انقضاء مؤقت شاشة الترحيب، ثم تفريغ المؤقت.
+    store.answer.complete(null);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.byType(AuthFlowScreen), findsOneWidget,
+        reason: 'بعد 100 مللي ثانية من الجاهزية، لا 1500');
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(seconds: 20));
+    auth.dispose();
   });
 
   testWidgets('اختيار المركبة متاح دون اتصال BLE', (tester) async {

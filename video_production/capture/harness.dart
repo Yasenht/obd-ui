@@ -8,16 +8,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
-import 'package:drive_scope/main.dart' show SplashScreen, AppPolicies;
+import 'package:drive_scope/main.dart' show AppPolicies;
 import 'package:drive_scope/models/vehicle_notification.dart';
 import 'package:drive_scope/screens/home_widgets/vehicle_overview.dart' show buildNotificationsScreen, openNotificationLink;
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/screens/notifications_screen.dart' show notificationSeverityColor;
+import 'package:drive_scope/screens/splash_screen.dart';
 import 'package:drive_scope/theme/app_colors.dart';
 import 'package:drive_scope/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -353,8 +353,8 @@ List<String> unstyledTexts(WidgetTester tester) {
 }
 
 // ---------------------------------------------------------------------------
-// نسخة مطابقة لسلوك ObdScannerApp/_BootShell في lib/main.dart (الشاشة
-// الافتتاحية 1.5 ث، ثم الهيكل الرئيسي مع تنبيهات داخل التطبيق ولافتة حرجة).
+// نسخة من سلوك ObdScannerApp/_BootShell في lib/main.dart (الشاشة الافتتاحية
+// 1.5 ث للفيديو فقط؛ في التطبيق تظهر مدة التحميل الفعلي، ثم الهيكل الرئيسي مع تنبيهات داخل التطبيق ولافتة حرجة).
 // _BootShell خاص بالملف، لذا يُعاد هنا بنفس المنطق دون تعديل التطبيق.
 // ---------------------------------------------------------------------------
 

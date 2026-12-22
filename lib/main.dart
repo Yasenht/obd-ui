@@ -42,7 +42,6 @@ class ObdScannerApp extends StatefulWidget {
 }
 
 class _ObdScannerAppState extends State<ObdScannerApp> {
-  bool _showSplash = true;
   late final AppController _controller =
       context.getInheritedWidgetOfExactType<AppScope>()!.controller;
   late Object _look = _lookNow();
@@ -73,11 +72,6 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
     super.initState();
     _look = _lookNow();
     _controller.addListener(_onControllerChanged);
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        setState(() => _showSplash = false);
-      }
-    });
   }
 
   @override
@@ -115,9 +109,7 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
           ),
         ),
       ),
-      home: _showSplash
-          ? const SplashScreen()
-          : const AccountGate(child: _BootShell()),
+      home: const AccountGate(child: _BootShell()),
     );
   }
 }
@@ -289,76 +281,6 @@ class _BootShellState extends State<_BootShell> {
 
   @override
   Widget build(BuildContext context) => const MainShell();
-}
-
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.oliveDark,
-      body: Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(
-              begin: AppMotion.reduced(context) ? 1 : 0.85, end: 1),
-          duration:
-              AppMotion.duration(context, const Duration(milliseconds: 700)),
-          curve: Curves.easeOutBack,
-          builder: (context, value, child) {
-            return Transform.scale(scale: value, child: child);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 104,
-                height: 104,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 28,
-                      spreadRadius: 4,
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.directions_car_filled_rounded,
-                  size: 52,
-                  color: AppColors.lightBorder,
-                ),
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'DriveScope',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.darkText,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'مركز تشخيص المركبات عبر OBD-II',
-                style: TextStyle(
-                  color: AppColors.lightBorder,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// يطبّق سياسات الواجهة العامة على كل الشجرة مرة واحدة:

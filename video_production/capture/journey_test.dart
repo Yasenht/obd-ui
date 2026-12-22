@@ -55,6 +55,7 @@ Future<Demo> boot(
   for (final f in Directory(shotsDir).listSync().whereType<File>()) {
     if (f.uri.pathSegments.last.startsWith(prefix)) f.deleteSync();
   }
+  // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues(demoPrefs(withVehicle: vehicle, lastActive: lastActive));
   currentLog = CaptureLog(chapter);
   final ble = VirtualFreematics()

@@ -21,7 +21,6 @@ import 'package:drive_scope/data/trip_route_storage.dart';
 import 'package:drive_scope/data/trip_store.dart';
 import 'package:drive_scope/models/trip_location.dart';
 import 'package:drive_scope/data/vehicle_image_store.dart';
-import 'package:drive_scope/models/diagnostic_scan.dart';
 import 'package:drive_scope/models/dtc_analysis.dart';
 import 'package:drive_scope/models/dtc_analysis_context.dart';
 import 'package:drive_scope/models/trip.dart';
@@ -67,6 +66,7 @@ String _hex(int v) => v.toRadixString(16).padLeft(2, '0').toUpperCase();
 
 class DemoBtDevice extends BluetoothDevice {
   DemoBtDevice(String id, this.name) : super(remoteId: DeviceIdentifier(id));
+  @override
   final String name;
   @override
   String get platformName => name;
@@ -990,7 +990,7 @@ Future<void> seedLocalHistory() async {
     (61, 0, 'قراءة أكواد الأعطال — فحص شامل', 'فحص مكتمل: مخزّنة 2. معلّقة 0. دائمة 1 — P0301 P0420', true, '03: 43 02 03 01 04 20 00'),
     (61, 6, 'قراءة جهد البطارية من الجهاز', 'BATT = 14.2 V', true, 'BATT=14.2'),
     (18, 0, 'قراءة أكواد الأعطال — فحص شامل', 'فحص مكتمل: مخزّنة 4. معلّقة 1. دائمة 1 — P0301 P0420 P0700 C0035', true, '03: 43 04 03 01 04 20 07 00'),
-    (18, 3, 'قراءة رقم الهيكل (VIN)', '$demoVin', true, '09 02: 49 02 01 34 54 31 42'),
+    (18, 3, 'قراءة رقم الهيكل (VIN)', demoVin, true, '09 02: 49 02 01 34 54 31 42'),
     (9, 0, 'قراءة أكواد الأعطال (03/07/0A)', 'تعذر الحصول على رد من وحدة التحكم — المفتاح متوقف', false, 'NO DATA'),
   ];
   for (final (days, minutes, title, result, ok, raw) in ops) {

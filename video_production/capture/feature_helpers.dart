@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 import 'journey_test.dart' as j;
 
-/// فتح أداة من تبويب «الأدوات» بمفتاحها (tool-grid-item:<id>).
+/// فتح أداة من تبويب «الأدوات» بمفتاحها (`tool-grid-item:<id>`).
 Future<void> openToolById(WidgetTester tester, String id, String p) async {
   await j.openTab(tester, 'الأدوات', '${p}to_tools');
   await j.settle(tester, 300);

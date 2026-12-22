@@ -18,6 +18,7 @@ void main() {
     await initializeDateFormatting('ar');
     await loadAppFonts();
   });
+  // ignore: invalid_use_of_visible_for_testing_member
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('smoke', (tester) async {
@@ -37,7 +38,7 @@ void main() {
     for (final t in ['إدارة الاتصال', '4T1BF1FK5CU123456', 'سجل الصحة', 'TOYOTA']) {
       final rt = tester.widgetList<RichText>(find.descendant(of: find.text(t), matching: find.byType(RichText))).toList();
       final rt2 = rt.isEmpty ? tester.widgetList<RichText>(find.text(t)).toList() : rt;
-      for (final r in rt2) { print('STYLE $t => family=${r.text.style?.fontFamily} fallback=${r.text.style?.fontFamilyFallback}'); }
+      for (final r in rt2) { debugPrint('STYLE $t => family=${r.text.style?.fontFamily} fallback=${r.text.style?.fontFamilyFallback}'); }
     }
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 11));

@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/account_storage.dart';
+import '../screens/splash_screen.dart';
 import '../services/health_backend_api.dart';
 import '../services/session_http_client.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'app_controller.dart';
 import 'app_scope.dart';
 import 'auth_controller.dart';
@@ -113,14 +114,10 @@ class AccountHostState extends State<AccountHost> {
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller == null) {
-      return const ColoredBox(
-        color: AppColors.oliveDark,
-        child: Center(
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: CircularProgressIndicator(color: AppColors.lightBorder),
-          ),
-        ),
+      // شاشة الشعار مدة التحميل الفعلي فقط. لا MaterialApp بعد، فالخط من هنا.
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Theme(data: AppTheme.light(), child: const SplashScreen()),
       );
     }
     // المفتاح يهدم شاشات الحساب السابق ومسارات التنقل فوقها.
