@@ -550,13 +550,37 @@ class FleetMember {
   }
 }
 
+/// رمز يختار به العضو كلمة مروره. يصل مرة واحدة ولا يُحفظ في أي مكان.
+@immutable
+class FleetInvitation {
+  const FleetInvitation(
+      {required this.code, required this.expiresAt, required this.emailed});
+
+  final String code;
+  final DateTime? expiresAt;
+
+  /// سلّمه الخادم إلى خدمة البريد أيضاً.
+  final bool emailed;
+
+  static FleetInvitation? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final code = textOrNull(raw['code']);
+    return code == null
+        ? null
+        : FleetInvitation(
+            code: code,
+            expiresAt: utcOrNull(raw['expiresAt']),
+            emailed: raw['emailed'] == true,
+          );
+  }
+}
+
 /// حساب جديد لسائق أو موظف.
 @immutable
 class FleetMemberDraft {
   const FleetMemberDraft({
     required this.name,
     required this.username,
-    required this.temporaryPassword,
     required this.phone,
     required this.role,
     required this.permissions,
@@ -566,7 +590,6 @@ class FleetMemberDraft {
 
   final String name;
   final String username;
-  final String temporaryPassword;
   final String phone;
   final FleetRole role;
   final Set<FleetPermission> permissions;
@@ -578,7 +601,6 @@ class FleetMemberDraft {
   Map<String, dynamic> toJson() => {
         'displayName': name,
         'username': username,
-        'temporaryPassword': temporaryPassword,
         'phone': phone,
         if (email != null) 'email': email,
         'role': role.name,

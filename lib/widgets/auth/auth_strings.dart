@@ -115,6 +115,29 @@ class AuthStrings {
       'دخلت بكلمة مرور مؤقتة. اختر كلمة لا يعرفها غيرك، ولا حتى مالك الأسطول.',
       'You signed in with a temporary password. Choose one nobody else knows, '
           'not even the fleet owner.');
+
+  // ---- الدعوة ----
+  String get haveInvitation => _t(
+      'لدي دعوة من مدير الأسطول', 'I have an invitation from my fleet manager');
+  String get invitationTitle => _t('لدي دعوة', 'I have an invitation');
+  String get invitationNote => _t(
+      'اكتب اسم المستخدم والرمز اللذين أعطاك إياهما المدير، ثم اختر كلمة مرورك.',
+      'Enter the username and code your manager gave you, then choose your '
+          'password.');
+  String get invitationCode => _t('رمز الدعوة', 'Invitation code');
+  String get invitationCodeLength => _t(
+      'الرمز ${CredentialRules.invitationLength} أحرف وأرقام',
+      'The code has ${CredentialRules.invitationLength} letters and digits');
+  String get activateAccount =>
+      _t('تفعيل الحساب والدخول', 'Activate and sign in');
+  String invitationError(HealthApiException error) =>
+      error.isEndpointUnavailable
+          ? _t(
+              'الدعوات غير متاحة على الخادم بعد. أعد المحاولة لاحقاً.',
+              'Invitations are not available on the server yet. Try again '
+                  'later.')
+          : this.error(error);
+
   String get changePassword => _t('تغيير كلمة المرور', 'Change password');
   String get passwordChanged => _t('تم تغيير كلمة المرور', 'Password changed');
 
@@ -180,8 +203,8 @@ class AuthStrings {
       'Your account, your own cars, their records and trips are deleted from '
           'the server, and your account data is erased from this phone. This '
           'can’t be undone. Records of fleet cars stay with the fleet owner.');
-  String get deleteAccountPassword => _t('اكتب كلمة المرور لتأكيد الحذف',
-      'Enter your password to confirm');
+  String get deleteAccountPassword =>
+      _t('اكتب كلمة المرور لتأكيد الحذف', 'Enter your password to confirm');
   String deleteAccountError(HealthApiException error) => switch (error.code) {
         'ACCOUNT_OWNS_FLEET' => _t(
             'أنت مالك أسطول. لا يُحذف الحساب قبل إغلاق الأسطول أو نقل ملكيته.',
@@ -255,8 +278,7 @@ class AuthStrings {
             'This account is suspended. Contact the fleet owner or support.'),
         SignOutReason.disabled =>
           _t('هذا الحساب غير نشط.', 'This account is not active.'),
-        SignOutReason.deleted => _t(
-            'حُذف حسابك ومُسحت بياناته من هذا الهاتف.',
+        SignOutReason.deleted => _t('حُذف حسابك ومُسحت بياناته من هذا الهاتف.',
             'Your account was deleted and its data erased from this phone.'),
         SignOutReason.offlineTooLong => _t(
             'مضت مدة طويلة دون اتصال. سجّل الدخول لتأكيد حسابك.',
@@ -318,6 +340,10 @@ class AuthStrings {
       'CHALLENGE_NOT_FOUND' || 'RESET_TOKEN_INVALID' => _t(
           'انتهت صلاحية الطلب. ارجع وابدأ من جديد.',
           'This request has expired. Go back and start again.'),
+      'INVITATION_INVALID' => _t(
+          'الدعوة غير صحيحة أو انتهت. اطلب رمزاً جديداً من المدير.',
+          'This invitation is wrong or has expired. Ask your manager for a new '
+              'code.'),
       'OTP_COOLDOWN' => _t('انتظر قليلاً قبل طلب رمز جديد.',
           'Wait a little before asking for a new code.'),
       _ when error.statusCode == 429 => _t(

@@ -118,6 +118,23 @@ class AuthApi {
         'deviceName': deviceName,
       }));
 
+  /// عضو أسطول يختار كلمة مروره برمز الدعوة، ويدخل بها فوراً.
+  ///
+  /// لا يُعاد تلقائياً: الرمز لمرة واحدة، والإعادة بعد ضياع الرد تُرفض.
+  Future<AuthGrant> acceptInvitation(
+          {required String username,
+          required String code,
+          required String password}) async =>
+      _grant(await public.request('POST', 'auth/invitations/accept',
+          body: {
+            'username': username,
+            'code': code,
+            'newPassword': password,
+            'remember': true,
+            'deviceName': deviceName,
+          },
+          idempotent: false));
+
   Future<({AuthTokens tokens, UserAccount? account})> refresh(
       String refreshToken) async {
     final json = HealthBackendApi.mapOf(await public
@@ -145,9 +162,9 @@ class AuthApi {
   /// يحذف الحساب وبياناته على الخادم نهائياً، بعد تأكيد كلمة المرور.
   ///
   /// لا يُعاد تلقائياً: ضياع الرد لا يعني أن الحذف لم يحدث.
-  Future<void> deleteAccount(String password) => protected().request(
-      'DELETE', 'auth/me',
-      body: {'password': password}, idempotent: false);
+  Future<void> deleteAccount(String password) =>
+      protected().request('DELETE', 'auth/me',
+          body: {'password': password}, idempotent: false);
 
   Future<void> logoutAll() => protected().request('POST', 'auth/logout-all');
 

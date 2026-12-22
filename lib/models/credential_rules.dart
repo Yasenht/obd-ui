@@ -122,6 +122,12 @@ abstract final class CredentialRules {
         : null;
   }
 
+  /// رمز دعوة عضو الأسطول، بلا شرطات وبأحرف كبيرة كما يحسبه الخادم.
+  static String invitationCode(String input) =>
+      latinDigits(input).toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+
+  static const int invitationLength = 10;
+
   /// كلمة مرور مؤقتة عشوائية بلا أحرف تتشابه (0/O، 1/l/I).
   static String temporaryPassword([Random? random]) {
     final source = random ?? Random.secure();

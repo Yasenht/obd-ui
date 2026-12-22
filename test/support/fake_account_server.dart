@@ -86,6 +86,9 @@ class FakeAccountServer {
   /// مسار حذف الحساب: مقترح في TASK-001، وغير موجود على الخادم الحي بعد.
   bool supportsDeletion = true;
 
+  /// اسم المستخدم ← رمز دعوته بلا شرطات. null = خادم أقدم من الدعوات.
+  Map<String, String>? invitations = {};
+
   /// الخادم نائم: لا يرد على شيء حتى يكتمل.
   Completer<void>? asleep;
   final Map<String, FakeUser> _challenges = {};
@@ -220,6 +223,16 @@ class FakeAccountServer {
                   : 'ACCOUNT_DISABLED');
         }
         return ok(grant(found));
+      case ('POST', 'auth/invitations/accept') when invitations != null:
+        final invited = users[body['username']];
+        if (invited == null || invitations![invited.username] != body['code']) {
+          return fail(422, 'INVITATION_INVALID');
+        }
+        invitations!.remove(invited.username);
+        invited
+          ..password = body['newPassword'] as String
+          ..mustChange = false;
+        return ok(grant(invited));
       case ('POST', 'auth/refresh'):
         refreshes++;
         final owner = users[refresh.remove(body['refreshToken'])];

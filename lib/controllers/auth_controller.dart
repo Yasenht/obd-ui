@@ -263,6 +263,18 @@ class AuthController extends ChangeNotifier implements SessionCredentials {
     }
   }
 
+  /// يفعّل حساب عضو أسطول برمز الدعوة ويدخل به.
+  Future<void> acceptInvitation(
+      {required String username,
+      required String code,
+      required String password}) async {
+    _remember = true;
+    _reason = null;
+    await wakeServer();
+    await _accept(await api.acceptInvitation(
+        username: username, code: code, password: password));
+  }
+
   /// يخرج من هذا الجهاز دائماً، ولو تعذّر إبلاغ الخادم.
   ///
   /// [erase]: اختار المستخدم مسح بيانات حسابه من هذا الهاتف أيضاً.

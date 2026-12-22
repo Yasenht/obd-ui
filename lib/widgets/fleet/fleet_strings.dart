@@ -216,12 +216,6 @@ class FleetStrings {
   String get emailOptional => _t('البريد (اختياري)', 'Email (optional)');
   String get emailNote => _t('يبقى غير مؤكد حتى يؤكده صاحبه بالرمز.',
       'It stays unconfirmed until its owner confirms it with a code.');
-  String get temporaryPassword => _t('كلمة مرور مؤقتة', 'Temporary password');
-  String get temporaryNote => _t(
-      'يغيّرها السائق عند أول دخول. لا يمكن لأحد قراءة كلمته بعد ذلك.',
-      'The driver changes it at first sign-in. Nobody can read theirs after '
-          'that.');
-  String get generate => _t('توليد كلمة أخرى', 'Generate another');
   String get roleLabel => _t('الدور', 'Role');
   String get vehicleAccess => _t('السيارات', 'Vehicles');
   String get allVehicles => _t('كل سيارات الأسطول', 'All fleet vehicles');
@@ -229,14 +223,37 @@ class FleetStrings {
       _t('السيارات المحددة: $count', 'Selected vehicles: $count');
   String get chooseVehicles => _t('اختيار السيارات', 'Choose vehicles');
   String get createMember => _t('إنشاء الحساب', 'Create account');
-  String get handOver =>
-      _t('سلّم بيانات الدخول', 'Hand over the sign-in details');
+  String get handOver => _t('سلّم الدعوة للسائق', 'Hand over the invitation');
+  String get handOverPrivate => _t(
+      'يختار السائق كلمة مروره بنفسه، ولا تراها أنت.',
+      'The driver chooses their own password. You never see it.');
+  String get invitationCode => _t('رمز الدعوة', 'Invitation code');
+  String invitationUntil(String when) =>
+      _t('صالح حتى $when', 'Valid until $when');
+  String get invitationEmailed => _t('أُرسل الرمز أيضاً إلى بريد السائق.',
+      'The code was also sent to the driver’s email.');
   String get handOverNote => _t(
-      'تظهر كلمة المرور هذه المرة فقط. سلّمها للسائق مباشرة، لا في مجموعة.',
-      'This password is shown only once. Give it to the driver directly, not '
-          'in a group.');
-  String get copy => _t('نسخ بيانات الدخول', 'Copy sign-in details');
-  String get copied => _t('نُسخت بيانات الدخول', 'Sign-in details copied');
+      'يظهر الرمز هذه المرة فقط ويعمل مرة واحدة. سلّمه للسائق مباشرة، لا في '
+          'مجموعة.',
+      'This code is shown only now and works once. Give it to the driver '
+          'directly, not in a group.');
+  String invitationText(String username, String code) => _t(
+      'دعوة DriveScope\nاسم المستخدم: $username\nرمز الدعوة: $code\n'
+          'افتح التطبيق واختر «لدي دعوة من مدير الأسطول».',
+      'DriveScope invitation\nUsername: $username\nInvitation code: $code\n'
+          'Open the app and choose “I have an invitation from my fleet '
+          'manager”.');
+  String get copy => _t('نسخ الدعوة', 'Copy invitation');
+  String get copied => _t('نُسخت الدعوة', 'Invitation copied');
+  String get alreadyActive => _t('الحساب موجود ومفعّل، ولا يحتاج إلى دعوة.',
+      'The account exists and is active. It needs no invitation.');
+  String get noInvitation => _t(
+      'لم يصدر رمز لأن الحساب موقوف. أعد تفعيله ثم أنشئ رمزاً.',
+      'No code was issued because the account is suspended. Reactivate it, '
+          'then create a code.');
+  String get invitationsUnavailable => _t(
+      'الدعوات غير متاحة على الخادم بعد. لم يتغير شيء.',
+      'Invitations are not available on the server yet. Nothing was changed.');
   String get permissions => _t('الصلاحيات', 'Permissions');
   String get permissionsNote => _t(
       'تستطيع منح ما تملكه أنت فقط. الخادم يتحقق من كل صلاحية.',
@@ -252,12 +269,11 @@ class FleetStrings {
       'They are signed out everywhere at once and cannot sign in. Their '
           'history is kept.');
   String get activate => _t('إعادة التفعيل', 'Reactivate');
-  String get resetAccess =>
-      _t('كلمة مرور مؤقتة جديدة', 'New temporary password');
+  String get resetAccess => _t('رمز دعوة جديد', 'New invitation code');
   String get resetAccessNote => _t(
-      'تُلغى كلمته الحالية ويخرج من كل أجهزته.',
+      'تُلغى كلمة مروره الحالية ويخرج من كل أجهزته، ثم يختار كلمة جديدة بالرمز.',
       'Their current password stops working and they are signed out '
-          'everywhere.');
+          'everywhere. They choose a new one with the code.');
   String get memberUpdated => _t('حُدّث المستخدم', 'User updated');
 
   String group(FleetPermissionGroup value) => switch (value) {
@@ -433,7 +449,8 @@ class FleetStrings {
           _t('تغيير صلاحيات', 'Permissions changed'),
         'member.suspend' => _t('إيقاف مستخدم', 'User suspended'),
         'member.activate' => _t('إعادة تفعيل مستخدم', 'User reactivated'),
-        'member.reset_access' => _t('كلمة مرور مؤقتة جديدة', 'Access reset'),
+        'member.reset_access' => _t('إعادة ضبط الدخول', 'Access reset'),
+        'member.accept_invitation' => _t('قبول الدعوة', 'Invitation accepted'),
         'assignment.create' => _t('إسناد سيارة', 'Vehicle assigned'),
         'assignment.end' => _t('إنهاء إسناد', 'Assignment ended'),
         _ => value,
@@ -446,8 +463,9 @@ class FleetStrings {
         'USERNAME_TAKEN' => _t('اسم المستخدم مستخدم', 'Username is taken'),
         'EMAIL_TAKEN' =>
           _t('هذا البريد مستخدم لحساب آخر', 'This email is already used'),
-        'WEAK_PASSWORD' =>
-          _t('كلمة المرور المؤقتة ضعيفة', 'The temporary password is weak'),
+        // خادم أقدم من الدعوات يطلب كلمة مرور مؤقتة لم يعد التطبيق يرسلها.
+        _ when error.fieldErrors.containsKey('temporaryPassword') =>
+          invitationsUnavailable,
         'VEHICLE_IN_OTHER_FLEET' =>
           _t('السيارة في أسطول آخر.', 'The vehicle is in another fleet.'),
         'VEHICLE_NOT_OWNED' || 'VEHICLE_NOT_FOUND' => _t(

@@ -437,12 +437,12 @@ class FleetController extends ChangeNotifier {
     await refresh();
   }
 
-  Future<FleetMember> createMember(
+  Future<FleetInvitation?> createMember(
       FleetMemberDraft draft, String requestId) async {
-    final member =
+    final invitation =
         await api.createMember(fleetId!, draft, requestId: requestId);
     unawaited(loadMembers());
-    return member;
+    return invitation;
   }
 
   Future<void> updateMember(FleetMember member,
@@ -459,8 +459,11 @@ class FleetController extends ChangeNotifier {
     await loadMembers();
   }
 
-  Future<void> resetMemberAccess(FleetMember member, String password) =>
-      api.resetMemberAccess(fleetId!, member.id, password);
+  Future<FleetInvitation?> resetMemberAccess(FleetMember member) async {
+    final invitation = await api.resetMemberAccess(fleetId!, member.id);
+    unawaited(loadMembers());
+    return invitation;
+  }
 
   Future<void> assign(
       {required String vehicleId,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../controllers/fleet_controller.dart';
 import '../../models/credential_rules.dart';
@@ -71,13 +72,16 @@ class _FleetMembersScreenState extends State<FleetMembersScreen> {
         cancelLabel: s.cancel,
         destructive: true);
     if (!ok || !mounted) return;
-    final password = CredentialRules.temporaryPassword();
-    final done = await runFleetAction(
-        context, () => widget.fleet.resetMemberAccess(member, password),
+    FleetInvitation? invitation;
+    final done = await runFleetAction(context,
+        () async => invitation = await widget.fleet.resetMemberAccess(member),
         success: s.memberUpdated);
-    if (done && mounted) {
-      await showTemporaryCredentials(context,
-          username: member.username, password: password);
+    if (!done || !mounted) return;
+    if (invitation case final invitation?) {
+      await showInvitation(context,
+          username: member.username, invitation: invitation);
+    } else {
+      showFeedback(context, s.noInvitation, tone: StatusTone.warning);
     }
   }
 
@@ -225,75 +229,127 @@ class FleetMemberCard extends StatelessWidget {
   }
 }
 
-/// كلمة المرور المؤقتة: تُعرض مرة واحدة ولا تُحفظ في أي مكان.
-Future<void> showTemporaryCredentials(BuildContext context,
-        {required String username, required String password}) =>
+/// رمز الدعوة: يُعرض مرة واحدة ولا يُحفظ في أي مكان.
+Future<void> showInvitation(BuildContext context,
+        {required String username, required FleetInvitation invitation}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
-      builder: (context) {
-        final s = FleetStrings.of(context);
-        final auth = AuthStrings.of(context);
-        final palette = Palette.of(context);
-        Widget line(String label, String value) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: AppFontSize.caption,
-                          color: palette.textMuted)),
-                  SelectableText(value,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                          fontSize: AppFontSize.headline,
-                          fontWeight: FontWeight.w800,
-                          color: palette.text)),
-                ],
-              ),
-            );
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionHeader(title: s.handOver, icon: Icons.key_rounded),
-                const SizedBox(height: AppSpace.lg),
-                line(auth.username, username),
-                line(s.temporaryPassword, password),
-                DiagNotice(
-                    message: '${s.handOverNote}\n${s.temporaryNote}',
-                    color: AppColors.warning),
-                const SizedBox(height: AppSpace.lg),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(
-                        text: '${auth.username}: $username\n'
-                            '${s.temporaryPassword}: $password'));
-                    if (context.mounted) showFeedback(context, s.copied);
-                  },
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  label: Text(s.copy),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                FilledButton(
-                  key: const ValueKey('credentials-done'),
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(s.done),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (context) =>
+          InvitationSheet(username: username, invitation: invitation),
     );
 
-/// إنشاء حساب سائق أو مستخدم، بكلمة مرور مؤقتة وسيارات وصلاحيات.
+class InvitationSheet extends StatelessWidget {
+  const InvitationSheet(
+      {super.key, required this.username, required this.invitation});
+
+  final String username;
+  final FleetInvitation invitation;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = FleetStrings.of(context);
+    final palette = Palette.of(context);
+    final accent = AppAccentColor.of(context);
+    final expires = invitation.expiresAt?.toLocal();
+    final small = TextStyle(
+        fontSize: AppFontSize.caption, color: accent.accentForegroundColor);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionHeader(
+                title: s.handOver,
+                subtitle: s.handOverPrivate,
+                icon: Icons.confirmation_number_rounded),
+            const SizedBox(height: AppSpace.lg),
+            Container(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              decoration: BoxDecoration(
+                  color: accent.accentContainerColor,
+                  borderRadius: AppRadius.lgAll),
+              child: Column(
+                children: [
+                  Text(s.invitationCode, style: small),
+                  const SizedBox(height: AppSpace.xs),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SelectableText(invitation.code,
+                        key: const ValueKey('invitation-code'),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                            fontSize: AppFontSize.displayLarge,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1,
+                            color: palette.text)),
+                  ),
+                  if (expires != null) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                        s.invitationUntil(DateFormat(
+                                s.en
+                                    ? 'EEEE d MMMM, HH:mm'
+                                    : 'EEEE d MMMM، HH:mm',
+                                s.en ? 'en' : 'ar')
+                            .format(expires)),
+                        textAlign: TextAlign.center,
+                        style: small),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Text(AuthStrings.of(context).username,
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.textMuted)),
+            SelectableText(username,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                    fontSize: AppFontSize.title,
+                    fontWeight: FontWeight.w700,
+                    color: palette.text)),
+            const SizedBox(height: AppSpace.md),
+            if (invitation.emailed) ...[
+              DiagNotice(
+                  message: s.invitationEmailed,
+                  color: AppColors.info,
+                  icon: Icons.mail_outline_rounded),
+              const SizedBox(height: AppSpace.sm),
+            ],
+            DiagNotice(
+                message: s.handOverNote,
+                color: AppColors.warning,
+                icon: Icons.warning_amber_rounded),
+            const SizedBox(height: AppSpace.lg),
+            OutlinedButton.icon(
+              key: const ValueKey('invitation-copy'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(
+                    text: s.invitationText(username, invitation.code)));
+                if (context.mounted) showFeedback(context, s.copied);
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: Text(s.copy),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            FilledButton(
+              key: const ValueKey('invitation-done'),
+              onPressed: () => Navigator.pop(context),
+              child: Text(s.done),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// إنشاء حساب سائق أو مستخدم بسيارات وصلاحيات. كلمة مروره يختارها بالدعوة.
 class DriverAccountScreen extends StatefulWidget {
   const DriverAccountScreen({super.key, required this.fleet});
 
@@ -308,8 +364,6 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _phone = TextEditingController();
-  late final _password =
-      TextEditingController(text: CredentialRules.temporaryPassword());
   DialCode _dial = kDialCodes.first;
   late FleetRole _role = widget.fleet.creatableRoles.first;
   late Set<FleetPermission> _permissions = _defaults(_role);
@@ -326,7 +380,7 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _username, _email, _phone, _password]) {
+    for (final c in [_name, _username, _email, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -337,10 +391,7 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
     final valid = _name.text.trim().isNotEmpty &&
         CredentialRules.checkUsername(_username.text) == null &&
         CredentialRules.checkEmail(_email.text, optional: true) == null &&
-        CredentialRules.checkPhone(_dial.code, _phone.text) == null &&
-        CredentialRules.checkNewPassword(_password.text,
-                username: _username.text) ==
-            null;
+        CredentialRules.checkPhone(_dial.code, _phone.text) == null;
     if (!valid) return;
     if (!await confirmSensitivePermissions(context, _permissions)) return;
     setState(() {
@@ -348,14 +399,13 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
       _failure = null;
     });
     final username = CredentialRules.username(_username.text);
-    final password = _password.text;
+    FleetInvitation? invitation;
     HealthApiException? failure;
     try {
-      await widget.fleet.createMember(
+      invitation = await widget.fleet.createMember(
           FleetMemberDraft(
             name: _name.text.trim(),
             username: username,
-            temporaryPassword: password,
             phone: CredentialRules.phone(_dial.code, _phone.text),
             email: _email.text.trim().isEmpty ? null : _email.text.trim(),
             role: _role,
@@ -372,8 +422,11 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
       _failure = failure;
     });
     if (failure != null) return;
-    await showTemporaryCredentials(context,
-        username: username, password: password);
+    if (invitation == null) {
+      showFeedback(context, FleetStrings.of(context).alreadyActive);
+    } else {
+      await showInvitation(context, username: username, invitation: invitation);
+    }
     if (mounted) Navigator.pop(context);
   }
 
@@ -436,23 +489,6 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
                       'email'),
                   onChanged: changed,
                 ),
-                CredentialField(
-                  key: const ValueKey('member-password'),
-                  controller: _password,
-                  label: s.temporaryPassword,
-                  helper: s.temporaryNote,
-                  error: show(
-                      CredentialRules.checkNewPassword(_password.text,
-                          username: _username.text),
-                      'temporaryPassword'),
-                  suffix: IconButton(
-                    tooltip: s.generate,
-                    onPressed: () => setState(() =>
-                        _password.text = CredentialRules.temporaryPassword()),
-                    icon: const Icon(Icons.casino_rounded, size: 20),
-                  ),
-                  onChanged: changed,
-                ),
                 FleetAccessEditor(
                   fleet: widget.fleet,
                   role: _role,
@@ -470,13 +506,8 @@ class _DriverAccountScreenState extends State<DriverAccountScreen> {
                 ),
                 const SizedBox(height: AppSpace.lg),
                 FormMessage(_failure == null ||
-                        auth.shownInFields(_failure!, const {
-                          'displayName',
-                          'username',
-                          'phone',
-                          'email',
-                          'temporaryPassword'
-                        })
+                        auth.shownInFields(_failure!,
+                            const {'displayName', 'username', 'phone', 'email'})
                     ? null
                     : s.error(_failure!)),
                 SubmitButton(

@@ -15,7 +15,7 @@ import '../../widgets/auth/auth_strings.dart';
 import '../../widgets/common.dart';
 import 'terms_screen.dart';
 
-enum _Page { login, register, recover }
+enum _Page { login, register, recover, invitation }
 
 /// مسار الحساب كاملاً: الدخول، وإنشاء الحساب، والرمز، والاستعادة، وكلمة المرور
 /// الأولى. مرحلة الجلسة في [AuthController] هي التي تقرر الشاشة، لا العكس.
@@ -114,9 +114,12 @@ class _AuthFlowScreenState extends State<AuthFlowScreen> {
                                   : StatusTone.info,
                           onRegister: () => _go(_Page.register),
                           onForgot: () => _go(_Page.recover),
+                          onInvitation: () => _go(_Page.invitation),
                           onClose: widget.onClose,
                         ),
                       _Page.register => RegistrationScreen(
+                          auth: auth, onBack: () => _go(_Page.login)),
+                      _Page.invitation => InvitationScreen(
                           auth: auth, onBack: () => _go(_Page.login)),
                       _Page.recover => PasswordRecoveryScreen(
                           auth: auth,
@@ -202,6 +205,7 @@ class LoginScreen extends StatefulWidget {
     required this.auth,
     required this.onRegister,
     required this.onForgot,
+    required this.onInvitation,
     this.notice,
     this.noticeTone = StatusTone.healthy,
     this.onClose,
@@ -210,6 +214,7 @@ class LoginScreen extends StatefulWidget {
   final AuthController auth;
   final VoidCallback onRegister;
   final VoidCallback onForgot;
+  final VoidCallback onInvitation;
   final String? notice;
   final StatusTone noticeTone;
   final VoidCallback? onClose;
@@ -303,6 +308,13 @@ class _LoginScreenState extends State<LoginScreen> with _Submitting {
           key: const ValueKey('login-forgot'),
           onPressed: busy ? null : widget.onForgot,
           child: Text(s.forgot),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        OutlinedButton.icon(
+          key: const ValueKey('login-invitation'),
+          onPressed: busy ? null : widget.onInvitation,
+          icon: const Icon(Icons.confirmation_number_outlined, size: 18),
+          label: Text(s.haveInvitation, textAlign: TextAlign.center),
         ),
         const SizedBox(height: AppSpace.lg),
         Wrap(
@@ -947,6 +959,139 @@ class ResetPasswordScreen extends StatelessWidget {
       onBack: onBack,
       children: [
         NewPasswordForm(onSubmit: (_, password) => onSubmit(password)),
+      ],
+    );
+  }
+}
+
+/// عضو أسطول جديد: اسمه ورمز المدير وكلمة مرور يختارها، ثم يدخل مباشرة.
+class InvitationScreen extends StatefulWidget {
+  const InvitationScreen({super.key, required this.auth, required this.onBack});
+
+  final AuthController auth;
+  final VoidCallback onBack;
+
+  @override
+  State<InvitationScreen> createState() => _InvitationScreenState();
+}
+
+class _InvitationScreenState extends State<InvitationScreen> with _Submitting {
+  final _username = TextEditingController();
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _checked = false;
+
+  @override
+  void dispose() {
+    for (final c in [_username, _code, _password, _confirm]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  CredentialIssue? get _usernameIssue =>
+      _username.text.trim().isEmpty ? CredentialIssue.required : null;
+
+  bool get _codeComplete =>
+      CredentialRules.invitationCode(_code.text).length ==
+      CredentialRules.invitationLength;
+
+  CredentialIssue? get _passwordIssue =>
+      CredentialRules.checkNewPassword(_password.text,
+          username: CredentialRules.username(_username.text));
+
+  CredentialIssue? get _confirmIssue => _confirm.text.isEmpty
+      ? CredentialIssue.required
+      : _confirm.text == _password.text
+          ? null
+          : CredentialIssue.passwordMismatch;
+
+  Future<void> _accept() async {
+    setState(() => _checked = true);
+    if (_usernameIssue != null ||
+        !_codeComplete ||
+        _passwordIssue != null ||
+        _confirmIssue != null) {
+      return;
+    }
+    await submit(() => widget.auth.acceptInvitation(
+          username: CredentialRules.username(_username.text),
+          code: CredentialRules.invitationCode(_code.text),
+          password: _password.text,
+        ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AuthStrings.of(context);
+    final failure = this.failure;
+    final refused = failure?.code == 'INVITATION_INVALID';
+    String? show(CredentialIssue? issue) =>
+        _checked && issue != null ? s.issue(issue) : null;
+    void changed(String _) => setState(() {});
+    return AuthScaffold(
+      title: s.invitationTitle,
+      note: s.invitationNote,
+      onBack: widget.onBack,
+      children: [
+        CredentialField(
+          key: const ValueKey('invitation-username'),
+          controller: _username,
+          label: s.username,
+          icon: Icons.person_outline_rounded,
+          error: show(_usernameIssue),
+          autofill: const [AutofillHints.username],
+          onChanged: changed,
+        ),
+        CredentialField(
+          key: const ValueKey('invitation-code'),
+          controller: _code,
+          label: s.invitationCode,
+          icon: Icons.confirmation_number_outlined,
+          error: refused
+              ? s.error(failure!)
+              : _checked && !_codeComplete
+                  ? s.invitationCodeLength
+                  : null,
+          // الرفض يخص الرمز المرسل، لا الذي يُكتب الآن.
+          onChanged: (_) => setState(() {
+            if (refused) this.failure = null;
+          }),
+        ),
+        PasswordField(
+          key: const ValueKey('invitation-password'),
+          controller: _password,
+          label: s.newPassword,
+          isNew: true,
+          error: s.fieldError(failure, 'newPassword') ?? show(_passwordIssue),
+          onChanged: changed,
+        ),
+        PasswordStrengthMeter(
+            password: _password.text,
+            username: CredentialRules.username(_username.text)),
+        PasswordField(
+          key: const ValueKey('invitation-confirm'),
+          controller: _confirm,
+          label: s.confirmPassword,
+          isNew: true,
+          action: TextInputAction.done,
+          error: show(_confirmIssue),
+          onChanged: changed,
+          onSubmitted: () => unawaited(_accept()),
+        ),
+        FormMessage(failure == null ||
+                refused ||
+                s.shownInFields(failure, const {'newPassword'})
+            ? null
+            : s.invitationError(failure)),
+        ServerWakeNotice(widget.auth.waking),
+        SubmitButton(
+          key: const ValueKey('invitation-submit'),
+          label: held > 0 ? s.retryIn(_clock(held)) : s.activateAccount,
+          busy: busy,
+          onPressed: held > 0 ? null : () => unawaited(_accept()),
+        ),
       ],
     );
   }

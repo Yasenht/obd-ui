@@ -112,11 +112,18 @@ class FleetApi {
           limit,
           offset);
 
-  Future<FleetMember> createMember(String id, FleetMemberDraft draft,
-          {required String requestId}) async =>
-      _parsed(FleetMember.fromJson(await _api.request(
-          'POST', _fleet(id, 'members'),
-          body: draft.toJson(), idempotencyKey: requestId)));
+  /// حساب بلا كلمة مرور: يختارها صاحبه بالرمز. null = فعّل حسابه من قبل
+  /// (إعادة طلب سابق).
+  Future<FleetInvitation?> createMember(String id, FleetMemberDraft draft,
+      {required String requestId}) async {
+    final data = await _api.request('POST', _fleet(id, 'members'),
+        body: draft.toJson(), idempotencyKey: requestId);
+    _parsed(FleetMember.fromJson(data));
+    return _invitation(data);
+  }
+
+  static FleetInvitation? _invitation(dynamic data) =>
+      FleetInvitation.fromJson(data is Map ? data['invitation'] : null);
 
   Future<FleetMember> updateMember(
     String id,
@@ -141,11 +148,13 @@ class FleetApi {
           _fleet(id,
               'members/${_enc(memberId)}/${active ? 'activate' : 'suspend'}'))));
 
-  /// كلمة مرور مؤقتة جديدة. القديمة لا تُقرأ ولا تُعاد أبداً.
-  Future<void> resetMemberAccess(
-          String id, String memberId, String temporaryPassword) =>
-      _api.request('POST', _fleet(id, 'members/${_enc(memberId)}/reset-access'),
-          body: {'temporaryPassword': temporaryPassword});
+  /// يلغي كلمة المرور الحالية وجلساتها، ويعيد رمز دعوة جديداً. null = الحساب
+  /// موقوف، فلا رمز له.
+  Future<FleetInvitation?> resetMemberAccess(
+          String id, String memberId) async =>
+      _invitation(await _api.request(
+          'POST', _fleet(id, 'members/${_enc(memberId)}/reset-access'),
+          body: const {}));
 
   // ---- الإسناد ----
 
