@@ -83,7 +83,9 @@ class _SyncStatusScreenState extends State<SyncStatusScreen> {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Palette.of(context).error,
+                foregroundColor: Palette.of(context).onError),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('حذف نهائي'),
           ),
@@ -236,9 +238,8 @@ class _DismissibleNotice extends StatelessWidget {
           end: 0,
           child: IconButton(
             tooltip: 'إخفاء',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close_rounded,
-                size: 16, color: AppColors.warning),
+            icon: Icon(Icons.close_rounded,
+                size: 16, color: Palette.of(context).warning),
             onPressed: onDismiss,
           ),
         ),
@@ -309,23 +310,20 @@ class _SummaryCard extends StatelessWidget {
                     palette.onPrimary),
                 const SizedBox(width: 10),
                 counter('رفضها الخادم', loaded ? '$failed' : '…',
-                    failed > 0 ? AppColors.error : palette.textMuted),
+                    failed > 0 ? palette.error : palette.textMuted),
               ],
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 46,
-              child: ElevatedButton.icon(
-                onPressed: onSync,
-                icon: flushing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.sync_rounded, size: 19),
-                label: Text(flushing ? 'جارٍ المزامنة…' : 'مزامنة الآن'),
-              ),
+            ElevatedButton.icon(
+              onPressed: onSync,
+              icon: flushing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync_rounded, size: 19),
+              label: Text(flushing ? 'جارٍ المزامنة…' : 'مزامنة الآن'),
             ),
           ],
         ),
@@ -363,7 +361,7 @@ class _SubmissionCard extends StatelessWidget {
     final now = DateTime.now().toUtc();
     final next = item.nextAttemptAt;
     final unavailable = _isEndpointUnavailable(item);
-    final accent = failed ? AppColors.error : palette.onPrimary;
+    final accent = failed ? palette.error : palette.onPrimary;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -442,8 +440,7 @@ class _SubmissionCard extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     onPressed: onDiscard,
-                    style:
-                        TextButton.styleFrom(foregroundColor: AppColors.error),
+                    style: TextButton.styleFrom(foregroundColor: palette.error),
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: const Text('حذف'),
                   ),

@@ -195,7 +195,7 @@ class ViewAllToolsButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: accent.accentColor,
           foregroundColor: accent.onAccentColor,
-          minimumSize: const Size.fromHeight(44),
+          minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),
         onPressed: () {

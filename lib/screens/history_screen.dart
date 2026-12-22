@@ -276,7 +276,7 @@ class _RecordTile extends StatelessWidget {
                     record.success
                         ? Icons.check_circle_rounded
                         : Icons.error_rounded,
-                    color: record.success ? palette.onPrimary : AppColors.error,
+                    color: record.success ? palette.onPrimary : palette.error,
                     size: 20,
                   ),
                   const SizedBox(width: 8),
@@ -345,10 +345,10 @@ class _RecordTile extends StatelessWidget {
                                   : Icons.warning_amber_rounded,
                       size: 12,
                       color: !record.success
-                          ? AppColors.error
+                          ? palette.error
                           : (_scanConclusive && faultCodes.isEmpty)
                               ? palette.onPrimary
-                              : AppColors.warning,
+                              : palette.warning,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -429,9 +429,8 @@ class _RecordTile extends StatelessWidget {
                         record.success
                             ? Icons.check_circle_rounded
                             : Icons.error_rounded,
-                        color: record.success
-                            ? palette.onPrimary
-                            : AppColors.error,
+                        color:
+                            record.success ? palette.onPrimary : palette.error,
                         size: 20,
                       ),
                     ],

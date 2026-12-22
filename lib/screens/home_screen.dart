@@ -499,7 +499,7 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                     const Center(child: CircularProgressIndicator())
                   else if (_error != null)
                     Text(_error!,
-                        style: const TextStyle(color: AppColors.error))
+                        style: TextStyle(color: Palette.of(context).error))
                   else if (_results.isEmpty)
                     Text(_search.text.trim().isEmpty
                         ? 'أدخل اسماً أو رقم هيكل للبحث عن المركبات.'
@@ -896,23 +896,20 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
                   const SizedBox(height: 8),
 
                   // زر القراءة التلقائية من الجهاز — لا يتطلب حفظاً.
-                  SizedBox(
-                    height: 40,
-                    child: OutlinedButton.icon(
-                      onPressed:
-                          !_vinReading && !_odometerReading && !controller.busy
-                              ? _readVinFromDevice
-                              : null,
-                      icon: _vinReading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.travel_explore_rounded, size: 18),
-                      label: Text(_vinReading
-                          ? 'جارٍ قراءة VIN...'
-                          : 'قراءة VIN من الجهاز'),
-                    ),
+                  OutlinedButton.icon(
+                    onPressed:
+                        !_vinReading && !_odometerReading && !controller.busy
+                            ? _readVinFromDevice
+                            : null,
+                    icon: _vinReading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.travel_explore_rounded, size: 18),
+                    label: Text(_vinReading
+                        ? 'جارٍ قراءة VIN...'
+                        : 'قراءة VIN من الجهاز'),
                   ),
                   AnimatedSize(
                     duration: AppMotion.sizeDuration(context, AppMotion.card),
@@ -988,24 +985,21 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    height: 40,
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('registration-read-odometer'),
-                      onPressed:
-                          !_odometerReading && !_vinReading && !controller.busy
-                              ? _readOdometerFromVehicle
-                              : null,
-                      icon: _odometerReading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.speed_rounded, size: 18),
-                      label: Text(_odometerReading
-                          ? 'جارٍ قراءة العداد...'
-                          : 'قراءة العداد من السيارة'),
-                    ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('registration-read-odometer'),
+                    onPressed:
+                        !_odometerReading && !_vinReading && !controller.busy
+                            ? _readOdometerFromVehicle
+                            : null,
+                    icon: _odometerReading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(_odometerReading
+                        ? 'جارٍ قراءة العداد...'
+                        : 'قراءة العداد من السيارة'),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -1032,32 +1026,29 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
             ),
 
             // التسجيل — يرسل التفاصيل إلى قاعدة بيانات الباك إند.
-            SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: controller.vehicleDetailsSaving ? null : _save,
-                icon: controller.vehicleDetailsSaving
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Icon(Icons.cloud_upload_rounded, size: 20),
-                label: Text(controller.vehicleDetailsSaving
-                    ? 'جارٍ التسجيل...'
-                    : 'حفظ المركبة'),
-              ),
+            ElevatedButton.icon(
+              onPressed: controller.vehicleDetailsSaving ? null : _save,
+              icon: controller.vehicleDetailsSaving
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.cloud_upload_rounded, size: 20),
+              label: Text(controller.vehicleDetailsSaving
+                  ? 'جارٍ التسجيل...'
+                  : 'حفظ المركبة'),
             ),
 
             if (controller.vehicleDetailsError != null) ...[
               const SizedBox(height: 8),
               Text(
                 controller.vehicleDetailsError!,
-                style: const TextStyle(
-                    fontSize: AppFontSize.caption, color: AppColors.error),
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.error),
               ),
             ],
           ],
@@ -1581,7 +1572,7 @@ class _DashboardHero extends StatelessWidget {
                   foregroundColor: onHeroButton,
                   disabledBackgroundColor: heroButton.withValues(alpha: 0.88),
                   disabledForegroundColor: onHeroButton,
-                  minimumSize: const Size.fromHeight(46),
+                  minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
                   shape: const RoundedRectangleBorder(
                       borderRadius: AppRadius.mdAll),
                   textStyle: const TextStyle(
@@ -1619,7 +1610,7 @@ class _DashboardHero extends StatelessWidget {
             final manageButton = TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: onHero,
-                minimumSize: const Size(0, 46),
+                minimumSize: const Size(0, AppSizes.minTouchTarget),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                 textStyle: const TextStyle(
                     fontSize: AppFontSize.bodySmall,

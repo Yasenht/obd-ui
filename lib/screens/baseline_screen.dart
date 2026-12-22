@@ -548,8 +548,8 @@ class _LocalCollectionCard extends StatelessWidget {
     final statusColor = switch (status) {
       BaselineLocalStatus.notStarted => palette.textMuted,
       BaselineLocalStatus.collecting => palette.onPrimary,
-      BaselineLocalStatus.provisional => AppColors.warning,
-      BaselineLocalStatus.sufficientForSubmission => AppColors.success,
+      BaselineLocalStatus.provisional => palette.warning,
+      BaselineLocalStatus.sufficientForSubmission => palette.success,
     };
     final aggregates = controller.aggregates;
     final faultAggregates = controller.faultContextAggregates;
@@ -638,7 +638,7 @@ class _LocalCollectionCard extends StatelessWidget {
             const SizedBox(height: 10),
             _Notice(
               icon: Icons.warning_amber_rounded,
-              color: AppColors.warning,
+              color: palette.warning,
               text: 'توجد أكواد أعطال نشطة (${codes.join('، ')}): القراءات '
                   'الحالية لا تُضاف إلى المرجع السليم، وتُحفظ منفصلة ليقيّمها '
                   'الخادم.',
@@ -679,7 +679,7 @@ class _LocalCollectionCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.warning,
+                    color: palette.warning,
                   ),
                 ),
                 children: faultAggregates
@@ -977,7 +977,8 @@ class _ActionsCard extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(
+                foregroundColor: Palette.of(context).error),
             child: const Text('إعادة الضبط'),
           ),
         ],
@@ -1012,21 +1013,18 @@ class _ActionsCard extends StatelessWidget {
             title: 'الإجراءات',
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: canSubmit ? () => _submit(context) : null,
-              icon: controller.submitting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.cloud_upload_rounded, size: 19),
-              label: Text(controller.submitting
-                  ? 'جارٍ الإرسال...'
-                  : 'إرسال بيانات الجمع إلى الخادم'),
-            ),
+          ElevatedButton.icon(
+            onPressed: canSubmit ? () => _submit(context) : null,
+            icon: controller.submitting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.cloud_upload_rounded, size: 19),
+            label: Text(controller.submitting
+                ? 'جارٍ الإرسال...'
+                : 'إرسال بيانات الجمع إلى الخادم'),
           ),
           if (submitNote != null) ...[
             const SizedBox(height: 4),
@@ -1037,13 +1035,10 @@ class _ActionsCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 10),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: canRefresh ? () => controller.refreshRemote() : null,
-              icon: const Icon(Icons.cloud_sync_rounded, size: 19),
-              label: const Text('تحديث نتيجة الخادم'),
-            ),
+          OutlinedButton.icon(
+            onPressed: canRefresh ? () => controller.refreshRemote() : null,
+            icon: const Icon(Icons.cloud_sync_rounded, size: 19),
+            label: const Text('تحديث نتيجة الخادم'),
           ),
           if (!controller.remoteConfigured) ...[
             const SizedBox(height: 4),
@@ -1061,7 +1056,7 @@ class _ActionsCard extends StatelessWidget {
                         0
                 ? null
                 : () => _confirmReset(context),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(foregroundColor: palette.error),
             icon: const Icon(Icons.restart_alt_rounded, size: 19),
             label: const Text('إعادة ضبط نافذة الجمع الحالية'),
           ),
@@ -1395,9 +1390,9 @@ class _Bullet extends StatelessWidget {
 Color _remoteStatusColor(BaselineComparison remote, Palette palette) {
   switch (remote.status) {
     case BaselineComparison.statusEstablished:
-      return AppColors.success;
+      return palette.success;
     case BaselineComparison.statusEstablishing:
-      return AppColors.warning;
+      return palette.warning;
     case BaselineComparison.statusInsufficientData:
       return palette.textMuted;
     default:
@@ -1408,13 +1403,13 @@ Color _remoteStatusColor(BaselineComparison remote, Palette palette) {
 Color _severityColor(String? severity, Palette palette) {
   switch (severity) {
     case 'critical':
-      return AppColors.error;
+      return palette.error;
     case 'high':
     case 'medium':
-      return AppColors.warning;
+      return palette.warning;
     case 'low':
     case 'info':
-      return AppColors.oliveLight;
+      return palette.textMuted;
     default:
       return palette.textMuted;
   }

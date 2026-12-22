@@ -357,7 +357,6 @@ class _ErrorBannerState extends State<ErrorBanner> {
                 if (widget.onDismiss != null)
                   IconButton(
                     tooltip: 'إغلاق',
-                    visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.close_rounded,
                         size: AppSizes.iconSm + 2, color: palette.textMuted),
                     onPressed: widget.onDismiss,
@@ -936,8 +935,7 @@ Future<bool> confirmAction(
           style: destructive
               ? FilledButton.styleFrom(
                   backgroundColor: palette.error,
-                  foregroundColor:
-                      palette.isDark ? AppColors.oliveDark : Colors.white)
+                  foregroundColor: palette.onError)
               : null,
           onPressed: () => Navigator.pop(context, true),
           child: Text(confirmLabel),

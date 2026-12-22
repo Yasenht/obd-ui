@@ -244,22 +244,18 @@ class _BluetoothCard extends StatelessWidget {
               ),
             )
           else
-            SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: canReconnect && !reconnecting ? onReconnect : null,
-                icon: reconnecting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.settings_backup_restore_rounded,
-                        size: 19),
-                label: Text(lastId == null
-                    ? 'لا يوجد جهاز سابق لإعادة الاتصال'
-                    : 'إعادة الاتصال بآخر جهاز'),
-              ),
+            ElevatedButton.icon(
+              onPressed: canReconnect && !reconnecting ? onReconnect : null,
+              icon: reconnecting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.settings_backup_restore_rounded, size: 19),
+              label: Text(lastId == null
+                  ? 'لا يوجد جهاز سابق لإعادة الاتصال'
+                  : 'إعادة الاتصال بآخر جهاز'),
             ),
         ],
       ),
@@ -295,20 +291,17 @@ class _DeviceScanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed:
-                  c.busy || scanning || c.connected ? null : () => c.scan(),
-              icon: scanning
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.search_rounded, size: 19),
-              label: Text(scanning ? 'جارٍ البحث...' : 'البحث عن الأجهزة'),
-            ),
+          ElevatedButton.icon(
+            onPressed:
+                c.busy || scanning || c.connected ? null : () => c.scan(),
+            icon: scanning
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.search_rounded, size: 19),
+            label: Text(scanning ? 'جارٍ البحث...' : 'البحث عن الأجهزة'),
           ),
           if (c.connected) ...[
             const SizedBox(height: 8),
@@ -642,7 +635,7 @@ class _VehicleCommCard extends StatelessWidget {
       VehicleLinkState.active => palette.healthy,
       VehicleLinkState.noResponse ||
       VehicleLinkState.standby =>
-        AppColors.warning,
+        palette.warning,
       VehicleLinkState.unknown => palette.textMuted,
     };
 
@@ -746,19 +739,16 @@ class _VehicleCommCard extends StatelessWidget {
             value: c.bleMtu == null ? 'غير معروف' : '${c.bleMtu} بايت',
           ),
           const SizedBox(height: 6),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: c.connected && !refreshing ? onRefresh : null,
-              icon: refreshing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync_rounded, size: 19),
-              label: const Text('تحديث حالة الجهاز (STAT?)'),
-            ),
+          OutlinedButton.icon(
+            onPressed: c.connected && !refreshing ? onRefresh : null,
+            icon: refreshing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync_rounded, size: 19),
+            label: const Text('تحديث حالة الجهاز (STAT?)'),
           ),
         ],
       ),
@@ -873,7 +863,6 @@ class _CommLogCard extends StatelessWidget {
         children: [
           IconButton(
             tooltip: 'نسخ السجل',
-            visualDensity: VisualDensity.compact,
             onPressed: recent.isEmpty
                 ? null
                 : () {
@@ -887,7 +876,6 @@ class _CommLogCard extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'مسح السجل',
-            visualDensity: VisualDensity.compact,
             onPressed: all.isEmpty ? null : c.clearDebugLogs,
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
           ),

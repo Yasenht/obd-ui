@@ -1026,7 +1026,7 @@ class ViewMoreMaintenanceButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: accent.accentForegroundColor,
           side: BorderSide(color: accent.accentBorderColor, width: 1.2),
-          minimumSize: const Size.fromHeight(44),
+          minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),
         onPressed: () {

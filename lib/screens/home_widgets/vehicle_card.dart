@@ -989,7 +989,6 @@ class _RecordButton extends StatelessWidget {
   Widget build(BuildContext context) => MotionPress(
         child: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
           ),
           onPressed: onPressed,

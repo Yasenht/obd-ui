@@ -274,8 +274,7 @@ class _LogoutDialogState extends State<_LogoutDialog> {
           style: _erase
               ? FilledButton.styleFrom(
                   backgroundColor: palette.error,
-                  foregroundColor:
-                      palette.isDark ? AppColors.oliveDark : Colors.white)
+                  foregroundColor: palette.onError)
               : null,
           onPressed: () => Navigator.pop(context, _erase),
           child: Text(widget.confirmLabel),
@@ -365,8 +364,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             key: const ValueKey('delete-confirm'),
             style: FilledButton.styleFrom(
                 backgroundColor: palette.error,
-                foregroundColor:
-                    palette.isDark ? AppColors.oliveDark : Colors.white),
+                foregroundColor: palette.onError),
             onPressed: _busy || _password.text.isEmpty
                 ? null
                 : () => unawaited(_delete()),

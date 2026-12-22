@@ -447,7 +447,9 @@ class TripRoutesDeleteButton extends StatelessWidget {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Palette.of(context).error,
+                foregroundColor: Palette.of(context).onError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف المسارات'),
           ),
@@ -572,15 +574,15 @@ class _TripDetailRowView extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: AppColors.warning.withValues(alpha: 0.12),
+                    color: palette.warning.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
-                  child: const Text(
+                  child: Text(
                     'تقدير',
                     style: TextStyle(
                       fontSize: AppFontSize.micro,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.warning,
+                      color: palette.warning,
                     ),
                   ),
                 ),

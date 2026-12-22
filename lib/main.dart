@@ -247,10 +247,10 @@ class _BootShellState extends State<_BootShell> {
       ..hideCurrentMaterialBanner()
       ..showMaterialBanner(MaterialBanner(
         backgroundColor: Color.alphaBlend(
-            AppColors.error.withValues(alpha: 0.12),
+            Palette.of(context).error.withValues(alpha: 0.12),
             Theme.of(context).colorScheme.surface),
-        leading: const Icon(Icons.warning_amber_rounded,
-            color: AppColors.error, size: 28),
+        leading: Icon(Icons.warning_amber_rounded,
+            color: Palette.of(context).error, size: 28),
         content: Semantics(
           liveRegion: true,
           child: Text(

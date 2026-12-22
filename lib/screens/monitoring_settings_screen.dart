@@ -367,7 +367,7 @@ class _SystemNotificationsTileState extends State<_SystemNotificationsTile> {
             if (prefs.systemNotifications && denied)
               ListTile(
                 leading:
-                    const Icon(Icons.block_rounded, color: AppColors.error),
+                    Icon(Icons.block_rounded, color: Palette.of(context).error),
                 title: const Text('إذن الإشعارات غير ممنوح'),
                 subtitle: const Text(
                     'لن تظهر إشعارات الجهاز حتى تمنح الإذن؛ التنبيهات تبقى '
@@ -508,8 +508,8 @@ class _ThresholdsEditorState extends State<_ThresholdsEditor> {
             if (_error != null) ...[
               const SizedBox(height: AppSpace.sm),
               Text(_error!,
-                  style: const TextStyle(
-                      color: AppColors.error, fontSize: AppFontSize.caption)),
+                  style: TextStyle(
+                      color: palette.error, fontSize: AppFontSize.caption)),
             ],
             const SizedBox(height: AppSpace.sm),
             Row(

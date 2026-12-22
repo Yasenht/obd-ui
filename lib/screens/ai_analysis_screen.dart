@@ -70,11 +70,11 @@ extension on _Severity {
   Color color(Palette palette) {
     switch (this) {
       case _Severity.critical:
-        return AppColors.error;
+        return palette.error;
       case _Severity.high:
-        return Color.lerp(AppColors.warning, AppColors.error, 0.55)!;
+        return Color.lerp(palette.warning, palette.error, 0.55)!;
       case _Severity.medium:
-        return AppColors.warning;
+        return palette.warning;
       case _Severity.low:
         return palette.onPrimary;
       case _Severity.unknown:
@@ -671,15 +671,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           ),
           const SizedBox(height: 8),
           if (_showCompare) _CompareTable(sessions: selected),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: enoughSelected && !controller.reportGenerating
-                  ? () => unawaited(_comparisonReport(controller, selected))
-                  : null,
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: const Text('تقرير مقارنة الجلسات'),
-            ),
+          OutlinedButton.icon(
+            onPressed: enoughSelected && !controller.reportGenerating
+                ? () => unawaited(_comparisonReport(controller, selected))
+                : null,
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            label: const Text('تقرير مقارنة الجلسات'),
           ),
           const SizedBox(height: 14),
         ],
@@ -691,15 +688,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           icon: Icons.outbox_rounded,
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 46,
-          child: ElevatedButton.icon(
-            onPressed: selected.isEmpty
-                ? null
-                : () => _runPreview(controller, selected),
-            icon: const Icon(Icons.visibility_rounded, size: 19),
-            label: const Text('معاينة ما سيُرسل'),
-          ),
+        ElevatedButton.icon(
+          onPressed:
+              selected.isEmpty ? null : () => _runPreview(controller, selected),
+          icon: const Icon(Icons.visibility_rounded, size: 19),
+          label: const Text('معاينة ما سيُرسل'),
         ),
         const SizedBox(height: 10),
         if (preview != null)
@@ -1257,8 +1250,8 @@ class _SessionTile extends StatelessWidget {
       ..sort((a, b) => a.index.compareTo(b.index));
     final statusColor = switch (s.status) {
       ScanStatus.completed => palette.onPrimary,
-      ScanStatus.partial => AppColors.warning,
-      ScanStatus.failed => AppColors.error,
+      ScanStatus.partial => palette.warning,
+      ScanStatus.failed => palette.error,
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1575,15 +1568,12 @@ class _PreviewCard extends StatelessWidget {
                 height: 1.45),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 46,
-            child: ElevatedButton.icon(
-              onPressed: running ? null : onSubmit,
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: Text(running
-                  ? 'جارٍ التحليل على الخادم…'
-                  : 'إرسال للتحليل على الخادم'),
-            ),
+          ElevatedButton.icon(
+            onPressed: running ? null : onSubmit,
+            icon: const Icon(Icons.send_rounded, size: 18),
+            label: Text(running
+                ? 'جارٍ التحليل على الخادم…'
+                : 'إرسال للتحليل على الخادم'),
           ),
         ],
       ),
@@ -1976,19 +1966,16 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: _saving ? null : () => unawaited(_save(controller)),
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_rounded, size: 18),
-              label: const Text('حفظ الملاحظات'),
-            ),
+          ElevatedButton.icon(
+            onPressed: _saving ? null : () => unawaited(_save(controller)),
+            icon: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_rounded, size: 18),
+            label: const Text('حفظ الملاحظات'),
           ),
         ],
       ),
@@ -2399,13 +2386,10 @@ class _AnalysisResultView extends StatelessWidget {
           },
         ),
         const SizedBox(height: 14),
-        SizedBox(
-          height: 46,
-          child: ElevatedButton.icon(
-            onPressed: reportEnabled ? onReport : null,
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
-            label: const Text('تقرير PDF للتحليل'),
-          ),
+        ElevatedButton.icon(
+          onPressed: reportEnabled ? onReport : null,
+          icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
+          label: const Text('تقرير PDF للتحليل'),
         ),
       ],
     );
@@ -2478,12 +2462,12 @@ class _RootCauses extends StatelessWidget {
       if (items == null || items.isEmpty) continue;
       final (color, icon, label) = switch (likelihood) {
         CauseLikelihood.confirmed => (
-            AppColors.error,
+            palette.error,
             Icons.verified_rounded,
             'سبب مؤكد (أعلنه الخادم)'
           ),
         CauseLikelihood.likely => (
-            AppColors.warning,
+            palette.warning,
             Icons.priority_high_rounded,
             'سبب مرجّح'
           ),
@@ -2560,19 +2544,19 @@ class _PriorityRow extends StatelessWidget {
     final palette = Palette.of(context);
     final critical = item.safetyCritical == true;
     return _ItemBox(
-      accent: critical ? AppColors.error : palette.onPrimary,
+      accent: critical ? palette.error : palette.onPrimary,
       leading: Row(
         children: [
           CircleAvatar(
             radius: 13,
-            backgroundColor: (critical ? AppColors.error : palette.onPrimary)
+            backgroundColor: (critical ? palette.error : palette.onPrimary)
                 .withValues(alpha: 0.12),
             child: Text(
               item.priority?.toString() ?? '—',
               style: TextStyle(
                 fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w800,
-                color: critical ? AppColors.error : palette.onPrimary,
+                color: critical ? palette.error : palette.onPrimary,
               ),
             ),
           ),

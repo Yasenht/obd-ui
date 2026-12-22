@@ -355,7 +355,6 @@ class DiagNotice extends StatelessWidget {
             if (onDismiss != null)
               IconButton(
                 tooltip: 'إخفاء',
-                visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close_rounded,
                     size: 18, color: palette.textMuted),
                 onPressed: onDismiss,

@@ -172,11 +172,11 @@ Color _statusColor(HealthStatus? status, Palette palette) {
     case HealthStatus.good:
       return palette.healthy;
     case HealthStatus.attention:
-      return AppColors.warning;
+      return palette.warning;
     case HealthStatus.warning:
-      return Color.lerp(AppColors.warning, AppColors.error, 0.5)!;
+      return Color.lerp(palette.warning, palette.error, 0.5)!;
     case HealthStatus.critical:
-      return AppColors.error;
+      return palette.error;
     case HealthStatus.insufficientData:
     case null:
       return palette.textMuted;
@@ -402,7 +402,7 @@ class _FactorRow extends StatelessWidget {
       icon = Icons.remove_rounded;
       impactText = 'أثر غير محدد';
     } else if (impact < 0) {
-      color = AppColors.error;
+      color = palette.error;
       icon = Icons.trending_down_rounded;
       impactText = '−${formatDiagNumber(impact.abs(), decimals: 1)}';
     } else if (impact > 0) {

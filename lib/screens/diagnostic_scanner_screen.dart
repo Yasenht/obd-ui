@@ -83,7 +83,7 @@ bool _isCriticalFault(DtcFault fault) => AppController.isCriticalFault(fault);
 Color _stepStatusColor(ScanStepStatus status, Palette palette) =>
     switch (status) {
       ScanStepStatus.ok => palette.onPrimary,
-      ScanStepStatus.failed => AppColors.error,
+      ScanStepStatus.failed => palette.error,
       ScanStepStatus.empty ||
       ScanStepStatus.unsupported ||
       ScanStepStatus.skipped =>
@@ -314,7 +314,7 @@ class _ScannerHeaderCard extends StatelessWidget {
       VehicleLinkState.active => palette.healthy,
       VehicleLinkState.noResponse ||
       VehicleLinkState.standby =>
-        AppColors.warning,
+        palette.warning,
       VehicleLinkState.unknown => palette.textMuted,
     };
     final readVin = c.vin;
@@ -393,13 +393,10 @@ class _DisconnectedCard extends StatelessWidget {
         message: 'اتصل بجهاز Freematics عبر Bluetooth لبدء فحص جديد.'
             '${hasResult ? ' النتائج أدناه من آخر فحص وليست قراءة حالية.' : ''}',
         compact: true,
-        action: SizedBox(
-          height: 42,
-          child: OutlinedButton.icon(
-            onPressed: () => _push(context, const DeviceManagementScreen()),
-            icon: const Icon(Icons.developer_board_rounded, size: 18),
-            label: const Text('إدارة الجهاز والاتصال'),
-          ),
+        action: OutlinedButton.icon(
+          onPressed: () => _push(context, const DeviceManagementScreen()),
+          icon: const Icon(Icons.developer_board_rounded, size: 18),
+          label: const Text('إدارة الجهاز والاتصال'),
         ),
       ),
     );
@@ -600,8 +597,8 @@ class _ResultHeaderCard extends StatelessWidget {
     final r = result;
     final color = switch (r.completeness) {
       ScanCompleteness.complete => palette.onPrimary,
-      ScanCompleteness.partial => AppColors.warning,
-      ScanCompleteness.failed => AppColors.error,
+      ScanCompleteness.partial => palette.warning,
+      ScanCompleteness.failed => palette.error,
     };
     // بعد مسح الأكواد أو قراءة أحدث تتغيّر قائمة الأكواد الحالية في المتحكم
     // بينما تبقى هذه النتيجة كما هي — ننبّه بدل عرضها كحالة راهنة.
@@ -850,7 +847,7 @@ class _MilReadinessCard extends StatelessWidget {
     final milColor = r.milOn == null
         ? palette.textMuted
         : r.milOn!
-            ? AppColors.error
+            ? palette.error
             : palette.onPrimary;
     final milLabel = r.milOn == null
         ? 'مصباح العطل: غير مقروء'
@@ -1365,7 +1362,7 @@ class _Mode06Card extends StatelessWidget {
         ? palette.textMuted
         : passed
             ? palette.onPrimary
-            : AppColors.error;
+            : palette.error;
     final ecu = '${test['ecuId'] ?? ''}';
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -1376,7 +1373,7 @@ class _Mode06Card extends StatelessWidget {
         border: Border.all(
             color: passed || !known
                 ? palette.border
-                : AppColors.error.withValues(alpha: 0.4)),
+                : palette.error.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1730,7 +1727,6 @@ class _StepTileState extends State<_StepTile> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
                 onPressed: () => setState(() => _showRaw = !_showRaw),
@@ -1832,9 +1828,9 @@ class _AnalysisActionCard extends StatelessWidget {
           else if (c.dtcAnalysisError != null)
             Text(
               c.dtcAnalysisError!,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: AppFontSize.caption,
-                  color: AppColors.warning,
+                  color: palette.warning,
                   height: 1.45),
             )
           else if (analysis != null)
@@ -1851,16 +1847,13 @@ class _AnalysisActionCard extends StatelessWidget {
                   fontSize: AppFontSize.caption, color: palette.textMuted),
             ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed:
-                  enabled ? () => c.analyzeDtcCodes(codes, force: true) : null,
-              icon: const Icon(Icons.auto_awesome_rounded, size: 19),
-              label: Text(analysis == null && c.dtcAnalysisError == null
-                  ? 'طلب تحليل الأكواد'
-                  : 'إعادة تحليل الأكواد'),
-            ),
+          ElevatedButton.icon(
+            onPressed:
+                enabled ? () => c.analyzeDtcCodes(codes, force: true) : null,
+            icon: const Icon(Icons.auto_awesome_rounded, size: 19),
+            label: Text(analysis == null && c.dtcAnalysisError == null
+                ? 'طلب تحليل الأكواد'
+                : 'إعادة تحليل الأكواد'),
           ),
         ],
       ),
@@ -1928,9 +1921,9 @@ class _SaveSessionCard extends StatelessWidget {
           if (c.healthRemoteError != null && !saving) ...[
             Text(
               c.healthRemoteError!,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: AppFontSize.caption,
-                  color: AppColors.error,
+                  color: palette.error,
                   height: 1.45),
             ),
             const SizedBox(height: 8),
@@ -1945,20 +1938,16 @@ class _SaveSessionCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed:
-                  reason == null && !saving ? () => _save(context) : null,
-              icon: saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.cloud_done_outlined, size: 19),
-              label: Text(saving ? 'جارٍ الحفظ...' : 'حفظ الجلسة على الخادم'),
-            ),
+          ElevatedButton.icon(
+            onPressed: reason == null && !saving ? () => _save(context) : null,
+            icon: saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.cloud_done_outlined, size: 19),
+            label: Text(saving ? 'جارٍ الحفظ...' : 'حفظ الجلسة على الخادم'),
           ),
         ],
       ),
@@ -2042,20 +2031,17 @@ class _ReportCard extends StatelessWidget {
       subtitle: 'يجمع معلومات المركبة وVIN، وقت الفحص، الأكواد، إطار التجميد، '
           'MIL والجاهزية، والبيانات المقروءة وشرح الأعطال.',
       icon: Icons.picture_as_pdf_rounded,
-      child: SizedBox(
-        height: 44,
-        child: ElevatedButton.icon(
-          onPressed: enabled ? () => _export(context) : null,
-          icon: c.reportGenerating
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.ios_share_rounded, size: 19),
-          label: Text(
-              c.hasReadDtc ? 'تصدير التقرير ومشاركته' : 'أجرِ فحصاً أولاً'),
-        ),
+      child: ElevatedButton.icon(
+        onPressed: enabled ? () => _export(context) : null,
+        icon: c.reportGenerating
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.ios_share_rounded, size: 19),
+        label:
+            Text(c.hasReadDtc ? 'تصدير التقرير ومشاركته' : 'أجرِ فحصاً أولاً'),
       ),
     );
   }
@@ -2171,7 +2157,8 @@ class _ClearCodesCard extends StatelessWidget {
                   : null,
               child: Text(
                 'امسح الأكواد الآن',
-                style: TextStyle(color: acknowledged ? AppColors.error : null),
+                style: TextStyle(
+                    color: acknowledged ? Palette.of(context).error : null),
               ),
             ),
           ],
@@ -2254,17 +2241,14 @@ class _ClearCodesCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: reason == null ? () => _clear(context) : null,
-              icon: const Icon(Icons.delete_sweep_rounded, size: 20),
-              label: const Text('مسح الأكواد'),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: palette.error,
+              foregroundColor: palette.onError,
             ),
+            onPressed: reason == null ? () => _clear(context) : null,
+            icon: const Icon(Icons.delete_sweep_rounded, size: 20),
+            label: const Text('مسح الأكواد'),
           ),
         ],
       ),

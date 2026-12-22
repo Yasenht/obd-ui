@@ -70,13 +70,10 @@ class VehicleSystemsScreen extends StatelessWidget {
                 message: 'كل الأنظمة أدناه بحالة «لم يُفحص». لا تُعرض حالة أي '
                     'نظام قبل قراءتها فعلاً من وحدات التحكم.',
                 compact: true,
-                action: SizedBox(
-                  height: 44,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _openScanner(context),
-                    icon: const Icon(Icons.manage_search_rounded, size: 19),
-                    label: const Text('فتح الفحص الشامل'),
-                  ),
+                action: ElevatedButton.icon(
+                  onPressed: () => _openScanner(context),
+                  icon: const Icon(Icons.manage_search_rounded, size: 19),
+                  label: const Text('فتح الفحص الشامل'),
                 ),
               ),
             )
@@ -110,8 +107,8 @@ class _ResultSummary extends StatelessWidget {
     }
     final completenessColor = switch (result.completeness) {
       ScanCompleteness.complete => Palette.of(context).onPrimary,
-      ScanCompleteness.partial => AppColors.warning,
-      ScanCompleteness.failed => AppColors.error,
+      ScanCompleteness.partial => Palette.of(context).warning,
+      ScanCompleteness.failed => Palette.of(context).error,
     };
     return DiagCard(
       title: result.completeness.label,

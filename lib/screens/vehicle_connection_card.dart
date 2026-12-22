@@ -295,11 +295,11 @@ Color _phaseColor(VehicleConnectionPhase phase, Palette palette) =>
       VehicleConnectionPhase.bluetoothConnected ||
       VehicleConnectionPhase.interfaceAvailable =>
         palette.onPrimary,
-      VehicleConnectionPhase.unsupportedProtocol => AppColors.error,
+      VehicleConnectionPhase.unsupportedProtocol => palette.error,
       VehicleConnectionPhase.noEcuResponse ||
       VehicleConnectionPhase.initializationFailed ||
       VehicleConnectionPhase.interrupted =>
-        AppColors.warning,
+        palette.warning,
       VehicleConnectionPhase.bluetoothDisconnected => palette.textMuted,
     };
 
@@ -478,8 +478,8 @@ class _DetectionProgress extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'المحاولة السابقة: ${status.lastAttemptResult!.label}',
-                style: const TextStyle(
-                    fontSize: AppFontSize.micro, color: AppColors.warning),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.warning),
               ),
             ],
             const SizedBox(height: 8),
@@ -762,7 +762,6 @@ class _ToolButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       onPressed: onPressed,

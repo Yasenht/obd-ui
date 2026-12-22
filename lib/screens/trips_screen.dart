@@ -88,13 +88,10 @@ class TripsScreen extends StatelessWidget {
             icon: Icons.error_outline_rounded,
             title: 'تعذّر تحميل سجل الرحلات',
             message: 'لم يُحذف أي سجل. أعد المحاولة.',
-            action: SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: () => controller.load(controller.vehicleId),
-                icon: const Icon(Icons.refresh_rounded, size: 19),
-                label: const Text('إعادة المحاولة'),
-              ),
+            action: ElevatedButton.icon(
+              onPressed: () => controller.load(controller.vehicleId),
+              icon: const Icon(Icons.refresh_rounded, size: 19),
+              label: const Text('إعادة المحاولة'),
             ),
           ),
         ],
@@ -193,7 +190,9 @@ class TripsScreen extends StatelessWidget {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Palette.of(context).error,
+                foregroundColor: Palette.of(context).onError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
           ),
@@ -256,7 +255,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
       decoration: BoxDecoration(
         color: palette.card,
         borderRadius: BorderRadius.circular(kRadius),
-        border: Border.all(color: AppColors.success.withValues(alpha: 0.45)),
+        border: Border.all(color: palette.success.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,8 +265,8 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
               Container(
                 width: 10,
                 height: 10,
-                decoration: const BoxDecoration(
-                  color: AppColors.success,
+                decoration: BoxDecoration(
+                  color: palette.success,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -326,7 +325,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
           else if (stale)
             _HintLine(
               icon: Icons.warning_amber_rounded,
-              color: AppColors.warning,
+              color: palette.warning,
               text: 'لا تصل قراءات حية منذ $staleSeconds ث — هذه الفترة لن '
                   'تُحتسب.',
             )
@@ -337,28 +336,25 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                   'السرعة.',
             ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: FilledButton.icon(
-              onPressed: _stopping
-                  ? null
-                  : () async {
-                      setState(() => _stopping = true);
-                      final summary = await controller.stopTrip();
-                      if (!context.mounted) return;
-                      if (summary != null) {
-                        showFeedback(context,
-                            'حُفظت الرحلة: ${summary.completeness.label}');
-                      } else {
-                        // فشل الإيقاف لا يترك الزر معطّلاً للأبد.
-                        setState(() => _stopping = false);
-                        showFeedback(context, 'تعذر إيقاف الرحلة. حاول مجدداً.',
-                            tone: StatusTone.warning);
-                      }
-                    },
-              icon: const Icon(Icons.stop_circle_outlined),
-              label: const Text('إنهاء الرحلة'),
-            ),
+          FilledButton.icon(
+            onPressed: _stopping
+                ? null
+                : () async {
+                    setState(() => _stopping = true);
+                    final summary = await controller.stopTrip();
+                    if (!context.mounted) return;
+                    if (summary != null) {
+                      showFeedback(context,
+                          'حُفظت الرحلة: ${summary.completeness.label}');
+                    } else {
+                      // فشل الإيقاف لا يترك الزر معطّلاً للأبد.
+                      setState(() => _stopping = false);
+                      showFeedback(context, 'تعذر إيقاف الرحلة. حاول مجدداً.',
+                          tone: StatusTone.warning);
+                    }
+                  },
+            icon: const Icon(Icons.stop_circle_outlined),
+            label: const Text('إنهاء الرحلة'),
           ),
         ],
       ),
@@ -391,13 +387,10 @@ class _IdleRecorderCard extends StatelessWidget {
             icon: Icons.route_outlined,
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: controller.ready ? controller.startTrip : null,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('بدء رحلة يدوياً'),
-            ),
+          OutlinedButton.icon(
+            onPressed: controller.ready ? controller.startTrip : null,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('بدء رحلة يدوياً'),
           ),
           const SizedBox(height: 8),
           Text(
@@ -628,9 +621,9 @@ class CompletenessChip extends StatelessWidget {
 Color completenessColor(TripCompleteness completeness, BuildContext context) {
   switch (completeness) {
     case TripCompleteness.complete:
-      return AppColors.success;
+      return Palette.of(context).success;
     case TripCompleteness.partial:
-      return AppColors.warning;
+      return Palette.of(context).warning;
     case TripCompleteness.insufficient:
       return Palette.of(context).textMuted;
   }
@@ -693,7 +686,8 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
             TripFuelSummaryCard(trip: trip),
             TripDataCompletenessIndicator(trip: trip),
             TripDetailSection(title: 'الوقت', rows: [
-              TripDetailRow('البداية', formatRecordTime(trip.startedAt.toLocal())),
+              TripDetailRow(
+                  'البداية', formatRecordTime(trip.startedAt.toLocal())),
               TripDetailRow(
                 'النهاية',
                 trip.endedAt == null
@@ -706,7 +700,8 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
               TripDetailRow(
                   'زمن تشغيل المحرك', formatTripDuration(trip.engineRunSeconds),
                   note: 'من الفترات المغطاة بقراءات دوران المحرك فقط.'),
-              TripDetailRow('زمن الحركة', formatTripDuration(trip.movingSeconds)),
+              TripDetailRow(
+                  'زمن الحركة', formatTripDuration(trip.movingSeconds)),
               TripDetailRow('زمن الخمول', formatTripDuration(trip.idleSeconds),
                   note: 'المحرك يعمل والسرعة ≤ 0.5 كم/س.'),
             ]),
@@ -895,14 +890,15 @@ class _NoticeBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.10),
+        color: Palette.of(context).warning.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.30)),
+        border: Border.all(
+            color: Palette.of(context).warning.withValues(alpha: 0.30)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded,
-              color: AppColors.warning, size: 20),
+          Icon(Icons.info_outline_rounded,
+              color: Palette.of(context).warning, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -916,10 +912,9 @@ class _NoticeBanner extends StatelessWidget {
           ),
           if (onDismiss != null)
             IconButton(
-              visualDensity: VisualDensity.compact,
               tooltip: 'إخفاء',
-              icon: const Icon(Icons.close_rounded,
-                  size: 16, color: AppColors.warning),
+              icon: Icon(Icons.close_rounded,
+                  size: 16, color: Palette.of(context).warning),
               onPressed: onDismiss,
             ),
         ],

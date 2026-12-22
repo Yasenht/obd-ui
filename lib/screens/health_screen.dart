@@ -138,15 +138,12 @@ class HealthScreen extends StatelessWidget {
             title: 'لا يوجد تقييم صحي بعد',
             message: 'سيُبنى التقييم من جلسات الفحص وقراءات الحساسات '
                 'المحفوظة لهذه المركبة. لا تُعرض درجات دون بيانات كافية.',
-            action: SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: controller.healthLoading
-                    ? null
-                    : () => controller.loadHealthData(),
-                icon: const Icon(Icons.refresh_rounded, size: 19),
-                label: const Text('تحميل سجل الصحة'),
-              ),
+            action: ElevatedButton.icon(
+              onPressed: controller.healthLoading
+                  ? null
+                  : () => controller.loadHealthData(),
+              icon: const Icon(Icons.refresh_rounded, size: 19),
+              label: const Text('تحميل سجل الصحة'),
             ),
           ),
         ],
@@ -416,7 +413,9 @@ class HealthScreen extends StatelessWidget {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Palette.of(context).error,
+                foregroundColor: Palette.of(context).onError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف نهائياً'),
           ),
@@ -442,8 +441,7 @@ class _OverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final statusColor =
-        palette.readable(_statusColor(assessment.overallStatus));
+    final statusColor = _statusColor(assessment.overallStatus, palette);
     final profile = controller.healthProfile;
     final dateFormat = DateFormat('d MMM yyyy • HH:mm', 'ar');
 
@@ -652,7 +650,7 @@ class _QuickStats extends StatelessWidget {
           label: 'أكواد نشطة',
           value: '$active',
           icon: Icons.warning_amber_rounded,
-          color: active > 0 ? AppColors.warning : null,
+          color: active > 0 ? Palette.of(context).warning : null,
         ),
         const SizedBox(width: 8),
         _MiniStat(
@@ -730,43 +728,37 @@ class _ActionRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: controller.healthScanning || controller.busy
-                  ? null
-                  : () => controller.runHealthScan(),
-              icon: controller.healthScanning
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.playlist_add_check_circle_outlined,
-                      size: 19),
-              label: Text(
-                controller.healthScanning ? 'جارٍ الفحص...' : 'فحص أعطال جديد',
-              ),
+          child: ElevatedButton.icon(
+            onPressed: controller.healthScanning || controller.busy
+                ? null
+                : () => controller.runHealthScan(),
+            icon: controller.healthScanning
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.playlist_add_check_circle_outlined,
+                    size: 19),
+            label: Text(
+              controller.healthScanning ? 'جارٍ الفحص...' : 'فحص أعطال جديد',
             ),
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: controller.connected
-                  ? () => controller.toggleLive(!controller.liveEnabled)
-                  : null,
-              icon: Icon(
-                controller.liveEnabled
-                    ? Icons.pause_circle_outline_rounded
-                    : Icons.timeline_rounded,
-                size: 19,
-              ),
-              label: Text(
-                controller.liveEnabled ? 'إيقاف التسجيل' : 'تسجيل قراءات حية',
-              ),
+          child: OutlinedButton.icon(
+            onPressed: controller.connected
+                ? () => controller.toggleLive(!controller.liveEnabled)
+                : null,
+            icon: Icon(
+              controller.liveEnabled
+                  ? Icons.pause_circle_outline_rounded
+                  : Icons.timeline_rounded,
+              size: 19,
+            ),
+            label: Text(
+              controller.liveEnabled ? 'إيقاف التسجيل' : 'تسجيل قراءات حية',
             ),
           ),
         ),
@@ -813,7 +805,7 @@ class _SystemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = palette.readable(_statusColor(system.status));
+    final color = _statusColor(system.status, palette);
     return InkWell(
       borderRadius: BorderRadius.circular(kRadiusSmall),
       onTap: () => _showSystemDetails(context),
@@ -937,7 +929,7 @@ class _SystemCard extends StatelessWidget {
             _PercentBar(
               label: 'الثقة',
               value: system.confidence,
-              color: palette.readable(_statusColor(system.status)),
+              color: _statusColor(system.status, palette),
             ),
             const SizedBox(height: 16),
             Text(
@@ -1016,7 +1008,7 @@ class _FindingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = palette.readable(_severityColor(finding.severity));
+    final color = _severityColor(finding.severity, palette);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -1161,7 +1153,7 @@ class _TrendCard extends StatelessWidget {
     final values = readings.length > 80
         ? readings.sublist(readings.length - 80)
         : readings;
-    final color = palette.readable(_trendColor(trend.key));
+    final color = _trendColor(trend.key, palette);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -1339,7 +1331,7 @@ class _DtcRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = active ? AppColors.warning : palette.textMuted;
+    final color = active ? palette.warning : palette.textMuted;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1565,9 +1557,9 @@ class _MaintenanceCard extends StatelessWidget {
     final outcomeColor = verification == null
         ? palette.textMuted
         : switch (verification.outcome) {
-            RepairOutcome.improved => AppColors.success,
-            RepairOutcome.unchanged => AppColors.warning,
-            RepairOutcome.worse => AppColors.error,
+            RepairOutcome.improved => palette.success,
+            RepairOutcome.unchanged => palette.warning,
+            RepairOutcome.worse => palette.error,
             RepairOutcome.insufficientData => palette.textMuted,
           };
 
@@ -1878,46 +1870,46 @@ class _ScanSessions extends StatelessWidget {
 // أدوات عرض
 // ============================================================
 
-Color _statusColor(HealthStatus status) {
+Color _statusColor(HealthStatus status, Palette palette) {
   switch (status) {
     case HealthStatus.good:
-      return AppColors.success;
+      return palette.success;
     case HealthStatus.attention:
-      return AppColors.info;
+      return palette.info;
     case HealthStatus.warning:
-      return AppColors.warning;
+      return palette.warning;
     case HealthStatus.critical:
-      return AppColors.error;
+      return palette.error;
     case HealthStatus.insufficientData:
-      return AppColors.secondary;
+      return palette.textMuted;
   }
 }
 
-Color _severityColor(FindingSeverity severity) {
+Color _severityColor(FindingSeverity severity, Palette palette) {
   switch (severity) {
     case FindingSeverity.info:
     case FindingSeverity.low:
-      return AppColors.info;
+      return palette.info;
     case FindingSeverity.medium:
-      return AppColors.warning;
+      return palette.warning;
     case FindingSeverity.high:
     case FindingSeverity.critical:
-      return AppColors.error;
+      return palette.error;
   }
 }
 
-Color _trendColor(String key) {
+Color _trendColor(String key, Palette palette) {
   switch (key) {
     // ألوان تمييز فئوية محايدة (ليست حالة صحية).
     case HealthSensorKeys.coolant:
-      return AppColors.accent;
+      return palette.accent;
     case HealthSensorKeys.battery:
-      return AppColors.info;
+      return palette.info;
     case HealthSensorKeys.stft:
     case HealthSensorKeys.ltft:
-      return AppColors.maintenance;
+      return palette.maintenance;
     default:
-      return AppColors.primary;
+      return palette.onPrimary;
   }
 }
 

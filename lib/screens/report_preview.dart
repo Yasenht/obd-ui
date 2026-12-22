@@ -395,13 +395,10 @@ Future<ReportOptions?> showReportOptionsSheet(
                       ),
                     ),
                   const SizedBox(height: 14),
-                  SizedBox(
-                    height: 46,
-                    child: ElevatedButton.icon(
-                      onPressed: () => Navigator.of(context).pop(options),
-                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
-                      label: const Text('إنشاء ومعاينة'),
-                    ),
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.of(context).pop(options),
+                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
+                    label: const Text('إنشاء ومعاينة'),
                   ),
                 ],
               ),

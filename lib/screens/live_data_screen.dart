@@ -221,9 +221,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     if (controller.connected &&
         controller.liveEnabled &&
         controller.ecuCommunicating == false) {
-      add(const _NoteCard(
+      add(_NoteCard(
         icon: Icons.portable_wifi_off_rounded,
-        color: AppColors.warning,
+        color: Palette.of(context).warning,
         text: 'جهاز OBD متصل بالبلوتوث لكن وحدة التحكم (ECU) لا ترد على طلبات '
             'البيانات الحية — غالباً المفتاح أو المحرك متوقف. تُعاد المحاولة '
             'تلقائياً، والقيم المعروضة تُعلَّم "قديمة" حتى يعود التواصل.',
@@ -241,7 +241,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             controller.vehicleLink == VehicleLinkState.standby)) {
       add(_NoteCard(
         icon: Icons.link_off_rounded,
-        color: AppColors.warning,
+        color: Palette.of(context).warning,
         text: 'الجهاز متصل عبر Bluetooth لكن ${controller.vehicleLink.label}؛ '
             'ستتوقف القيم عن التحديث وتُعلَّم "قديمة" حتى يعود التواصل.',
       ));
@@ -325,13 +325,10 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         title: 'الجمع التلقائي متوقف بطلبك',
         message: 'أوقفت جمع البيانات الحية التلقائي؛ تنبيهات الحساسات لا تعمل '
             'حتى تعيد تشغيله.$previous',
-        action: SizedBox(
-          height: 44,
-          child: ElevatedButton.icon(
-            onPressed: () => unawaited(controller.setAutoLiveCollection(true)),
-            icon: const Icon(Icons.play_arrow_rounded, size: 20),
-            label: const Text('تشغيل الجمع التلقائي'),
-          ),
+        action: ElevatedButton.icon(
+          onPressed: () => unawaited(controller.setAutoLiveCollection(true)),
+          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+          label: const Text('تشغيل الجمع التلقائي'),
         ),
       );
     }
@@ -619,18 +616,19 @@ class _SourceBadge extends StatelessWidget {
   }
 }
 
-List<Widget> _conditionBadges(LiveValue value, DateTime now) => [
+List<Widget> _conditionBadges(LiveValue value, DateTime now, Palette palette) =>
+    [
       if (_isInvalid(value))
-        const _Badge(
+        _Badge(
           label: 'خارج المجال الفيزيائي',
           icon: Icons.error_outline_rounded,
-          color: AppColors.error,
+          color: palette.error,
         ),
       if (_isStale(value, now))
-        const _Badge(
+        _Badge(
           label: 'قديمة',
           icon: Icons.history_toggle_off_rounded,
-          color: AppColors.warning,
+          color: palette.warning,
         ),
     ];
 
@@ -742,11 +740,8 @@ class _CommunicationChip extends StatelessWidget {
           palette.healthy,
           Icons.link_rounded,
         ),
-      VehicleLinkState.noResponse => (
-          AppColors.warning,
-          Icons.link_off_rounded
-        ),
-      VehicleLinkState.standby => (AppColors.warning, Icons.bedtime_outlined),
+      VehicleLinkState.noResponse => (palette.warning, Icons.link_off_rounded),
+      VehicleLinkState.standby => (palette.warning, Icons.bedtime_outlined),
       VehicleLinkState.unknown => (
           palette.textMuted,
           Icons.help_outline_rounded,
@@ -802,14 +797,14 @@ class _RecordButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!controller.liveRecording) {
       return OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+        style: OutlinedButton.styleFrom(),
         onPressed: controller.canDiagnose && !stopping
             ? controller.startLiveRecording
             : null,
         icon: Icon(
           Icons.fiber_manual_record_rounded,
           size: 14,
-          color: controller.canDiagnose ? AppColors.error : null,
+          color: controller.canDiagnose ? Palette.of(context).error : null,
         ),
         label: const Text('تسجيل'),
       );
@@ -822,9 +817,8 @@ class _RecordButton extends StatelessWidget {
           '${controller.liveRecordedSampleCount} عينة',
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: AppColors.error,
-          foregroundColor: Colors.white,
+          backgroundColor: Palette.of(context).error,
+          foregroundColor: Palette.of(context).onError,
         ),
         onPressed: stopping ? null : onStop,
         icon: const Icon(Icons.stop_rounded, size: 16),
@@ -968,7 +962,7 @@ class _StatusStrip extends StatelessWidget {
               label: 'قيم قديمة',
               value: '$stale',
               icon: Icons.history_toggle_off_rounded,
-              color: stale > 0 ? AppColors.warning : null,
+              color: stale > 0 ? palette.warning : null,
             ),
           ],
         ),
@@ -978,9 +972,8 @@ class _StatusStrip extends StatelessWidget {
             Icon(
               Icons.update_rounded,
               size: 13,
-              color: controller.liveFetching
-                  ? AppColors.warning
-                  : palette.textMuted,
+              color:
+                  controller.liveFetching ? palette.warning : palette.textMuted,
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -1178,7 +1171,7 @@ class _GaugeTile extends StatelessWidget {
             decoration: _cardDecoration(
               palette,
               borderColor:
-                  stale ? AppColors.warning.withValues(alpha: 0.5) : null,
+                  stale ? palette.warning.withValues(alpha: 0.5) : null,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1253,7 +1246,7 @@ class _GaugeTile extends StatelessWidget {
                         color: palette.textMuted,
                       )
                     else
-                      ..._conditionBadges(value, now),
+                      ..._conditionBadges(value, now, Palette.of(context)),
                   ],
                 ),
               ],
@@ -1520,7 +1513,6 @@ class _SensorsSection extends StatelessWidget {
                     ),
                     selected: item == active,
                     onSelected: (_) => onFilter(item),
-                    visualDensity: VisualDensity.compact,
                   ),
                 ),
             ],
@@ -1583,9 +1575,9 @@ class _SensorTile extends StatelessWidget {
           decoration: _cardDecoration(
             palette,
             borderColor: invalid
-                ? AppColors.error.withValues(alpha: 0.5)
+                ? palette.error.withValues(alpha: 0.5)
                 : stale
-                    ? AppColors.warning.withValues(alpha: 0.5)
+                    ? palette.warning.withValues(alpha: 0.5)
                     : status.abnormal
                         ? statusColor.withValues(alpha: 0.6)
                         : null,
@@ -1624,13 +1616,13 @@ class _SensorTile extends StatelessWidget {
                       value: value.formatted,
                       unit: value.unit,
                       color: invalid
-                          ? AppColors.error
+                          ? palette.error
                           : stale
                               ? palette.textMuted
                               : null,
                     ),
                     _SourceBadge(source: value.source),
-                    ..._conditionBadges(value, now),
+                    ..._conditionBadges(value, now, Palette.of(context)),
                     if (status != SensorStatus.stale)
                       SensorStatusChip(status: status),
                   ],
@@ -1787,7 +1779,7 @@ class _LiveValueSheet extends StatelessWidget {
                   unit: value.unit,
                   size: 26,
                   color: invalid
-                      ? AppColors.error
+                      ? palette.error
                       : stale
                           ? palette.textMuted
                           : null,
@@ -1796,7 +1788,7 @@ class _LiveValueSheet extends StatelessWidget {
                 if (value.category != null)
                   _Badge(
                       label: value.category!.label, color: palette.textMuted),
-                ..._conditionBadges(value, now),
+                ..._conditionBadges(value, now, Palette.of(context)),
                 if (controller.sensorStatus(value.key, now) !=
                     SensorStatus.stale)
                   SensorStatusChip(
@@ -2274,14 +2266,14 @@ class _RecordingsSection extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
             decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.06),
+              color: palette.error.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(kRadiusSmall),
-              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+              border: Border.all(color: palette.error.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.fiber_manual_record_rounded,
-                    size: 14, color: AppColors.error),
+                Icon(Icons.fiber_manual_record_rounded,
+                    size: 14, color: palette.error),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2456,14 +2448,14 @@ class _RecordingCard extends StatelessWidget {
 Color sensorStatusColor(SensorStatus status, Palette palette) =>
     switch (status) {
       SensorStatus.normal =>
-        palette.isDark ? AppColors.successOnDark : AppColors.success,
-      SensorStatus.monitoring => AppColors.info,
+        palette.isDark ? AppColors.successOnDark : palette.success,
+      SensorStatus.monitoring => palette.info,
       SensorStatus.abnormalFluctuation ||
       SensorStatus.belowExpected ||
       SensorStatus.aboveExpected ||
       SensorStatus.warning =>
-        AppColors.warning,
-      SensorStatus.critical => AppColors.error,
+        palette.warning,
+      SensorStatus.critical => palette.error,
       SensorStatus.insufficientData ||
       SensorStatus.unavailable ||
       SensorStatus.stale =>
@@ -2544,8 +2536,8 @@ class _SensorAnomalySection extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline_rounded,
-                      size: 14, color: AppColors.success),
+                  Icon(Icons.check_circle_outline_rounded,
+                      size: 14, color: palette.success),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(

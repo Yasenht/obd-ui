@@ -478,7 +478,9 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Palette.of(context).error,
+                foregroundColor: Palette.of(context).onError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
           ),
@@ -510,10 +512,10 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   kGenericIntervalsDisclaimer,
                   style: TextStyle(
-                    color: AppColors.warning,
+                    color: palette.warning,
                     fontWeight: FontWeight.w600,
                     height: 1.5,
                   ),
@@ -689,9 +691,9 @@ Color _stateColor(MaintenanceDueState state, Palette palette) {
   switch (state) {
     case MaintenanceDueState.overdue:
     case MaintenanceDueState.dueNow:
-      return AppColors.error;
+      return palette.error;
     case MaintenanceDueState.upcoming:
-      return AppColors.warning;
+      return palette.warning;
     case MaintenanceDueState.ok:
       return palette.healthy;
     case MaintenanceDueState.unknown:
@@ -861,19 +863,21 @@ class _WarningBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.08),
+        color: Palette.of(context).warning.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.30)),
+        border: Border.all(
+            color: Palette.of(context).warning.withValues(alpha: 0.30)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.speed_rounded, color: AppColors.warning, size: 20),
+          Icon(Icons.speed_rounded,
+              color: Palette.of(context).warning, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColors.warning,
+              style: TextStyle(
+                color: Palette.of(context).warning,
                 fontSize: AppFontSize.bodySmall,
                 fontWeight: FontWeight.w600,
                 height: 1.4,
@@ -882,10 +886,9 @@ class _WarningBanner extends StatelessWidget {
           ),
           if (onDismiss != null)
             IconButton(
-              visualDensity: VisualDensity.compact,
               tooltip: 'إخفاء',
-              icon: const Icon(Icons.close_rounded,
-                  size: 16, color: AppColors.warning),
+              icon: Icon(Icons.close_rounded,
+                  size: 16, color: Palette.of(context).warning),
               onPressed: onDismiss,
             ),
         ],
@@ -984,7 +987,7 @@ class _OdometerCard extends StatelessWidget {
       case OdometerSource.manual:
         return palette.onPrimary;
       case OdometerSource.estimated:
-        return AppColors.warning;
+        return palette.warning;
     }
   }
 
@@ -1074,10 +1077,10 @@ class _OdometerCard extends StatelessWidget {
               ],
             ),
             if (reading.isEstimated)
-              const _InfoLine(
+              _InfoLine(
                 icon: Icons.info_outline_rounded,
                 text: 'قيمة تقديرية من التطبيق وليست قراءة مباشرة من العداد.',
-                color: AppColors.warning,
+                color: palette.warning,
               ),
           ],
           _OdometerSyncRow(vehicleId: controller.vehicleId),
@@ -1415,7 +1418,7 @@ class _PlanItemCard extends StatelessWidget {
                         icon: Icons.info_outline_rounded,
                         text: reason,
                         color: state == MaintenanceDueState.unknown
-                            ? AppColors.warning
+                            ? palette.warning
                             : null,
                       ),
                   ],
@@ -1548,7 +1551,6 @@ class _DateField extends StatelessWidget {
         if (value != null && onClear != null)
           IconButton(
             tooltip: 'مسح التاريخ',
-            visualDensity: VisualDensity.compact,
             onPressed: onClear,
             icon: const Icon(Icons.close_rounded, size: 18),
           ),
@@ -1790,7 +1792,7 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
               Text(
                 'المقترح العام: $suggestion — ليس جدول الشركة المصنّعة؛ '
                 'عدّله حسب دليل مركبتك.',
-                style: hint.copyWith(color: AppColors.warning),
+                style: hint.copyWith(color: palette.warning),
               ),
             ],
             const SizedBox(height: 10),
@@ -1868,8 +1870,8 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: palette.error,
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2037,8 +2039,8 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: palette.error,
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),

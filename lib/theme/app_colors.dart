@@ -339,6 +339,9 @@ class Palette extends ThemeExtension<Palette> {
   /// هادئ في الداكن (اختيار التصميم الأصلي). لا يتبع تخصيص المستخدم.
   Color get healthy => isDark ? AppColors.oliveLight : success;
 
+  /// النص فوق زر أو شارة بلون [error] (الحذف والإيقاف).
+  Color get onError => isDark ? AppColors.oliveDark : Colors.white;
+
   /// خلفية خفيفة لأي لون دلالي (شارات، لافتات).
   Color tint(Color color, [double alpha = 0.10]) =>
       color.withValues(alpha: isDark ? alpha + 0.04 : alpha);

@@ -628,7 +628,9 @@ Future<bool> deleteAssistantConversation(
             onPressed: () => Navigator.pop(context, false),
             child: Text(s.cancel)),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          style: FilledButton.styleFrom(
+              backgroundColor: Palette.of(context).error,
+              foregroundColor: Palette.of(context).onError),
           onPressed: () => Navigator.pop(context, true),
           child: Text(s.delete),
         ),
@@ -1082,7 +1084,7 @@ class _UserBubble extends StatelessWidget {
             color: palette.onPrimary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(kRadius),
             border: failed
-                ? Border.all(color: AppColors.error.withValues(alpha: 0.5))
+                ? Border.all(color: palette.error.withValues(alpha: 0.5))
                 : null,
           ),
           child: Column(
@@ -1128,13 +1130,12 @@ class _UserBubble extends StatelessWidget {
                     },
                     style: TextStyle(
                       fontSize: AppFontSize.micro,
-                      color: failed ? AppColors.error : palette.textMuted,
+                      color: failed ? palette.error : palette.textMuted,
                     ),
                   ),
                   if (failed && assistant.canRetry(message.requestId)) ...[
                     TextButton(
-                      style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact),
+                      style: TextButton.styleFrom(),
                       onPressed: () => assistant.retry(message.requestId!),
                       child: Text(s.retry),
                     ),
@@ -1613,7 +1614,6 @@ class _Toolbar extends StatelessWidget {
       children: [
         IconButton(
           tooltip: s.copy,
-          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.copy_rounded, size: 18),
           onPressed: message.content.isEmpty
               ? null
@@ -1626,7 +1626,6 @@ class _Toolbar extends StatelessWidget {
         ),
         IconButton(
           tooltip: s.share,
-          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.share_rounded, size: 18),
           onPressed: message.content.isEmpty
               ? null
@@ -1636,7 +1635,6 @@ class _Toolbar extends StatelessWidget {
         if (canRegenerate)
           IconButton(
             tooltip: s.regenerate,
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.autorenew_rounded, size: 18),
             onPressed: assistant.sending
                 ? null
@@ -1646,14 +1644,13 @@ class _Toolbar extends StatelessWidget {
         if (canFeedback) ...[
           IconButton(
             tooltip: s.feedbackHelpful,
-            visualDensity: VisualDensity.compact,
             icon: Icon(
               feedback == AssistantFeedbackType.helpful
                   ? Icons.thumb_up_alt_rounded
                   : Icons.thumb_up_alt_outlined,
               size: 18,
               color: feedback == AssistantFeedbackType.helpful
-                  ? AppColors.success
+                  ? palette.success
                   : palette.textMuted,
             ),
             onPressed: () async {
@@ -1664,7 +1661,6 @@ class _Toolbar extends StatelessWidget {
           ),
           IconButton(
             tooltip: s.feedbackNotHelpful,
-            visualDensity: VisualDensity.compact,
             icon: Icon(
               feedback != null && feedback != AssistantFeedbackType.helpful
                   ? Icons.thumb_down_alt_rounded
@@ -1672,7 +1668,7 @@ class _Toolbar extends StatelessWidget {
               size: 18,
               color:
                   feedback != null && feedback != AssistantFeedbackType.helpful
-                      ? AppColors.error
+                      ? palette.error
                       : palette.textMuted,
             ),
             onPressed: () => _negativeFeedback(context),
@@ -1869,8 +1865,8 @@ class _Composer extends StatelessWidget {
                 ),
               if (assistant.attachmentIssue != null)
                 Text(assistant.attachmentIssue!,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.micro, color: AppColors.error)),
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.error)),
               // أثناء الإرسال يقولها الزر نفسه.
               if (sending &&
                   assistant.phase != null &&

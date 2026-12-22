@@ -358,10 +358,10 @@ class AssistantStrings {
 
 Color assistantSeverityColor(FindingSeverity? severity, Palette palette) =>
     switch (severity) {
-      FindingSeverity.critical => AppColors.error,
-      FindingSeverity.high => AppColors.error,
-      FindingSeverity.medium => AppColors.warning,
-      FindingSeverity.low => AppColors.success,
+      FindingSeverity.critical => palette.error,
+      FindingSeverity.high => palette.error,
+      FindingSeverity.medium => palette.warning,
+      FindingSeverity.low => palette.success,
       FindingSeverity.info => palette.onPrimary,
       null => palette.textMuted,
     };
@@ -374,7 +374,7 @@ Color assistantSeverityColor(FindingSeverity? severity, Palette palette) =>
           Icons.directions_car_rounded
         ),
       AssistantInfoKind.confirmedDiagnostic => (
-          AppColors.success,
+          palette.success,
           Icons.verified_rounded
         ),
       AssistantInfoKind.historical => (
@@ -386,18 +386,18 @@ Color assistantSeverityColor(FindingSeverity? severity, Palette palette) =>
           Icons.psychology_alt_rounded
         ),
       AssistantInfoKind.possibleCause => (
-          AppColors.warning,
+          palette.warning,
           Icons.help_outline_rounded
         ),
       AssistantInfoKind.assumption => (
-          AppColors.warning,
+          palette.warning,
           Icons.report_gmailerrorred_rounded
         ),
       AssistantInfoKind.generalKnowledge => (
           palette.textMuted,
           Icons.menu_book_rounded
         ),
-      AssistantInfoKind.unavailable => (AppColors.error, Icons.block_rounded),
+      AssistantInfoKind.unavailable => (palette.error, Icons.block_rounded),
     };
 
 IconData assistantSourceIcon(AssistantSourceType? type) => switch (type) {
@@ -473,9 +473,9 @@ class AssistantMetaChips extends StatelessWidget {
         DiagTag(
           label: '${s.evidence}: ${s.sufficiency(message.dataSufficiency!)}',
           color: switch (message.dataSufficiency!) {
-            AssistantDataSufficiency.sufficient => AppColors.success,
-            AssistantDataSufficiency.partial => AppColors.warning,
-            _ => AppColors.error,
+            AssistantDataSufficiency.sufficient => palette.success,
+            AssistantDataSufficiency.partial => palette.warning,
+            _ => palette.error,
           },
           icon: Icons.fact_check_rounded,
         ),
@@ -611,9 +611,8 @@ class AssistantSourceTile extends StatelessWidget {
                   if (onOpen == null)
                     Text(
                       blockedReason ?? s.notOpenable,
-                      style: const TextStyle(
-                          fontSize: AppFontSize.micro,
-                          color: AppColors.warning),
+                      style: TextStyle(
+                          fontSize: AppFontSize.micro, color: palette.warning),
                     ),
                 ],
               ),
@@ -733,9 +732,9 @@ class AssistantSensorCardView extends StatelessWidget {
     final palette = Palette.of(context);
     final s = AssistantStrings.of(context);
     final color = switch (card.status) {
-      AssistantReadingStatus.normal => AppColors.success,
-      AssistantReadingStatus.attention => AppColors.warning,
-      AssistantReadingStatus.abnormal => AppColors.error,
+      AssistantReadingStatus.normal => palette.success,
+      AssistantReadingStatus.attention => palette.warning,
+      AssistantReadingStatus.abnormal => palette.error,
       null => palette.onPrimary,
     };
     String number(double? value) =>
@@ -1189,7 +1188,6 @@ class AssistantAttachmentChip extends StatelessWidget {
       ),
       onDeleted: onRemove,
       deleteIcon: const Icon(Icons.close_rounded, size: 16),
-      visualDensity: VisualDensity.compact,
     );
   }
 }
