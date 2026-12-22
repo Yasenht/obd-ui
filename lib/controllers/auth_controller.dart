@@ -264,8 +264,11 @@ class AuthController extends ChangeNotifier implements SessionCredentials {
   }
 
   /// يخرج من هذا الجهاز دائماً، ولو تعذّر إبلاغ الخادم.
-  Future<void> logout() async {
+  ///
+  /// [erase]: اختار المستخدم مسح بيانات حسابه من هذا الهاتف أيضاً.
+  Future<void> logout({bool erase = false}) async {
     final refresh = _tokens?.refresh;
+    if (erase) _eraseAccountId = _account?.id;
     await _end(null);
     if (refresh == null) return;
     try {
@@ -276,17 +279,19 @@ class AuthController extends ChangeNotifier implements SessionCredentials {
   }
 
   /// يلغي كل الجلسات على الخادم أولاً: فشله يُعرض ولا يُدّعى نجاحه.
-  Future<void> logoutAll() async {
+  Future<void> logoutAll({bool erase = false}) async {
     await api.logoutAll();
+    if (erase) _eraseAccountId = _account?.id;
     await _end(null);
   }
 
-  String? _deletedAccountId;
+  String? _eraseAccountId;
 
-  /// هل حُذف هذا الحساب للتو؟ يُجاب مرة واحدة، لمن يمسح بياناته من الهاتف.
-  bool takeDeleted(String? accountId) {
-    if (accountId == null || _deletedAccountId != accountId) return false;
-    _deletedAccountId = null;
+  /// هل تُمسح بيانات هذا الحساب من الهاتف بعد خروجه (حُذف، أو طلب المستخدم
+  /// ذلك عند الخروج)؟ يُجاب مرة واحدة.
+  bool takeErase(String? accountId) {
+    if (accountId == null || _eraseAccountId != accountId) return false;
+    _eraseAccountId = null;
     return true;
   }
 
@@ -296,7 +301,7 @@ class AuthController extends ChangeNotifier implements SessionCredentials {
     if (id == null) return;
     await api.deleteAccount(password);
     if (_account?.id != id) return;
-    _deletedAccountId = id;
+    _eraseAccountId = id;
     await _end(SignOutReason.deleted);
   }
 

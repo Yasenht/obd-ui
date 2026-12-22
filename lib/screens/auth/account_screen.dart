@@ -79,31 +79,30 @@ class AccountScreen extends StatelessWidget {
   }
 
   Future<void> _logout(BuildContext context, AuthStrings s) async {
-    final ok = await confirmAction(
+    final erase = await _LogoutDialog.ask(
       context,
       title: s.logoutAsk,
       message: s.logoutMessage(app.outbox.items.length),
       confirmLabel: s.logout,
-      cancelLabel: s.cancel,
+      pending: app.outbox.items.length,
       icon: Icons.logout_rounded,
     );
     // الشجرة كلها تُستبدل بعد الخروج، فلا رجوع إلى هذه الشاشة.
-    if (ok) await app.auth!.logout();
+    if (erase != null) await app.auth!.logout(erase: erase);
   }
 
   Future<void> _logoutAll(BuildContext context, AuthStrings s) async {
-    final ok = await confirmAction(
+    final erase = await _LogoutDialog.ask(
       context,
       title: s.logoutAll,
       message: s.logoutAllMessage,
       confirmLabel: s.logoutAll,
-      cancelLabel: s.cancel,
-      destructive: true,
+      pending: app.outbox.items.length,
       icon: Icons.devices_rounded,
     );
-    if (!ok) return;
+    if (erase == null) return;
     try {
-      await app.auth!.logoutAll();
+      await app.auth!.logoutAll(erase: erase);
     } on HealthApiException catch (error) {
       if (context.mounted) {
         showFeedback(context, s.error(error), tone: StatusTone.critical);
@@ -184,6 +183,104 @@ class AccountScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// تأكيد الخروج، مع سؤال المستخدم كل مرة عن بياناته على هذا الهاتف (قرار
+/// المالك، 2026-12-22). الافتراضي الإبقاء عليها.
+class _LogoutDialog extends StatefulWidget {
+  const _LogoutDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    required this.pending,
+    required this.icon,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+
+  /// سجلات لم تصل إلى الخادم بعد.
+  final int pending;
+  final IconData icon;
+
+  /// null = إلغاء، true = خروج مع مسح بيانات الهاتف.
+  static Future<bool?> ask(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required int pending,
+    required IconData icon,
+  }) =>
+      showDialog<bool>(
+        context: context,
+        animationStyle: AppMotion.sheetStyle(context),
+        builder: (_) => _LogoutDialog(
+          title: title,
+          message: message,
+          confirmLabel: confirmLabel,
+          pending: pending,
+          icon: icon,
+        ),
+      );
+
+  @override
+  State<_LogoutDialog> createState() => _LogoutDialogState();
+}
+
+class _LogoutDialogState extends State<_LogoutDialog> {
+  bool _erase = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AuthStrings.of(context);
+    final palette = Palette.of(context);
+    return AlertDialog(
+      scrollable: true,
+      icon: Icon(widget.icon,
+          color: _erase ? palette.error : palette.onPrimary, size: 28),
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.message),
+          const SizedBox(height: AppSpace.md),
+          CheckboxListTile(
+            key: const ValueKey('logout-erase'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _erase,
+            onChanged: (value) => setState(() => _erase = value ?? false),
+            title: Text(s.eraseOnLogout),
+            subtitle: Text(s.eraseOnLogoutNote),
+          ),
+          FormMessage(_erase && widget.pending > 0
+              ? s.erasePending(widget.pending)
+              : null),
+        ],
+      ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('logout-confirm'),
+          style: _erase
+              ? FilledButton.styleFrom(
+                  backgroundColor: palette.error,
+                  foregroundColor:
+                      palette.isDark ? AppColors.oliveDark : Colors.white)
+              : null,
+          onPressed: () => Navigator.pop(context, _erase),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }

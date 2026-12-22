@@ -370,21 +370,43 @@ void main() {
       auth.dispose();
     });
 
+    test('الخروج يُبقي بيانات الهاتف، ويمسحها إن اختار المستخدم', () async {
+      final auth = await signedIn();
+      await auth.logout();
+      expect(auth.takeErase('u1'), isFalse);
+      await auth.login(username: 'yasmin', password: 'Long-Enough-1');
+      await auth.logout(erase: true);
+      expect(auth.takeErase('u2'), isFalse);
+      expect(auth.takeErase('u1'), isTrue);
+      await auth.login(username: 'yasmin', password: 'Long-Enough-1');
+      await auth.logoutAll(erase: true);
+      expect(auth.takeErase('u1'), isTrue);
+
+      // فشل الخروج من كل الأجهزة لا يمسح شيئاً.
+      await auth.login(username: 'yasmin', password: 'Long-Enough-1');
+      server.offline = true;
+      await expectLater(
+          auth.logoutAll(erase: true), throwsA(isA<HealthApiException>()));
+      expect(auth.signedIn, isTrue);
+      expect(auth.takeErase('u1'), isFalse);
+      auth.dispose();
+    });
+
     test('حذف الحساب: بكلمة المرور، ثم خروج نهائي', () async {
       final auth = await signedIn();
       await expectLater(
           auth.deleteAccount('wrong'), failsWith('WRONG_PASSWORD'));
       expect(auth.signedIn, isTrue);
       expect(store.session, isNotNull);
-      expect(auth.takeDeleted('u1'), isFalse);
+      expect(auth.takeErase('u1'), isFalse);
 
       await auth.deleteAccount('Long-Enough-1');
       expect(auth.stage, AuthStage.signedOut);
       expect(auth.signOutReason, SignOutReason.deleted);
       expect(store.session, isNull);
-      expect(auth.takeDeleted('u2'), isFalse);
-      expect(auth.takeDeleted('u1'), isTrue);
-      expect(auth.takeDeleted('u1'), isFalse, reason: 'مرة واحدة');
+      expect(auth.takeErase('u2'), isFalse);
+      expect(auth.takeErase('u1'), isTrue);
+      expect(auth.takeErase('u1'), isFalse, reason: 'مرة واحدة');
       await expectLater(
           auth.login(username: 'yasmin', password: 'Long-Enough-1'),
           failsWith('INVALID_CREDENTIALS'));
@@ -398,7 +420,7 @@ void main() {
             throwsA(isA<HealthApiException>()));
         expect(auth.signedIn, isTrue);
         expect(store.session, isNotNull);
-        expect(auth.takeDeleted('u1'), isFalse);
+        expect(auth.takeErase('u1'), isFalse);
       }
 
       server.users['yasmin']!.memberships = [membershipJson('f1')];

@@ -272,8 +272,8 @@ class _DiagnosticRecordDetailsScreenState
   DtcAnalysisService get _analysisService =>
       context
           .getInheritedWidgetOfExactType<AppScope>()
-          ?.notifier
-          ?.dtcAnalysisService ??
+          ?.controller
+          .dtcAnalysisService ??
       DtcAnalysisService();
   bool _aiLoading = false;
   String? _aiError;

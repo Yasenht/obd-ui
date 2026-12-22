@@ -16,6 +16,7 @@ import 'package:drive_scope/services/fleet_telemetry_reporter.dart';
 import 'package:drive_scope/services/health_backend_api.dart';
 import 'package:drive_scope/services/session_http_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,7 +55,11 @@ UserAccount account({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    AccountStorage.reset();
+    SharedPreferences.setMockInitialValues({});
+  });
 
   group('الصلاحيات', () {
     test('بلا حساب وللمركبة الشخصية كل شيء كما كان', () {
@@ -728,6 +733,18 @@ void main() {
         expect(all.getKeys().where((k) => k.startsWith(gone)), isEmpty);
         final mine = await const AccountStorage('u1').prefs();
         expect(mine.containsKey('selected_vehicle_v1'), isTrue);
+      });
+
+      // خروج عادي أبقى بيانات u1 أعلاه؛ والخروج مع المسح لا يبقي منها شيئاً.
+      await tester.runAsync(() => auth.login(username: 'owner', password: 'p'));
+      await settle();
+      expect(shown!.storage.accountId, 'u1');
+      await tester.runAsync(() => auth.logout(erase: true));
+      await settle();
+      await tester.runAsync(() async {
+        final all = await SharedPreferences.getInstance();
+        final gone = const AccountStorage('u1').prefix;
+        expect(all.getKeys().where((k) => k.startsWith(gone)), isEmpty);
       });
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

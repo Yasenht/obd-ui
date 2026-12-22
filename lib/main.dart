@@ -15,12 +15,14 @@ import 'screens/home_widgets/vehicle_overview.dart'
     show buildNotificationsScreen, openNotificationLink;
 import 'screens/main_shell.dart';
 import 'screens/notifications_screen.dart' show notificationSeverityColor;
+import 'services/app_log.dart';
 import 'services/vehicle_catalog.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_motion.dart';
 
 void main() async {
+  installAppLog();
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ar');
   final auth = AuthController();
@@ -41,10 +43,36 @@ class ObdScannerApp extends StatefulWidget {
 
 class _ObdScannerAppState extends State<ObdScannerApp> {
   bool _showSplash = true;
+  late final AppController _controller =
+      context.getInheritedWidgetOfExactType<AppScope>()!.controller;
+  late Object _look = _lookNow();
+
+  /// كل ما يستعمله جذر التطبيق من المتحكم. غيره (قراءات، سجل، رحلة) لا يعيد
+  /// بناء الجذر: الشاشات تتابعه بنفسها.
+  Object _lookNow() => (
+        _controller.themeMode,
+        _controller.themeSettings.colors,
+        _controller.reduceMotion || _controller.vehicleInMotion,
+        _controller.reduceMotion,
+        _controller.hapticsEnabled,
+      );
+
+  void _onControllerChanged() {
+    final next = _lookNow();
+    if (next != _look) setState(() => _look = next);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _look = _lookNow();
+    _controller.addListener(_onControllerChanged);
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (mounted) {
         setState(() => _showSplash = false);
@@ -54,7 +82,7 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = AppScope.of(context);
+    final controller = _controller;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'DriveScope — فاحص OBD',

@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data_cipher.dart';
+
 class AccountStorage {
   const AccountStorage(this.accountId, {this.baseDirectory});
 
@@ -37,6 +39,7 @@ class AccountStorage {
     'vehicle_logo_index_v1',
     'ble_last_device_v1',
     installKey,
+    DataKeyStore.failuresKey,
   };
 
   /// علامة تثبيت: Keychain يبقى بعد حذف التطبيق، وهذه لا تبقى.
@@ -44,8 +47,11 @@ class AccountStorage {
 
   static const List<String> _deviceKeyPrefixes = [
     'vehicle_image_lookup_v1:',
-    'vin_decode_nhtsa_v1:',
   ];
+
+  /// مخبأ قديم على مستوى الهاتف كان رقم الهيكل ظاهراً في أسماء مفاتيحه.
+  /// يُحذف، وتُبنى نتيجته من جديد عند الحاجة داخل الحساب.
+  static const String _legacyVinCache = 'vin_decode_nhtsa_v1:';
 
   /// مجلدات البيانات الشخصية داخل مجلد التطبيق.
   static const List<String> _directories = ['trip_routes', 'vehicle_images'];
@@ -61,7 +67,49 @@ class AccountStorage {
 
   Future<SharedPreferences> prefs() async {
     final all = await SharedPreferences.getInstance();
-    return accountId == null ? all : ScopedPreferences(all, prefix);
+    if (accountId == null) return all;
+    final cipher = await keys.cipher();
+    if (cipher != null && !cipher.locked && _protected.add(prefix)) {
+      await _protect(all, cipher);
+    }
+    return ScopedPreferences(all, prefix, cipher);
+  }
+
+  /// مفتاح تشفير بيانات الحسابات. يُستبدل في الاختبارات.
+  static DataKeyStore keys = DataKeyStore();
+
+  /// مشفّر ملفات هذا الحساب. بيانات الهاتف بلا حساب تبقى كما هي حتى تُنقل.
+  Future<DataCipher?> cipher() async =>
+      accountId == null ? null : await keys.cipher();
+
+  /// حسابات حُوّل نصها القديم في هذا التشغيل.
+  static final Set<String> _protected = {};
+
+  @visibleForTesting
+  static void reset([DataKeyStore? store]) {
+    keys = store ?? DataKeyStore();
+    _protected.clear();
+    _erased.clear();
+  }
+
+  /// يشفّر ما حُفظ نصاً صريحاً قبل التشفير. كل قيمة تُستبدل وحدها، فانقطاع في
+  /// المنتصف لا يضيّع شيئاً ويُكمل في التشغيل التالي.
+  Future<void> _protect(SharedPreferences all, DataCipher cipher) async {
+    for (final key in all.getKeys().toList()) {
+      if (key.startsWith(_legacyVinCache)) {
+        await all.remove(key);
+        continue;
+      }
+      if (!key.startsWith(prefix)) continue;
+      switch (all.get(key)) {
+        case final String value when !DataCipher.isEncrypted(value):
+          await all.setString(key, cipher.encrypt(value, key, remember: true));
+        case final List<Object?> value
+            when !ScopedPreferences.isEncryptedList(value):
+          await all.setStringList(
+              key, [cipher.encrypt(jsonEncode(value), key, remember: true)]);
+      }
+    }
   }
 
   Future<Directory> directory() async {
@@ -149,10 +197,18 @@ class AccountStorage {
 /// [SharedPreferences] يرى مفاتيح حساب واحد فقط، ومفاتيح الهاتف العامة.
 @visibleForTesting
 class ScopedPreferences implements SharedPreferences {
-  ScopedPreferences(this._all, this._prefix);
+  ScopedPreferences(this._all, this._prefix, [this._cipher]);
 
   final SharedPreferences _all;
   final String _prefix;
+
+  /// يشفّر النصوص وقوائمها. الأعداد والمفاتيح المنطقية إعدادات وأوقات فقط.
+  final DataCipher? _cipher;
+
+  static bool isEncryptedList(List<Object?> value) =>
+      value.length == 1 &&
+      value.single is String &&
+      DataCipher.isEncrypted(value.single! as String);
 
   String _key(String key) =>
       AccountStorage.isDeviceKey(key) ? key : '$_prefix$key';
@@ -165,6 +221,17 @@ class ScopedPreferences implements SharedPreferences {
           ? false
           : await write(_key(key));
 
+  Future<bool> _writeText(String key, String value,
+          Future<bool> Function(String scoped, String text) write) =>
+      _write(key, (k) async {
+        final cipher = _cipher;
+        if (cipher == null || AccountStorage.isDeviceKey(key)) {
+          return write(k, value);
+        }
+        if (cipher.locked) return false;
+        return write(k, cipher.encrypt(value, k, remember: true));
+      });
+
   @override
   Set<String> getKeys() => {
         for (final key in _all.getKeys())
@@ -175,7 +242,11 @@ class ScopedPreferences implements SharedPreferences {
       };
 
   @override
-  Object? get(String key) => _all.get(_key(key));
+  Object? get(String key) => switch (_all.get(_key(key))) {
+        String() => getString(key),
+        List<Object?>() => getStringList(key),
+        final value => value,
+      };
   @override
   bool? getBool(String key) => _all.getBool(_key(key));
   @override
@@ -183,9 +254,24 @@ class ScopedPreferences implements SharedPreferences {
   @override
   double? getDouble(String key) => _all.getDouble(_key(key));
   @override
-  String? getString(String key) => _all.getString(_key(key));
+  String? getString(String key) {
+    final place = _key(key);
+    final value = _all.getString(place);
+    if (value == null || !DataCipher.isEncrypted(value)) return value;
+    return _cipher?.decrypt(value, place, remember: true);
+  }
+
   @override
-  List<String>? getStringList(String key) => _all.getStringList(_key(key));
+  List<String>? getStringList(String key) {
+    final place = _key(key);
+    final value = _all.getStringList(place);
+    if (value == null || !isEncryptedList(value)) return value;
+    final plain = _cipher?.decrypt(value.single, place, remember: true);
+    return plain == null
+        ? null
+        : (jsonDecode(plain) as List<Object?>).cast<String>().toList();
+  }
+
   @override
   bool containsKey(String key) => _all.containsKey(_key(key));
   @override
@@ -199,18 +285,26 @@ class ScopedPreferences implements SharedPreferences {
       _write(key, (k) => _all.setDouble(k, value));
   @override
   Future<bool> setString(String key, String value) =>
-      _write(key, (k) => _all.setString(k, value));
+      _writeText(key, value, _all.setString);
   @override
   Future<bool> setStringList(String key, List<String> value) =>
-      _write(key, (k) => _all.setStringList(k, value));
+      _cipher == null || AccountStorage.isDeviceKey(key)
+          ? _write(key, (k) => _all.setStringList(k, value))
+          : _writeText(key, jsonEncode(value),
+              (k, encrypted) => _all.setStringList(k, [encrypted]));
   @override
-  Future<bool> remove(String key) => _all.remove(_key(key));
+  Future<bool> remove(String key) {
+    _cipher?.forget(_key(key));
+    return _all.remove(_key(key));
+  }
 
   /// مفاتيح هذا الحساب فقط، لا التطبيق كله.
   @override
   Future<bool> clear() async {
     for (final key in _all.getKeys().toList()) {
-      if (key.startsWith(_prefix)) await _all.remove(key);
+      if (!key.startsWith(_prefix)) continue;
+      _cipher?.forget(key);
+      await _all.remove(key);
     }
     return true;
   }

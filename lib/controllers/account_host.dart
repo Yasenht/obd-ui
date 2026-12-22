@@ -88,7 +88,7 @@ class AccountHostState extends State<AccountHost> {
           await old.prepareToClose();
           old.dispose();
           // بعد الإغلاق لا قبله: الإغلاق نفسه يكتب آخر البيانات.
-          if (widget.auth.takeDeleted(old.storage.accountId)) {
+          if (widget.auth.takeErase(old.storage.accountId)) {
             await old.storage.erase();
           }
         }

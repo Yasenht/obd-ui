@@ -105,7 +105,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _buildManualTerminal(context, controller, palette),
                   const SizedBox(height: AppSpace.md),
-                  _buildDebugLogCard(context, controller, palette),
+                  ListenableBuilder(
+                    listenable: controller.debugLogChanges,
+                    builder: (context, _) =>
+                        _buildDebugLogCard(context, controller, palette),
+                  ),
                 ],
               ),
             ),

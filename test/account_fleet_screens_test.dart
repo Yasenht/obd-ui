@@ -32,6 +32,7 @@ import 'package:drive_scope/theme/app_theme.dart';
 import 'package:drive_scope/widgets/fleet/fleet_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -235,6 +236,8 @@ void main() {
 
   Future<void> start(WidgetTester tester,
       {FakeUser? user, List<FakeUser> others = const []}) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    AccountStorage.reset();
     SharedPreferences.setMockInitialValues({});
     server = FakeAccountServer(users: [if (user != null) user, ...others])
       ..route = fleetRoute;
@@ -252,6 +255,7 @@ void main() {
               inner: server.client())),
     );
     await tester.runAsync(() async {
+      await AccountStorage.keys.cipher();
       await auth.restore();
       if (user != null) {
         await auth.login(username: user.username, password: user.password);
@@ -477,6 +481,8 @@ void main() {
     testWidgets('سيارات الهاتف: تُختار بالاسم، وسيارة غريبة غير مختارة',
         (tester) async {
       await start(tester, user: owner());
+      FlutterSecureStorage.setMockInitialValues({});
+      AccountStorage.reset();
       SharedPreferences.setMockInitialValues({
         'selected_vehicle_v1': jsonEncode({
           'id': 'mine',
@@ -564,6 +570,8 @@ void main() {
 
     testWidgets('حساب يديره أسطول لا يُسأل عن سيارات الهاتف', (tester) async {
       await start(tester, user: FakeUser('d1', 'driver', 'p', managed: true));
+      FlutterSecureStorage.setMockInitialValues({});
+      AccountStorage.reset();
       SharedPreferences.setMockInitialValues({
         'selected_vehicle_v1': jsonEncode({'id': 'mine', 'vin': _vin})
       });
@@ -659,6 +667,8 @@ void main() {
       await start(tester);
       await show(tester, const AccountGate(child: Text('التطبيق')));
       expect(find.textContaining('لا تحذف التطبيق'), findsNothing);
+      FlutterSecureStorage.setMockInitialValues({});
+      AccountStorage.reset();
       SharedPreferences.setMockInitialValues({
         'selected_vehicle_v1': jsonEncode({'id': 'mine', 'vin': _vin})
       });
@@ -678,6 +688,32 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الخروج'));
       await settle(tester);
       expect(auth.signedIn, isFalse);
+      await done(tester);
+    });
+
+    testWidgets('الخروج يسأل عن بيانات الهاتف، والافتراضي الإبقاء',
+        (tester) async {
+      await start(tester, user: FakeUser('u1', 'new', 'Long-Enough-1'));
+      // أصغر شاشة وأكبر خط: لا فيض.
+      await show(tester, AccountScreen(app: app),
+          size: const Size(320, 640), textScale: 1.6, mode: ThemeMode.dark);
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('account-logout')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tap(tester, 'account-logout');
+      final box = find.byKey(const ValueKey('logout-erase'));
+      expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+      expect(find.textContaining('لا تعود'), findsOneWidget);
+      await tester.tap(find.text('إلغاء'));
+      await settle(tester);
+      expect(auth.signedIn, isTrue);
+
+      await tap(tester, 'account-logout');
+      await tap(tester, 'logout-erase');
+      expect(tester.takeException(), isNull);
+      await tap(tester, 'logout-confirm');
+      expect(auth.signedIn, isFalse);
+      expect(auth.takeErase('u1'), isTrue);
       await done(tester);
     });
 

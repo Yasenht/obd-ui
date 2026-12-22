@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/trip_location.dart';
+import 'data_cipher.dart';
 
 abstract class TripRouteStorage {
   Future<void> append(
@@ -53,10 +54,16 @@ String encodeTripRoute(List<TripLocationPoint> points) =>
     points.map((point) => '${jsonEncode(point.toRow())}\n').join();
 
 class FileTripRouteStorage implements TripRouteStorage {
-  FileTripRouteStorage({Future<Directory> Function()? baseDirectory})
-      : _baseDirectory = baseDirectory ?? getApplicationSupportDirectory;
+  FileTripRouteStorage({
+    Future<Directory> Function()? baseDirectory,
+    Future<DataCipher?> Function()? cipher,
+  })  : _baseDirectory = baseDirectory ?? getApplicationSupportDirectory,
+        _loadCipher = cipher ?? (() async => null);
 
   final Future<Directory> Function() _baseDirectory;
+
+  /// كل دفعة نقاط سطر مشفّر مستقل، فيبقى الإلحاق ممكناً والتلف محصوراً.
+  final Future<DataCipher?> Function() _loadCipher;
   Future<void> _queue = Future<void>.value();
 
   Future<Directory> _vehicleDirectory(String vehicleId) async {
@@ -71,6 +78,52 @@ class FileTripRouteStorage implements TripRouteStorage {
     return File('${(await _vehicleDirectory(vehicleId)).path}/$tripId.jsonl');
   }
 
+  /// موضع الملف في التشفير: لا يُقرأ محتوى رحلة باسم رحلة أخرى.
+  static String _place(File file) =>
+      'route/${file.uri.pathSegments.reversed.take(2).join('/')}';
+
+  static String _decode(String content, DataCipher? cipher, String place) {
+    if (cipher == null) return content;
+    final plain = StringBuffer();
+    for (final line in const LineSplitter().convert(content)) {
+      final text = cipher.decrypt(line, place);
+      if (text != null) plain.writeln(text);
+    }
+    return plain.toString();
+  }
+
+  /// يشفّر المسارات المحفوظة نصاً صريحاً. الملف الجديد يُكتب كاملاً ثم يحل محل
+  /// القديم، فلا يضيع مسار إن انقطع العمل.
+  Future<void> protectExisting() => _serialize(() async {
+        final cipher = await _loadCipher();
+        if (cipher == null || cipher.locked) return;
+        final root = Directory('${(await _baseDirectory()).path}/trip_routes');
+        if (!await root.exists()) return;
+        for (final file in await root.list(recursive: true).toList()) {
+          if (file is! File) continue;
+          if (file.path.endsWith('.tmp')) {
+            await file.delete();
+            continue;
+          }
+          if (!file.path.endsWith('.jsonl')) continue;
+          final content =
+              utf8.decode(await file.readAsBytes(), allowMalformed: true);
+          final lines = const LineSplitter().convert(content);
+          if (lines.every((l) => l.isEmpty || DataCipher.isEncrypted(l))) {
+            continue;
+          }
+          final place = _place(file);
+          final points = decodeTripRoute(_decode(content, cipher, place));
+          final temp = File('${file.path}.tmp');
+          await temp.writeAsString(
+              points.isEmpty
+                  ? ''
+                  : '${cipher.encrypt(encodeTripRoute(points), place)}\n',
+              flush: true);
+          await temp.rename(file.path);
+        }
+      });
+
   Future<T> _serialize<T>(Future<T> Function() action) {
     final run = _queue.then((_) => action());
     _queue = run.then((_) {}, onError: (Object _) {});
@@ -83,9 +136,13 @@ class FileTripRouteStorage implements TripRouteStorage {
       _serialize(() async {
         if (points.isEmpty) return;
         final file = await _file(vehicleId, tripId);
+        final cipher = await _loadCipher();
+        final text = encodeTripRoute(points);
+        // مفتاح غير متاح: خطأ يُبقي الدفعة في الذاكرة، لا نص صريح.
+        final line =
+            cipher == null ? text : '${cipher.encrypt(text, _place(file))}\n';
         await file.parent.create(recursive: true);
-        await file.writeAsString(encodeTripRoute(points),
-            mode: FileMode.append, flush: true);
+        await file.writeAsString(line, mode: FileMode.append, flush: true);
       });
 
   @override
@@ -93,8 +150,10 @@ class FileTripRouteStorage implements TripRouteStorage {
       _serialize(() async {
         final file = await _file(vehicleId, tripId);
         if (!await file.exists()) return const <TripLocationPoint>[];
-        return decodeTripRoute(
-            utf8.decode(await file.readAsBytes(), allowMalformed: true));
+        return decodeTripRoute(_decode(
+            utf8.decode(await file.readAsBytes(), allowMalformed: true),
+            await _loadCipher(),
+            _place(file)));
       });
 
   @override

@@ -93,8 +93,8 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
     final repository = widget.repository ??
         context
             .getInheritedWidgetOfExactType<AppScope>()
-            ?.notifier
-            ?.vehicleImages;
+            ?.controller
+            .vehicleImages;
     if (!identical(repository, _repository)) {
       _repository = repository;
       _load();

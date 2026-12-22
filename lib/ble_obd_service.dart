@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/protocol_detection.dart';
 import 'obd_protocol.dart';
+import 'services/app_log.dart';
 
 /// حالة رابط Bluetooth مع جهاز Freematics (وليست حالة الاتصال بالمركبة —
 /// تلك في [VehicleLinkState]).
@@ -580,6 +581,11 @@ class BleObdService {
   void _ensureAdapterMonitor() {
     if (_adapterSubscription != null) return;
     try {
+      // مكتبة البلوتوث تكتب عناوين الأجهزة في سجل الهاتف من تلقاء نفسها.
+      if (kReleaseMode) {
+        unawaited(FlutterBluePlus.setLogLevel(LogLevel.none)
+            .catchError((Object _) {}));
+      }
       _adapterSubscription = FlutterBluePlus.adapterState.listen(
         _onAdapterState,
         onError: (Object error) => _log('BLE adapter state error: $error'),
@@ -724,8 +730,10 @@ class BleObdService {
 
   void appLog(String message) => _log(message);
 
-  void _log(String message) {
-    debugPrint(message);
+  void _log(String raw) {
+    final message = maskVins(raw);
+    // في نسخة الإصدار: السجل داخل التطبيق فقط، لا سجل الهاتف.
+    if (!kReleaseMode) debugPrint(message);
 
     if (!_debugLogController.isClosed) {
       _debugLogController.add(

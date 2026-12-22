@@ -12,6 +12,7 @@ import 'package:drive_scope/services/session_http_client.dart';
 import 'package:drive_scope/services/vehicle_claim_service.dart';
 import 'package:drive_scope/services/vehicle_management_api.dart';
 import 'package:drive_scope/vehicle_details_repository.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,6 +33,8 @@ void main() {
   late String registeredAs;
 
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    AccountStorage.reset();
     SharedPreferences.setMockInitialValues({});
     owners = {'old1': null};
     registeredAs = 'old1';

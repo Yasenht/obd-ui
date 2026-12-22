@@ -773,8 +773,14 @@ class _VehicleCommCard extends StatelessWidget {
 class _LinkStatsCard extends StatelessWidget {
   const _LinkStatsCard();
 
+  // يتغيّر مع كل أمر، فيتابع السجل الفني مباشرة.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: context.controller.debugLogChanges,
+        builder: (context, _) => _card(context),
+      );
+
+  Widget _card(BuildContext context) {
     final c = context.controller;
     final palette = Palette.of(context);
     final stats = c.linkStats;
@@ -844,8 +850,14 @@ class _CommLogCard extends StatelessWidget {
 
   static const int _limit = 30;
 
+  // يتغيّر مع كل أمر، فيتابع السجل الفني مباشرة.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: context.controller.debugLogChanges,
+        builder: (context, _) => _card(context),
+      );
+
+  Widget _card(BuildContext context) {
     final AppController c = context.controller;
     final palette = Palette.of(context);
     final all = c.debugLogs;

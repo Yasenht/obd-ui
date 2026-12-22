@@ -156,7 +156,7 @@ class MainShellState extends State<MainShell>
         enabled: _index == index,
         child: PrimaryScrollController(
           controller: _scrollControllers[index],
-          child: child,
+          child: VisibleAppScope(child: child),
         ),
       );
 
@@ -177,15 +177,18 @@ class MainShellState extends State<MainShell>
     }
     // الأعطال داخل الأدوات: عددها يبقى ظاهراً في الشريط.
     if (index != kToolsTabIndex) return icon;
-    final count = context.controller.dtcCodes.length;
-    return Semantics(
-      label: count == 0 ? null : '$count أكواد أعطال',
-      child: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: icon,
-      ),
-    );
+    // العدد وحده يتبع المتحكم، لا هيكل التطبيق كله.
+    return Builder(builder: (context) {
+      final count = context.controller.dtcCodes.length;
+      return Semantics(
+        label: count == 0 ? null : '$count أكواد أعطال',
+        child: Badge(
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          child: icon,
+        ),
+      );
+    });
   }
 
   @override
@@ -205,13 +208,15 @@ class MainShellState extends State<MainShell>
             _driveVisited
                 ? PermissionGate(
                     permission: FleetPermission.useGarage,
-                    child: VirtualGarageScreen(
-                      key: _drive,
-                      app: context.controller,
-                      embedded: true,
-                      onChooseVehicle: () => selectTab(kHomeTabIndex),
-                      onFullscreen: (value) =>
-                          setState(() => _driveFullscreen = value),
+                    child: Builder(
+                      builder: (context) => VirtualGarageScreen(
+                        key: _drive,
+                        app: context.controller,
+                        embedded: true,
+                        onChooseVehicle: () => selectTab(kHomeTabIndex),
+                        onFullscreen: (value) =>
+                            setState(() => _driveFullscreen = value),
+                      ),
                     ),
                   )
                 : const SizedBox.shrink(),

@@ -387,7 +387,8 @@ class AppController extends ChangeNotifier {
   late final TripRouteTrackingService tripRoutes = TripRouteTrackingService(
     alwaysOn: true,
     storage: _tripRouteStorage ??
-        FileTripRouteStorage(baseDirectory: storage.directory),
+        FileTripRouteStorage(
+            baseDirectory: storage.directory, cipher: storage.cipher),
     preferencesLoader: storage.prefs,
     gnss: FreematicsGNSSService(
       send: (command) => bleService.sendCommand(command,
@@ -775,9 +776,21 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// مسارات حُفظت قبل التشفير. فشلها يُعاد في التشغيل التالي.
+  Future<void> _protectRoutes() async {
+    final routes = tripRoutes.storage;
+    if (routes is! FileTripRouteStorage) return;
+    try {
+      await routes.protectExisting();
+    } on Exception catch (error) {
+      debugPrint('AppController: routes not protected (${error.runtimeType})');
+    }
+  }
+
   Future<void> loadPreferences() async {
     unawaited(_loadVehicleSpecs());
     unawaited(garageStore.load());
+    unawaited(_protectRoutes());
     final prefs = await storage.prefs();
     final saved = prefs.getString(_themekey);
     if (saved == 'light') {
@@ -1039,6 +1052,10 @@ class AppController extends ChangeNotifier {
   final List<String> _debugLogs = <String>[];
   List<String> get debugLogs => List.unmodifiable(_debugLogs);
 
+  /// يتغيّر مع السجل الفني وحده: رسائله غزيرة ولا تخص بقية الشاشات.
+  Listenable get debugLogChanges => _debugLogChanges;
+  final ValueNotifier<int> _debugLogChanges = ValueNotifier<int>(0);
+
   bool _busy = false;
   bool get busy => _busy;
 
@@ -1052,11 +1069,10 @@ class AppController extends ChangeNotifier {
 
   void clearDebugLogs() {
     _debugLogs.clear();
-    notifyListeners();
+    _debugLogChanges.value++;
   }
 
   void log(String message) {
-    debugPrint(message);
     // إظهار رسائل مستوى التعليمة في سجل BLE داخل التطبيق
     // (مشاهدة الأدوات الفنية في شاشة الإعدادات).
     bleService.appLog(message);
@@ -1292,7 +1308,7 @@ class AppController extends ChangeNotifier {
       // قصيرة في إشعار واحد.
       _debugNotifyTimer ??= Timer(const Duration(milliseconds: 300), () {
         _debugNotifyTimer = null;
-        notifyListeners();
+        _debugLogChanges.value++;
       });
     });
 
@@ -1347,6 +1363,7 @@ class AppController extends ChangeNotifier {
     _statusSubscription?.cancel();
     _debugLogSubscription?.cancel();
     _debugNotifyTimer?.cancel();
+    _debugLogChanges.dispose();
     _infoSubscription?.cancel();
     bodySignals.dispose();
     _outboxTimer?.cancel();

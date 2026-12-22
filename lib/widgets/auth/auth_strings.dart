@@ -154,6 +154,18 @@ class AuthStrings {
           '$pending of your records have not reached the server yet. They stay '
               'on this phone for your account and are sent when you sign in '
               'again.');
+  String get eraseOnLogout =>
+      _t('امسح بياناتي من هذا الهاتف', 'Erase my data from this phone');
+  String get eraseOnLogoutNote => _t(
+      'السيارات والرحلات ومساراتها والسجلات. ما وصل منها إلى الخادم يبقى في '
+          'حسابك. مسارات الرحلات محفوظة على هذا الهاتف فقط ولا تعود.',
+      'Cars, trips, their routes and records. What reached the server stays in '
+          'your account. Trip routes exist only on this phone and can’t be '
+          'brought back.');
+  String erasePending(int pending) => _t(
+      'سجلات لم تصل إلى الخادم بعد: $pending. إن مسحتها الآن ضاعت نهائياً.',
+      'Records not on the server yet: $pending. Erasing now loses them for '
+          'good.');
   String get logoutAll => _t('الخروج من كل الأجهزة', 'Sign out everywhere');
   String get logoutAllMessage => _t(
       'سيُسجَّل خروجك من هذا الهاتف ومن كل جهاز آخر.',
