@@ -105,7 +105,7 @@ DriveScope تطبيق Flutter عربي لتشخيص السيارات ومراق�
 | المنصة | الوضع |
 |---|---|
 | Android | المنصة الأساسية. `minSdk 24` و`targetSdk 36` من إعدادات Flutter 3.44.8. تعمل المراقبة في الخلفية بخدمة أمامية |
-| iOS | يُبنى ويعمل في المحاكي. لا مراقبة في الخلفية. هدف النشر في المشروع 13.0 بينما يرفض Xcode المثبّت أقل من 15.0، و`flutter run` يتوقف لأن المشروع ما زال يستخدم CocoaPods وهو غير مثبّت |
+| iOS | يُبنى ويعمل في المحاكي. لا مراقبة في الخلفية. الحد الأدنى iOS 15.0، والإضافات عبر Swift Packages دون CocoaPods |
 | macOS وWindows وLinux وweb | مجلدات القوالب موجودة. لم يُعثر على ما يدل على دعم فعلي أو اختبار، وBLE والأذونات مكتوبة لـ Android وiOS |
 
 ### مسار البيانات باختصار
@@ -429,7 +429,7 @@ flowchart LR
 | توقيع الإصدار | **مفاتيح debug** مع ملاحظة TODO | `:33-38` |
 | Java وKotlin وAGP وGradle | 17؛ 2.3.20؛ 9.1.1؛ 9.3.1 | `build.gradle.kts`، `settings.gradle.kts`، `gradle-wrapper.properties` |
 | الكود الأصلي | `MainActivity` فارغ يرث `FlutterActivity` | `MainActivity.kt` |
-| معرّف iOS | `com.example.obd3Scanner`، الحد الأدنى iOS 13.0 | `ios/Runner.xcodeproj/project.pbxproj` |
+| معرّف iOS | `com.example.obd3Scanner`، الحد الأدنى iOS 15.0 | `ios/Runner.xcodeproj/project.pbxproj` |
 | الاستحقاقات | لا يوجد ملف `.entitlements` | `ios/Runner/` |
 | كود iOS | `AppDelegate` يضبط مندوب الإشعارات ويسجل الإضافات، و`SceneDelegate` فارغ | `ios/Runner/AppDelegate.swift` |
 | إصدار التطبيق | `0.1.0+1`، ومكرر كنص ثابت في `app_controller.dart:3521` | `pubspec.yaml` |
