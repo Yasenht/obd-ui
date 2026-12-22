@@ -372,7 +372,7 @@ void main() {
         (tester) async {
       // نافذة طويلة جداً حتى تُبنى كل بطاقات النتيجة دفعة واحدة (المحتوى
       // أطول بعد رفع حجم الخط الأدنى إلى 11–12 للوصولية).
-      _setPhoneSize(tester, height: 12000);
+      _setPhoneSize(tester, height: 13000);
       final controller =
           _ResultController(result: _richResult(), vehicle: _vehicle());
       await tester
@@ -431,6 +431,21 @@ void main() {
     );
     expect(find.text('النتيجة أقدم من آخر قراءة للأكواد'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await _tearDown(tester, controller);
+  });
+
+  testWidgets('جواب القيادة يسبق تفاصيل النتيجة', (tester) async {
+    _setPhoneSize(tester, height: 12000);
+    final controller =
+        _ResultController(result: _richResult(), vehicle: _vehicle());
+    await tester.pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+    await tester.pumpAndSettle();
+    final answer = find.byKey(const ValueKey('drive-verdict'));
+    expect(answer, findsOneWidget);
+    expect(
+      tester.getTopLeft(answer).dy,
+      lessThan(tester.getTopLeft(find.text('نتيجة الفحص: فحص جزئي')).dy),
+    );
     await _tearDown(tester, controller);
   });
 

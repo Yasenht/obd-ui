@@ -13,11 +13,13 @@ import '../models/vehicle_health.dart';
 import '../obd_frames.dart';
 import '../obd_monitor_units.dart';
 import '../services/diagnostic_scan_service.dart';
+import '../services/drive_verdict.dart';
 import '../services/dtc_analysis_response_mapper.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import '../widgets/diagnostic_fault_card.dart';
+import '../widgets/drive_verdict_card.dart';
 import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
@@ -152,6 +154,26 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
     setState(() => _cancelRequested = true);
   }
 
+  /// جواب «هل أقود السيارة؟» يسبق تفاصيل النتيجة.
+  Widget _driveVerdict(AppController c, ComprehensiveScanResult result) {
+    final now = DateTime.now();
+    return DriveVerdictCard(
+      verdict: DriveVerdict.evaluate(
+        result: result,
+        currentDtcs: c.scannedDtcs,
+        thresholds: c.activeVehicleThresholds.$1,
+        now: now,
+      ),
+      scannedAt: result.completedAt,
+      now: now,
+      onShowFault: (code, ecuId) =>
+          _push(context, FaultDetailsScreen(code: code, ecuId: ecuId)),
+      onRescan: c.comprehensiveScanning || _scanBlockReason(c) != null
+          ? null
+          : _start,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.controller;
@@ -237,6 +259,7 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
+              _driveVerdict(c, result),
               _ResultHeaderCard(result: result),
               _SummaryMetrics(result: result),
               const SizedBox(height: 12),
@@ -602,15 +625,7 @@ class _ResultHeaderCard extends StatelessWidget {
     };
     // بعد مسح الأكواد أو قراءة أحدث تتغيّر قائمة الأكواد الحالية في المتحكم
     // بينما تبقى هذه النتيجة كما هي — ننبّه بدل عرضها كحالة راهنة.
-    // ما أُبقي لأن وضعه لم يُقرأ ليس تغيّراً بعد الفحص.
-    final currentKeys = c.scannedDtcs
-        .where((d) => !r.unreadStates.contains(d.state))
-        .map((d) => d.key)
-        .toSet();
-    final resultKeys = r.dtcs.map((d) => d.key).toSet();
-    final stale = r.completeness != ScanCompleteness.failed &&
-        (currentKeys.length != resultKeys.length ||
-            !currentKeys.containsAll(resultKeys));
+    final stale = DriveVerdict.codesChangedSince(r, c.scannedDtcs);
     final failedSteps =
         r.steps.where((s) => s.status == ScanStepStatus.failed).toList();
     final unsupportedSteps =
