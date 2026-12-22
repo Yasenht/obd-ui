@@ -1524,15 +1524,20 @@ class BleObdService {
     }
   }
 
+  static const String _tagAlphabet =
+      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+  /// خانة واحدة دائماً: دفعة 5 حساسات مع وسمها 20 بايت بالضبط، وخانة ثانية
+  /// تتجاوز [maxCommandBytes] فتُرسل الدفعة بلا حماية.
   String _nextTag() {
-    _tagCounter = (_tagCounter % 1295) + 1;
-    return _tagCounter.toRadixString(36);
+    _tagCounter = (_tagCounter + 1) % _tagAlphabet.length;
+    return _tagAlphabet[_tagCounter];
   }
 
   Future<String> _execute(_PendingCommand item) async {
     final characteristic = _commandCharacteristic!;
 
-    // بعد مهلة في وضع v1 (بلا وسوم) قد يصل رد متأخر — ننتظر قليلاً
+    // بعد مهلة أمر بلا وسم (v1، أو أطول من أن يتسع له) قد يصل رد متأخر — ننتظر قليلاً
     // ونفرغ المخزن كي لا يُنسب لأمر لاحق.
     final drainUntil = _drainUntil;
     if (drainUntil != null) {
@@ -1581,7 +1586,7 @@ class BleObdService {
       stats.timeouts++;
       final partial = _rxBuffer.toString();
       _recordError('مهلة الأمر ${item.command}');
-      if (!_tagsEnabled) {
+      if (tag == null) {
         _drainUntil = DateTime.now().add(const Duration(milliseconds: 600));
       }
       if (partial.trim().isNotEmpty) {
@@ -1663,6 +1668,11 @@ class BleObdService {
         _log('BLE RX: رد بوسم ${tag ?? 'بلا وسم'} لا يطابق $expected — أُهمل.');
         return;
       }
+    } else if (tag != null) {
+      // الطلب الحالي بلا وسم: رد موسوم يخص طلباً سابقاً انتهت مهلته.
+      stats.staleDiscarded++;
+      _log('BLE RX: رد بوسم $tag لطلب سابق — أُهمل.');
+      return;
     } else if (_activeWireCommand != null &&
         payload.toUpperCase() == _activeWireCommand!.toUpperCase()) {
       // صدى الأمر (ATE1): ليس الرد نفسه.

@@ -41,8 +41,8 @@
 * Request: `#<tag>:<command>\r` where `<tag>` is 1–6 alphanumeric characters.
 * Response: `#<tag>:<payload>\r`.
 * Untagged requests receive untagged responses (v1 behaviour).
-* The app enables tags only when `CAP?` reports `TAGS=1`. Tags are base-36 counters (`1`…`zz`). If a tag would make the write exceed 20 bytes, the request is sent untagged.
-* The app discards any frame whose tag does not match the in-flight request (late reply to a timed-out request) and counts it in `stats.staleDiscarded`.
+* The app enables tags only when `CAP?` reports `TAGS=1`. The app uses one-character tags (`0-9A-Za-z`, in rotation), so a five-PID batch with its tag is exactly 20 bytes. If a tag would still make the write exceed 20 bytes, the request is sent untagged; after such a request times out the app waits 600 ms before the next one.
+* The app discards any frame whose tag does not match the in-flight request (late reply to a timed-out request), including a tagged frame that arrives while an untagged request is in flight, and counts it in `stats.staleDiscarded`.
 
 ## 3. Command queue & concurrency (app side)
 

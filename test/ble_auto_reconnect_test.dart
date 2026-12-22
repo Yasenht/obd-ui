@@ -35,6 +35,12 @@ base class _FakePlatform extends FlutterBluePlusPlatform {
   /// ردود بديلة: الأمر → الرد.
   final replies = <String, String>{};
 
+  /// رد متأخر (مرة واحدة): الأمر → المدة.
+  final late = <String, Duration>{};
+
+  /// ما وصل إلى الجهاز كما أُرسل.
+  final wires = <String>[];
+
   /// يقطع الرابط عند استلام هذا الأمر (مرة واحدة).
   String? dropOn;
 
@@ -209,7 +215,8 @@ base class _FakePlatform extends FlutterBluePlusPlatform {
 
   @override
   Future<bool> writeCharacteristic(BmWriteCharacteristicRequest request) async {
-    final wire = utf8.decode(request.value).trim();
+    wires.add(utf8.decode(request.value));
+    final wire = wires.last.trim();
     final match = RegExp(r'^(#\w+:)?(.*)$').firstMatch(wire)!;
     final tag = match.group(1) ?? '';
     final command = match.group(2)!;
@@ -232,7 +239,7 @@ base class _FakePlatform extends FlutterBluePlusPlatform {
         _ => 'OK',
       };
       Timer(
-          Duration.zero,
+          late.remove(command) ?? Duration.zero,
           () => _received.add(
               _data(request.remoteId, _notify, utf8.encode('$tag$reply\r'))));
     });
@@ -270,6 +277,8 @@ void main() {
       ..connectCalls = 0
       ..dropOn = null
       ..replies.clear()
+      ..late.clear()
+      ..wires.clear()
       ..silent.clear();
     platform.setAdapter(BmAdapterStateEnum.on);
     device = BluetoothDevice.fromId('00:00:00:00:00:0${nextId++}');
@@ -467,5 +476,68 @@ void main() {
         'بدء إعادة الاتصال');
     ble.retryReconnectNow();
     await _until(connected, 'اتصال فوري');
+  });
+
+  group('DS-19: رد متأخر لا يُنسب إلى أمر آخر', () {
+    const batch = 'OBD 010C0D05040B';
+    const next = 'OBD 010C0D05040F';
+    const short = Duration(milliseconds: 60);
+
+    test('دفعة 5 حساسات تحمل وسماً دائماً ولا تتجاوز 20 بايت', () async {
+      await connect();
+      platform.wires.clear();
+      for (var i = 0; i < 80; i++) {
+        await ble.sendCommand(batch);
+      }
+      final sent = platform.wires.where((w) => w.contains(batch)).toList();
+      expect(sent, hasLength(80));
+      for (final wire in sent) {
+        expect(wire, matches(RegExp(r'^#[0-9A-Za-z]:OBD 010C0D05040B\r$')));
+        expect(utf8.encode(wire).length, BleObdService.maxCommandBytes);
+      }
+      expect(sent.take(60).toSet(), hasLength(60), reason: 'وسوم مختلفة');
+    });
+
+    test('دفعة تأخر ردها لا تصير جواب الدفعة التالية', () async {
+      await connect();
+      for (var i = 0; i < 40; i++) {
+        await ble.sendCommand('OBD 010C');
+      }
+      platform.replies[batch] = 'OLD';
+      platform.replies[next] = 'NEW';
+      platform.late[batch] = const Duration(milliseconds: 90);
+      platform.late[next] = const Duration(milliseconds: 90);
+      final stale = ble.stats.staleDiscarded;
+      await expectLater(ble.sendCommand(batch, timeout: short),
+          throwsA(isA<TimeoutException>()));
+      expect(await ble.sendCommand(next), 'NEW');
+      expect(ble.stats.staleDiscarded, stale + 1);
+    });
+
+    test('أمر طويل بلا وسم: لا يقبل رداً موسوماً لغيره', () async {
+      await connect();
+      const long = 'UDS 7E0 22F19001';
+      const longer = '${long}02';
+      platform.replies[batch] = 'OLD';
+      platform.replies[longer] = 'NEW';
+      platform.late[batch] = const Duration(milliseconds: 90);
+      platform.late[longer] = const Duration(milliseconds: 90);
+      await expectLater(ble.sendCommand(batch, timeout: short),
+          throwsA(isA<TimeoutException>()));
+      expect(await ble.sendCommand(longer), 'NEW');
+      expect(platform.wires, contains('$longer\r'), reason: 'لا يتسع لوسم');
+    });
+
+    test('أمر بلا وسم تأخر رده: يُهمل قبل الأمر الطويل التالي', () async {
+      await connect();
+      const first = 'UDS 7E0 22F1900102', second = 'UDS 7E0 22F1900103';
+      platform.replies[first] = 'OLD';
+      platform.replies[second] = 'NEW';
+      platform.late[first] = const Duration(milliseconds: 90);
+      platform.late[second] = const Duration(milliseconds: 90);
+      await expectLater(ble.sendCommand(first, timeout: short),
+          throwsA(isA<TimeoutException>()));
+      expect(await ble.sendCommand(second), 'NEW');
+    });
   });
 }
