@@ -2191,17 +2191,29 @@ class _ClearCodesCard extends StatelessWidget {
     if (!await _confirmStepTwo(context, vehicleName)) return;
     if (!context.mounted) return;
 
-    final raw = await c.clearFaultCodes();
+    final outcome = await c.clearFaultCodes();
     if (!context.mounted) return;
+    final codes = c.dtcCodes.join('، ');
     await showResultSheet(
       context,
       title: 'مسح أكواد الأعطال',
-      success: raw != null,
-      summary: raw != null
-          ? 'نُفّذ أمر المسح — ذاكرة الأعطال في وحدة التحكم مُمسحة. المسح لا '
-              'يعني الإصلاح: انتظر قليلاً ثم أعد الفحص الشامل للتحقق.'
-          : (c.error ?? 'فشل مسح الأكواد — لم تُمسح ذاكرة الأعطال.'),
-      raw: raw,
+      success: outcome == DtcClearOutcome.cleared,
+      summary: switch (outcome) {
+        DtcClearOutcome.cleared when codes.isEmpty =>
+          'تم المسح. أعاد التطبيق القراءة ولم يجد أكواداً. المسح لا يعني '
+              'الإصلاح: قد يعود الكود بعد القيادة إن بقي العطل.',
+        DtcClearOutcome.cleared =>
+          'تم المسح. بقيت أكواد دائمة: $codes. لا يحذفها أي جهاز، والسيارة '
+              'تزيلها بنفسها بعد أن تتأكد من زوال العطل.',
+        DtcClearOutcome.stillPresent =>
+          'ما زالت هذه الأكواد موجودة بعد المسح: $codes. إما أن السيارة رفضت '
+              'المسح أو أن العطل عاد فوراً. أطفئ المحرك واترك المفتاح على وضع '
+              'التشغيل ثم أعد المحاولة، فإن بقيت فالعطل يحتاج إصلاحاً.',
+        DtcClearOutcome.unverified =>
+          'أُرسل أمر المسح، وتعذر التأكد من نتيجته. الأكواد المعروضة من آخر '
+              'قراءة قبل المسح. أعد فحص الأكواد لمعرفة النتيجة.',
+        null => c.error ?? 'فشل مسح الأكواد — لم تُمسح ذاكرة الأعطال.',
+      },
     );
   }
 
@@ -2215,11 +2227,13 @@ class _ClearCodesCard extends StatelessWidget {
         ? 'اتصل بجهاز التشخيص أولاً.'
         : !c.canDiagnose
             ? 'اختر مركبة مسجّلة مطابقة قبل المسح كي يُسجَّل الحدث في سجلها.'
-            : moving
-                ? 'المركبة تتحرك (${formatDiagNumber(speed)} km/h) — المسح ممنوع.'
-                : c.comprehensiveScanning || c.busy
-                    ? 'عملية أخرى جارية على الجهاز.'
-                    : null;
+            : c.clearingCodes
+                ? 'جارٍ المسح ثم قراءة الأكواد من جديد للتأكد…'
+                : moving
+                    ? 'المركبة تتحرك (${formatDiagNumber(speed)} km/h) — المسح ممنوع.'
+                    : c.comprehensiveScanning || c.busy
+                        ? 'عملية أخرى جارية على الجهاز.'
+                        : null;
 
     return DiagCard(
       title: 'مسح أكواد الأعطال',

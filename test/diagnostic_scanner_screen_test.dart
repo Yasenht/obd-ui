@@ -65,6 +65,23 @@ class _ResultController extends AppController {
       codesClearedSinceScan ? const <ScannedDtc>[] : result.dtcs;
 }
 
+/// متحكم متصل يعيد نتيجة مسح محددة (بيانات اختبار فقط).
+class _ClearController extends _ResultController {
+  _ClearController(this.outcome)
+      : super(result: _richResult(), vehicle: _vehicle());
+
+  final DtcClearOutcome outcome;
+
+  @override
+  bool get connected => true;
+  @override
+  bool get canDiagnose => true;
+  @override
+  List<String> get dtcCodes => const ['P0301'];
+  @override
+  Future<DtcClearOutcome?> clearFaultCodes() async => outcome;
+}
+
 VehicleDetailsRecord _vehicle() => VehicleDetailsRecord(
       id: 'veh-1',
       name: 'هوندا أكورد العائلة',
@@ -416,6 +433,37 @@ void main() {
     expect(tester.takeException(), isNull);
     await _tearDown(tester, controller);
   });
+
+  // DS-17: الشاشة لا تعلن النجاح إلا بعد التأكد.
+  for (final (outcome, text) in const [
+    (DtcClearOutcome.cleared, 'بقيت أكواد دائمة: P0301'),
+    (DtcClearOutcome.stillPresent, 'ما زالت هذه الأكواد موجودة بعد المسح'),
+    (DtcClearOutcome.unverified, 'تعذر التأكد من نتيجته'),
+  ]) {
+    testWidgets('نتيجة المسح: ${outcome.name}', (tester) async {
+      _setPhoneSize(tester);
+      final controller = _ClearController(outcome);
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester.pumpAndSettle();
+      final button = find.text('مسح الأكواد');
+      await tester.scrollUntilVisible(button, 300,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('امسح الأكواد الآن'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(text), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tearDown(tester, controller);
+    });
+  }
 
   group('VehicleSystemsList', () {
     const systems = <SystemScanStatus>[

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothAdapterState;
@@ -109,6 +110,18 @@ class _Unclosed extends http.BaseClient {
   void close() {}
 }
 
+/// نتيجة مسح الأكواد كما ظهرت بإعادة القراءة، لا كما ردّ الجهاز.
+enum DtcClearOutcome {
+  /// لا أكواد مخزّنة ولا معلّقة. قد تبقى أكواد دائمة: السيارة تزيلها بنفسها.
+  cleared,
+
+  /// ما زالت أكواد موجودة: رُفض المسح أو عاد العطل فوراً.
+  stillPresent,
+
+  /// أُرسل المسح وتعذرت القراءة بعده.
+  unverified,
+}
+
 /// الحالة المشتركة للتطبيق: الاتصال، الفحص، البيانات الحية،
 /// السجل، وإعدادات المظهر.
 ///
@@ -163,17 +176,15 @@ class AppController extends ChangeNotifier {
         vinDecoder = vinDecoder ?? VinDecoder.shared,
         userActivity = userActivity ??
             UserLastActiveTracker(preferencesLoader: storage.prefs),
-        vehicleDetailsRepository =
-            vehicleDetailsRepository ??
-                VehicleDetailsRepository(
-                    api: HttpVehicleManagementApi(
-                        baseUrl: const HealthApiConfig().baseUrl,
-                        client: apiClient)),
+        vehicleDetailsRepository = vehicleDetailsRepository ??
+            VehicleDetailsRepository(
+                api: HttpVehicleManagementApi(
+                    baseUrl: const HealthApiConfig().baseUrl,
+                    client: apiClient)),
         healthRepository = healthRepository ??
             LocalHealthRecordRepository(preferencesLoader: storage.prefs),
-        remoteHealthRepository =
-            remoteHealthRepository ??
-                RemoteHealthRecordRepository(client: apiClient),
+        remoteHealthRepository = remoteHealthRepository ??
+            RemoteHealthRecordRepository(client: apiClient),
         bleService = bleService ?? BleObdService();
 
   /// مكان بيانات هذا الحساب على الهاتف. المتحكم كله يُبنى لحساب واحد، ويُستبدل
@@ -235,9 +246,8 @@ class AppController extends ChangeNotifier {
           remote: GarageModelRemote.enabled
               ? GarageModelRemote(
                   api: healthBackend,
-                  clientFactory: _apiClient == null
-                      ? null
-                      : () => _Unclosed(_apiClient))
+                  clientFactory:
+                      _apiClient == null ? null : () => _Unclosed(_apiClient))
               : null);
 
   /// كتالوج المركبات (الافتراضي المشترك؛ قابل للاستبدال في الاختبارات).
@@ -285,9 +295,8 @@ class AppController extends ChangeNotifier {
   );
 
   /// سجل شذوذ الحساسات ودورة حياته (يستهلك ناتج [_liveAlerts]).
-  late final SensorAnomalyTracker anomalyTracker =
-      SensorAnomalyTracker(
-          preferencesLoader: storage.prefs, onSync: _enqueueAnomalySync);
+  late final SensorAnomalyTracker anomalyTracker = SensorAnomalyTracker(
+      preferencesLoader: storage.prefs, onSync: _enqueueAnomalySync);
   late final AlertDispatcher alertDispatcher = AlertDispatcher(
     center: notificationCenter,
     settings: monitoringSettings,
@@ -427,6 +436,7 @@ class AppController extends ChangeNotifier {
   late final VehicleAssistantController fleetAssistant =
       VehicleAssistantController(api: healthBackend)
         ..onScopeLost = () => unawaited(auth?.refreshAccount());
+
   /// سيارات سُجّلت قبل الحساب ووافق المستخدم على ربطها به.
   late final VehicleClaimService vehicleClaims = VehicleClaimService(
     preferences: storage.prefs,
@@ -1914,63 +1924,166 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// مسح أكواد الأعطال (Mode 04 عبر الأمر DTCCLR).
+  bool _clearingCodes = false;
+
+  /// المسح أُرسل ويجري التأكد من نتيجته بإعادة القراءة.
+  bool get clearingCodes => _clearingCodes;
+
+  /// الانتظار قبل كل إعادة قراءة بعد المسح: الجهاز يرد "OK" عند استلام
+  /// الطلب وينفّذه بعدها في دورته، وبعض الوحدات تصمت قليلاً بعد المسح.
+  @visibleForTesting
+  List<Duration> clearCheckDelays = const <Duration>[
+    Duration(seconds: 2),
+    Duration(seconds: 3),
+    Duration(seconds: 4),
+  ];
+
+  /// مسح أكواد الأعطال (Mode 04 عبر الأمر DTCCLR) ثم التأكد منه بالقراءة.
   ///
-  /// يتطلب تأكيداً صريحاً من الواجهة قبل الاستدعاء. لا يُنفَّذ إذا كانت آخر
-  /// سرعة مقروءة أكبر من صفر (الفيرموير v2 يرفضه أيضاً بـ ERR:MOVING).
-  /// السجل التاريخي للأكواد لا يُحذف؛ يُسجَّل حدث المسح لتتبع عودة الأكواد.
-  Future<String?> clearFaultCodes() async {
+  /// يتطلب تأكيداً صريحاً من الواجهة قبل الاستدعاء. لا يُرسل والمركبة تتحرك
+  /// (الفيرموير v2 يرفضه أيضاً بـ ERR:MOVING)، ولا قبل جاهزية اتصال الجهاز
+  /// بالمركبة: الجهاز يُبقي الطلب معلّقاً وقد ينفّذه لاحقاً أثناء القيادة.
+  ///
+  /// رد "OK" يعني استلام الطلب فقط، فلا تتغير القائمة ولا يُسجَّل المسح إلا
+  /// بقراءة جديدة. null: لم يُرسل المسح أو فشل، والسبب في [error].
+  Future<DtcClearOutcome?> clearFaultCodes() async {
+    if (_clearingCodes) return null;
     if (!_allowed(FleetPermission.clearDtc)) return null;
-    final speed = liveSpeed;
-    if (speed != null && speed > 0) {
-      _error = 'لا يمكن مسح الأكواد أثناء حركة المركبة (السرعة الحالية '
-          '$speed km/h). أوقف المركبة أولاً.';
+    if (_blockedByMotion(liveSpeed)) return null;
+    _clearingCodes = true;
+    notifyListeners();
+    try {
+      if (firmwareV2 && !await _readyToClear()) return null;
+      final vehicleId = _vehicleDetails?.id;
+      final response = await executeCommand(
+        'طلب مسح أكواد الأعطال (DTCCLR)',
+        ObdCommands.clearDtc,
+      );
+      if (response == null) return null;
+
+      // ردّ الجهاز بخطأ: ذاكرة الأكواد لم تُمسح — لا نغيّر الحالة المحلية.
+      if (ObdParser.isError(response)) {
+        final kind = ObdResponseClassifier.classify(response);
+        _error = kind == ObdErrorKind.safetyBlocked
+            ? 'رفض الجهاز مسح الأكواد لأن المركبة تتحرك. أوقف المركبة أولاً.'
+            : 'فشل مسح الأكواد: ردّ الجهاز "${response.trim()}" — '
+                'لم تُمسح ذاكرة الأكواد.';
+        return null;
+      }
+      // فيرموير v1 يعيد نسخته المحفوظة لا قراءة جديدة: لا سبيل للتأكد.
+      if (!firmwareV2) return DtcClearOutcome.unverified;
+      return await _verifyClear(vehicleId);
+    } finally {
+      _clearingCodes = false;
       notifyListeners();
-      return null;
     }
-    final response = await executeCommand(
-      'مسح أكواد الأعطال (DTCCLR)',
-      ObdCommands.clearDtc,
+  }
+
+  bool _blockedByMotion(num? speed) {
+    if (speed == null || speed <= 0) return false;
+    _error = 'لا يمكن مسح الأكواد أثناء حركة المركبة (السرعة الحالية '
+        '${speed.round()} km/h). أوقف المركبة أولاً.';
+    notifyListeners();
+    return true;
+  }
+
+  /// اتصال الجهاز بالمركبة جاهز الآن، والسرعة المقروءة الآن ليست فوق الصفر.
+  /// تعذر قراءة السرعة لا يمنع: المركبة قد لا تدعمها، والجهاز يفحصها أيضاً.
+  Future<bool> _readyToClear() async {
+    if (!_guardDiagnostics()) return false;
+    final status = await refreshDeviceStatus();
+    if (status?.obdReady != true) {
+      _error = 'لم يُرسل المسح: اتصال الجهاز بالمركبة غير جاهز. شغّل مفتاح '
+          'السيارة وانتظر قليلاً ثم أعد المحاولة.';
+      return false;
+    }
+    try {
+      final reply = await bleService.sendCommand('OBD 010D',
+          timeout: const Duration(seconds: 8));
+      return !_blockedByMotion(
+          DiagnosticScanService.decodeMultiPid(reply)[0x0D]);
+    } catch (error) {
+      log('DTC CLEAR: تعذرت قراءة السرعة قبل المسح: $error');
+      return true;
+    }
+  }
+
+  Future<DtcClearOutcome> _verifyClear(String? vehicleId) async {
+    var outcome = DtcClearOutcome.unverified;
+    var dtcs = const <ScannedDtc>[];
+    var raw = '';
+    _busy = true;
+    notifyListeners();
+    try {
+      for (final delay in clearCheckDelays) {
+        await Future<void>.delayed(delay);
+        // انقطع الاتصال أو تغيّرت المركبة: النتيجة لا تُنسب لأي منهما.
+        if (!canDiagnose || _vehicleDetails?.id != vehicleId) {
+          return DtcClearOutcome.unverified;
+        }
+        final read = await scanService.readDtcsQuick();
+        if (!canDiagnose || _vehicleDetails?.id != vehicleId) {
+          return DtcClearOutcome.unverified;
+        }
+        if (!read.ok || read.unread.contains(DtcState.pending)) continue;
+        // الدائمة (0A) لا يحذفها المسح؛ إن لم تُقرأ يبقى المعروف منها.
+        dtcs = _withUnread(read.dtcs, read.unread);
+        raw = read.raw;
+        if (dtcs.every((d) => d.state == DtcState.permanent)) {
+          outcome = DtcClearOutcome.cleared;
+          break;
+        }
+        outcome = DtcClearOutcome.stillPresent;
+      }
+    } catch (error) {
+      log('DTC CLEAR: تعذرت القراءة بعد المسح: $error');
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+    if (outcome == DtcClearOutcome.unverified) {
+      log('DTC CLEAR: لم تتأكد النتيجة؛ القائمة السابقة باقية.');
+      return outcome;
+    }
+
+    final cleared = outcome == DtcClearOutcome.cleared;
+    final before = _dtcCodes.toSet();
+    _applyScannedDtcs(dtcs);
+    if (!setEquals(before, _dtcCodes.toSet())) _resetDtcAnalysis();
+    _lastScanCompletedAt = DateTime.now();
+    _reportMilStatus = null;
+    _lastScanLiveMetrics = _liveMetricsSnapshot();
+    if (cleared) {
+      _freezeFrameCodes = <String>[];
+      _freezeFrames = <FreezeFrameRecord>[];
+      _codesClearedAt = DateTime.now();
+      monitor.expectCleared();
+    }
+    unawaited(_refreshMilStatus());
+    notifyListeners();
+    log('DTC CLEAR: ${cleared ? 'تأكد المسح' : 'ما زالت أكواد موجودة'} — '
+        '${dtcs.map((d) => '${d.code}/${d.sourceMode}').join('، ')} '
+        '(السجل التاريخي محفوظ، وزوال الكود لا يعني نجاح إصلاح).');
+
+    await _saveRecord(
+      title: 'التأكد من مسح الأكواد (03/07/0A)',
+      result: dtcs.isEmpty
+          ? 'لا أكواد'
+          : dtcs.map((d) => '${d.code} (${d.state.label})').join('، '),
+      success: cleared,
+      rawResponse: raw,
     );
-    if (response == null) return null;
-
-    // ردّ الجهاز بخطأ: ذاكرة الأكواد لم تُمسح — لا نغيّر الحالة المحلية.
-    if (ObdParser.isError(response)) {
-      final kind = ObdResponseClassifier.classify(response);
-      _error = kind == ObdErrorKind.safetyBlocked
-          ? 'رفض الجهاز مسح الأكواد لأن المركبة تتحرك. أوقف المركبة أولاً.'
-          : 'فشل مسح الأكواد: ردّ الجهاز "${response.trim()}" — '
-              'لم تُمسح ذاكرة الأكواد.';
-      notifyListeners();
-      return null;
-    }
-
-    // المسح نجح: القائمة المحلية (آخر قراءة) لم تعد تعبّر عن الوحدة.
-    // ملاحظة: الفيرموير ينفّذ المسح فعلياً في process() بعد جاهزية OBD،
-    // لذا يُنصح بقراءة الأكواد من جديد للتحقق من النتيجة.
-    final clearedAt = DateTime.now().toUtc();
-    final vehicleId = _healthVehicleId;
-    if (vehicleId != null) {
+    // يُسجَّل المسح المؤكد وحده، لتتبع عودة الأكواد.
+    final healthId = _healthVehicleId;
+    if (cleared && healthId != null && _vehicleDetails?.id == vehicleId) {
       try {
         await healthRepository.recordManualClear(
-            vehicleId: vehicleId, clearedAt: clearedAt);
+            vehicleId: healthId, clearedAt: DateTime.now().toUtc());
       } catch (error) {
         log('DTC CLEAR: تعذر تسجيل حدث المسح في السجل: $error');
       }
     }
-    _dtcCodes = <String>[];
-    _freezeFrameCodes = <String>[];
-    _scannedDtcs = <ScannedDtc>[];
-    _freezeFrames = <FreezeFrameRecord>[];
-    _hasReadDtc = true;
-    _codesClearedAt = DateTime.now();
-    monitor.expectCleared();
-    _resetDtcAnalysis();
-    _error = null;
-    notifyListeners();
-    log('DTC CLEAR: الأمر "DTCCLR" نُفّذ — ذاكرة الأكواد مُمسحة '
-        '(السجل التاريخي محفوظ، وزوال الكود لا يعني نجاح إصلاح).');
-    return response;
+    return outcome;
   }
 
   /// تحديث حالة MIL/جاهزية I/M من أمر "0101" — بلا إزعاج:
@@ -4659,7 +4772,7 @@ class AppController extends ChangeNotifier {
               ? '${result.cancelled ? 'أُلغي الفحص' : 'توقف الفحص'} قبل اكتمال '
                   'قراءة الأعطال — لم تتغيّر قائمة الأعطال.'
               : '${result.completeness.label}: مخزّنة ${result.storedCodes.length}، '
-              'معلّقة ${result.pendingCodes.length}، دائمة ${result.permanentCodes.length}';
+                  'معلّقة ${result.pendingCodes.length}، دائمة ${result.permanentCodes.length}';
       await _saveRecord(
         title: 'قراءة أكواد الأعطال — فحص شامل',
         result: summary,
@@ -4846,8 +4959,7 @@ class AppController extends ChangeNotifier {
   /// سيارة أسطول: تنبيهات الصيانة وفقدان الاتصال يصدرها الخادم مرة واحدة
   /// للجميع، فلا ينشئها كل هاتف.
   @visibleForTesting
-  bool serverAlerts(String vehicleId) =>
-      accessTo(vehicleId).membership != null;
+  bool serverAlerts(String vehicleId) => accessTo(vehicleId).membership != null;
 
   void _onMaintenanceChanged() {
     final vehicleId = maintenanceCenter.vehicleId;
@@ -4881,8 +4993,8 @@ class AppController extends ChangeNotifier {
   }
 
   Future<TripSummary> _attachTripRoute(TripSummary trip) async {
-    final info = await tripRoutes.finish(trip.vehicleId, trip.id,
-        endedAt: trip.endedAt);
+    final info =
+        await tripRoutes.finish(trip.vehicleId, trip.id, endedAt: trip.endedAt);
     final routed = trip.withRoute(info);
     if (info == null || routed.distanceGaps.isEmpty) return routed;
     // قبل إضافة الرحلة إلى العداد: ما فات أثناء انقطاع القراءات من موقعيه.
@@ -5389,8 +5501,8 @@ class AppController extends ChangeNotifier {
     try {
       await _linkVehicles();
       final touched = <String>{};
-      final sent = await outbox.flush(hold: vehicleClaims.isPending,
-          (item) async {
+      final sent =
+          await outbox.flush(hold: vehicleClaims.isPending, (item) async {
         await _sendPending(item);
         if (item.kind == PendingSubmissionKind.trip ||
             item.kind == PendingSubmissionKind.tripDelete ||

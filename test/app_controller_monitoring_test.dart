@@ -7,6 +7,7 @@ import 'package:drive_scope/data/local_health_repository.dart';
 import 'package:drive_scope/data/remote_health_repository.dart';
 import 'package:drive_scope/data/vehicle_image_store.dart';
 import 'package:drive_scope/models/monitoring.dart';
+import 'package:drive_scope/models/vehicle_health.dart';
 import 'package:drive_scope/models/vehicle_management.dart';
 import 'package:drive_scope/models/vehicle_notification.dart';
 import 'package:drive_scope/services/background_monitor_host.dart';
@@ -42,7 +43,9 @@ class _FakeDevice extends BleObdService {
   Future<bool> reconnectToLastDevice() async => false;
   @override
   Future<DeviceRuntimeStatus?> refreshDeviceStatus() async =>
-      DeviceRuntimeStatus(receivedAt: DateTime.utc(2026), obdReady: true);
+      DeviceRuntimeStatus(receivedAt: DateTime.utc(2026), obdReady: obdReady);
+  bool obdReady = true;
+  void Function(String command)? onCommand;
 
   @override
   Future<String> sendCommand(String command,
@@ -50,6 +53,7 @@ class _FakeDevice extends BleObdService {
       CommandPriority priority = CommandPriority.normal}) async {
     final normalized = command.replaceAll('\r', '').trim();
     sent.add(normalized);
+    onCommand?.call(normalized);
     priorities[normalized] = priority;
     final known = responses[normalized];
     if (known != null) return known;
@@ -57,7 +61,9 @@ class _FakeDevice extends BleObdService {
     // Mode 01 صالحة — حتى يتحقق "التواصل مع المركبة" لا البلوتوث وحده.
     if (ecuResponds && firmware != null) {
       if (normalized == 'OBD 0100') return '41 00 18 18 00 00';
-      if (normalized.startsWith('OBD 01')) return '41 0C 0B B8 0D 00 05 5A 04 32';
+      if (normalized.startsWith('OBD 01')) {
+        return '41 0C 0B B8 0D 00 05 5A 04 32';
+      }
     }
     return 'NO DATA';
   }
@@ -94,8 +100,7 @@ void main() {
     requests = <http.Request>[];
     final client = MockClient((request) async {
       requests.add(request);
-      return http.Response(
-          jsonEncode({'status': true, 'data': null}), 200,
+      return http.Response(jsonEncode({'status': true, 'data': null}), 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     });
     notifier = NoopSystemNotifier();
@@ -118,12 +123,13 @@ void main() {
     return controller;
   }
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 30));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 30));
 
   test('auto-scan: critical fault alerts locally, records once, resolves',
       () async {
-    final device = _FakeDevice({'OBDH 03': '7E8 04 43 01 02 17'},
-        firmware: _v2());
+    final device =
+        _FakeDevice({'OBDH 03': '7E8 04 43 01 02 17'}, firmware: _v2());
     final controller = await connected(device);
     expect(controller.monitor.running, isTrue);
     expect(controller.monitoringStatus.status, MonitoringStatus.active);
@@ -132,8 +138,8 @@ void main() {
     await settle();
 
     // تنبيه حرج محلي فوري (لا انتظار لتحليل الخادم) مع النظام والعداد.
-    final critical =
-        controller.notificationCenter.activeCritical(vehicleId: 'vehicle:veh_1');
+    final critical = controller.notificationCenter
+        .activeCritical(vehicleId: 'vehicle:veh_1');
     expect(critical.single.dtcCode, 'P0217');
     expect(critical.single.system, 'نظام تبريد المحرك');
     expect(critical.single.recommendation, isNotNull);
@@ -177,8 +183,8 @@ void main() {
     // السجل والتنبيه أُرسلا للخادم عبر صندوق الإرسال.
     await controller.syncPendingSubmissions();
     expect(
-        requests.any((r) =>
-            r.method == 'POST' && r.url.path.endsWith('/notifications')),
+        requests.any(
+            (r) => r.method == 'POST' && r.url.path.endsWith('/notifications')),
         isTrue);
     controller.dispose();
   });
@@ -205,9 +211,9 @@ void main() {
           .length;
     }
 
-    VehicleNotification alert(AppController c) => c
-        .notificationCenter.notifications
-        .firstWhere((n) => n.dtcCode == 'P0171');
+    VehicleNotification alert(AppController c) =>
+        c.notificationCenter.notifications
+            .firstWhere((n) => n.dtcCode == 'P0171');
 
     test('الفحص التلقائي: لا «زال» ولا «عاد» ولا جلسات زائدة', () async {
       final (controller, device) = await withPending();
@@ -283,6 +289,125 @@ void main() {
     });
   });
 
+  // DS-17: رد "OK" يعني استلام الطلب فقط، لا نجاح المسح.
+  group('مسح الأكواد يُتأكد منه بالقراءة', () {
+    const none = {
+      'OBDH 03': '7E8 02 43 00',
+      'OBDH 07': '7E8 02 47 00',
+      'OBDH 0A': '7E8 02 4A 00',
+    };
+
+    Future<(AppController, _FakeDevice)> withFault() async {
+      final device = _FakeDevice({
+        ...none,
+        'OBDH 03': '7E8 04 43 01 03 01',
+        'OBD 010D': '41 0D 00',
+        'DTCCLR': 'OK',
+      }, firmware: _v2());
+      final controller = await connected(device);
+      controller.clearCheckDelays =
+          List.filled(3, const Duration(milliseconds: 1));
+      await controller.readDtc();
+      expect(controller.dtcCodes, ['P0301']);
+      device.sent.clear();
+      return (controller, device);
+    }
+
+    Future<bool> recordedClear(AppController controller) async =>
+        (await controller.healthRepository.getDtcRecords('vehicle:veh_1'))
+            .any((r) => r.manuallyClearedAt != null);
+
+    test('اختفت الأكواد: تأكد المسح وسُجّل', () async {
+      final (controller, device) = await withFault();
+      device.onCommand = (c) {
+        if (c == 'DTCCLR') device.responses.addAll(none);
+      };
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.cleared);
+      expect(controller.dtcCodes, isEmpty);
+      expect(controller.codesClearedAt, isNotNull);
+      expect(await recordedClear(controller), isTrue);
+      expect(controller.clearingCodes, isFalse);
+      expect(controller.busy, isFalse);
+      controller.dispose();
+    });
+
+    test('الجهاز نفّذ المسح متأخراً: قراءة ثانية تكشفه', () async {
+      final (controller, device) = await withFault();
+      var reads = 0;
+      device.onCommand = (c) {
+        if (c == 'OBDH 03' && ++reads == 2) device.responses.addAll(none);
+      };
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.cleared);
+      expect(reads, 2);
+      controller.dispose();
+    });
+
+    test('السيارة رفضت: الكود باقٍ ولا يُسجَّل مسح', () async {
+      final (controller, device) = await withFault();
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.stillPresent);
+      expect(controller.dtcCodes, ['P0301']);
+      expect(controller.codesClearedAt, isNull);
+      expect(await recordedClear(controller), isFalse);
+      expect(device.sent.where((c) => c == 'DTCCLR'), hasLength(1));
+      controller.dispose();
+    });
+
+    test('الأكواد الدائمة تبقى ظاهرة بعد مسح ناجح', () async {
+      final (controller, device) = await withFault();
+      device.onCommand = (c) {
+        if (c == 'DTCCLR') {
+          device.responses
+            ..addAll(none)
+            ..['OBDH 0A'] = '7E8 04 4A 01 03 01';
+        }
+      };
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.cleared);
+      expect(controller.scannedDtcs.single.state, DtcState.permanent);
+      controller.dispose();
+    });
+
+    test('لا رد بعد المسح: لم يتأكد، والقائمة السابقة باقية', () async {
+      final (controller, device) = await withFault();
+      device.onCommand = (c) {
+        if (c == 'DTCCLR') device.responses['OBDH 03'] = 'ERR:TIMEOUT';
+      };
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.unverified);
+      expect(controller.dtcCodes, ['P0301']);
+      expect(await recordedClear(controller), isFalse);
+      controller.dispose();
+    });
+
+    test('اتصال السيارة غير جاهز أو هي تتحرك: لا يُرسل المسح', () async {
+      final (controller, device) = await withFault();
+      device.obdReady = false;
+      expect(await controller.clearFaultCodes(), isNull);
+      expect(controller.error, contains('غير جاهز'));
+      device
+        ..obdReady = true
+        ..responses['OBD 010D'] = '41 0D 14';
+      expect(await controller.clearFaultCodes(), isNull);
+      expect(controller.error, contains('20 km/h'));
+      expect(device.sent, isNot(contains('DTCCLR')));
+      controller.dispose();
+    });
+
+    test('انقطع الاتصال بعد الإرسال: لا تُنسب نتيجة', () async {
+      final (controller, device) = await withFault();
+      controller.clearCheckDelays = const [Duration(milliseconds: 40)];
+      device.onCommand = (c) {
+        if (c == 'DTCCLR') {
+          scheduleMicrotask(
+              () => Future<void>.delayed(const Duration(milliseconds: 10), () {
+                    device.states.add(ObdConnectionStatus.disconnected);
+                  }));
+        }
+      };
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.unverified);
+      expect(await recordedClear(controller), isFalse);
+      controller.dispose();
+    });
+  });
+
   test('pending → confirmed raises a status-change alert', () async {
     final device = _FakeDevice({
       'OBDH 03': '7E8 02 43 00',
@@ -292,9 +417,8 @@ void main() {
     await controller.monitor.dtcTick();
     await settle();
     expect(
-        controller.notificationCenter.notifications
-            .where((n) => n.dtcCode == 'P0171' &&
-                n.type == VehicleNotificationType.newFault),
+        controller.notificationCenter.notifications.where((n) =>
+            n.dtcCode == 'P0171' && n.type == VehicleNotificationType.newFault),
         hasLength(1));
 
     device.responses
@@ -359,32 +483,37 @@ void main() {
   });
 
   test('alerts and scans stay with their own vehicle', () async {
-    final device = _FakeDevice({'OBDH 03': '7E8 04 43 01 02 17'},
-        firmware: _v2());
+    final device =
+        _FakeDevice({'OBDH 03': '7E8 04 43 01 02 17'}, firmware: _v2());
     final controller = await connected(device);
     await controller.monitor.dtcTick();
     await settle();
-    expect(controller.notificationCenter.activeCritical(vehicleId: 'vehicle:veh_1'),
+    expect(
+        controller.notificationCenter
+            .activeCritical(vehicleId: 'vehicle:veh_1'),
         hasLength(1));
 
     controller.selectVehicle(_vehicle('veh_2', _vin2, 'Work van'));
     device.responses['OBDH 03'] = '7E8 02 43 00';
     await settle();
     expect(controller.monitor.vehicleKey, 'vehicle:veh_2');
-    expect(controller.notificationCenter.activeCritical(vehicleId: 'vehicle:veh_2'),
+    expect(
+        controller.notificationCenter
+            .activeCritical(vehicleId: 'vehicle:veh_2'),
         isEmpty);
     await controller.monitor.dtcTick();
     await settle();
     // اختفاء الكود في المركبة الثانية لا يحل حرج المركبة الأولى.
-    expect(controller.notificationCenter.activeCritical(vehicleId: 'vehicle:veh_1'),
+    expect(
+        controller.notificationCenter
+            .activeCritical(vehicleId: 'vehicle:veh_1'),
         hasLength(1));
     expect(controller.vehicleLabels,
         {'vehicle:veh_1': 'Family car', 'vehicle:veh_2': 'Work van'});
     controller.dispose();
   });
 
-  test('background service follows preferences and reports honestly',
-      () async {
+  test('background service follows preferences and reports honestly', () async {
     final device = _FakeDevice({}, firmware: _v2());
     final controller = await connected(device);
     await settle();
@@ -424,8 +553,8 @@ void main() {
 
   test('tapping a system notification opens it; ack button acknowledges',
       () async {
-    final device = _FakeDevice({'OBDH 03': '7E8 04 43 01 02 17'},
-        firmware: _v2());
+    final device =
+        _FakeDevice({'OBDH 03': '7E8 04 43 01 02 17'}, firmware: _v2());
     final controller = await connected(device);
     await controller.monitor.dtcTick();
     await settle();
