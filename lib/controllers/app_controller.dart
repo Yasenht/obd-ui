@@ -26,9 +26,11 @@ import '../services/fleet_api.dart';
 import '../services/fleet_telemetry_reporter.dart';
 import '../services/manual_command_policy.dart';
 import '../services/vehicle_claim_service.dart';
+import 'ai_usage_controller.dart';
 import 'auth_controller.dart';
 import 'fleet_controller.dart';
 import '../models.dart';
+import '../models/ai_usage.dart';
 import '../models/dtc_analysis.dart';
 import '../models/dtc_analysis_context.dart';
 import '../models/fault_insight.dart';
@@ -436,12 +438,24 @@ class AppController extends ChangeNotifier {
 
   /// المساعد الذكي للمركبة: محادثات مستقلة لكل مركبة مسجّلة (عبر الخادم).
   late final VehicleAssistantController assistant =
-      VehicleAssistantController(api: healthBackend);
+      VehicleAssistantController(api: healthBackend)
+        ..onMessageSettled = _onAiMessageSettled;
 
   /// المساعد نفسه بموضوع آخر: أسطول كامل. محادثاته منفصلة عن محادثات المركبة.
   late final VehicleAssistantController fleetAssistant =
       VehicleAssistantController(api: healthBackend)
-        ..onScopeLost = () => unawaited(auth?.refreshAccount());
+        ..onScopeLost = (() => unawaited(auth?.refreshAccount()))
+        ..onMessageSettled = _onAiMessageSettled;
+
+  /// رصيد الذكاء الاصطناعي اليومي لهذا الحساب.
+  late final AiUsageController aiUsage = AiUsageController(
+    api: healthBackend,
+    enabled: () =>
+        !_disposed && storage.accountId != null && auth?.signedIn == true,
+  );
+
+  void _onAiMessageSettled(bool failed) =>
+      failed ? unawaited(aiUsage.refresh()) : aiUsage.used();
 
   /// سيارات سُجّلت قبل الحساب ووافق المستخدم على ربطها به.
   late final VehicleClaimService vehicleClaims = VehicleClaimService(
@@ -1164,6 +1178,10 @@ class AppController extends ChangeNotifier {
   String? _dtcAnalysisError;
   String? get dtcAnalysisError => _dtcAnalysisError;
 
+  /// رفض [dtcAnalysisError] قد يكون سببه حد الذكاء الاصطناعي.
+  AiRefusal? _dtcAnalysisRefusal;
+  AiRefusal? get dtcAnalysisRefusal => _dtcAnalysisRefusal;
+
   /// وقت آخر فحص ناجح لأكواد الأعطال (وضع 03 أو إطار التجميد).
   /// المطابقة على بادئة العنوان "قراءة أكواد" كي لا تُحتسب عمليات
   /// المسح (عناوينها "مسح أكواد ...") ولا الأوامر اليدوية كفحوصات.
@@ -1407,6 +1425,7 @@ class AppController extends ChangeNotifier {
     outbox.dispose();
     assistant.dispose();
     fleetAssistant.dispose();
+    aiUsage.dispose();
     vehicleClaims.dispose();
     healthBackend.close();
     maintenanceCenter.removeListener(_onMaintenanceChanged);
@@ -2313,8 +2332,12 @@ class AppController extends ChangeNotifier {
               return null;
             }
             _dtcAnalysis = completed;
+            aiUsage.used();
           } catch (error) {
             _dtcAnalysisError = '$error';
+            _dtcAnalysisRefusal =
+                error is DtcAnalysisException ? error.refusal : null;
+            if (_dtcAnalysisRefusal != null) unawaited(aiUsage.refresh());
           }
         }
       }
@@ -2545,11 +2568,13 @@ class AppController extends ChangeNotifier {
     final seq = ++_dtcAnalysisSeq;
     _dtcAnalysisLoading = true;
     _dtcAnalysisError = null;
+    _dtcAnalysisRefusal = null;
     notifyListeners();
 
     try {
       final result =
           await dtcAnalysisService.analyzeCodes(codes, context: context);
+      aiUsage.used();
       if (vehicleId != _vehicleDetails?.id) return;
       _postCriticalFaultAlerts(result, scanId);
       if (seq == _dtcAnalysisSeq) {
@@ -2561,8 +2586,12 @@ class AppController extends ChangeNotifier {
       // البعيد عند تفعيله.
       await _linkAnalysisToScan(codes, result, scanId, vehicleId);
     } catch (error) {
+      final refusal = error is DtcAnalysisException ? error.refusal : null;
+      // الأرقام أولاً، فتظهر رسالة واحدة صحيحة بدل رسالتين متتاليتين.
+      if (refusal != null) await aiUsage.refresh();
       if (seq != _dtcAnalysisSeq) return;
       _dtcAnalysis = null;
+      _dtcAnalysisRefusal = refusal;
       _dtcAnalysisError = error is DtcAnalysisException
           ? error.message
           : 'تعذر تحليل أكواد الأعطال: $error';
@@ -2579,6 +2608,7 @@ class AppController extends ChangeNotifier {
     _dtcAnalysis = null;
     _dtcAnalysisSignature = null;
     _dtcAnalysisError = null;
+    _dtcAnalysisRefusal = null;
     _dtcAnalysisLoading = false;
   }
 
@@ -5820,6 +5850,10 @@ class AppController extends ChangeNotifier {
   MultiSessionAnalysisResult? get multiAnalysisResult => _multiAnalysisResult;
   String? _multiAnalysisError;
   String? get multiAnalysisError => _multiAnalysisError;
+
+  /// رفض [multiAnalysisError] قد يكون سببه حد الذكاء الاصطناعي.
+  AiRefusal? _multiAnalysisRefusal;
+  AiRefusal? get multiAnalysisRefusal => _multiAnalysisRefusal;
   bool _multiAnalysisEndpointUnavailable = false;
   bool get multiAnalysisEndpointUnavailable =>
       _multiAnalysisEndpointUnavailable;
@@ -5891,6 +5925,7 @@ class AppController extends ChangeNotifier {
     _multiAnalysisRunning = true;
     _multiAnalysisPollCancelled = false;
     _multiAnalysisError = null;
+    _multiAnalysisRefusal = null;
     _multiAnalysisEndpointUnavailable = false;
     _multiAnalysisStatusText = 'جارٍ إرسال الجلسات إلى الخادم…';
     notifyListeners();
@@ -5920,15 +5955,22 @@ class AppController extends ChangeNotifier {
             ? 'أُوقفت المتابعة؛ يمكن استرجاع النتيجة لاحقاً.'
             : 'لم يكتمل التحليل خلال 3 دقائق؛ أعد المحاولة لاحقاً.';
       } else if (result.isFailed) {
+        await aiUsage.refresh();
+        if (_activeVehicleKey != vehicleId) return null;
+        _multiAnalysisRefusal = AiRefusal.service;
         _multiAnalysisError = 'أبلغ الخادم بفشل التحليل.';
         _multiAnalysisStatusText = null;
       } else {
         _multiAnalysisStatusText =
             result.isPartial ? 'وصلت نتيجة جزئية من الخادم.' : 'اكتمل التحليل.';
+        aiUsage.used();
         await _cacheMultiAnalysis(vehicleId, result);
       }
       return result;
     } on HealthApiException catch (error) {
+      if (error.refusal != null) await aiUsage.refresh();
+      if (_activeVehicleKey != vehicleId) return null;
+      _multiAnalysisRefusal = error.refusal;
       _multiAnalysisEndpointUnavailable = error.isEndpointUnavailable;
       _multiAnalysisError = error.isEndpointUnavailable
           ? 'خدمة التحليل متعدد الجلسات غير متاحة على الخادم بعد.'
@@ -5963,6 +6005,7 @@ class AppController extends ChangeNotifier {
     _multiAnalysisRunning = true;
     _multiAnalysisPollCancelled = false;
     _multiAnalysisError = null;
+    _multiAnalysisRefusal = null;
     _multiAnalysisStatusText = 'جارٍ استئناف متابعة التحليل…';
     notifyListeners();
     try {
@@ -5984,7 +6027,13 @@ class AppController extends ChangeNotifier {
           : result.isFailed
               ? null
               : 'اكتمل التحليل.';
-      if (result.isFailed) _multiAnalysisError = 'أبلغ الخادم بفشل التحليل.';
+      if (result.isFailed) {
+        _multiAnalysisRefusal = AiRefusal.service;
+        await aiUsage.refresh();
+        _multiAnalysisError = 'أبلغ الخادم بفشل التحليل.';
+      } else {
+        aiUsage.used();
+      }
       if (result.isCompleted) await _cacheMultiAnalysis(vehicleId, result);
       return result;
     } on HealthApiException catch (error) {
@@ -5999,6 +6048,7 @@ class AppController extends ChangeNotifier {
 
   void clearMultiAnalysisMessages() {
     _multiAnalysisError = null;
+    _multiAnalysisRefusal = null;
     _multiAnalysisStatusText = null;
     notifyListeners();
   }
@@ -6027,6 +6077,7 @@ class AppController extends ChangeNotifier {
   void showCachedMultiAnalysis(MultiSessionAnalysisResult result) {
     _multiAnalysisResult = result;
     _multiAnalysisError = null;
+    _multiAnalysisRefusal = null;
     _multiAnalysisStatusText = 'نتيجة محفوظة سابقاً.';
     notifyListeners();
   }
@@ -6053,6 +6104,7 @@ class AppController extends ChangeNotifier {
     _multiAnalysisHistory = <MultiSessionAnalysisResult>[];
     _multiAnalysisResult = null;
     _multiAnalysisError = null;
+    _multiAnalysisRefusal = null;
     _multiAnalysisStatusText = null;
     _multiAnalysisSelectionKey = null;
     _multiAnalysisRequestId = null;

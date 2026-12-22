@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/ai_usage.dart';
 import '../models/dtc_analysis.dart';
 import '../models/dtc_analysis_context.dart';
 import '../models/fault_insight.dart';
@@ -58,6 +59,13 @@ class DtcAnalysisException implements Exception {
       kind == DtcAnalysisErrorKind.unavailable ||
       kind == DtcAnalysisErrorKind.timeout ||
       kind == DtcAnalysisErrorKind.busy;
+
+  /// رفض قد يكون سببه حد الذكاء الاصطناعي. null = سبب آخر.
+  AiRefusal? get refusal => switch (kind) {
+        DtcAnalysisErrorKind.busy => AiRefusal.limit,
+        DtcAnalysisErrorKind.unavailable => AiRefusal.service,
+        _ => null,
+      };
 
   /// يفيد تكرار الطلب نفسه لاحقاً.
   bool get retryable =>

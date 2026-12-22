@@ -20,6 +20,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/ai_usage.dart';
 import '../models/backend_analysis.dart';
 import 'health_backend_api.dart';
 
@@ -44,6 +45,13 @@ class AssistantIssue {
 
   /// رسالة الخادم أو الخطأ (عربية في الغالب) — تفاصيل تحت عنوان الحالة.
   final String message;
+
+  /// رفض قد يكون سببه حد الذكاء الاصطناعي. خطأ البث يصل بلا رمز HTTP.
+  AiRefusal? get refusal => switch (kind) {
+        AssistantIssueKind.rateLimited => AiRefusal.limit,
+        AssistantIssueKind.server => AiRefusal.service,
+        _ => null,
+      };
 
   static AssistantIssue fromError(Object error) {
     if (error is HealthApiException) {
@@ -212,6 +220,9 @@ class VehicleAssistantController extends ChangeNotifier {
 
   /// انتهت العضوية أو لم يعد الموضوع متاحاً للحساب.
   VoidCallback? onScopeLost;
+
+  /// انتهى طلب رسالة، ناجحاً أو فاشلاً: يتغير رصيد الرسائل.
+  void Function(bool failed)? onMessageSettled;
 
   AssistantIssue _issueOf(Object error) {
     if (error is HealthApiException &&
@@ -873,6 +884,7 @@ class VehicleAssistantController extends ChangeNotifier {
         _phase = null;
         notifyListeners();
       }
+      if (!_disposed) onMessageSettled?.call(_sendIssue != null);
     }
   }
 
@@ -937,6 +949,7 @@ class VehicleAssistantController extends ChangeNotifier {
         _phase = null;
         notifyListeners();
       }
+      if (!_disposed) onMessageSettled?.call(_sendIssue != null);
     }
   }
 

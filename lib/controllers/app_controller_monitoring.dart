@@ -926,6 +926,7 @@ extension AppControllerMonitoring on AppController {
           'protocol': _liveIsCan ? 'can' : null,
         },
       );
+      aiUsage.used();
       if (suggestion != null) {
         await monitoringSettings.setAiReference(vehicleKey, suggestion);
         _liveAlerts.reset(vehicleKey);

@@ -10,6 +10,7 @@ import '../../models/account.dart';
 import '../../models/credential_rules.dart';
 import '../../services/health_backend_api.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/ai_usage.dart';
 import '../../widgets/app_motion.dart';
 import '../../widgets/auth/auth_form.dart';
 import '../../widgets/auth/auth_strings.dart';
@@ -126,6 +127,7 @@ class AccountScreen extends StatelessWidget {
             children: [
               _ProfileCard(auth: auth, account: account),
               const SizedBox(height: AppSpace.xl),
+              AiUsageCard(controller: app.aiUsage, load: true),
               SectionHeader(title: s.security, icon: Icons.shield_outlined),
               const SizedBox(height: AppSpace.sm),
               Card(

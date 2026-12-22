@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../data/remote_health_repository.dart';
+import '../models/ai_usage.dart';
 import '../models/garage_model.dart';
 import '../models/backend_analysis.dart';
 import '../models/baseline.dart';
@@ -89,6 +90,13 @@ class HealthApiException implements Exception {
 
   /// `data` المرافقة للخطأ، مثل تحدي تأكيد البريد مع `EMAIL_NOT_VERIFIED`.
   final Map<String, dynamic> details;
+
+  /// رفض قد يكون سببه حد الذكاء الاصطناعي. null = سبب آخر.
+  AiRefusal? get refusal => switch (statusCode) {
+        429 => AiRefusal.limit,
+        final status? when status >= 500 && status != 501 => AiRefusal.service,
+        _ => null,
+      };
 
   /// المسار غير منشور على الخادم (404/405/501 بلا رمز مورد مفقود).
   bool get isEndpointUnavailable =>
@@ -1693,6 +1701,10 @@ class HealthBackendApi {
         if (!canRetry || retries >= maxRetries) throw failure.exception;
         final backoff = Duration(seconds: 1 << retries);
         final hinted = failure.retryAfter;
+        // حد يومي مثلاً: الإعادة بعد ثوانٍ مرفوضة حتماً.
+        if (hinted != null && hinted > const Duration(minutes: 10)) {
+          throw failure.exception;
+        }
         final wait = hinted != null && hinted > backoff
             ? (hinted > maxRetryAfter ? maxRetryAfter : hinted)
             : backoff;

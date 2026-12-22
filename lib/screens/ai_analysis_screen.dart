@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/backend_analysis.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/odometer.dart';
@@ -13,6 +14,7 @@ import '../models/vehicle_health.dart';
 import '../services/multi_session_aggregator.dart';
 import '../services/report_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import 'diagnostic_common.dart';
@@ -577,6 +579,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
       padding: kScreenPadding,
       children: [
         const SizedBox(height: 4),
+        AiUsageLine(controller: controller.aiUsage, use: AiUse.analyses),
         if (controller.healthLoading) ...[
           const LinearProgressIndicator(minHeight: 2),
           const SizedBox(height: 8),
@@ -741,7 +744,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           ),
           const SizedBox(height: 12),
         ] else if (!running && error != null) ...[
-          ErrorBanner(message: error),
+          AiLimitGate(
+            controller: controller.aiUsage,
+            use: AiUse.analyses,
+            refusal: controller.multiAnalysisRefusal,
+            child: ErrorBanner(message: error),
+          ),
           const SizedBox(height: 12),
         ],
         if (!running && status != null) ...[

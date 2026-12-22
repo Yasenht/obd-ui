@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/dtc_analysis.dart';
 import '../models/fault_insight.dart';
 import '../services/concise_text.dart';
 import '../services/dtc_analysis_response_mapper.dart';
 import '../services/related_faults_analyzer.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/common.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/diagnostic_fault_card.dart';
@@ -182,9 +184,14 @@ class FaultsScreen extends StatelessWidget {
           ],
           if (controller.dtcAnalysisError != null) ...[
             const SizedBox(height: 14),
-            _AnalysisErrorCard(
-              message: controller.dtcAnalysisError!,
-              onRetry: () => controller.analyzeDtcCodes(codes),
+            AiLimitGate(
+              controller: controller.aiUsage,
+              use: AiUse.analyses,
+              refusal: controller.dtcAnalysisRefusal,
+              child: _AnalysisErrorCard(
+                message: controller.dtcAnalysisError!,
+                onRetry: () => controller.analyzeDtcCodes(codes),
+              ),
             ),
           ],
           const SizedBox(height: 10),
@@ -248,9 +255,14 @@ class FaultsScreen extends StatelessWidget {
 
           if (controller.dtcAnalysisError != null) ...[
             const SizedBox(height: 8),
-            _AnalysisErrorCard(
-              message: controller.dtcAnalysisError!,
-              onRetry: () => controller.analyzeDtcCodes(codes),
+            AiLimitGate(
+              controller: controller.aiUsage,
+              use: AiUse.analyses,
+              refusal: controller.dtcAnalysisRefusal,
+              child: _AnalysisErrorCard(
+                message: controller.dtcAnalysisError!,
+                onRetry: () => controller.analyzeDtcCodes(codes),
+              ),
             ),
           ],
 

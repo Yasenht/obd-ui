@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/dtc_analysis.dart';
 import '../models/fault_insight.dart';
 import '../services/dtc_analysis_response_mapper.dart';
@@ -13,6 +14,7 @@ import '../services/dtc_analysis_service.dart';
 import '../theme/app_colors.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/vehicle_health.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import '../widgets/diagnostic_fault_card.dart';
@@ -45,6 +47,7 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
   _DetailsState _state = _DetailsState.loading;
   DtcFault? _fault;
   String? _errorText;
+  AiRefusal? _refusal;
   bool _manualLoadStarted = false;
 
   @override
@@ -102,6 +105,7 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
     try {
       final result = await service
           .analyzeCodes([widget.code.toUpperCase()], context: evidence);
+      controller.aiUsage.used();
       if (!mounted) return;
       final fault = result.faultForCode(widget.code);
       setState(() {
@@ -109,14 +113,17 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
         _state = fault == null ? _DetailsState.notFound : _DetailsState.loaded;
       });
     } on DtcAnalysisException catch (error) {
+      if (error.refusal != null) await controller.aiUsage.refresh();
       if (!mounted) return;
       setState(() {
+        _refusal = error.refusal;
         _errorText = error.message;
         _state = _DetailsState.error;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
+        _refusal = null;
         _errorText = '$error';
         _state = _DetailsState.error;
       });
@@ -252,9 +259,14 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
 
     if (app.dtcAnalysisError != null) {
       return [
-        _ErrorCard(
-          message: app.dtcAnalysisError!,
-          onRetry: () => _retryAnalysis(app),
+        AiLimitGate(
+          controller: app.aiUsage,
+          use: AiUse.analyses,
+          refusal: app.dtcAnalysisRefusal,
+          child: _ErrorCard(
+            message: app.dtcAnalysisError!,
+            onRetry: () => _retryAnalysis(app),
+          ),
         ),
       ];
     }
@@ -300,9 +312,14 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
               )
             : _DtcFaultCards(fault: _fault!),
         _DetailsState.notFound => _NotFoundCard(code: widget.code),
-        _DetailsState.error => _ErrorCard(
-            message: _errorText ?? 'خطأ غير معروف',
-            onRetry: _load,
+        _DetailsState.error => AiLimitGate(
+            controller: context.controller.aiUsage,
+            use: AiUse.analyses,
+            refusal: _refusal,
+            child: _ErrorCard(
+              message: _errorText ?? 'خطأ غير معروف',
+              onRetry: _load,
+            ),
           ),
       },
     ];

@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,10 +16,12 @@ import 'package:printing/printing.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/backend_analysis.dart';
 import '../services/report_service.dart';
 import '../services/vehicle_assistant_controller.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/assistant_components.dart';
 import '../widgets/assistant_markdown.dart';
@@ -257,6 +260,10 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
                     icon: const Icon(Icons.add_comment_rounded),
                     label: Text(s.newConversation),
                   ),
+                ),
+                AiUsageLine(
+                  controller: controller.aiUsage,
+                  use: fleetId == null ? AiUse.assistant : AiUse.fleetAssistant,
                 ),
                 MotionEntrance(
                   index: 1,
@@ -811,6 +818,7 @@ class _AssistantConversationScreenState
     final controller = context.controller;
     final s = AssistantStrings.of(context);
     final assistant = assistantOf(context);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ListenableBuilder(
       listenable: assistant,
       builder: (context, _) {
@@ -861,23 +869,41 @@ class _AssistantConversationScreenState
                 )
               : controller.driveLocked
                   ? const DriveLockPanel()
-                  : Column(
-                      children: [
-                        _buildNotices(controller, assistant, s),
-                        Expanded(
-                            child: _buildMessages(controller, assistant, s)),
-                        _Composer(
-                          assistant: assistant,
-                          input: _input,
-                          focus: _focus,
-                          onSend: _send,
-                        ),
-                      ],
+                  : LayoutBuilder(
+                      builder: (context, box) => Column(
+                        children: [
+                          // مع لوحة المفاتيح على شاشة صغيرة: التنبيهات تُمرَّر
+                          // ولا تدفع مربع الكتابة خارج الشاشة.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxHeight: math.max(
+                                    0,
+                                    math.min(box.maxHeight * 0.4,
+                                        box.maxHeight - 300))),
+                            child: SingleChildScrollView(
+                                child: _buildNotices(controller, assistant, s)),
+                          ),
+                          Expanded(
+                              child: _buildMessages(controller, assistant, s)),
+                          AiUsageComposerNotice(
+                              controller: controller.aiUsage,
+                              use: _use,
+                              compact: typing),
+                          _Composer(
+                            assistant: assistant,
+                            input: _input,
+                            focus: _focus,
+                            onSend: _send,
+                          ),
+                        ],
+                      ),
                     ),
         );
       },
     );
   }
+
+  AiUse get _use => _isFleet(context) ? AiUse.fleetAssistant : AiUse.assistant;
 
   Widget _buildNotices(AppController controller,
       VehicleAssistantController assistant, AssistantStrings s) {
@@ -906,28 +932,35 @@ class _AssistantConversationScreenState
     final issue = assistant.sendIssue;
     if (issue != null) {
       final failed = assistant.lastFailedRequestId;
-      notices.add(Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _IssueView(issue: issue),
-          Wrap(
-            alignment: WrapAlignment.end,
-            children: [
-              if (failed != null)
-                TextButton.icon(
-                  onPressed:
-                      assistant.sending ? null : () => assistant.retry(failed),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(s.retry),
-                ),
-              TextButton(
-                onPressed: assistant.clearSendIssue,
-                child: Text(s.en ? 'Dismiss' : 'إخفاء'),
-              ),
-            ],
-          ),
-        ],
-      ));
+      // انتهاء الحد يقوله السطر فوق مربع الكتابة، فلا يتكرر هنا.
+      notices.add(AiUsageBuilder(
+          controller: controller.aiUsage,
+          builder: (context, _) => controller.aiUsage
+                  .blocked(_use, issue.refusal)
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _IssueView(issue: issue),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (failed != null)
+                          TextButton.icon(
+                            onPressed: assistant.sending
+                                ? null
+                                : () => assistant.retry(failed),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(s.retry),
+                          ),
+                        TextButton(
+                          onPressed: assistant.clearSendIssue,
+                          child: Text(s.en ? 'Dismiss' : 'إخفاء'),
+                        ),
+                      ],
+                    ),
+                  ],
+                )));
     }
     if (notices.isEmpty) return const SizedBox.shrink();
     return Padding(

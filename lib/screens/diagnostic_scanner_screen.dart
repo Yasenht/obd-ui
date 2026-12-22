@@ -5,6 +5,7 @@ import '../ble_obd_service.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/fault_insight.dart';
 import '../models/dtc_analysis.dart';
@@ -16,6 +17,7 @@ import '../services/diagnostic_scan_service.dart';
 import '../services/drive_verdict.dart';
 import '../services/dtc_analysis_response_mapper.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import '../widgets/diagnostic_fault_card.dart';
@@ -1847,12 +1849,17 @@ class _AnalysisActionCard extends StatelessWidget {
               ],
             )
           else if (c.dtcAnalysisError != null)
-            Text(
-              c.dtcAnalysisError!,
-              style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  color: palette.warning,
-                  height: 1.45),
+            AiLimitGate(
+              controller: c.aiUsage,
+              use: AiUse.analyses,
+              refusal: c.dtcAnalysisRefusal,
+              child: Text(
+                c.dtcAnalysisError!,
+                style: TextStyle(
+                    fontSize: AppFontSize.caption,
+                    color: palette.warning,
+                    height: 1.45),
+              ),
             )
           else if (analysis != null)
             Text(
