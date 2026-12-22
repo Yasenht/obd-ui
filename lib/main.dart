@@ -19,6 +19,7 @@ import 'services/app_log.dart';
 import 'services/vehicle_catalog.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'widgets/drive_lock.dart';
 import 'widgets/app_motion.dart';
 
 void main() async {
@@ -105,7 +106,10 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
           child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: (_) => controller.userActivity.recordInteraction(),
-            child: child ?? const SizedBox.shrink(),
+            child: DriveTypingGuard(
+              controller: controller,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

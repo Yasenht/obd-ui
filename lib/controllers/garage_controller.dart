@@ -193,7 +193,7 @@ class GarageController extends ChangeNotifier {
   bool get locked => _moving || _motion.moving;
 
   /// الكاميرا للراكب فقط أثناء الحركة.
-  bool get cameraLocked => locked && !_passenger;
+  bool get cameraLocked => locked && !passenger;
 
   GarageVehicleSettings get settings => _vehicle == null
       ? GarageVehicleSettings.empty
@@ -616,7 +616,7 @@ class GarageController extends ChangeNotifier {
   bool _passenger = false;
 
   /// أكّد المستخدم أنه راكب، في هذه الرحلة فقط.
-  bool get passenger => _passenger;
+  bool get passenger => _passenger || app.passengerMode;
 
   /// المشهد يتحرك فعلاً: الإعداد مفعّل، والمحرّك المتقدم يعمل، والمستخدم لم
   /// يطلب تقليل الحركة.
@@ -771,13 +771,14 @@ class GarageController extends ChangeNotifier {
     if (engine == null || !onRoad) return;
     engine.send('view', {'name': motionSettings.camera.command});
     // اللقطات السينمائية للراكب فقط.
-    if (motionSettings.cinematic && _passenger) {
+    if (motionSettings.cinematic && passenger) {
       engine.send('cinematic', {'on': true});
     }
   }
 
   void setPassenger(bool value) {
     _passenger = value;
+    app.setPassengerMode(value);
     _sendLock();
     _sendDriveCamera();
     _notify();

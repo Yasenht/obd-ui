@@ -236,6 +236,7 @@ Also:
 - Status changes use live regions: connection pill, scan progress, dashboard status line, error banners, completed assistant answers.
 - Painted widgets (gauges, rings, charts, step indicators) have semantic labels with the real value and its state.
 - Reduce motion is honoured: OS setting, in-app option, and automatic reduction while driving. See `ANIMATION_GUIDELINES.md`.
+- While the car moves (`controller.driveLocked`), text entry stops in every field (`DriveTypingGuard`), and long screens show `DriveLockPanel` or `DriveLiveView`. Critical alerts always stay. Driving numbers use `AppFontSize.driveSpeed` and `driveValue`.
 - Haptics are optional (Settings) and never the only feedback.
 
 ---

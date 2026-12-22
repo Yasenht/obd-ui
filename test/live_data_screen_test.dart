@@ -6,6 +6,7 @@ import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
 import 'package:drive_scope/models/vehicle_management.dart';
 import 'package:drive_scope/screens/live_data_screen.dart';
+import 'package:drive_scope/services/drive_lock.dart';
 import 'package:drive_scope/theme/app_theme.dart';
 import 'package:drive_scope/widgets/live_gauge.dart';
 import 'package:flutter/material.dart';
@@ -89,8 +90,10 @@ void _phoneViewport(WidgetTester tester, {double height = 800}) {
 Future<AppController> _startLegacyLive(
   WidgetTester tester, {
   DateTime Function()? clock,
+  String? speed,
 }) async {
   final device = _FakeDevice(legacy: true);
+  if (speed != null) device.responses['010D\r'] = speed;
   final controller = AppController(bleService: device)..startServices();
   await tester.pumpWidget(_host(controller, clock: clock));
   device.states.add(ObdConnectionStatus.connected);
@@ -214,6 +217,36 @@ void main() {
     expect(tester.takeException(), isNull);
 
     controller.toggleLive(false);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('أثناء الحركة: أربع قراءات كبيرة، والراكب يعيد القائمة',
+      (tester) async {
+    _phoneViewport(tester);
+    final controller = await _startLegacyLive(tester, speed: '41 0D 3C');
+
+    expect(controller.vehicleInMotion, isTrue);
+    expect(controller.driveLocked, isTrue);
+    expect(find.text('عرض مبسّط أثناء الحركة'), findsOneWidget);
+    expect(find.text('كل القراءات'), findsNothing);
+    expect(find.text('60'), findsOneWidget);
+    expect(find.text('1726'), findsOneWidget);
+    expect(find.text('12.6'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const ValueKey('drive-lock-passenger')));
+    await tester.pump();
+    expect(controller.driveLocked, isFalse);
+    expect(find.text('عرض مبسّط أثناء الحركة'), findsNothing);
+
+    // انقطاع الجمع: لا قفل على قيم قديمة.
+    controller.setPassengerMode(false);
+    expect(controller.driveLocked, isTrue);
+    controller.toggleLive(false);
+    await tester.pump(AppController.liveStaleAfter + DriveLock.release);
+    expect(controller.driveLocked, isFalse);
+
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

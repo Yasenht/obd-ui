@@ -15,6 +15,7 @@ import '../models/vehicle_management.dart';
 import '../obd_pid_catalog.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/drive_lock.dart';
 import '../widgets/common.dart';
 import '../widgets/page_information.dart';
 import '../widgets/health_chart.dart';
@@ -192,7 +193,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
           ),
         ),
       ),
-      body: _buildBody(context, controller, now),
+      body: controller.driveLocked
+          ? DriveLiveView(now: now)
+          : _buildBody(context, controller, now),
     );
   }
 

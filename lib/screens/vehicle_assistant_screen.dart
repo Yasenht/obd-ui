@@ -23,6 +23,7 @@ import '../widgets/app_motion.dart';
 import '../widgets/assistant_components.dart';
 import '../widgets/assistant_markdown.dart';
 import '../widgets/ai_assistant_response_renderer.dart';
+import '../widgets/drive_lock.dart';
 import '../widgets/common.dart';
 import 'assistant_navigation.dart';
 import 'diagnostic_common.dart';
@@ -239,6 +240,7 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
               message: s.vehicleNotSelectedMessage,
             );
           }
+          if (controller.driveLocked) return const DriveLockPanel();
           final overview =
               fleetId == null ? controller.assistantOverview() : null;
           return RefreshIndicator(
@@ -857,18 +859,21 @@ class _AssistantConversationScreenState
                   title: s.vehicleNotSelectedTitle,
                   message: s.vehicleNotSelectedMessage,
                 )
-              : Column(
-                  children: [
-                    _buildNotices(controller, assistant, s),
-                    Expanded(child: _buildMessages(controller, assistant, s)),
-                    _Composer(
-                      assistant: assistant,
-                      input: _input,
-                      focus: _focus,
-                      onSend: _send,
+              : controller.driveLocked
+                  ? const DriveLockPanel()
+                  : Column(
+                      children: [
+                        _buildNotices(controller, assistant, s),
+                        Expanded(
+                            child: _buildMessages(controller, assistant, s)),
+                        _Composer(
+                          assistant: assistant,
+                          input: _input,
+                          focus: _focus,
+                          onSend: _send,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
         );
       },
     );

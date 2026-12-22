@@ -130,7 +130,7 @@ class GarageDriveCluster extends StatelessWidget {
             ExcludeSemantics(
               child: Text(label,
                   style: TextStyle(
-                      fontSize: AppFontSize.caption, color: palette.textMuted)),
+                      fontSize: AppFontSize.body, color: palette.textMuted)),
             ),
           ],
         ),
@@ -156,7 +156,21 @@ class GarageDriveCluster extends StatelessWidget {
           children: [
             Row(
               children: [
-                gauge(sample.speedKmh, sample.speedAt, s.speed, 220, s.kmh),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GarageSpeed(
+                          speed: sample.speedKmh, stale: stale(sample.speedAt)),
+                      ExcludeSemantics(
+                        child: Text(s.speed,
+                            style: TextStyle(
+                                fontSize: AppFontSize.body,
+                                color: palette.textMuted)),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: AppSpace.md),
                 gauge(sample.rpm, sample.rpmAt, s.engineSpeed, 8000, 'rpm'),
               ],
@@ -208,7 +222,7 @@ class GarageDriveCluster extends StatelessWidget {
                 notes.join(' '),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: AppFontSize.micro,
+                    fontSize: AppFontSize.caption,
                     height: 1.35,
                     color: palette.textMuted),
               ),
@@ -293,8 +307,8 @@ class GarageReadouts extends StatelessWidget {
       ),
     ];
     return LayoutBuilder(builder: (context, constraints) {
-      // خمس قراءات في صف على الشاشات العادية، وثلاث في صف على الضيقة.
-      final columns = constraints.maxWidth >= 340 ? 5 : 3;
+      // ثلاث في صف على الهاتف حتى تبقى الأرقام كبيرة، وخمس على العريضة.
+      final columns = constraints.maxWidth >= 560 ? 5 : 3;
       final width =
           (constraints.maxWidth - AppSpace.xs * (columns - 1)) / columns;
       return Wrap(
@@ -361,7 +375,7 @@ class GarageReadout extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(stale ? Icons.history_rounded : icon, size: 15, color: color),
+            Icon(stale ? Icons.history_rounded : icon, size: 18, color: color),
             const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -370,13 +384,13 @@ class GarageReadout extends StatelessWidget {
                   TextSpan(
                     text: value ?? '—',
                     style: const TextStyle(
-                        fontSize: AppFontSize.bodySmall,
+                        fontSize: AppFontSize.display,
                         fontWeight: FontWeight.w800),
                   ),
                   if (value != null && unit.isNotEmpty)
                     TextSpan(
                         text: ' $unit',
-                        style: const TextStyle(fontSize: AppFontSize.micro)),
+                        style: const TextStyle(fontSize: AppFontSize.body)),
                 ]),
                 textDirection: TextDirection.ltr,
                 maxLines: 1,
@@ -390,7 +404,7 @@ class GarageReadout extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: AppFontSize.tick, color: palette.textMuted)),
+                    fontSize: AppFontSize.bodySmall, color: palette.textMuted)),
           ],
         ),
       ),
@@ -445,6 +459,57 @@ class GarageLinkState extends StatelessWidget {
   }
 }
 
+/// السرعة برقم يُقرأ بنظرة واحدة. القراءة القديمة باهتة بعلامة ساعة.
+class GarageSpeed extends StatelessWidget {
+  const GarageSpeed({super.key, required this.speed, required this.stale});
+
+  final double? speed;
+  final bool stale;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = GarageStrings.of(context);
+    final palette = Palette.of(context);
+    final value = speed;
+    final old = value != null && stale;
+    final color = value == null || old ? palette.textMuted : palette.text;
+    return Semantics(
+      label: value == null
+          ? '${s.speed}: ${s.notReported}'
+          : '${s.speed}: ${value.round()} ${s.kmh}${old ? ' (${s.stale})' : ''}',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          textDirection: TextDirection.ltr,
+          children: [
+            if (old) ...[
+              Icon(Icons.history_rounded, size: 20, color: palette.textMuted),
+              const SizedBox(width: AppSpace.xs),
+            ],
+            Text(
+              value == null ? '—' : '${value.round()}',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: AppFontSize.driveSpeed,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            Text(s.kmh,
+                maxLines: 1,
+                style: TextStyle(fontSize: AppFontSize.body, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// الأرقام الأساسية فوق المشهد في ملء الشاشة أثناء القيادة: السرعة، وحالة
 /// البيانات. تبقى ظاهرة دائماً حتى لا يخفي ملء الشاشة تحذيراً.
 class GarageDriveHud extends StatelessWidget {
@@ -454,7 +519,6 @@ class GarageDriveHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = GarageStrings.of(context);
     final sample = garage.sample;
     final now = DateTime.now();
     final speed = sample.speedKmh;
@@ -465,22 +529,13 @@ class GarageDriveHud extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                text: speed == null ? '—' : '${speed.round()}',
-                style: const TextStyle(
-                    fontSize: AppFontSize.titleLarge,
-                    fontWeight: FontWeight.w800),
-              ),
-              TextSpan(
-                  text: ' ${s.kmh}',
-                  style: const TextStyle(fontSize: AppFontSize.caption)),
-            ]),
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-              color: Palette.of(context).text,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Flexible(
+            child: GarageSpeed(
+              speed: speed,
+              stale: !sample.connected ||
+                  sample.speedAt == null ||
+                  now.difference(sample.speedAt!) >
+                      VehicleMotionTracker.staleAfter(sample.refresh),
             ),
           ),
           const SizedBox(width: AppSpace.md),

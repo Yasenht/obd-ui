@@ -19,6 +19,7 @@ import '../data/local_health_repository.dart';
 import '../data/remote_health_repository.dart';
 import '../history_repository.dart';
 import '../models/fleet.dart';
+import '../services/drive_lock.dart';
 import '../services/access_policy.dart';
 import '../services/fleet_api.dart';
 import '../services/fleet_telemetry_reporter.dart';
@@ -490,6 +491,23 @@ class AppController extends ChangeNotifier {
   /// المركبة تتحرك فعلاً: آخر سرعة مقروءة حديثة (غير قديمة) ≥ 5 km/h.
   /// لا يُستنتج من بيانات قديمة أو مفقودة — عندها تُعدّ غير معروفة (false).
   bool get vehicleInMotion => (liveSpeed ?? 0) >= motionSpeedThreshold;
+
+  late final DriveLock _driveLock = DriveLock(
+    staleAfter: liveStaleAfter,
+    onChanged: () {
+      if (!_disposed) notifyListeners();
+    },
+  );
+
+  /// أوقف الكتابة وبسّط العرض: السيارة تتحرك (أو توقفت قبل ثوانٍ) والمستخدم
+  /// لم يؤكد أنه راكب.
+  bool get driveLocked => _driveLock.moving && !passengerMode;
+
+  /// أكّد المستخدم أنه راكب، في هذه الرحلة وهذه المركبة فقط.
+  bool get passengerMode => _driveLock.isPassenger(vehicleDetails?.id);
+
+  void setPassengerMode(bool value) => _driveLock.setPassenger(value,
+      vehicleId: vehicleDetails?.id, tripId: tripLog.activeTrip?.id);
 
   Future<void> setReduceMotion(bool value) async {
     if (value == _reduceMotion) return;
@@ -1366,6 +1384,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _driveLock.dispose();
     auth?.removeListener(_onAccountChanged);
     fleet?.dispose();
     fleetTelemetry.dispose();
@@ -3906,6 +3925,9 @@ class AppController extends ChangeNotifier {
   void _stopLive() {
     _liveRpm = null;
     _liveSpeed = null;
+    _driveLock
+      ..onDisconnected(tripLog.activeTrip?.id)
+      ..onSpeed(moving: false);
     _liveCoolant = null;
     _liveBattery = null;
     _liveLastUpdate = null;
@@ -6224,6 +6246,9 @@ class AppController extends ChangeNotifier {
 
     _liveRpm = _fresh(HealthSensorKeys.rpm, now);
     _liveSpeed = _fresh(HealthSensorKeys.speed, now);
+    _driveLock
+      ..onTrip(tripLog.activeTrip?.id)
+      ..onSpeed(moving: vehicleInMotion);
     _liveCoolant = _fresh(HealthSensorKeys.coolant, now);
     _liveBattery = _fresh(HealthSensorKeys.battery, now)?.toDouble();
     if (values.containsKey(HealthSensorKeys.stft)) {
