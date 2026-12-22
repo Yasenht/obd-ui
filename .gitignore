@@ -48,3 +48,11 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# مخرجات الفيديو: كبيرة ويعاد توليدها
+/video_production/out_*/
+
+# تقارير التدقيق: محلية فقط، المستودع عام
+/DRIVESCOPE_AUDIT_BRIEF_ORIGINAL.md
+/DRIVESCOPE_COMPREHENSIVE_AUDIT_AND_COMPETITIVE_ANALYSIS.md
+/DRIVESCOPE_FIX_TRACKER.md
