@@ -1985,12 +1985,17 @@ class AppController extends ChangeNotifier {
       if (response == null) return null;
 
       // ردّ الجهاز بخطأ: ذاكرة الأكواد لم تُمسح — لا نغيّر الحالة المحلية.
-      if (ObdParser.isError(response)) {
-        final kind = ObdResponseClassifier.classify(response);
+      // ERR:TIMEOUT (فيرموير 5.4.0) يعني أن الطلب أُرسل ولم يتضح رد السيارة،
+      // فالقراءة بعده هي التي تحسم.
+      final kind = ObdResponseClassifier.classify(response);
+      if (ObdParser.isError(response) && response.trim() != 'ERR:TIMEOUT') {
         _error = kind == ObdErrorKind.safetyBlocked
             ? 'رفض الجهاز مسح الأكواد لأن المركبة تتحرك. أوقف المركبة أولاً.'
-            : 'فشل مسح الأكواد: ردّ الجهاز "${response.trim()}" — '
-                'لم تُمسح ذاكرة الأكواد.';
+            : response.trim() == 'ERR:REFUSED'
+                ? 'رفضت السيارة مسح الأكواد. أطفئ المحرك واترك المفتاح على '
+                    'وضع التشغيل، ثم أعد المحاولة.'
+                : 'فشل مسح الأكواد: ردّ الجهاز "${response.trim()}" — '
+                    'لم تُمسح ذاكرة الأكواد.';
         return null;
       }
       // فيرموير v1 يعيد نسخته المحفوظة لا قراءة جديدة: لا سبيل للتأكد.

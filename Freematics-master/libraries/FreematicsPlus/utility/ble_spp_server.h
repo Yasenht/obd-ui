@@ -54,3 +54,8 @@ void ble_send_response(void* data, int len, char* ptr_to_free);
 int ble_get_mtu(void);
 // 1 while a central is connected
 int ble_is_connected(void);
+// advertising interval in units of 0.625 ms, applied at once when no central
+// is connected and after the next disconnect otherwise
+void ble_set_adv_interval(int min, int max);
+// switch the BLE stack off (before deep sleep)
+void ble_stop(void);

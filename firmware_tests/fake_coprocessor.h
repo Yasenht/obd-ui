@@ -29,6 +29,9 @@ struct SimVehicle {
     int requestMs = 45;               // answer delay once the session is up
     bool garbage = false;             // answers a truncated "41 00 BE"
     bool dataError = false;           // answers "<DATA ERROR"
+    int speed = 0;                    // km/h, below 256
+    bool speedAnswers = true;
+    std::string clearReply = "44";    // Mode 04; empty = no answer
 };
 
 // frame the car broadcasts by itself (door state, lamps...)
@@ -177,7 +180,11 @@ private:
     std::string pidReply(int pid) {
         if (vehicle.dataError) return "<DATA ERROR";
         if (pid == 0x00) return vehicle.garbage ? "41 00 BE" : "41 00 BE 1F B8 10";
-        if (pid == 0x0D) return "41 0D 00";
+        if (pid == 0x0D) {
+            char b[16];
+            snprintf(b, sizeof(b), "41 0D %02X", vehicle.speed);
+            return vehicle.speedAnswers ? b : "NO DATA";
+        }
         if (pid == 0x0C) return "41 0C 0B 54";
         return "NO DATA";
     }
@@ -265,6 +272,10 @@ private:
         }
         if (cmd.rfind("AT", 0) == 0) {
             emit("?\r\r>", t + 5);
+            return;
+        }
+        if (cmd == "04" && sessionProto >= 0) {
+            if (!vehicle.clearReply.empty()) emit(vehicle.clearReply + "\r\r>", t + vehicle.requestMs);
             return;
         }
         // OBD request "01xx"

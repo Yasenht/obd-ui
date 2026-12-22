@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — Firmware 5.4.0: sleep, watchdog and verified clearing (2026-12-22)
+
+- The device restarts by itself if it hangs, uses less power in standby, and goes into deep sleep when the car battery is low.
+- Clearing fault codes now happens at once, after a new speed reading, and the device reports whether the car accepted it. The app explains a refusal.
+- The device no longer contains the code that uploads data to the manufacturer's server.
+- Slower values are read in turn without leaving the table.
+- Built and tested on the host only; not flashed yet. See `FIRMWARE_MODIFICATIONS.md` §57.
+
 ## [Unreleased] — Firmware 5.3.1: no standby while the engine runs (2026-12-19)
 
 - The device used to go into standby 3 minutes after the car stopped, even with the engine running. An engine at 400 rpm or more now keeps it awake.

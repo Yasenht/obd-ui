@@ -86,7 +86,8 @@ On BLE disconnect the firmware drops queued commands of the previous connection.
 | `ERR:EMPTY` | v2 | Reply contained no printable data | `invalidResponse` |
 | `ERR:BUSY` | v2 | Deferred slot occupied | `busy` (app retries once after 600 ms) |
 | `ERR:PROTOCOL` | v2 | UDS requested on a non 11-bit CAN vehicle | `unsupportedCommand` |
-| `ERR:MOVING` | v2 | `DTCCLR` refused because the last fresh speed reading was > 0 | `safetyBlocked` |
+| `ERR:MOVING` | v2 | `DTCCLR` refused because the last fresh speed reading was > 0 (5.4.0: speed read just before clearing) | `safetyBlocked` |
+| `ERR:REFUSED` | 5.4.0 | `DTCCLR`: a control unit answered `7F 04 xx`, often because the engine is running | `deviceCommunication` (the app explains it) |
 | `ERR:STANDBY` | 5.2.0 | `DETECT` / `OBDRESET` refused: the device is in standby (ignition off). Send `ON` first. | `unsupportedCommand` (shown with the firmware text) |
 | `ERR:UNSUPPORTED` | 5.2.0 | `PROTO=` / `PHINT=` with a protocol the firmware cannot use (e.g. J1850 `1`/`2`) | `unsupportedCommand` |
 | `ERR:NVS` | 5.2.0 | `PROTOCLR` could not erase the stored values (flash error) | `unsupportedCommand` |
@@ -110,7 +111,7 @@ All v1 commands keep their v1 request and response format. Behavioural changes i
 | `ON?` | `0`/`1` | 1 = working (not standby) | — |
 | `APN?`, `APN=<apn>` | value / `OK`/`ERR` | Cellular APN (NVS) | — |
 | `NET_OP`, `NET_IP`, `NET_PACKET`, `NET_DATA`, `NET_RATE`, `RSSI` | value | Telemetry network status | — |
-| `SSID?`, `SSID=`, `WPWD?`, `WPWD=` | value / `OK` | Wi-Fi settings (NVS) | — |
+| `SSID?`, `SSID=`, `WPWD?`, `WPWD=` | value / `OK` | Wi-Fi settings (NVS) | 5.4.0: `WPWD?` returns `SET` or `-`. The settings have no effect unless the firmware is built with `ENABLE_TELEMETRY 1`. |
 | `TEMP`, `ACC`, `GYRO`, `GF` | value | MEMS (when present) | — |
 | `ATE0` / `ATE1` | `OK` | Echo off / on | — |
 | `FS` | `<bytes>` | Log file size | — |
@@ -122,7 +123,7 @@ All v1 commands keep their v1 request and response format. Behavioural changes i
 | `02` | `42 <count> <hi lo>…` | **Legacy:** a copy of the cached Mode 03 DTC list with mode byte `42`. **This is not freeze-frame data.** | Unchanged for backward compatibility; documented as deprecated. v2 apps use `OBD 020200`/`OBD 02xx00`. |
 | `DTC?` | `DTC=<n>` | Cached DTC count | — |
 | `DTCS>` | `REQ` | Request a background DTC refresh | — |
-| `DTCCLR` | `OK` | Request DTC clear (Mode 04) — executed in the main loop when OBD is ready | **Safety guard:** `ERR:MOVING` when the last fresh speed reading is > 0. App also requires explicit user confirmation. |
+| `DTCCLR` | `OK` | Request DTC clear (Mode 04) — executed in the main loop when OBD is ready | **Safety guard:** `ERR:MOVING` when the last fresh speed reading is > 0. App also requires explicit user confirmation. **5.4.0:** clears at once and replies after the car has answered (up to about 10 s): `OK`, `ERR:MOVING`, `ERR:REFUSED`, `ERR:NO_OBD` (no session, or the speed cannot be read), or `ERR:TIMEOUT` (sent, no clear answer: read the codes). |
 
 ## 8. New commands (v2)
 
@@ -152,6 +153,7 @@ Example: `BLEP=2;OBD=1;GNSS=1;MEMS=1;STORAGE=1;WIFI=1;DEV=14;MTU=247;TAGS=1;CMDS
 * `OBD=1` means the co-processor completed OBD initialisation with the vehicle. `V` is the device-measured voltage (ATRV/ADC).
 * App mapping: `STBY=1` → `VehicleLinkState.standby`; `OBD=1` → `active`; `OBD=0` → `noResponse`.
 * 5.2.0 appends `;DET=<IDLE|RUNNING|OK|FAILED|ABORTED>;PROTO=<hex>`: the detection state and the protocol of the current session (`FF` = none). Example: `OBD=0;STBY=0;WORK=1;GPS=0;MEMS=1;STOR=1;V=12.40;UP=5000;OBDERR=0;OBDTO=0;VIN=0;DET=RUNNING;PROTO=FF`. The app starts `DET?` polling when it sees `DET=RUNNING`. Older apps ignore the extra fields.
+* 5.4.0 appends `;RST=<n>`: the reason for the last restart (`esp_reset_reason()`; 6 = task watchdog).
 
 ### 8.4 `PROTO?` — negotiated vehicle protocol
 * Executes `ATDPN` and `ATDP` on the co-processor (needs the OBD link; deferred when unsafe).
@@ -394,5 +396,6 @@ Available when `CAP?` `CMDS` contains `MON?`. The device listens to frames the c
 | New app | Firmware 5.2.x | Everything except real doors and lights; the setup screen asks for 5.3.0. |
 | New app | Firmware 5.3.0 | Full feature set (§8.7, §8.8). |
 | Old app (5.2.x) | Firmware 5.3.0 | Works. It never sends `MON` commands, so the device never listens. |
+| Older app | Firmware 5.4.0 | Works. A refused clear is shown with the firmware text. In deep sleep the device cannot be found until the engine starts. |
 
 There are **no breaking changes**. The legacy `02` command keeps its (misleading) v1 response for old apps; the new app never presents it as freeze-frame data.

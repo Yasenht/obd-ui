@@ -712,3 +712,39 @@ No command or reply changes. GPS speed still counts as before.
 | `firmware.bin` | `0x10000` | `46e08ea4e435d3beca22790d32f6cf549e01290451ffa884f23f49ea796d8961` |
 
 **Rollback.** Flash `firmware_release/telelogger-5.3.0/`.
+
+## 57. Firmware 5.4.0 — watchdog, standby power, verified clear, no upload, 2026-12-22
+
+One release for audit items DS-13, DS-17 (device part), DS-18 and DS-35, so the device is flashed once.
+
+| Area | Before | Now |
+|---|---|---|
+| Hung main loop | Stayed hung until unplugged | The device restarts after 120 s without a pass through `processBLE()`. `STAT?` gains `RST` (last reset reason). |
+| Standby | Full CPU speed, fast BLE advertising | CPU at 80 MHz, advertising every 500 ms |
+| Low car battery | Never slept | Below 12.0 V for 5 minutes in standby (11.5 V while a phone is connected): deep sleep. The voltage is checked once a minute, and the device starts again when it has risen by 0.8 V. |
+| Standby without a motion sensor | Endless `delay()`, no BLE | BLE stays available; wakes at `JUMPSTART_VOLTAGE` |
+| `DTCCLR` | Replied `OK`, then cleared later without a new check | Reads the speed, clears at once and reports the car's answer: `OK`, `ERR:MOVING`, `ERR:REFUSED`, `ERR:TIMEOUT` or `ERR:NO_OBD` |
+| `processOBD()` | Index arithmetic could leave `obdData[]` and its counters | `nextPidOfTier()` stays inside the table. Order: all of tier 1, then one slower PID per cycle, tier 2 in turn and one of tier 3 after each pass through tier 2. |
+| Upload to a server | Compiled in; started once a network was set | Not compiled (`ENABLE_TELEMETRY 0` in `config.h`); the cellular module stays off |
+| `WPWD?` | Value | `SET` or `-` |
+
+**App.** `clearFaultCodes()` explains `ERR:REFUSED`. After `ERR:TIMEOUT` it reads the codes to find out. It works with older firmware as before.
+
+**Limits.**
+- The voltage input is not calibrated, so the thresholds may be off by some tenths of a volt.
+- In deep sleep the app cannot connect until the engine starts or the device is plugged in again.
+- A knock of 0.4 g still wakes the device from standby for about 180 s.
+- Boards with `devType` 12 or lower do not use deep sleep.
+
+**Validation.** Host tests: 38 + 47 tests, 0 failures. App: 1,642 tests, 0 failures. Build with `espressif32@5.2.0`: RAM 44,080 B, Flash 1,227,037 B (smaller because the upload code is gone). **Not flashed. Current, deep sleep, wake-up and clearing are not tested on hardware.**
+
+**Images** (`firmware_release/telelogger-5.4.0/`, flash as in §55):
+
+| File | Offset | SHA-256 |
+|---|---|---|
+| `bootloader.bin` | `0x1000` | same as 5.3.1 |
+| `partitions.bin` | `0x8000` | same as 5.3.1 |
+| `boot_app0.bin` | `0xe000` | same as 5.3.1 |
+| `firmware.bin` | `0x10000` | `42991e00f0f05d1bd2b137a85079ef31850a04ab5e3065cdaa52460c44902ba7` |
+
+**Rollback.** Flash `firmware_release/telelogger-5.3.0/`.

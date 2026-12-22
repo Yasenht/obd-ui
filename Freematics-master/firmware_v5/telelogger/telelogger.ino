@@ -26,6 +26,9 @@
 #include "esp32/himem.h"
 #endif
 #include "driver/adc.h"
+#include "driver/gpio.h"
+#include "esp_sleep.h"
+#include "esp_task_wdt.h"
 #include "nvs_flash.h"
 #include "nvs.h"
 #if ENABLE_OLED
@@ -52,9 +55,15 @@
     CAP? CMDS. Without them the behaviour is that of 5.2.1.
     5.3.1 changes no command: an engine running at 400 rpm or more keeps the
     device out of standby while the car is parked (see obdShowsActivity()).
+    5.4.0 keeps protocol version 2: a hung main loop restarts the device, standby
+    uses less power, and a low car battery puts the device into deep sleep
+    (see "Watchdog and standby power"). STAT? gains RST (last reset reason).
+    DTCCLR now clears at once and reports the car's answer (see bleClearDtc()),
+    WPWD? no longer returns the password, and nothing is sent to a server
+    unless the firmware is built with ENABLE_TELEMETRY 1.
 *******************************************************************************/
 #define FIRMWARE_NAME "telelogger"
-#define FIRMWARE_VERSION "5.3.1"
+#define FIRMWARE_VERSION "5.4.0"
 #define BLE_PROTOCOL_VERSION 2
 
 // states
@@ -119,7 +128,6 @@ uint16_t dtc[6] = {0};
 // (لا يجوز إجراء قراءة ECU داخل processBLE() لأنه قد يُستدعى من
 //  idleTasks() أثناء معاملة OBD جارية، مما يفسد بيانات UART).
 volatile bool dtcRefreshRequested = false;  // قراءة حية للأكواد من ECU
-volatile bool dtcClearRequested = false;    // مسح الأكواد
 float batteryVoltage = 0;
 GPS_DATA* gd = 0;
 
@@ -153,6 +161,7 @@ void processBLE(int timeout, bool obdSafe = true);
 // receive-only body signals (5.3.0); declared here because the Arduino builder
 // puts the prototypes of all functions before the first one
 struct MON_ENTRY;
+struct STANDBY_POWER;
 
 class State {
 public:
@@ -1085,6 +1094,131 @@ int handlerLiveData(UrlHandlerParam* param)
 #endif
 
 /*******************************************************************************
+  Watchdog and standby power (5.4.0)
+*******************************************************************************/
+// host-test-extract: power begin
+/*
+  While the car is parked the device keeps BLE on, so the app can connect. That
+  costs current all night. Once the car battery stays below
+  STANDBY_LOW_VOLTAGE for STANDBY_LOW_TIME, the device goes into deep sleep
+  and looks at the voltage once a minute. It starts again when the voltage has
+  risen by DEEP_SLEEP_WAKE_RISE (engine started, charger connected).
+  The rise is relative because the voltage input is not calibrated.
+  A connected phone delays the sleep, but not below STANDBY_CRITICAL_VOLTAGE.
+*/
+#define STANDBY_LOW_VOLTAGE 12.0f      /* V */
+#define STANDBY_CRITICAL_VOLTAGE 11.5f /* V */
+#define STANDBY_LOW_TIME 300000        /* ms */
+#define DEEP_SLEEP_WAKE_RISE 0.8f      /* V */
+#define VOLTAGE_PLAUSIBLE 6.0f         /* V: below this it is USB power or no reading */
+
+struct STANDBY_POWER {
+  bool low;
+  uint32_t lowSince;
+};
+
+bool standbyMustSleep(STANDBY_POWER& p, float v, bool connected, uint32_t now)
+{
+  bool low = v >= VOLTAGE_PLAUSIBLE && v < STANDBY_LOW_VOLTAGE &&
+    (!connected || v < STANDBY_CRITICAL_VOLTAGE);
+  if (!low) {
+    p.low = false;
+    return false;
+  }
+  if (!p.low) {
+    p.low = true;
+    p.lowSince = now;
+  }
+  return now - p.lowSince >= STANDBY_LOW_TIME;
+}
+
+bool deepSleepMustContinue(float v, float sleepVoltage)
+{
+  return v >= VOLTAGE_PLAUSIBLE && v < sleepVoltage + DEEP_SLEEP_WAKE_RISE;
+}
+// host-test-extract: power end
+
+// Longest time the main loop may go without calling processBLE(). The slowest
+// legitimate step (waking the co-processor) takes about 30 s.
+#define LOOP_WATCHDOG_TIMEOUT 120      /* s */
+#define DEEP_SLEEP_CHECK_INTERVAL 60   /* s */
+#define STANDBY_VOLTAGE_INTERVAL 5000  /* ms */
+#define STANDBY_ADV_INTERVAL 0x320     /* x 0.625 ms = 500 ms */
+#define STANDBY_CPU_MHZ 80             /* lowest clock the radio works with */
+
+// voltage at which deep sleep began; survives deep sleep only
+RTC_DATA_ATTR float deepSleepVoltage = 0;
+
+static const gpio_num_t deepSleepPins[] = {
+  (gpio_num_t)PIN_LINK_RESET, // high: do not reset (wake) the co-processor
+  (gpio_num_t)PIN_LINK_UART_TX, // idle: any byte would wake the co-processor
+  (gpio_num_t)PIN_GPS_POWER, // off
+  (gpio_num_t)PIN_BEE_PWR, // off
+};
+
+// Only for devices whose voltage input is wired to the ESP32 (devType > 12);
+// asking the co-processor instead would wake it.
+static float readInputVoltage()
+{
+  uint32_t sum = 0;
+  for (byte i = 0; i < 16; i++) sum += analogRead(A0);
+  return (float)sum / 16 * 45 / 4095;
+}
+
+static void startDeepSleep()
+{
+  esp_sleep_enable_timer_wakeup((uint64_t)DEEP_SLEEP_CHECK_INTERVAL * 1000000);
+  esp_deep_sleep_start();
+}
+
+// called first in setup()
+static void resumeFromDeepSleep()
+{
+  if (esp_reset_reason() != ESP_RST_DEEPSLEEP) return;
+  // the pins are still held, so sleeping again changes nothing outside
+  if (deepSleepMustContinue(readInputVoltage(), deepSleepVoltage)) startDeepSleep();
+  for (gpio_num_t pin : deepSleepPins) gpio_hold_dis(pin);
+}
+
+// called repeatedly while waiting in standby
+static void standbyPowerPoll()
+{
+  static STANDBY_POWER power = {false, 0};
+  static uint32_t lastCheck = 0;
+  if (sys.devType <= 12 || millis() - lastCheck < STANDBY_VOLTAGE_INTERVAL) return;
+  lastCheck = millis();
+  float v = readInputVoltage();
+  batteryVoltage = v;
+#if ENABLE_BLE
+  bool connected = ble_is_connected();
+#else
+  bool connected = false;
+#endif
+  if (!standbyMustSleep(power, v, connected, millis())) return;
+
+  Serial.print("[SYS] LOW BATTERY, DEEP SLEEP AT ");
+  Serial.println(v);
+  Serial.flush();
+  deepSleepVoltage = v;
+#if ENABLE_BLE
+  ble_stop();
+#endif
+#if ENABLE_MEMS
+  if (mems) mems->end();
+#endif
+  for (gpio_num_t pin : deepSleepPins) gpio_hold_en(pin);
+  startDeepSleep();
+}
+
+static void startLoopWatchdog()
+{
+  // watch this task only: the network task may legitimately be busy for long
+  disableCore0WDT();
+  esp_task_wdt_init(LOOP_WATCHDOG_TIMEOUT, true);
+  esp_task_wdt_add(NULL);
+}
+
+/*******************************************************************************
   Reading and processing OBD data
 *******************************************************************************/
 // host-test-extract: activity begin
@@ -1107,38 +1241,54 @@ bool obdShowsActivity(int kph, int rpm, uint32_t rpmTs, uint32_t now)
 // host-test-extract: activity end
 
 #if ENABLE_OBD
+// host-test-extract: polling begin
+/*
+  5.4.0: index of the next supported PID of `tier`, or -1 at the end of the
+  tier (then `pos` starts over). Replaces index arithmetic that read past the
+  end of obdData[] and wrote before the start of its counters.
+*/
+int nextPidOfTier(const PID_POLLING_INFO* pids, int count, int tier, int& pos, bool (*supported)(byte))
+{
+  while (pos < count) {
+    int i = pos++;
+    if (pids[i].tier == tier && supported(pids[i].pid)) return i;
+  }
+  pos = 0;
+  return -1;
+}
+// host-test-extract: polling end
+
+static bool obdPidSupported(byte pid) { return obd.isValidPID(pid); }
+
+static bool pollPid(CBuffer* buffer, PID_POLLING_INFO& info)
+{
+  int value;
+  if (!obd.readPID(info.pid, value)) {
+    timeoutsOBD++;
+    printTimeoutStats();
+    return false;
+  }
+  info.ts = millis();
+  info.value = value;
+  buffer->add((uint16_t)info.pid | 0x100, ELEMENT_INT32, &value, sizeof(value));
+  return true;
+}
+
 void processOBD(CBuffer* buffer)
 {
-  static int idx[2] = {0, 0};
-  int tier = 1;
-  for (byte i = 0; i < sizeof(obdData) / sizeof(obdData[0]); i++) {
-    if (obdData[i].tier > tier) {
-        // reset previous tier index
-        idx[tier - 2] = 0;
-        // keep new tier number
-        tier = obdData[i].tier;
-        // move up current tier index
-        i += idx[tier - 2]++;
-        // check if into next tier
-        if (obdData[i].tier != tier) {
-            idx[tier - 2]= 0;
-            i--;
-            continue;
-        }
-    }
-    byte pid = obdData[i].pid;
-    if (!obd.isValidPID(pid)) continue;
-    int value;
-    if (obd.readPID(pid, value)) {
-        obdData[i].ts = millis();
-        obdData[i].value = value;
-        buffer->add((uint16_t)pid | 0x100, ELEMENT_INT32, &value, sizeof(value));
-    } else {
-        timeoutsOBD++;
-        printTimeoutStats();
-        break;
-    }
-    if (tier > 1) break;
+  const int count = sizeof(obdData) / sizeof(obdData[0]);
+  static int pos2 = 0, pos3 = 0;
+  // every PID of tier 1, then one slower PID: tier 2 in turn, and one of
+  // tier 3 after each pass through tier 2
+  bool ok = true;
+  int pos1 = 0;
+  for (int i; ok && (i = nextPidOfTier(obdData, count, 1, pos1, obdPidSupported)) >= 0;) {
+    ok = pollPid(buffer, obdData[i]);
+  }
+  if (ok) {
+    int i = nextPidOfTier(obdData, count, 2, pos2, obdPidSupported);
+    if (i < 0) i = nextPidOfTier(obdData, count, 3, pos3, obdPidSupported);
+    if (i >= 0) pollPid(buffer, obdData[i]);
   }
   // obdData[0] = PID_SPEED, obdData[1] = PID_RPM (both tier 1)
   uint32_t now = millis();
@@ -1512,6 +1662,7 @@ bool waitMotion(long timeout)
       serverProcess(100);
 #endif
       processBLE(100);
+      standbyPowerPoll();
       // check movement
       if (motion >= MOTION_THRESHOLD * MOTION_THRESHOLD) {
         //lastMotionTime = millis();
@@ -1522,7 +1673,17 @@ bool waitMotion(long timeout)
     return false;
   }
 #endif
-  serverProcess(timeout);
+  // No motion sensor (5.4.0; was one endless delay without BLE): wake up when
+  // the engine is charging the battery, or on the ON command.
+  uint32_t start = millis();
+  while (state.check(STATE_STANDBY) && (timeout == -1 || millis() - start < (uint32_t)timeout)) {
+#if ENABLE_HTTPD
+    serverProcess(100);
+#endif
+    processBLE(100);
+    standbyPowerPoll();
+    if (sys.devType > 12 && readInputVoltage() >= JUMPSTART_VOLTAGE) return true;
+  }
   return false;
 }
 
@@ -1544,11 +1705,6 @@ void process()
     memset(dtc, 0, sizeof(dtc));
     obd.readDTC(dtc, sizeof(dtc) / sizeof(dtc[0]));
     dtcRefreshRequested = false;
-  }
-  if (dtcClearRequested && state.check(STATE_OBD_READY)) {
-    obd.clearDTC();
-    memset(dtc, 0, sizeof(dtc));
-    dtcClearRequested = false;
   }
 #endif
 
@@ -2010,6 +2166,11 @@ void standby()
 #endif
   Serial.println("STANDBY");
   obd.enterLowPowerMode();
+  // the restart after waking up restores both
+  setCpuFrequencyMhz(STANDBY_CPU_MHZ);
+#if ENABLE_BLE
+  ble_set_adv_interval(STANDBY_ADV_INTERVAL, STANDBY_ADV_INTERVAL + 0x20);
+#endif
 #if ENABLE_MEMS
   calibrateMEMS();
   waitMotion(-1);
@@ -2190,7 +2351,7 @@ static bool bleCachedPid(byte pid, int* value)
 static bool bleNeedsObdLink(const char* cmd)
 {
   if (!strncmp(cmd, "OBD ", 4) || !strncmp(cmd, "OBDH ", 5) ||
-      !strncmp(cmd, "UDS ", 4) || !strcmp(cmd, "PROTO?")) {
+      !strncmp(cmd, "UDS ", 4) || !strcmp(cmd, "PROTO?") || !strcmp(cmd, "DTCCLR")) {
     return true;
   }
   if (!memcmp(cmd, "01", 2)) {
@@ -2198,6 +2359,45 @@ static bool bleNeedsObdLink(const char* cmd)
   }
   return false;
 }
+
+// host-test-extract: clear begin
+/*
+  Clears the fault codes (Mode 04) now, or not at all (5.4.0). Before, the
+  request was kept and could run minutes later, and "OK" was sent first.
+  OK            every control unit that answered accepted it (44)
+  ERR:NO_OBD    no session with the car, or its speed cannot be read
+  ERR:MOVING    the speed read just before is above 0
+  ERR:REFUSED   a control unit refused (7F 04 xx), often: engine running
+  ERR:TIMEOUT   sent, but no clear answer: read the codes to find out
+*/
+#define OBD_CLEAR_TIMEOUT 10000 /* ms */
+static const char* bleClearDtc()
+{
+  if (!state.check(STATE_OBD_READY) || !obd.link) return "ERR:NO_OBD";
+  if (obd.isValidPID(PID_SPEED)) {
+    int speed = 0;
+    if (!obd.readPID(PID_SPEED, speed)) return "ERR:NO_OBD";
+    if (speed > 0) return "ERR:MOVING";
+  }
+  char rx[128] = {0};
+  obd.link->flushInput();
+  if (obd.link->sendCommand("04\r", rx, sizeof(rx), OBD_CLEAR_TIMEOUT) <= 0) return "ERR:TIMEOUT";
+  bool accepted = false;
+  for (char* line = strtok(rx, "\r\n>"); line; line = strtok(0, "\r\n>")) {
+    // compare without the spaces, which depend on the protocol settings
+    char hex[7];
+    int n = 0;
+    for (char* p = line; *p && n < 6; p++) if (*p != ' ') hex[n++] = *p;
+    hex[n] = 0;
+    if (!strncmp(hex, "7F04", 4)) {
+      if (strcmp(hex + 4, "78")) return "ERR:REFUSED"; // 78: still working on it
+    } else if (!strncmp(hex, "44", 2)) {
+      accepted = true;
+    }
+  }
+  return accepted ? "OK" : "ERR:TIMEOUT";
+}
+// host-test-extract: clear end
 
 // Read-only OBD-II passthrough. Only diagnostic *read* services are allowed:
 // 01 live data, 02 freeze frame, 03 stored DTC, 05 O2 test results,
@@ -2634,7 +2834,7 @@ static void bleHandleCommand(char* raw, bool obdSafe)
     n += snprintf(buf + n, bufsize - n, nvs_set_str(nvs, "WIFI_SSID", strcmp(p, "-") ? p : "") == ESP_OK ? "OK" : "ERR");
     loadConfig();
   } else if (!strcmp(cmd, "WPWD?")) {
-    n += snprintf(buf + n, bufsize - n, "%s", wifiPassword[0] ? wifiPassword : "-");
+    n += snprintf(buf + n, bufsize - n, "%s", wifiPassword[0] ? "SET" : "-"); // never the password itself (5.4.0)
   } else if (!strncmp(cmd, "WPWD=", 5)) {
     const char* p = cmd + 5;
     n += snprintf(buf + n, bufsize - n, nvs_set_str(nvs, "WIFI_PWD", strcmp(p, "-") ? p : "") == ESP_OK ? "OK" : "ERR");
@@ -2687,7 +2887,7 @@ static void bleHandleCommand(char* raw, bool obdSafe)
 #if ENABLE_OBD
         ";DET=%s;PROTO=%X"
 #endif
-        ,
+        ";RST=%d",
         state.check(STATE_OBD_READY) ? 1 : 0, state.check(STATE_STANDBY) ? 1 : 0,
         state.check(STATE_WORKING) ? 1 : 0, state.check(STATE_GPS_READY) ? 1 : 0,
         state.check(STATE_MEMS_READY) ? 1 : 0, state.check(STATE_STORAGE_READY) ? 1 : 0,
@@ -2696,7 +2896,7 @@ static void bleHandleCommand(char* raw, bool obdSafe)
 #if ENABLE_OBD
         , DET_STATE_NAMES[det.state], det.active >= 0 ? (unsigned int)det.active : 0xFFu
 #endif
-        );
+        , (int)esp_reset_reason());
   } else if (!strcmp(cmd, "PROTO?")) {
     n += bleProtocolQuery(buf + n, bufsize - n);
   } else if (!strncmp(cmd, "OBDH ", 5)) {
@@ -2801,16 +3001,13 @@ static void bleHandleCommand(char* raw, bool obdSafe)
     dtcRefreshRequested = true;
     n += snprintf(buf + n, bufsize - n, "REQ");
   } else if (!strcmp(cmd, "DTCCLR")) {
-    // طلب مسح الأكواد (يُنفذ في process() عند جاهزية OBD).
-    // v2: حارس أمان — يُرفض المسح إذا كانت آخر سرعة مقروءة حديثاً > 0
-    // (لا تُنفذ عمليات تؤثر على ECU أثناء حركة المركبة).
-    int speed = 0;
-    if (bleCachedPid(PID_SPEED, &speed) && speed > 0) {
-      n += snprintf(buf + n, bufsize - n, "ERR:MOVING");
-    } else {
-      dtcClearRequested = true;
-      n += snprintf(buf + n, bufsize - n, "OK");
-    }
+#if ENABLE_OBD
+    const char* result = bleClearDtc();
+    if (!strcmp(result, "OK")) memset(dtc, 0, sizeof(dtc));
+    n += snprintf(buf + n, bufsize - n, "%s", result);
+#else
+    n += snprintf(buf + n, bufsize - n, "ERR:NO_OBD");
+#endif
   } else {
     n += snprintf(buf + n, bufsize - n, "ERROR");
   }
@@ -2830,6 +3027,8 @@ static void bleHandleCommand(char* raw, bool obdSafe)
 
 void processBLE(int timeout, bool obdSafe)
 {
+  // every wait of the main loop passes here, also during OBD transactions
+  esp_task_wdt_reset();
 #if ENABLE_BLE
   if (obdSafe && blePendingCmd) {
     char* deferred = blePendingCmd;
@@ -2846,6 +3045,7 @@ void processBLE(int timeout, bool obdSafe)
 
 void setup()
 {
+  resumeFromDeepSleep();
   delay(500);
 
   // Initialize NVS
@@ -2968,11 +3168,19 @@ if (!state.check(STATE_MEMS_READY)) do {
   ble_init("FreematicsPlus");
 #endif
 
+  startLoopWatchdog();
+
   // initialize components
   initialize();
 
+#if ENABLE_TELEMETRY
   // initialize network and maintain connection
   subtask.create(telemetry, "telemetry", 2, 8192);
+#else
+  // the cellular module, if fitted, stays off
+  pinMode(PIN_BEE_PWR, OUTPUT);
+  digitalWrite(PIN_BEE_PWR, LOW);
+#endif
 
 #ifdef PIN_LED
   digitalWrite(PIN_LED, LOW);
@@ -2981,6 +3189,7 @@ if (!state.check(STATE_MEMS_READY)) do {
 
 void loop()
 {
+  esp_task_wdt_reset();
   // error handling
   if (!state.check(STATE_WORKING)) {
     standby();

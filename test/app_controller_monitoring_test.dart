@@ -377,6 +377,32 @@ void main() {
       controller.dispose();
     });
 
+    test('فيرموير 5.4.0: رفض السيارة يُشرح، ولا تتغير الأكواد', () async {
+      final (controller, device) = await withFault();
+      device.responses['DTCCLR'] = 'ERR:REFUSED';
+      expect(await controller.clearFaultCodes(), isNull);
+      expect(controller.error, contains('رفضت السيارة'));
+      expect(controller.dtcCodes, ['P0301']);
+      expect(await recordedClear(controller), isFalse);
+      controller.dispose();
+    });
+
+    test('فيرموير 5.4.0: رد غير واضح تحسمه القراءة', () async {
+      final (controller, device) = await withFault();
+      device.responses['DTCCLR'] = 'ERR:TIMEOUT';
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.stillPresent);
+      device.onCommand = (c) {
+        if (c == 'DTCCLR') {
+          device.responses
+            ..addAll(none)
+            ..['DTCCLR'] = 'ERR:TIMEOUT';
+        }
+      };
+      expect(await controller.clearFaultCodes(), DtcClearOutcome.cleared);
+      expect(controller.dtcCodes, isEmpty);
+      controller.dispose();
+    });
+
     test('اتصال السيارة غير جاهز أو هي تتحرك: لا يُرسل المسح', () async {
       final (controller, device) = await withFault();
       device.obdReady = false;

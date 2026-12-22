@@ -117,6 +117,9 @@ PID_POLLING_INFO obdData[] = {{0x0D, 1, 0, 0}};
 #include "monitor.inc"
 #include "det_commands.inc"
 #include "activity.inc"
+#include "power.inc"
+#include "clear.inc"
+#include "polling.inc"
 
 static const DET_STATUS g_detInitial = det;
 static FakeLink* g_link = nullptr;
@@ -876,6 +879,127 @@ TEST(stale_or_missing_rpm_does_not_count)
   CHECK(obdShowsActivity(0, 800, 50000 - ENGINE_RPM_MAX_AGE, 50000));
   CHECK(!obdShowsActivity(0, 800, 50000 - ENGINE_RPM_MAX_AGE - 1, 50000));
   CHECK(obdShowsActivity(0, 800, 0xFFFFF000u, 0x00000100u)); // across millis() wrap
+}
+
+// 5.4.0: deep sleep on a low car battery
+TEST(low_battery_sleeps_only_after_the_full_time)
+{
+  STANDBY_POWER p = {false, 0};
+  CHECK(!standbyMustSleep(p, 11.9f, false, 1000));
+  CHECK(!standbyMustSleep(p, 11.9f, false, 1000 + STANDBY_LOW_TIME - 1));
+  CHECK(standbyMustSleep(p, 11.9f, false, 1000 + STANDBY_LOW_TIME));
+}
+
+TEST(a_recovered_voltage_restarts_the_timer)
+{
+  STANDBY_POWER p = {false, 0};
+  CHECK(!standbyMustSleep(p, 11.9f, false, 0));
+  CHECK(!standbyMustSleep(p, 12.4f, false, STANDBY_LOW_TIME - 1));
+  CHECK(!standbyMustSleep(p, 11.9f, false, STANDBY_LOW_TIME));
+  CHECK(standbyMustSleep(p, 11.9f, false, 2u * STANDBY_LOW_TIME));
+}
+
+TEST(healthy_battery_or_usb_power_never_sleeps)
+{
+  STANDBY_POWER p = {false, 0};
+  for (float v : {0.0f, 4.9f, 12.0f, 12.6f, 24.5f}) {
+    CHECK(!standbyMustSleep(p, v, false, 0));
+    CHECK(!standbyMustSleep(p, v, false, 10u * STANDBY_LOW_TIME));
+  }
+}
+
+TEST(a_connected_phone_delays_sleep_until_critical)
+{
+  STANDBY_POWER p = {false, 0};
+  CHECK(!standbyMustSleep(p, 11.8f, true, 0));
+  CHECK(!standbyMustSleep(p, 11.8f, true, 10u * STANDBY_LOW_TIME));
+  CHECK(!standbyMustSleep(p, 11.4f, true, 10u * STANDBY_LOW_TIME));
+  CHECK(standbyMustSleep(p, 11.4f, true, 11u * STANDBY_LOW_TIME));
+}
+
+TEST(low_battery_timer_survives_the_millis_wrap)
+{
+  STANDBY_POWER p = {false, 0};
+  CHECK(!standbyMustSleep(p, 11.9f, false, 0xFFFFFF00u));
+  CHECK(!standbyMustSleep(p, 11.9f, false, 0x00000100u));
+  CHECK(standbyMustSleep(p, 11.9f, false, 0xFFFFFF00u + STANDBY_LOW_TIME));
+}
+
+TEST(deep_sleep_ends_when_the_voltage_rises)
+{
+  CHECK(deepSleepMustContinue(11.9f, 11.9f));
+  CHECK(deepSleepMustContinue(12.3f, 11.9f));   // battery recovering at rest
+  CHECK(deepSleepMustContinue(10.5f, 11.9f));
+  CHECK(!deepSleepMustContinue(13.8f, 11.9f));  // alternator
+  CHECK(!deepSleepMustContinue(4.9f, 11.9f));   // USB power on a desk
+}
+
+// 5.4.0: DTCCLR clears at once and reports the car's answer
+static int clearsSent()
+{
+  int n = 0;
+  for (auto& c : g_link->sent) if (c == "04") n++;
+  return n;
+}
+
+static void connectedCar()
+{
+  resetEnv();
+  g_link->vehicle.protocols = {6};
+  processRound(DET_MODE_BOOT);
+}
+
+TEST(clear_reports_the_answer_of_the_car)
+{
+  connectedCar();
+  CHECK(!strcmp(bleClearDtc(), "OK"));
+  CHECK_EQ(clearsSent(), 1);
+  g_link->vehicle.clearReply = "44\r44";
+  CHECK(!strcmp(bleClearDtc(), "OK"));
+  g_link->vehicle.clearReply = "7F 04 78\r44";
+  CHECK(!strcmp(bleClearDtc(), "OK"));
+  g_link->vehicle.clearReply = "7F 04 22";
+  CHECK(!strcmp(bleClearDtc(), "ERR:REFUSED"));
+  g_link->vehicle.clearReply = "44\r7F 04 22";
+  CHECK(!strcmp(bleClearDtc(), "ERR:REFUSED"));
+  g_link->vehicle.clearReply = "NO DATA";
+  CHECK(!strcmp(bleClearDtc(), "ERR:TIMEOUT"));
+  g_link->vehicle.clearReply = "";
+  CHECK(!strcmp(bleClearDtc(), "ERR:TIMEOUT"));
+}
+
+TEST(clear_is_never_sent_while_moving_or_blind)
+{
+  connectedCar();
+  g_link->vehicle.speed = 1;
+  CHECK(!strcmp(bleClearDtc(), "ERR:MOVING"));
+  g_link->vehicle.speed = 0;
+  g_link->vehicle.speedAnswers = false;
+  CHECK(!strcmp(bleClearDtc(), "ERR:NO_OBD"));
+  state.clear(STATE_OBD_READY);
+  CHECK(!strcmp(bleClearDtc(), "ERR:NO_OBD"));
+  CHECK_EQ(clearsSent(), 0);
+}
+
+// 5.4.0: the order of the slower PIDs, without leaving the table
+static bool allPids(byte) { return true; }
+static bool onlyPid7(byte pid) { return pid == 7; }
+static bool noPid(byte) { return false; }
+
+TEST(slow_pids_take_turns_and_wrap)
+{
+  const PID_POLLING_INFO t[] = {{1, 1}, {2, 1}, {5, 2}, {6, 2}, {7, 3}, {8, 3}};
+  int pos = 0;
+  CHECK_EQ(nextPidOfTier(t, 6, 3, pos, allPids), 4);
+  CHECK_EQ(nextPidOfTier(t, 6, 3, pos, allPids), 5);
+  CHECK_EQ(nextPidOfTier(t, 6, 3, pos, allPids), -1);
+  CHECK_EQ(pos, 0);
+  CHECK_EQ(nextPidOfTier(t, 6, 3, pos, allPids), 4);
+  pos = 0;
+  CHECK_EQ(nextPidOfTier(t, 6, 3, pos, onlyPid7), 4);
+  CHECK_EQ(nextPidOfTier(t, 6, 3, pos, onlyPid7), -1);
+  CHECK_EQ(nextPidOfTier(t, 6, 1, pos, noPid), -1);
+  CHECK_EQ(nextPidOfTier(t, 0, 1, pos, allPids), -1);
 }
 
 TEST_MAIN()
