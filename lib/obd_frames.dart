@@ -75,7 +75,8 @@ class ObdFrameParser {
       } else if (tokens.length >= 6 &&
           tokens.every(_hex2.hasMatch) &&
           tokens[0].toUpperCase() == '18' &&
-          (tokens[1].toUpperCase() == 'DA' || tokens[1].toUpperCase() == 'DB')) {
+          (tokens[1].toUpperCase() == 'DA' ||
+              tokens[1].toUpperCase() == 'DB')) {
         // CAN 29-bit: "18 DA F1 10 06 41 00 ..."
         final id = tokens.take(4).join().toUpperCase();
         final bytes = _bytes(tokens.skip(4));
@@ -339,21 +340,33 @@ class MonitorTestResult {
   String get midLabel => monitorName(mid);
 
   static String monitorName(int mid) {
-    if (mid >= 0x01 && mid <= 0x10) return 'حساس الأكسجين (MID ${_h(mid)})';
-    if (mid >= 0x21 && mid <= 0x24) return 'المحفّز (MID ${_h(mid)})';
-    if (mid >= 0x31 && mid <= 0x38) return 'نظام EGR/VVT (MID ${_h(mid)})';
-    if (mid >= 0x39 && mid <= 0x3D) return 'نظام التبخير EVAP (MID ${_h(mid)})';
-    if (mid >= 0x41 && mid <= 0x50) return 'مسخّن حساس الأكسجين (MID ${_h(mid)})';
-    if (mid >= 0x61 && mid <= 0x66) return 'مسخّن المحفّز (MID ${_h(mid)})';
-    if (mid >= 0x71 && mid <= 0x72) return 'نظام الهواء الثانوي (MID ${_h(mid)})';
-    if (mid >= 0x81 && mid <= 0x85) return 'نظام الوقود (MID ${_h(mid)})';
-    if (mid >= 0xA1 && mid <= 0xAD) {
-      return mid == 0xA1
-          ? 'أخطاء الاشتعال — عام (MID A1)'
-          : 'أخطاء الاشتعال — الأسطوانة ${mid - 0xA1} (MID ${_h(mid)})';
-    }
-    if (mid >= 0xB0 && mid <= 0xB4) return 'مرشّح الجسيمات PM (MID ${_h(mid)})';
-    return 'مراقب MID ${_h(mid)}';
+    // أربعة حساسات لكل بنك.
+    String sensor(int first) =>
+        'البنك ${(mid - first) ~/ 4 + 1}، الحساس ${(mid - first) % 4 + 1}';
+    String bank(int first) => 'البنك ${mid - first + 1}';
+    final name = switch (mid) {
+      >= 0x01 && <= 0x10 => 'حساس الأكسجين — ${sensor(0x01)}',
+      >= 0x21 && <= 0x24 => 'المحفّز — ${bank(0x21)}',
+      >= 0x31 && <= 0x34 => 'نظام EGR — ${bank(0x31)}',
+      >= 0x35 && <= 0x38 => 'توقيت الصمامات VVT — ${bank(0x35)}',
+      0x39 => 'نظام التبخير EVAP — غطاء الوقود أو تسريب كبير',
+      0x3A => 'نظام التبخير EVAP — تسريب 0.090 بوصة',
+      0x3B => 'نظام التبخير EVAP — تسريب 0.040 بوصة',
+      0x3C => 'نظام التبخير EVAP — تسريب 0.020 بوصة',
+      0x3D => 'نظام التبخير EVAP — تدفق التصريف',
+      >= 0x41 && <= 0x50 => 'مسخّن حساس الأكسجين — ${sensor(0x41)}',
+      >= 0x61 && <= 0x64 => 'مسخّن المحفّز — ${bank(0x61)}',
+      >= 0x71 && <= 0x74 => 'نظام الهواء الثانوي ${mid - 0x70}',
+      >= 0x81 && <= 0x84 => 'نظام الوقود — ${bank(0x81)}',
+      0x85 || 0x86 => 'ضغط الشاحن التوربيني — ${bank(0x85)}',
+      0x90 || 0x91 => 'مخزن أكاسيد النيتروجين NOx — ${bank(0x90)}',
+      0x98 || 0x99 => 'محفّز أكاسيد النيتروجين NOx — ${bank(0x98)}',
+      0xA1 => 'أخطاء الاشتعال — عام',
+      >= 0xA2 && <= 0xAD => 'أخطاء الاشتعال — الأسطوانة ${mid - 0xA1}',
+      0xB0 || 0xB1 => 'مرشّح الجسيمات PM — ${bank(0xB0)}',
+      _ => 'مراقب',
+    };
+    return '$name (MID ${_h(mid)})';
   }
 
   static String _h(int v) => v.toRadixString(16).padLeft(2, '0').toUpperCase();
@@ -393,5 +406,32 @@ class MonitorTestResult {
       ));
     }
     return out;
+  }
+}
+
+/// معلومات برنامج وحدة التحكم (Mode 09، صيغة CAN).
+abstract final class EcuCalibration {
+  /// أرقام المعايرة CAL-ID: ‏`49 04` ثم العدد، ثم 16 حرفاً لكل رقم.
+  static List<String> decodeIds(EcuPayload message) => <String>[
+        for (final block in _blocks(message, 0x04, 16))
+          String.fromCharCodes(block.where((b) => b > 0x20 && b < 0x7F)),
+      ].where((id) => id.isNotEmpty).toList();
+
+  /// أرقام التحقق CVN: ‏`49 06` ثم العدد، ثم 4 بايتات لكل رقم.
+  static List<String> decodeCvns(EcuPayload message) => <String>[
+        for (final block in _blocks(message, 0x06, 4))
+          block
+              .map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase())
+              .join(),
+      ];
+
+  /// الكتل الكاملة فقط: رقم مبتور يُترك ولا يُعرض ناقصاً.
+  static Iterable<List<int>> _blocks(
+      EcuPayload message, int infoType, int size) sync* {
+    final d = message.data;
+    if (d.length < 3 || d[0] != 0x49 || d[1] != infoType) return;
+    for (var n = 0; n < d[2] && 3 + (n + 1) * size <= d.length; n++) {
+      yield d.sublist(3 + n * size, 3 + (n + 1) * size);
+    }
   }
 }

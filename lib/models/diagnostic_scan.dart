@@ -233,6 +233,8 @@ class DiscoveredEcu {
     this.supportedPidCount = 0,
     this.respondedModes = const <String>{},
     this.udsResult,
+    this.calibrationIds = const <String>[],
+    this.cvns = const <String>[],
   });
 
   /// معرّف الرد (مثل 7E8).
@@ -250,6 +252,11 @@ class DiscoveredEcu {
   /// ملخص محاولة UDS المحسّنة (إن جُرّبت).
   final String? udsResult;
 
+  /// أرقام نسخة برنامج الوحدة (CAL-ID) وأرقام التحقق منها (CVN). لا تدخل في
+  /// [toJson]: عقد الخادم لا يذكرها، وتبقى نصاً في خطوة `calibration`.
+  final List<String> calibrationIds;
+  final List<String> cvns;
+
   String get displayName => name ?? role;
 
   DiscoveredEcu copyWith({
@@ -257,6 +264,8 @@ class DiscoveredEcu {
     Set<String>? respondedModes,
     int? supportedPidCount,
     String? udsResult,
+    List<String>? calibrationIds,
+    List<String>? cvns,
   }) =>
       DiscoveredEcu(
         id: id,
@@ -266,6 +275,8 @@ class DiscoveredEcu {
         supportedPidCount: supportedPidCount ?? this.supportedPidCount,
         respondedModes: respondedModes ?? this.respondedModes,
         udsResult: udsResult ?? this.udsResult,
+        calibrationIds: calibrationIds ?? this.calibrationIds,
+        cvns: cvns ?? this.cvns,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{

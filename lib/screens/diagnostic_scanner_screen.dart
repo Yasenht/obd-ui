@@ -11,6 +11,7 @@ import '../models/dtc_analysis.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_health.dart';
 import '../obd_frames.dart';
+import '../obd_monitor_units.dart';
 import '../services/diagnostic_scan_service.dart';
 import '../services/dtc_analysis_response_mapper.dart';
 import '../theme/app_colors.dart';
@@ -1333,8 +1334,8 @@ class _Mode06Card extends StatelessWidget {
                 for (final test in tests) _monitorRow(context, palette, test),
                 const SizedBox(height: 4),
                 Text(
-                  'القيم بترميز الوحدة الخام (UAS) كما أبلغت بها ECU؛ المقارنة '
-                  'بالحدود تتم بنفس الترميز.',
+                  'الحدود من السيارة نفسها. القيمة «الخام» رقم لا نعرف وحدته، '
+                  'لكن مقارنته بحدوده صحيحة.',
                   style: TextStyle(
                       fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
@@ -1347,8 +1348,19 @@ class _Mode06Card extends StatelessWidget {
       BuildContext context, Palette palette, Map<String, dynamic> test) {
     final mid = _int(test['mid']);
     final tid = _int(test['tid']);
+    final value = _int(test['value']);
+    final min = _int(test['min']);
+    final max = _int(test['max']);
+    final unitId = _int(test['unitScalingId']);
+    final text = value == null || min == null || max == null || unitId == null
+        ? null
+        : MonitorTestText(unitId: unitId, value: value, min: min, max: max);
+    final notCompleted = text?.notCompleted ?? false;
     final passed = test['passed'] == true;
-    final known = test['passed'] is bool;
+    final known = test['passed'] is bool && !notCompleted;
+    final name = mid == null || tid == null
+        ? null
+        : monitorTestName(mid, tid) ?? 'اختبار خاص بالشركة المصنّعة';
     final color = !known
         ? palette.textMuted
         : passed
@@ -1385,20 +1397,37 @@ class _Mode06Card extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               DiagTag(
-                label: !known
-                    ? 'غير محدد'
-                    : passed
-                        ? 'ضمن الحدود'
-                        : 'خارج الحدود',
+                label: notCompleted
+                    ? 'لم يكتمل'
+                    : !known
+                        ? 'غير محدد'
+                        : passed
+                            ? 'ضمن الحدود'
+                            : 'خارج الحدود',
                 color: color,
-                icon: passed ? Icons.done_rounded : Icons.close_rounded,
+                icon: !known
+                    ? Icons.remove_rounded
+                    : passed
+                        ? Icons.done_rounded
+                        : Icons.close_rounded,
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'TID ${tid == null ? '?' : _hex2(tid)} • القيمة ${test['value'] ?? '?'} '
-            '• الحد الأدنى ${test['min'] ?? '?'} • الحد الأقصى ${test['max'] ?? '?'}'
+            text == null
+                ? 'القيمة غير متاحة'
+                : notCompleted
+                    ? 'لم تُكمل السيارة هذا الاختبار بعد آخر مسح للأكواد.'
+                    : 'القيمة ${text.valueText} • المسموح ${text.limitsText}'
+                        '${text.hasUnit ? '' : ' (خام، وحدة ${_hex2(unitId!)})'}',
+            style:
+                TextStyle(fontSize: AppFontSize.caption, color: palette.text),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${name == null ? '' : '$name • '}'
+            'TID ${tid == null ? '?' : _hex2(tid)}'
             '${ecu.isEmpty ? '' : ' • ECU $ecu'}',
             style: TextStyle(
                 fontSize: AppFontSize.micro, color: palette.textMuted),
@@ -1479,6 +1508,20 @@ class _EcusCard extends StatelessWidget {
                           value: '${ecu.supportedPidCount}',
                           labelWidth: 96,
                         ),
+                        if (ecu.calibrationIds.isNotEmpty)
+                          DiagInfoRow(
+                            label: 'نسخة البرنامج',
+                            value: ecu.calibrationIds.join('\n'),
+                            ltr: true,
+                            labelWidth: 96,
+                          ),
+                        if (ecu.cvns.isNotEmpty)
+                          DiagInfoRow(
+                            label: 'رقم التحقق',
+                            value: ecu.cvns.join('\n'),
+                            ltr: true,
+                            labelWidth: 96,
+                          ),
                         if (ecu.udsResult != null)
                           DiagInfoRow(
                             label: 'نتيجة UDS',

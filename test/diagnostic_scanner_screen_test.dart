@@ -255,6 +255,26 @@ ComprehensiveScanResult _richResult() {
         'max': 65535,
         'passed': true,
       },
+      {
+        'ecuId': '7E8',
+        'mid': 0x01,
+        'tid': 0x05,
+        'unitScalingId': 0x10,
+        'value': 65,
+        'min': 0,
+        'max': 100,
+        'passed': true,
+      },
+      {
+        'ecuId': '7E8',
+        'mid': 0x3C,
+        'tid': 0x80,
+        'unitScalingId': 0xFE,
+        'value': 0,
+        'min': 0,
+        'max': 0,
+        'passed': true,
+      },
     ],
     odometer: OdometerReading(
       km: 123456,
@@ -349,6 +369,12 @@ void main() {
       expect(find.text('P0420'), findsWidgets);
       expect(find.text('الإطار 0'), findsOneWidget);
       expect(find.text('خارج الحدود'), findsOneWidget);
+      expect(
+          find.text(
+              'القيمة \u206665 ms\u2069 • المسموح \u2066100 ms\u2069 أو أقل'),
+          findsOneWidget);
+      expect(find.textContaining('زمن التحول من غني إلى فقير'), findsOneWidget);
+      expect(find.text('لم يكتمل'), findsOneWidget);
       expect(find.text('ECM-EngineControl'), findsOneWidget);
       expect(find.textContaining('ليست عداد المسافة'), findsOneWidget);
       expect(find.text('مصباح العطل: مضاء'), findsOneWidget);

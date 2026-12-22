@@ -52,18 +52,18 @@ The status columns are:
 | Capability | Direct | Vehicle-dep. | FW mod | Extra lib | OEM data | Extra HW | Not feasible | Notes |
 |---|---|---|---|---|---|---|---|---|
 | Mode 01 live PIDs (dynamic discovery) | ✔ | ✔ | ✔ (passthrough) | | | | | Only PIDs listed in 0100/0120/… are polled. On v1 firmware, 8 PIDs come back firmware-normalised. |
-| Mode 02 freeze frame | ✔ | ✔ | ✔ | | | | | v1 `02` returned a copy of the DTC list and was not a freeze frame. |
+| Mode 02 freeze frame | ✔ | ✔ | ✔ | | | | | v1 `02` returned a copy of the DTC list and was not a freeze frame. The app reads frame 0, then up to 3 more if the ECU has them [untested on a car]. |
 | Mode 03 stored DTCs (multi-ECU) | ✔ | ✔ | ✔ (`OBDH`) | | | | | Per-ECU attribution needs headers (`ATH1`) [untested]. |
 | Mode 04 clear DTCs | ✔ | | | | | | | Requires user confirmation; refused while moving. |
 | Mode 05 O2 tests | | ✔ | ✔ (allowed) | | | | | Non-CAN vehicles only; the app does not decode it yet. |
-| Mode 06 monitor results | ✔ | ✔ | ✔ | | | | | CAN only. Pass/fail is decoded; unit scaling is not. |
+| Mode 06 monitor results | ✔ | ✔ | ✔ | | | | | CAN only. Pass/fail, limits and units are decoded (`lib/obd_monitor_units.dart`); unknown unit IDs stay raw [untested on a car]. |
 | Mode 07 pending DTCs | ✔ | ✔ | ✔ | | | | | |
 | Mode 08 control tests | | | | | | | ✔ (by policy) | Refused (`ERR:DENIED`) for safety. |
-| Mode 09 VIN / ECU name / CAL-ID | ✔ | ✔ | ✔ | | | | | VIN is cached at boot and falls back to 0902. ECU name comes from 090A. |
+| Mode 09 VIN / ECU name / CAL-ID | ✔ | ✔ | ✔ | | | | | VIN is cached at boot and falls back to 0902. ECU name comes from 090A. CAL-ID (0904) and CVN (0906) are read on CAN with headers [untested on a car]. |
 | Mode 0A permanent DTCs | ✔ | ✔ (2010+ CAN mostly) | ✔ | | | | | |
 | MIL and readiness monitors | ✔ | ✔ | | | | | | v1 returned byte A only, so there was no readiness data. |
 | ECU discovery | ✔ | ✔ | ✔ | | | | | Only emission-related ECUs that answer functional OBD requests (7E8–7EF). |
-| UDS 0x19 / 0x22 read-only | ✔ (experimental) | ✔ | ✔ | | ✔ (DIDs) | | | 11-bit CAN, 7E0–7E7 only, default session [untested]. |
+| UDS 0x19 / 0x22 read-only | ✔ (experimental) | ✔ | ✔ | | ✔ (DIDs) | | | 11-bit CAN, 7E0–7E7 only, default session [untested]. **The app sends only 0x19 (`1902FF`), in the optional enhanced scan. 0x22 is a firmware passthrough; the app never sends it.** |
 | ABS / SRS / ESC / EPS / TPMS / BCM DTCs | | ✔ | | | ✔ | | | These usually need OEM addressing, gateway access or extended sessions. They are shown as "unsupported", never as healthy. |
 | Odometer (PID A6) | ✔ | ✔ (rare, newer vehicles) | | | ✔ (OEM DIDs) | | | Falls back to manual entry or an estimate. 0131 is never presented as the odometer. |
 | Battery voltage (device) | ✔ | | | | | | | `BATT` (ADC). |

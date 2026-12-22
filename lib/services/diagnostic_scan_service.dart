@@ -2,7 +2,8 @@
 ///
 /// يُنسّق كل الأوضاع التشخيصية المتاحة فعلاً حسب الفيرموير والمركبة:
 /// اكتشاف ECU، PIDs المدعومة، MIL/الجاهزية، الأكواد المخزّنة (03) والمعلّقة
-/// (07) والدائمة (0A)، إطار التجميد الحقيقي (02)، VIN، أسماء ECU (090A)،
+/// (07) والدائمة (0A)، إطارات التجميد الحقيقية (02)، VIN، أسماء ECU (090A)،
+/// نسخة برنامجها (0904/0906)،
 /// العدّاد والمسافات، نتائج مراقبات Mode 06، قراءة UDS محسّنة اختيارية،
 /// ولقطة حساسات. لا يرسل أي أمر كتابة أو مسح أو تحكم.
 ///
@@ -47,6 +48,9 @@ class DiagnosticScanService {
   static const Duration _obdTimeout = Duration(seconds: 10);
   static const int _maxFreezeFramePids = 12;
   static const int _maxMonitorMids = 30;
+
+  /// الإطار 0 إلزامي؛ ما بعده اختياري حسب الشركة المصنّعة.
+  static const int _maxFreezeFrames = 4;
 
   /// PIDs ذات أولوية في إطار التجميد ولقطة الحساسات.
   static const List<int> priorityPids = <int>[
@@ -166,7 +170,7 @@ class DiagnosticScanService {
   }) async {
     final startedAt = _clock().toUtc();
     final steps = <ScanStepResult>[];
-    const total = 15;
+    const total = 16;
     var index = 0;
     void progress(String label) {
       index++;
@@ -431,7 +435,29 @@ class DiagnosticScanService {
       ));
     }
 
-    // 11) العدّاد والمسافات (فقط PIDs المدعومة).
+    // 11) نسخة برنامج وحدات التحكم (Mode 09 PID 04/06).
+    progress('قراءة نسخة برنامج وحدات التحكم');
+    if (_cancelled) {
+      steps.add(const ScanStepResult(
+        id: 'calibration',
+        label: _calibrationLabel,
+        status: ScanStepStatus.skipped,
+        detail: 'أُلغي الفحص قبل هذه الخطوة.',
+      ));
+    } else if (isCan && headersWork) {
+      final (updated, step) = await _readCalibration(ecus);
+      ecus = updated;
+      steps.add(step);
+    } else {
+      steps.add(const ScanStepResult(
+        id: 'calibration',
+        label: _calibrationLabel,
+        status: ScanStepStatus.skipped,
+        detail: 'يتطلب مركبة CAN مع عرض الرؤوس (OBDH).',
+      ));
+    }
+
+    // 12) العدّاد والمسافات (فقط PIDs المدعومة).
     progress('قراءة العدّاد والمسافات');
     OdometerReading? odometer;
     num? distanceSinceClear;
@@ -476,11 +502,12 @@ class DiagnosticScanService {
       raw: distanceReplies.join('\n'),
     ));
 
-    // 12) Mode 06 (CAN فقط).
+    // 13) Mode 06 (CAN فقط).
     progress('قراءة نتائج مراقبات Mode 06');
     final monitorTests = <MonitorTestResult>[];
     if (isCan) {
       final mids = <int>{};
+      var unreadMids = 0;
       _Reply? midReply;
       for (var base = 0x00; base <= 0xC0; base += 0x20) {
         if (_cancelled) break;
@@ -499,6 +526,8 @@ class DiagnosticScanService {
         }
         if (!next) break;
       }
+      unreadMids =
+          mids.length > _maxMonitorMids ? mids.length - _maxMonitorMids : 0;
       for (final mid in mids.take(_maxMonitorMids)) {
         if (_cancelled) break;
         final reply = await _send('$mode 06${_hex(mid)}');
@@ -526,7 +555,8 @@ class DiagnosticScanService {
             detail: monitorTests.isEmpty
                 ? ''
                 : '${monitorTests.length} اختبار، '
-                    '${monitorTests.where((t) => !t.passed).length} خارج الحدود'));
+                    '${monitorTests.where((t) => !t.passed).length} خارج الحدود'
+                    '${unreadMids > 0 ? '، ولم يُقرأ $unreadMids مراقب' : ''}'));
       }
     } else {
       steps.add(const ScanStepResult(
@@ -537,7 +567,7 @@ class DiagnosticScanService {
       ));
     }
 
-    // 13) UDS المحسّن (اختياري وتجريبي).
+    // 14) UDS المحسّن (اختياري وتجريبي).
     progress('القراءة المحسّنة UDS (اختيارية)');
     var enhancedAttempted = false;
     if (enhanced && firmware.supportsUds && isCan11 && headersWork) {
@@ -603,7 +633,7 @@ class DiagnosticScanService {
       ));
     }
 
-    // 14) لقطة حساسات.
+    // 15) لقطة حساسات.
     progress('لقطة الحساسات');
     final snapshot = await readLiveValues(
       priorityPids.where(supported.contains).toList(),
@@ -616,7 +646,7 @@ class DiagnosticScanService {
       detail: '${snapshot.length} قراءة',
     ));
 
-    // 15) جهد الجهاز (مصدر مختلف عن جهد ECU 0142).
+    // 16) جهد الجهاز (مصدر مختلف عن جهد ECU 0142).
     progress('قراءة جهد البطارية من الجهاز');
     final batt = await _send('BATT', timeout: const Duration(seconds: 5));
     final adapterVoltage =
@@ -678,6 +708,7 @@ class DiagnosticScanService {
     final ffReply = await _send('$mode 020200');
     if (!ffReply.ok) return (freezeFrames, ffReply);
     final triggers = <String, String?>{};
+    final pidsByEcu = <String, Set<int>>{};
     for (final message
         in ObdFrameParser.parse(ffReply.response!, headers: headers)) {
       final d = message.data;
@@ -689,24 +720,135 @@ class DiagnosticScanService {
     for (final entry in triggers.entries) {
       if (entry.value == null || _cancelled) continue;
       final ffPids = await _freezeFramePids(mode, headers, entry.key);
-      final values = <FreezeFrameValue>[];
-      for (final pid
-          in priorityPids.where(ffPids.contains).take(_maxFreezeFramePids)) {
-        if (_cancelled) break;
-        final reply = await _send('$mode 02${_hex(pid)}00');
-        if (!reply.ok) continue;
-        final value =
-            _decodeFreezeValue(reply.response!, pid, headers, entry.key);
-        if (value != null) values.add(value);
-      }
+      pidsByEcu[entry.key] = ffPids;
       freezeFrames.add(FreezeFrameRecord(
         frame: 0,
         ecuId: entry.key,
         triggerDtc: entry.value,
-        values: values,
+        values:
+            await _readFreezeValues(mode, headers, entry.key, ffPids, frame: 0),
       ));
     }
+    // بعض السيارات تحفظ إطاراً لكل كود. يتوقف عند أول رقم لا ترد عليه.
+    for (var frame = 1;
+        freezeFrames.isNotEmpty && frame < _maxFreezeFrames && !_cancelled;
+        frame++) {
+      final reply = await _send('$mode 0202${_hex(frame)}');
+      if (!reply.ok) break;
+      var found = false;
+      for (final message
+          in ObdFrameParser.parse(reply.response!, headers: headers)) {
+        final d = message.data;
+        final pids = pidsByEcu[message.ecuId];
+        // رد برقم إطار آخر ليس الإطار المطلوب.
+        if (pids == null ||
+            d.length < 5 ||
+            d[0] != 0x42 ||
+            d[1] != 0x02 ||
+            d[2] != frame ||
+            (d[3] == 0 && d[4] == 0)) {
+          continue;
+        }
+        final record = FreezeFrameRecord(
+          frame: frame,
+          ecuId: message.ecuId,
+          triggerDtc: DtcCodec.decode(d[3], d[4]),
+          values: await _readFreezeValues(mode, headers, message.ecuId, pids,
+              frame: frame),
+        );
+        // وحدة تتجاهل رقم الإطار تعيد الإطار نفسه: ليس إطاراً جديداً.
+        if (freezeFrames.any((old) => _sameFreezeData(old, record))) continue;
+        found = true;
+        freezeFrames.add(record);
+      }
+      if (!found) break;
+    }
     return (freezeFrames, ffReply);
+  }
+
+  static bool _sameFreezeData(FreezeFrameRecord a, FreezeFrameRecord b) =>
+      a.ecuId == b.ecuId &&
+      a.triggerDtc == b.triggerDtc &&
+      a.values.length == b.values.length &&
+      [
+        for (var i = 0; i < a.values.length; i++)
+          a.values[i].pid == b.values[i].pid &&
+              a.values[i].value == b.values[i].value,
+      ].every((same) => same);
+
+  Future<List<FreezeFrameValue>> _readFreezeValues(
+      String mode, bool headers, String ecuId, Set<int> pids,
+      {required int frame}) async {
+    final values = <FreezeFrameValue>[];
+    for (final pid
+        in priorityPids.where(pids.contains).take(_maxFreezeFramePids)) {
+      if (_cancelled) break;
+      final reply = await _send('$mode 02${_hex(pid)}${_hex(frame)}');
+      if (!reply.ok) continue;
+      final value =
+          _decodeFreezeValue(reply.response!, pid, headers, ecuId, frame);
+      if (value != null) values.add(value);
+    }
+    return values;
+  }
+
+  static const String _calibrationLabel = 'نسخة برنامج وحدات التحكم';
+
+  /// CAL-ID وCVN لكل وحدة. معلومة إضافية: تعذرها لا يجعل الفحص جزئياً.
+  Future<(List<DiscoveredEcu>, ScanStepResult)> _readCalibration(
+      List<DiscoveredEcu> ecus) async {
+    final idReply = await _send('OBDH 0904');
+    final ids = <String, List<String>>{};
+    if (idReply.ok) {
+      for (final message
+          in ObdFrameParser.parse(idReply.response!, headers: true)) {
+        final found = EcuCalibration.decodeIds(message);
+        if (found.isNotEmpty) ids[message.ecuId] = found;
+      }
+    }
+    final cvns = <String, List<String>>{};
+    // بعض الوحدات تحسب CVN عند الطلب وترد أولاً «انتظر» (7F 09 78).
+    for (var attempt = 0; attempt < 2 && ids.isNotEmpty; attempt++) {
+      if (_cancelled) break;
+      final reply = await _send('OBDH 0906');
+      if (!reply.ok) break;
+      var waiting = false;
+      for (final message
+          in ObdFrameParser.parse(reply.response!, headers: true)) {
+        final d = message.data;
+        if (d.length >= 3 && d[0] == 0x7F && d[1] == 0x09 && d[2] == 0x78) {
+          waiting = true;
+        }
+        final found = EcuCalibration.decodeCvns(message);
+        if (found.isNotEmpty) cvns[message.ecuId] = found;
+      }
+      if (cvns.isNotEmpty || !waiting) break;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return (
+      [
+        for (final ecu in ecus)
+          ecu.copyWith(calibrationIds: ids[ecu.id], cvns: cvns[ecu.id]),
+      ],
+      _step(
+        'calibration',
+        _calibrationLabel,
+        idReply,
+        status: ids.isNotEmpty
+            ? ScanStepStatus.ok
+            : idReply.ok
+                ? ScanStepStatus.empty
+                : idReply.kind == ObdErrorKind.unsupportedPid ||
+                        idReply.kind == ObdErrorKind.unsupportedCommand
+                    ? ScanStepStatus.unsupported
+                    : ScanStepStatus.skipped,
+        detail: [
+          for (final entry in ids.entries)
+            '${entry.key}: ${entry.value.join('، ')}'
+                '${cvns[entry.key] == null ? '' : ' (CVN ${cvns[entry.key]!.join('، ')})'}',
+        ].join(' • '),
+      ),
+    );
   }
 
   /// قراءة إطارات التجميد فقط (فيرموير v2). يرمي عند الفيرموير v1.
@@ -740,13 +882,14 @@ class DiagnosticScanService {
   /// `unread` حالات لم ترد المركبة عن وضعها (مهلة أو خطأ). «NO DATA» رد:
   /// لا أكواد من هذا النوع.
   Future<
-      ({
-        List<ScannedDtc> dtcs,
-        String raw,
-        bool ok,
-        String? error,
-        Set<DtcState> unread
-      })> readDtcsQuick({CommandPriority priority = CommandPriority.normal}) async {
+          ({
+            List<ScannedDtc> dtcs,
+            String raw,
+            bool ok,
+            String? error,
+            Set<DtcState> unread
+          })>
+      readDtcsQuick({CommandPriority priority = CommandPriority.normal}) async {
     final firmware = ble.firmwareInfo;
     if (firmware == null || !firmware.supportsObdPassthrough) {
       return (
@@ -925,13 +1068,14 @@ class DiagnosticScanService {
   }
 
   FreezeFrameValue? _decodeFreezeValue(
-      String response, int pid, bool headers, String ecuId) {
+      String response, int pid, bool headers, String ecuId, int frame) {
     final definition = PidCatalog.of(pid);
     if (definition == null) return null;
     for (final message in ObdFrameParser.parse(response, headers: headers)) {
       if (headers && message.ecuId != ecuId) continue;
       final d = message.data;
       if (d.length < 4 || d[0] != 0x42 || d[1] != pid) continue;
+      if (frame > 0 && d[2] != frame) continue;
       final value = definition.tryDecode(d.sublist(3));
       if (value == null) continue;
       return FreezeFrameValue(
