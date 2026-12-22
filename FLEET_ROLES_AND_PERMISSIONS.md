@@ -2,13 +2,13 @@
 
 Date: 2026-12-17. Source of truth: the enum `FleetPermission` in `lib/models/fleet.dart` and `AccessPolicy` in `lib/services/access_policy.dart`. If this file and the code differ, the code decides.
 
-**Status.** The app side works and is tested with isolated test data. The real server has no accounts or fleets yet, so **nothing here is enforced by a server today**. The server rules are in `AUTHENTICATION_AND_FLEET_MANAGEMENT_BACKEND_REQUIREMENTS.md` §10.
+**Status.** The app side works and is tested with isolated test data. The server has required accounts since 2026-12-17. **Its enforcement of these fleet rules has not been checked from this project**, so do not rely on it until it is. The server rules are in `AUTHENTICATION_AND_FLEET_MANAGEMENT_BACKEND_REQUIREMENTS.md` §10.
 
 ## 1. Supported account types
 
 | Account | Created by | Email | Fleets |
 |---|---|---|---|
-| No account | — | — | None. The app works as before, with data on the phone |
+| No account | — | — | None. Only in builds with `AUTH_REQUIRED=false`; the normal app opens with an account only |
 | Personal (`personal`) | The person, by registering | Required and confirmed by code | Can own fleets. Their own cars stay unrestricted |
 | Fleet-managed (`fleet_managed`) | A fleet owner or manager | Optional | Sees only what the fleet gives them |
 

@@ -1,5 +1,7 @@
 # Frontend API Review
 
+> **Archived (2026-12-22).** Written 2026-11-29, before accounts. Sign-in has been mandatory since 2026-12-17. Current documents: `docs/README.md`.
+
 ## Scope and method
 
 This review is derived only from the Flutter source, its tests, and the checked-in project documentation as they exist in this repository. It does not assert that an endpoint is deployed or reachable. Paths below are relative to the configured default base URL unless they are shown as an absolute URL.

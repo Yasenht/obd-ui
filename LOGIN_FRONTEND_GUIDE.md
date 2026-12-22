@@ -4,7 +4,7 @@
 
 Use this file to build or check the screens. All answers below were recorded from the server on a test machine; tokens are shortened. Full rules are in `AUTHENTICATION_AND_FLEET_MANAGEMENT_BACKEND_REQUIREMENTS.md` (§5 to §9). Changes for other screens are in `AUTHENTICATION_AND_FLEET_FRONTEND_CHANGES.md`.
 
-> **Not deployed yet.** Wait for the backend team to confirm the date. From that day on, **app versions without sign-in can no longer sync.** They keep working with the data on the phone.
+> **Live since 2026-12-17** (updated 2026-12-22). The server requires an account, and `AUTH_REQUIRED` is `true` by default in the app. **App versions without sign-in can no longer sync.** They keep working with the data on the phone.
 
 ## 1. What to do
 

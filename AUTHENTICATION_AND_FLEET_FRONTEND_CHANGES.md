@@ -2,6 +2,8 @@
 
 Reply to `AUTHENTICATION_AND_FLEET_MANAGEMENT_BACKEND_REQUIREMENTS.md`. Paths, bodies, field names and codes follow that document. This file lists only what differs, what changes for existing screens, and what is not built.
 
+> **Update 2026-12-22:** the server has required accounts since 2026-12-17, and `AUTH_REQUIRED` is `true` by default. The next paragraph describes the day this was written.
+>
 > **Not deployed yet.** Implemented and tested locally only. No real email was sent and no real Gemini call was made. Keep the current fallbacks until the backend team confirms deployment.
 >
 > **Sign-in is mandatory** (owner decision of 2026-12-17). Build with `AUTH_REQUIRED=true`. The screens, requests and messages are in `LOGIN_FRONTEND_GUIDE.md`.

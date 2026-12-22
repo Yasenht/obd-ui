@@ -47,8 +47,7 @@ class GarageModelException implements Exception {
 
 /// مصدر النماذج على الخادم.
 ///
-/// نقاط النهاية غير موجودة على الخادم الحالي، فالمصدر معطّل افتراضياً ولا
-/// يُرسل أي طلب. يُفعَّل عند توفرها بـ `--dart-define=GARAGE_MODEL_API=true`.
+/// يعمل افتراضياً (انظر [enabled]).
 class GarageModelRemote {
   GarageModelRemote({
     required this.api,
