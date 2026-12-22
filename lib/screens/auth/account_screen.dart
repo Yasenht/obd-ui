@@ -169,9 +169,117 @@ class AccountScreen extends StatelessWidget {
                 onPressed: () => unawaited(_logoutAll(context, s)),
                 child: Text(s.logoutAll),
               ),
+              TextButton(
+                key: const ValueKey('account-delete'),
+                style: TextButton.styleFrom(
+                    foregroundColor: Palette.of(context).error),
+                onPressed: () => unawaited(showDialog<void>(
+                  context: context,
+                  animationStyle: AppMotion.sheetStyle(context),
+                  builder: (_) => _DeleteAccountDialog(auth: auth),
+                )),
+                child: Text(s.deleteAccount),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// تأكيد حذف الحساب بكلمة المرور. يبقى مفتوحاً عند الفشل ليظهر السبب.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog({required this.auth});
+
+  final AuthController auth;
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+  bool _busy = false;
+  HealthApiException? _failure;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_busy || _password.text.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _failure = null;
+    });
+    HealthApiException? failure;
+    try {
+      // النجاح يستبدل الشجرة كلها بشاشة الدخول.
+      await widget.auth.deleteAccount(_password.text);
+    } on HealthApiException catch (error) {
+      failure = error;
+    }
+    if (!mounted) return;
+    if (failure == null) return Navigator.pop(context);
+    setState(() {
+      _busy = false;
+      _failure = failure;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AuthStrings.of(context);
+    final palette = Palette.of(context);
+    final failure = _failure;
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        scrollable: true,
+        icon:
+            Icon(Icons.delete_forever_rounded, color: palette.error, size: 28),
+        title: Text(s.deleteAccountAsk),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(s.deleteAccountMessage),
+            const SizedBox(height: AppSpace.lg),
+            PasswordField(
+              key: const ValueKey('delete-password'),
+              controller: _password,
+              label: s.deleteAccountPassword,
+              action: TextInputAction.done,
+              onChanged: (_) => setState(() => _failure = null),
+              onSubmitted: () => unawaited(_delete()),
+            ),
+            FormMessage(failure == null ? null : s.deleteAccountError(failure)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('delete-confirm'),
+            style: FilledButton.styleFrom(
+                backgroundColor: palette.error,
+                foregroundColor:
+                    palette.isDark ? AppColors.oliveDark : Colors.white),
+            onPressed: _busy || _password.text.isEmpty
+                ? null
+                : () => unawaited(_delete()),
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(s.deleteAccount),
+          ),
+        ],
       ),
     );
   }

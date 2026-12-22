@@ -81,6 +81,10 @@ class StreetTileService extends ChangeNotifier {
   /// آخر محاولة تحميل فشلت (بلا إنترنت، أو الخدمة رفضت).
   bool get failing => _failing;
 
+  /// تحميل جارٍ الآن (قراءة من القرص أو طلب).
+  @visibleForTesting
+  bool get loading => _loading.isNotEmpty;
+
   Uint8List? tile(StreetTileId id) => _memory[id];
 
   Future<void> load() async {

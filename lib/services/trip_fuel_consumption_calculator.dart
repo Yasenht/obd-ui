@@ -101,7 +101,8 @@ class TripFuelConsumptionCalculator {
       };
 
   double? _per100(TripSummary trip, double liters) {
-    final km = trip.distanceKm;
+    // وقود الفترات المقطوعة غير معروف، فلا تُقسم عليه مسافتها المقدَّرة.
+    final km = trip.measuredDistanceKm;
     final coverage = trip.fuelCoverageRatio;
     if (km == null || km < minDistanceKm || coverage == null) return null;
     if ((coverage - trip.distanceCoverageRatio).abs() > maxCoverageMismatch) {

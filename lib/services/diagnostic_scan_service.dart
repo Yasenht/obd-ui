@@ -147,6 +147,7 @@ class DiagnosticScanService {
     void Function(ScanProgress progress)? onProgress,
   }) async {
     _cancelled = false;
+    if (ble.identifying) await ble.identified;
     final firmware = ble.firmwareInfo;
     if (firmware == null || firmware.isLegacy) {
       return _runLegacy(onProgress: onProgress);
@@ -735,8 +736,17 @@ class DiagnosticScanService {
   ///
   /// [priority] أولوية الطلبات في طابور BLE — الفحص التلقائي الدوري يستخدم
   /// [CommandPriority.low] حتى تتقدم عليه أوامر المستخدم.
-  Future<({List<ScannedDtc> dtcs, String raw, bool ok, String? error})>
-      readDtcsQuick({CommandPriority priority = CommandPriority.normal}) async {
+  ///
+  /// `unread` حالات لم ترد المركبة عن وضعها (مهلة أو خطأ). «NO DATA» رد:
+  /// لا أكواد من هذا النوع.
+  Future<
+      ({
+        List<ScannedDtc> dtcs,
+        String raw,
+        bool ok,
+        String? error,
+        Set<DtcState> unread
+      })> readDtcsQuick({CommandPriority priority = CommandPriority.normal}) async {
     final firmware = ble.firmwareInfo;
     if (firmware == null || !firmware.supportsObdPassthrough) {
       return (
@@ -744,12 +754,14 @@ class DiagnosticScanService {
         raw: '',
         ok: false,
         error: ObdErrorKind.firmwareCompatibility.userMessage,
+        unread: const <DtcState>{},
       );
     }
     _cancelled = false;
     var headers = firmware.supportsHeaders;
     final dtcs = <ScannedDtc>[];
     final raw = <String>[];
+    final unread = <DtcState>{};
     var storedOk = false;
     String? error;
     for (final spec in const <(String, DtcState)>[
@@ -772,6 +784,9 @@ class DiagnosticScanService {
       }
       raw.add(
           '${reply.command}: ${reply.response ?? reply.error ?? ''}'.trim());
+      final answeredNone = reply.kind == ObdErrorKind.unsupportedPid ||
+          reply.kind == ObdErrorKind.unsupportedCommand;
+      if (reply.ok ? messages.isEmpty : !answeredNone) unread.add(spec.$2);
       if (spec.$1 == '03') {
         storedOk = reply.ok && messages.isNotEmpty;
         if (!storedOk) {
@@ -792,7 +807,13 @@ class DiagnosticScanService {
       }
       if (spec.$1 == '03' && !storedOk) break;
     }
-    return (dtcs: dtcs, raw: raw.join('\n'), ok: storedOk, error: error);
+    return (
+      dtcs: dtcs,
+      raw: raw.join('\n'),
+      ok: storedOk,
+      error: error,
+      unread: unread
+    );
   }
 
   // ==========================================================================

@@ -32,6 +32,9 @@ base class _FakePlatform extends FlutterBluePlusPlatform {
   /// أوامر لا يجيب عليها الجهاز: الأمر → عدد المرات المتبقية.
   final silent = <String, int>{};
 
+  /// ردود بديلة: الأمر → الرد.
+  final replies = <String, String>{};
+
   /// يقطع الرابط عند استلام هذا الأمر (مرة واحدة).
   String? dropOn;
 
@@ -222,7 +225,7 @@ base class _FakePlatform extends FlutterBluePlusPlatform {
         silent[command] = left - 1;
         return;
       }
-      final reply = switch (command) {
+      final reply = replies[command] ?? switch (command) {
         'VER?' => 'FW=telelogger 5.2.1;BLEP=2;BUILD=test',
         'CAP?' => 'BLEP=2;TAGS=1;CMDS=VER?,CAP?,STAT?,OBD',
         'STAT?' => 'OBD=1;STBY=0;V=12.6;UP=1000',
@@ -266,6 +269,7 @@ void main() {
       ..linked = false
       ..connectCalls = 0
       ..dropOn = null
+      ..replies.clear()
       ..silent.clear();
     platform.setAdapter(BmAdapterStateEnum.on);
     device = BluetoothDevice.fromId('00:00:00:00:00:0${nextId++}');
@@ -276,6 +280,7 @@ void main() {
       ],
       backgroundReconnectInterval: const Duration(milliseconds: 80),
       handshakeTimeout: const Duration(milliseconds: 80),
+      statusPollInterval: const Duration(milliseconds: 60),
     );
   });
 
@@ -354,6 +359,65 @@ void main() {
     platform.drop();
     await _until(() => ble.stats.reconnects == 1, 'عودة الاتصال');
     expect(ble.firmwareInfo?.isLegacy, isFalse);
+  });
+
+  // DS-20: «متصل» تُعلن قبل معرفة الإصدار.
+  test('بين الاتصال ومعرفة الإصدار: تعرّف جارٍ، ثم قدرات كاملة', () async {
+    await ble.requestPermissions();
+    platform.silent['VER?'] = 1;
+    final seen = <bool>[];
+    final sub = ble.infoChanges.listen((_) {
+      // إصدار حديث بلا قدراته يبدو جهازاً لا يقرأ OBD.
+      final info = ble.firmwareInfo;
+      if (info != null) seen.add(info.supportsTags);
+    });
+    expect(ble.identifying, isFalse);
+    final connecting = ble.connect(device);
+    await _until(() => ble.currentStatus == ObdConnectionStatus.connected,
+        'إعلان الاتصال');
+    expect(ble.identifying, isTrue);
+    expect(ble.firmwareInfo, isNull);
+    await ble.identified;
+    expect(ble.firmwareInfo!.isLegacy, isFalse);
+    expect(ble.firmwareInfo!.supportsTags, isTrue);
+    expect(ble.identifying, isFalse);
+    await connecting;
+    await _wait(10);
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(isTrue));
+    await sub.cancel();
+  });
+
+  test('انقطاع أثناء التعرّف يُنهي الانتظار', () async {
+    await ble.requestPermissions();
+    platform.dropOn = 'VER?';
+    final connecting = expectLater(ble.connect(device), throwsA(anything));
+    await _until(() => ble.identifying, 'بدء التعرّف');
+    await ble.identified.timeout(const Duration(seconds: 3));
+    await connecting;
+  });
+
+  test('جهاز صامت يُسأل من جديد أثناء الاتصال نفسه', () async {
+    await ble.requestPermissions();
+    platform.silent['VER?'] = 6; // كل محاولات البداية (5)، ثم واحدة.
+    await ble.connect(device);
+    expect(ble.firmwareInfo!.isLegacy, isTrue);
+    expect(ble.firmwareUncertain, isTrue);
+    await _until(() => ble.firmwareInfo?.isLegacy == false, 'معرفة الإصدار');
+    expect(ble.firmwareUncertain, isFalse);
+    expect(ble.firmwareInfo!.supportsTags, isTrue);
+    expect(ble.stats.reconnects, 0);
+  });
+
+  test('جهاز قديم فعلاً أجاب بخطأ: لا يُعاد سؤاله', () async {
+    await ble.requestPermissions();
+    platform.replies['VER?'] = 'ERROR';
+    await ble.connect(device);
+    expect(ble.firmwareInfo!.isLegacy, isTrue);
+    expect(ble.firmwareUncertain, isFalse);
+    platform.replies.clear();
+    await _wait(250);
+    expect(ble.firmwareInfo!.isLegacy, isTrue);
   });
 
   test('فصل المستخدم نهائي: لا إعادة اتصال', () async {

@@ -142,6 +142,13 @@ class AuthApi {
           body: {'refreshToken': refreshToken},
           timeout: const Duration(seconds: 8));
 
+  /// يحذف الحساب وبياناته على الخادم نهائياً، بعد تأكيد كلمة المرور.
+  ///
+  /// لا يُعاد تلقائياً: ضياع الرد لا يعني أن الحذف لم يحدث.
+  Future<void> deleteAccount(String password) => protected().request(
+      'DELETE', 'auth/me',
+      body: {'password': password}, idempotent: false);
+
   Future<void> logoutAll() => protected().request('POST', 'auth/logout-all');
 
   Future<List<AccountSession>> sessions() async => [

@@ -229,7 +229,8 @@ void main() {
       (tester) async {
     final controller = AppController();
     await controller.setVehicle(make: 'Toyota');
-    await controller.setVehicle(model: 'Corolla', year: 2003);
+    // 1993: ما قبل OBD-II (قاعدة الدعم تبدأ من 1996 منذ إصلاح DS-02).
+    await controller.setVehicle(model: 'Corolla', year: 1993);
     expect(controller.vehicleUnsupported, isTrue);
     await pumpHome(tester, controller);
 

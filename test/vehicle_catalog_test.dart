@@ -7,11 +7,47 @@ import 'package:drive_scope/services/vehicle_catalog.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('قاعدة الدعم: 2005 وما قبلها غير مدعومة، و2006 فأحدث مدعوم', () {
+  test('قاعدة الدعم: ما قبل 1996 (OBD-I) غير مدعوم، و1996 فأحدث مدعوم', () {
+    expect(VehicleCatalog.minSupportedYear, 1996);
     expect(VehicleCatalog.isYearSupported(1980), isFalse);
-    expect(VehicleCatalog.isYearSupported(2005), isFalse);
+    expect(VehicleCatalog.isYearSupported(1995), isFalse);
+    expect(VehicleCatalog.isYearSupported(1996), isTrue);
+    // سنوات كانت محجوبة خطأً قبل التدقيق (DS-02).
+    expect(VehicleCatalog.isYearSupported(2002), isTrue);
+    expect(VehicleCatalog.isYearSupported(2005), isTrue);
     expect(VehicleCatalog.isYearSupported(2006), isTrue);
     expect(VehicleCatalog.isYearSupported(2026), isTrue);
+  });
+
+  test('مركبة 2002 (VW Golf) لم تعد محجوبة: الخطأ هو غير الاتصال المعتاد',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = AppController();
+    await controller.loadPreferences();
+
+    await controller.setVehicle(make: 'Volkswagen', model: 'Golf', year: 2002);
+    expect(controller.vehicleUnsupported, isFalse);
+
+    await controller.executeCommand('فحص', '0105\r');
+    expect(controller.error, isNot(contains('المركبة غير مدعومة')));
+    expect(controller.error, contains('اتصل بجهاز BLE أولاً'));
+  });
+
+  test('مركبة 1995 تبقى محجوبة، ورسالة الحجب تذكر OBD-I وسنة 1996', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = AppController();
+    await controller.loadPreferences();
+
+    await controller.setVehicle(make: 'Toyota', model: 'Corolla', year: 1995);
+    expect(controller.vehicleUnsupported, isTrue);
+
+    final response = await controller.executeCommand('فحص', '0105\r');
+    expect(response, isNull);
+    expect(controller.error, contains('المركبة غير مدعومة'));
+    expect(controller.error, contains('OBD-I'));
+    expect(controller.error, contains('1996'));
+    expect(controller.error, isNot(contains('2005')));
+    expect(controller.error, isNot(contains('2006')));
   });
 
   test('الكتالوج: كل ماركة لها موديلات، والسنوات تنازلية حتى 1960', () {

@@ -518,6 +518,12 @@ extension AppControllerMonitoring on AppController {
     if (!canDiagnose) {
       return const MonitorDtcRead.failed('لا اتصال تشخيص بالمركبة.');
     }
+    if (bleService.identifying) {
+      await bleService.identified;
+      if (!canDiagnose) {
+        return const MonitorDtcRead.failed('لا اتصال تشخيص بالمركبة.');
+      }
+    }
     if (firmwareV2) {
       final quick =
           await scanService.readDtcsQuick(priority: CommandPriority.low);
@@ -527,6 +533,7 @@ extension AppControllerMonitoring on AppController {
         raw: quick.raw,
         error: quick.error,
         modes: const <String>['03', '07', '0A'],
+        unread: quick.unread,
       );
     }
     String? lastError;
@@ -578,6 +585,17 @@ extension AppControllerMonitoring on AppController {
     final now = DateTime.now().toUtc();
     final sessionId = 'scan-${now.microsecondsSinceEpoch}';
     final odometer = maintenanceCenter.currentOdometer?.km;
+    // أكواد لم يتأكد زوالها تبقى معروضة ومسجّلة كما كانت.
+    final reported = read.dtcs.map((d) => d.code.toUpperCase()).toSet();
+    final dtcs = <ScannedDtc>[
+      ...read.dtcs,
+      for (final MapEntry(key: code, value: state) in current.states.entries)
+        if (!reported.contains(code))
+          _scannedDtcs
+                  .where((d) => d.code.toUpperCase() == code)
+                  .firstOrNull ??
+              ScannedDtc(code: code, state: state, sourceMode: ''),
+    ];
     final assessments = <String, LocalDtcAssessment>{
       for (final entry in current.states.entries)
         entry.key: DtcAlertClassifier.assess(entry.key, state: entry.value),
@@ -620,11 +638,11 @@ extension AppControllerMonitoring on AppController {
 
     // 4) قائمة الأعطال المعروضة + سجل الصحة (التنبيهات الجديدة/المتكررة
     //    تُنشر من _persistDtcScan بتصنيف محلي).
-    _applyScannedDtcs(read.dtcs);
+    _applyScannedDtcs(dtcs);
     _lastScanCompletedAt = DateTime.now();
     _lastScanLiveMetrics = _liveMetricsSnapshot();
     notifyListeners();
-    List<String> codesIn(DtcState state) => read.dtcs
+    List<String> codesIn(DtcState state) => dtcs
         .where((d) => d.state == state)
         .map((d) => d.code)
         .toSet()
@@ -639,7 +657,7 @@ extension AppControllerMonitoring on AppController {
       pendingCodes: codesIn(DtcState.pending),
       permanentCodes: codesIn(DtcState.permanent),
       states: current.states,
-      ecuByCode: _ecuOf(read.dtcs),
+      ecuByCode: _ecuOf(dtcs),
       details: <String, dynamic>{
         'trigger': 'automatic',
         'intervalSeconds': monitorDtcInterval.inSeconds,

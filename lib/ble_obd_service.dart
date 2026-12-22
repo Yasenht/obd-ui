@@ -296,9 +296,11 @@ class BleObdService {
     List<Duration> reconnectDelays = _defaultReconnectDelays,
     Duration backgroundReconnectInterval = const Duration(seconds: 60),
     Duration handshakeTimeout = const Duration(seconds: 4),
+    Duration statusPollInterval = const Duration(seconds: 20),
   })  : _reconnectDelays = reconnectDelays,
         _backgroundReconnectInterval = backgroundReconnectInterval,
-        _handshakeTimeout = handshakeTimeout;
+        _handshakeTimeout = handshakeTimeout,
+        _statusPollInterval = statusPollInterval;
 
   /// مُدد المحاولات السريعة بعد الانقطاع، بالترتيب.
   final List<Duration> _reconnectDelays;
@@ -331,7 +333,7 @@ class BleObdService {
     Duration(seconds: 60),
     Duration(seconds: 60),
   ];
-  static const Duration _statusPollInterval = Duration(seconds: 20);
+  final Duration _statusPollInterval;
 
   String _normalizeUuid(Guid uuid) {
     final value = uuid.toString().toLowerCase();
@@ -368,6 +370,27 @@ class BleObdService {
   // ---- معلومات الجهاز ----
   FirmwareInfo? _firmwareInfo;
   FirmwareInfo? get firmwareInfo => _firmwareInfo;
+
+  Completer<void>? _identifying;
+
+  /// البلوتوث متصل، ولم يُعرف إصدار الفيرموير بعد. كل ما يختار أوامره حسب
+  /// الإصدار ينتظر [identified]: قبلها يبدو كل جهاز قديماً.
+  bool get identifying => _identifying != null;
+
+  /// يكتمل حين يُعرف الإصدار أو يفشل الاتصال (فوراً إن لم يكن تعرّف جارٍ).
+  Future<void> get identified => _identifying?.future ?? Future<void>.value();
+
+  void _endIdentifying() {
+    final running = _identifying;
+    _identifying = null;
+    running?.complete();
+  }
+
+  bool _versionUnanswered = false;
+
+  /// عومل كفيرموير قديم لأنه لم يرد على VER?، لا لأنه أجاب بذلك. يُعاد
+  /// السؤال لاحقاً أثناء الاتصال نفسه.
+  bool get firmwareUncertain => _versionUnanswered;
   DeviceRuntimeStatus? _deviceStatus;
   DeviceRuntimeStatus? get deviceStatus => _deviceStatus;
   VehicleLinkState _vehicleLink = VehicleLinkState.unknown;
@@ -887,6 +910,7 @@ class BleObdService {
       _rxBuffer.clear();
       _tagsEnabled = false;
       _firmwareInfo = null;
+      _versionUnanswered = false;
       _deviceStatus = null;
       _vehicleLink = VehicleLinkState.unknown;
 
@@ -901,6 +925,7 @@ class BleObdService {
       _log('تم تفعيل إشعارات FFE2');
 
       _connectedAt = DateTime.now();
+      _identifying = Completer<void>();
       _setStatus(ObdConnectionStatus.connected);
       _log('========== اكتمل اتصال BLE ==========');
       await _rememberDevice(device);
@@ -917,6 +942,7 @@ class BleObdService {
       _autoReconnectActive = false;
       _startStatusPolling();
     } finally {
+      _endIdentifying();
       _establishing = false;
       _establishingDevice = null;
       _establishDone = null;
@@ -924,47 +950,60 @@ class BleObdService {
     }
   }
 
+  /// أمر تهيئة: null عند الفشل أو انتهاء المهلة، بلا رمي.
+  Future<String?> _quiet(String command, Duration timeout) async {
+    try {
+      return await sendCommand(command,
+          timeout: timeout, priority: CommandPriority.high);
+    } catch (error) {
+      _log('تنبيه: تعذر "$command": $error');
+      return null;
+    }
+  }
+
   /// تهيئة ما بعد الاتصال: إيقاف الصدى، تنشيط الجهاز، كشف الفيرموير.
   Future<void> _handshake() async {
-    Future<String?> quiet(String command, Duration timeout) async {
-      try {
-        return await sendCommand(command,
-            timeout: timeout, priority: CommandPriority.high);
-      } catch (error) {
-        _log('تنبيه: تعذر "$command": $error');
-        return null;
-      }
-    }
-
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    await quiet('ATE0', _handshakeTimeout);
-    final on = await quiet('ON', _handshakeTimeout);
+    await _quiet('ATE0', _handshakeTimeout);
+    final on = await _quiet('ON', _handshakeTimeout);
     _log('تنشيط رابط OBD عبر أمر ON: $on');
 
     // بعد إعادة تشغيل الجهاز قد تمضي ثوانٍ قبل أن يجيب. الصمت ليس دليلاً
     // على فيرموير قديم (v1 يجيب بـ ERROR)، فيُعاد السؤال.
-    var version = await quiet('VER?', _handshakeTimeout);
+    var version = await _quiet('VER?', _handshakeTimeout);
     for (var attempt = 1;
         version == null && attempt < _versionAttempts && _device != null;
         attempt++) {
-      version = await quiet('VER?', _handshakeTimeout);
+      version = await _quiet('VER?', _handshakeTimeout);
     }
     if (_device == null) return;
+    await _applyVersion(version);
+  }
+
+  /// يعتمد رد VER? (null = لم يرد)، ثم يقرأ قدرات الجهاز وحالته.
+  Future<void> _applyVersion(String? version) async {
+    _versionUnanswered = version == null;
     final parsed = version == null ? null : FirmwareInfo.parseVersion(version);
     if (parsed == null) {
       _firmwareInfo = FirmwareInfo.legacy(rawVersion: version?.trim() ?? '');
-      _log('الفيرموير لا يدعم VER? — يُعامل كبروتوكول v1 (ميزات محدودة).');
+      _log(version == null
+          ? 'لم يرد الجهاز على VER? — يُعامل كبروتوكول v1 مؤقتاً، ويُعاد السؤال.'
+          : 'الفيرموير لا يدعم VER? — يُعامل كبروتوكول v1 (ميزات محدودة).');
+      _endIdentifying();
     } else {
-      _firmwareInfo = parsed;
-      final caps = await quiet('CAP?', _handshakeTimeout);
-      if (caps != null && !caps.trim().toUpperCase().startsWith('ERR')) {
-        _firmwareInfo = parsed.withCapabilities(caps);
-      }
+      // القدرات قبل النشر: بينهما يبدو جهاز حديث بلا قراءة OBD.
+      final caps = await _quiet('CAP?', _handshakeTimeout);
+      if (_device == null) return;
+      _firmwareInfo =
+          caps != null && !caps.trim().toUpperCase().startsWith('ERR')
+              ? parsed.withCapabilities(caps)
+              : parsed;
       _tagsEnabled = _firmwareInfo!.supportsTags;
       _log('الفيرموير: ${_firmwareInfo!.displayVersion} '
           '(وسوم الطلبات: ${_tagsEnabled ? 'مفعّلة' : 'معطّلة'})');
+      _endIdentifying();
       await refreshDeviceStatus();
-      if (_firmwareInfo!.supportsDetection) {
+      if (_firmwareInfo?.supportsDetection ?? false) {
         await loadProtocolCatalog();
         await refreshDetectionStatus();
       }
@@ -1154,8 +1193,14 @@ class BleObdService {
       if (_currentStatus != ObdConnectionStatus.connected) return;
       // لا نزاحم أوامر قائمة: الاستطلاع فقط عند فراغ الطابور.
       if (_active != null || _queue.isNotEmpty) return;
-      unawaited(refreshDeviceStatus());
+      unawaited(_versionUnanswered ? _askVersionAgain() : refreshDeviceStatus());
     });
+  }
+
+  Future<void> _askVersionAgain() async {
+    final version = await _quiet('VER?', _handshakeTimeout);
+    if (version == null || !_versionUnanswered || _device == null) return;
+    await _applyVersion(version);
   }
 
   void _setVehicleLink(VehicleLinkState state) {

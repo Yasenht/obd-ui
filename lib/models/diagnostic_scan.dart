@@ -325,9 +325,11 @@ class ScannedDtc {
       ),
       sourceMode: '${raw['sourceMode'] ?? ''}',
       ecuId: '${raw['ecuId'] ?? ''}',
-      udsStatus: raw['udsStatus'] is num ? (raw['udsStatus'] as num).toInt() : null,
-      failureType:
-          raw['failureType'] is num ? (raw['failureType'] as num).toInt() : null,
+      udsStatus:
+          raw['udsStatus'] is num ? (raw['udsStatus'] as num).toInt() : null,
+      failureType: raw['failureType'] is num
+          ? (raw['failureType'] as num).toInt()
+          : null,
       detail: '${raw['detail'] ?? ''}',
     );
   }
@@ -486,6 +488,28 @@ class ComprehensiveScanResult {
   final double? adapterVoltage;
   final bool enhancedAttempted;
   final bool cancelled;
+
+  /// حالات فشلت قراءة وضعها: خلوّ [dtcs] منها لا يعني زوالها.
+  Set<DtcState> get unreadStates => <DtcState>{
+        for (final step in steps)
+          if (step.status == ScanStepStatus.failed)
+            ...switch (step.id) {
+              'dtc_pending' => const {DtcState.pending},
+              'dtc_permanent' => const {DtcState.permanent},
+              _ => const <DtcState>{},
+            },
+      };
+
+  /// قُرئت الأعطال فعلاً: ردت المركبة على طلب المخزّنة، ولم يتوقف الفحص قبل
+  /// المعلّقة والدائمة. غير ذلك، خلوّ [dtcs] لا يعني خلوّ المركبة من الأعطال.
+  bool get faultsRead {
+    ScanStepStatus? statusOf(String id) =>
+        steps.where((step) => step.id == id).firstOrNull?.status;
+    final stored = statusOf('dtc_stored');
+    return (stored == ScanStepStatus.ok || stored == ScanStepStatus.empty) &&
+        statusOf('dtc_pending') != null &&
+        statusOf('dtc_permanent') != null;
+  }
 
   List<String> codesWithState(DtcState state) => dtcs
       .where((item) => item.state == state)

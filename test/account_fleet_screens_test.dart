@@ -680,6 +680,49 @@ void main() {
       expect(auth.signedIn, isFalse);
       await done(tester);
     });
+
+    testWidgets('حذف الحساب: كلمة خاطئة تبقى في النافذة، والصحيحة تحذف',
+        (tester) async {
+      await start(tester, user: FakeUser('u1', 'new', 'Long-Enough-1'));
+      await show(tester, AccountScreen(app: app));
+      await tap(tester, 'account-delete');
+      expect(find.textContaining('لا يمكن التراجع'), findsOneWidget);
+      final confirm = find.byKey(const ValueKey('delete-confirm'));
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull,
+          reason: 'لا حذف بلا كلمة مرور');
+      await type(tester, 'delete-password', 'wrong');
+      await tap(tester, 'delete-confirm');
+      expect(find.text('كلمة المرور الحالية غير صحيحة.'), findsOneWidget);
+      expect(auth.signedIn, isTrue);
+
+      await type(tester, 'delete-password', 'Long-Enough-1');
+      await tap(tester, 'delete-confirm');
+      expect(auth.signOutReason, SignOutReason.deleted);
+      expect(server.users, isEmpty);
+      await done(tester);
+    });
+
+    testWidgets('حذف الحساب: يقول الحقيقة إن لم يتوفر أو كان مالك أسطول',
+        (tester) async {
+      await start(tester, user: owner());
+      final password = server.users.values.first.password;
+      // أصغر شاشة وأكبر خط والوضع الداكن: لا فيض أيضاً.
+      await show(tester, AccountScreen(app: app),
+          size: const Size(320, 640), textScale: 1.6, mode: ThemeMode.dark);
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('account-delete')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tap(tester, 'account-delete');
+      await type(tester, 'delete-password', password);
+      await tap(tester, 'delete-confirm');
+      expect(find.textContaining('أنت مالك أسطول'), findsOneWidget);
+      server.supportsDeletion = false;
+      await tap(tester, 'delete-confirm');
+      expect(find.textContaining('لم يُحذف شيء'), findsOneWidget);
+      expect(auth.signedIn, isTrue);
+      expect(tester.takeException(), isNull);
+      await done(tester);
+    });
   });
 
   group('الأسطول', () {

@@ -87,7 +87,12 @@ class AccountHostState extends State<AccountHost> {
           setState(() => _controller = null);
           await old.prepareToClose();
           old.dispose();
+          // بعد الإغلاق لا قبله: الإغلاق نفسه يكتب آخر البيانات.
+          if (widget.auth.takeDeleted(old.storage.accountId)) {
+            await old.storage.erase();
+          }
         }
+        AccountStorage(widget.auth.activeAccountId).open();
         final next = widget.create(widget.auth, widget.auth.activeAccountId);
         await next.loadPreferences();
         if (!mounted) return next.dispose();

@@ -83,6 +83,9 @@ class FakeAccountServer {
   int accessSeconds = 900;
   bool offline = false;
 
+  /// مسار حذف الحساب: مقترح في TASK-001، وغير موجود على الخادم الحي بعد.
+  bool supportsDeletion = true;
+
   /// الخادم نائم: لا يرد على شيء حتى يكتمل.
   Completer<void>? asleep;
   final Map<String, FakeUser> _challenges = {};
@@ -254,6 +257,16 @@ class FakeAccountServer {
     switch ((request.method, path)) {
       case ('GET', 'auth/me'):
         return ok(user!.toJson());
+      case ('DELETE', 'auth/me') when supportsDeletion:
+        if (body['password'] != user!.password) {
+          return fail(422, 'WRONG_PASSWORD');
+        }
+        if (user.memberships.any((m) => m['role'] == 'owner')) {
+          return fail(409, 'ACCOUNT_OWNS_FLEET');
+        }
+        revokeAll(user.username);
+        users.remove(user.username);
+        return ok(null);
       case ('POST', 'auth/logout-all'):
         revokeAll(user!.username);
         return ok(null);

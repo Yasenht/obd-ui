@@ -38,14 +38,19 @@ class ObdFrameParser {
 
   /// فك رد خام إلى رسائل لكل ECU.
   static List<EcuPayload> parse(String response, {required bool headers}) {
-    final lines = ObdParser.mergedLines(response);
     if (!headers) {
       final out = <EcuPayload>[];
-      for (final line in lines) {
-        if (ObdParser.isError(line)) continue;
-        final bytes = ObdParser.hexBytes(line);
+      for (final (:text, :framed) in ObdParser.mergedFrameLines(response)) {
+        if (ObdParser.isError(text)) continue;
+        final bytes = ObdParser.hexBytes(text);
         if (bytes.isEmpty) continue;
-        out.add(EcuPayload(ecuId: '', data: bytes, canFormat: null));
+        // الإطارات المرقّمة لا تظهر إلا في CAN متعدد الإطارات، فالصيغة
+        // معروفة (بايت عدد الأكواد موجود). غير ذلك: لا يمكن الجزم.
+        out.add(EcuPayload(
+          ecuId: '',
+          data: bytes,
+          canFormat: framed ? true : null,
+        ));
       }
       return out;
     }

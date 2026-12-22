@@ -370,6 +370,50 @@ void main() {
       auth.dispose();
     });
 
+    test('حذف الحساب: بكلمة المرور، ثم خروج نهائي', () async {
+      final auth = await signedIn();
+      await expectLater(
+          auth.deleteAccount('wrong'), failsWith('WRONG_PASSWORD'));
+      expect(auth.signedIn, isTrue);
+      expect(store.session, isNotNull);
+      expect(auth.takeDeleted('u1'), isFalse);
+
+      await auth.deleteAccount('Long-Enough-1');
+      expect(auth.stage, AuthStage.signedOut);
+      expect(auth.signOutReason, SignOutReason.deleted);
+      expect(store.session, isNull);
+      expect(auth.takeDeleted('u2'), isFalse);
+      expect(auth.takeDeleted('u1'), isTrue);
+      expect(auth.takeDeleted('u1'), isFalse, reason: 'مرة واحدة');
+      await expectLater(
+          auth.login(username: 'yasmin', password: 'Long-Enough-1'),
+          failsWith('INVALID_CREDENTIALS'));
+      auth.dispose();
+    });
+
+    test('حذف الحساب: رفض أو انقطاع أو مسار غائب لا يغيّر شيئاً', () async {
+      final auth = await signedIn();
+      Future<void> refused() async {
+        await expectLater(auth.deleteAccount('Long-Enough-1'),
+            throwsA(isA<HealthApiException>()));
+        expect(auth.signedIn, isTrue);
+        expect(store.session, isNotNull);
+        expect(auth.takeDeleted('u1'), isFalse);
+      }
+
+      server.users['yasmin']!.memberships = [membershipJson('f1')];
+      await refused();
+      server.users['yasmin']!.memberships = [];
+      server.supportsDeletion = false;
+      await refused();
+      server.offline = true;
+      server.requests.clear();
+      await refused();
+      expect(server.requests.where((r) => r.method == 'DELETE'), hasLength(1),
+          reason: 'لا إعادة تلقائية لطلب حذف');
+      auth.dispose();
+    });
+
     test('إيقاف الحساب أثناء الاستخدام يُخرجه', () async {
       final auth = await signedIn();
       server.route =
@@ -506,6 +550,40 @@ void main() {
       final all = await SharedPreferences.getInstance();
       expect(all.getKeys().join(), isNot(contains('u1')),
           reason: 'معرّف الحساب لا يظهر في المفاتيح');
+    });
+
+    test('محو بيانات حساب محذوف لا يمس غيره', () async {
+      final root = await Directory.systemTemp.createTemp('acct');
+      addTearDown(() => root.delete(recursive: true));
+      AccountStorage of(String id) =>
+          AccountStorage(id, baseDirectory: () async => root);
+      Future<File> route(String id) async =>
+          File('${(await of(id).directory()).path}/trip_routes/v/t.csv')
+              .create(recursive: true);
+      final gone = await route('u1'), kept = await route('u2');
+      await (await of('u1').prefs()).setString('trips', 'A');
+      await (await of('u2').prefs()).setString('trips', 'B');
+      await (await of('u1').prefs()).setString('app_theme_mode_v1', 'dark');
+
+      final late = await of('u1').prefs();
+      await of('u1').erase();
+      expect(await late.setString('trips', 'late'), isFalse,
+          reason: 'كتابة متأخرة لا تعيد البيانات');
+      final all = await SharedPreferences.getInstance();
+      expect(
+          all.getKeys().where((k) => k.startsWith(of('u1').prefix)), isEmpty);
+      expect(gone.existsSync(), isFalse);
+      expect((await of('u2').prefs()).getString('trips'), 'B');
+      expect(kept.existsSync(), isTrue);
+      expect(all.getString('app_theme_mode_v1'), 'dark');
+
+      of('u1').open();
+      expect(await late.setString('trips', 'new'), isTrue);
+
+      // بيانات الهاتف بلا حساب لا تُمحى من هنا.
+      await all.setString('selected_vehicle_v1', 'x');
+      await const AccountStorage.device().erase();
+      expect(all.getString('selected_vehicle_v1'), 'x');
     });
 
     test('بيانات ما قبل الحساب تُنقل بعد الموافقة فقط', () async {

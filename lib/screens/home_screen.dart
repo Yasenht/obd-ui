@@ -319,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             if (controller.vehicleUnsupported) ...[
               // اختيار الماركة/السنة المحلي المحفوظ يحجب الفحص إن كانت
-              // السنة قبل 2006؛ يبقى مسحه متاحاً من هنا.
+              // السنة قبل 1996 (OBD-I)؛ يبقى مسحه متاحاً من هنا.
               DiagNotice(
                 title: 'المركبة المختارة غير مدعومة للفحص',
                 icon: Icons.block_rounded,

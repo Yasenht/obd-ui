@@ -112,10 +112,12 @@ void main() {
     late Directory dir;
     late DateTime now;
     const a = (z: 14, x: 8000, y: 7000);
+    final services = <StreetTileService>[];
 
     setUp(() async {
       map = _FakeMap();
       now = t0;
+      services.clear();
       dir = await Directory.systemTemp.createTemp('tiles');
     });
     tearDown(() => dir.delete(recursive: true));
@@ -128,12 +130,25 @@ void main() {
         urlTemplate: 'https://tiles.test/{z}/{x}/{y}.png',
         userAgent: 'TestMap/1.0',
       );
+      services.add(s);
       if (consent) await s.setEnabled(true);
       return s;
     }
 
+    // الخدمة تقرأ القرص وتكتبه فعلاً، وزمن ذلك يتبع انشغال الجهاز: يُنتظر
+    // الحدث نفسه لا مدة ثابتة.
+    Future<void> until(bool Function() done, String what) async {
+      final limit = Stopwatch()..start();
+      while (!done()) {
+        if (limit.elapsed > const Duration(seconds: 20)) {
+          fail('لم يتحقق: $what');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+    }
+
     Future<void> settle() =>
-        Future<void>.delayed(const Duration(milliseconds: 80));
+        until(() => services.every((s) => !s.loading), 'انتهاء التحميل');
 
     test('بلا موافقة لا يخرج أي طلب', () async {
       final s = await service(consent: false);
@@ -240,6 +255,7 @@ void main() {
         client: MockClient((_) async => http.Response('<html>', 200)),
         cacheDirectory: () async => dir,
       );
+      services.add(s);
       await s.setEnabled(true);
       s.want([a]);
       await settle();
@@ -253,7 +269,9 @@ void main() {
       s.want([
         for (var i = 0; i < 20; i++) (z: 14, x: i, y: 1),
       ]);
-      await settle();
+      await until(() => map.requests.length >= 4, 'أول أربعة طلبات');
+      // العدد محدود عند الطلب نفسه، فلا خامس ينتظر دوره هنا.
+      await pumpEventQueue();
       expect(map.requests, hasLength(4));
       s.want([a]);
       map.gate!.complete();

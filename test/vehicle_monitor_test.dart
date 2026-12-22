@@ -189,8 +189,10 @@ void main() {
 
       port.dtcs = const <ScannedDtc>[];
       async.elapse(const Duration(seconds: 60));
+      expect(port.changes, hasLength(2), reason: 'غياب واحد لا يكفي (DS-22)');
+      async.elapse(const Duration(seconds: 60));
       expect(port.changes.last.resolved, {'P0171'});
-      expect(port.reads, 6);
+      expect(port.reads, 7);
       settings.dispose();
       monitor.dispose();
     });
@@ -373,5 +375,48 @@ void main() {
         deriveMonitoringStatus(base(last: DateTime.utc(2026, 12, 1, 11, 50)))
             .pauseReason,
         MonitoringPauseReason.stalled);
+  });
+
+  group('holdUnconfirmed (DS-22)', () {
+    final at = DateTime.utc(2026, 12, 22);
+    DtcSnapshot snap(Map<String, DtcState> states) =>
+        DtcSnapshot(states: states, at: at);
+    Map<String, DtcState> hold(DtcSnapshot before, Map<String, DtcState> now,
+            Map<String, int> misses, [Set<DtcState> unread = const {}]) =>
+        holdUnconfirmed(before, snap(now), unread: unread, misses: misses)
+            .states;
+
+    test('يزول بعد غيابين متتاليين، وظهوره بينهما يعيد العدّ', () {
+      final before = snap({'P0171': DtcState.stored});
+      final misses = <String, int>{};
+      expect(hold(before, {}, misses), before.states);
+      expect(hold(before, before.states, misses), before.states);
+      expect(misses, isEmpty);
+      expect(hold(before, {}, misses), before.states);
+      expect(hold(before, {}, misses), isEmpty);
+      expect(misses, isEmpty);
+    });
+
+    test('وضع لم يُقرأ لا يُعدّ غياباً مهما تكرر', () {
+      final before = snap({'P0171': DtcState.pending});
+      final misses = <String, int>{};
+      for (var i = 0; i < 5; i++) {
+        expect(hold(before, {}, misses, {DtcState.pending}), before.states);
+      }
+      expect(misses, isEmpty);
+    });
+
+    test('تراجع الحالة يُؤكَّد أيضاً، وتصاعدها فوري', () {
+      final permanent = snap({'P0301': DtcState.permanent});
+      final misses = <String, int>{};
+      expect(hold(permanent, {'P0301': DtcState.stored}, misses),
+          permanent.states);
+      expect(hold(permanent, {'P0301': DtcState.stored}, misses),
+          {'P0301': DtcState.stored});
+      expect(
+          hold(snap({'P0301': DtcState.pending}),
+              {'P0301': DtcState.stored, 'P0420': DtcState.pending}, {}),
+          {'P0301': DtcState.stored, 'P0420': DtcState.pending});
+    });
   });
 }

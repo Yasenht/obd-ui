@@ -120,10 +120,13 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
       context,
       result == null
           ? FriendlyError.from(controller.error ?? 'لم يكتمل الفحص.').message
-          : result.cancelled
-              ? 'أُلغي الفحص — النتائج تشمل الخطوات المنفّذة فقط.'
-              : '${result.completeness.label}: '
-                  '${result.allCodes.length} كود مُبلَّغ عنه',
+          : !identical(result, controller.lastScanResult)
+              ? '${result.cancelled ? 'أُلغي الفحص' : 'توقف الفحص'} قبل اكتمال '
+                  'قراءة الأعطال — بقيت نتيجة الفحص السابق.'
+              : result.cancelled
+                  ? 'أُلغي الفحص — النتائج تشمل الخطوات المنفّذة فقط.'
+                  : '${result.completeness.label}: '
+                      '${result.allCodes.length} كود مُبلَّغ عنه',
       tone: tone,
     );
   }
@@ -601,7 +604,11 @@ class _ResultHeaderCard extends StatelessWidget {
     };
     // بعد مسح الأكواد أو قراءة أحدث تتغيّر قائمة الأكواد الحالية في المتحكم
     // بينما تبقى هذه النتيجة كما هي — ننبّه بدل عرضها كحالة راهنة.
-    final currentKeys = c.scannedDtcs.map((d) => d.key).toSet();
+    // ما أُبقي لأن وضعه لم يُقرأ ليس تغيّراً بعد الفحص.
+    final currentKeys = c.scannedDtcs
+        .where((d) => !r.unreadStates.contains(d.state))
+        .map((d) => d.key)
+        .toSet();
     final resultKeys = r.dtcs.map((d) => d.key).toSet();
     final stale = r.completeness != ScanCompleteness.failed &&
         (currentKeys.length != resultKeys.length ||

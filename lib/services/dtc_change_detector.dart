@@ -132,6 +132,43 @@ class DtcChangeSet {
       'DtcChangeSet(+$appeared, -$resolved, ~$statusChanges)';
 }
 
+/// لقطة الفحص بعد الإبقاء على ما لم يتأكد زواله.
+///
+/// غياب كود في فحص واحد ليس دليلاً على زواله: قد لا ترد المركبة على أحد
+/// الأوضاع، أو تتأخر وحدة تحكم. يبقى الكود (أو حالته الأقوى) حين:
+/// - لم يُقرأ وضع حالته في هذا الفحص ([unread])، أو
+/// - قُرئ وغاب أقل من [needed] مرات متتالية ([misses]، تُحدَّث هنا).
+/// ظهور كود أو تصاعد حالته لا ينتظر شيئاً.
+DtcSnapshot holdUnconfirmed(
+  DtcSnapshot? previous,
+  DtcSnapshot current, {
+  required Set<DtcState> unread,
+  required Map<String, int> misses,
+  int needed = 2,
+}) {
+  final states = Map<String, DtcState>.of(current.states);
+  misses.removeWhere(
+      (code, _) => !(previous?.states.containsKey(code) ?? false));
+  for (final MapEntry(key: code, value: before)
+      in (previous?.states ?? const <String, DtcState>{}).entries) {
+    final now = states[code];
+    if (now != null && dtcStateRank(now) >= dtcStateRank(before)) {
+      misses.remove(code);
+      continue;
+    }
+    if (!unread.contains(before)) {
+      final count = (misses[code] ?? 0) + 1;
+      if (count >= needed) {
+        misses.remove(code);
+        continue;
+      }
+      misses[code] = count;
+    }
+    states[code] = before;
+  }
+  return DtcSnapshot(states: states, at: current.at);
+}
+
 /// الفرق بين لقطتين. بلا لقطة سابقة: كل كود حالي "ظاهر".
 DtcChangeSet diffDtcSnapshots(DtcSnapshot? previous, DtcSnapshot current) {
   final before = previous?.states ?? const <String, DtcState>{};

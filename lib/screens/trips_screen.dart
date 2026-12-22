@@ -302,9 +302,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
               MetricTile(
                 icon: Icons.route_rounded,
                 label: 'المسافة',
-                value: trip.distanceKm == null
-                    ? '—'
-                    : '${formatKm(trip.distanceKm!)} كم',
+                value: formatTripKm(trip) ?? '—',
                 color: AppColors.success,
               ),
               const SizedBox(width: 8),
@@ -505,9 +503,7 @@ class _TripTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final distance = trip.distanceKm == null
-        ? 'المسافة غير متاحة'
-        : '${formatKm(trip.distanceKm!)} كم';
+    final distance = formatTripKm(trip) ?? 'المسافة غير متاحة';
     return MotionPress(
       child: Material(
         color: palette.card,
@@ -717,13 +713,15 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
             TripDetailSection(title: 'المسافة والسرعة', rows: [
               TripDetailRow(
                 'المسافة',
-                trip.distanceKm == null
-                    ? null
-                    : '${formatKm(trip.distanceKm!)} كم',
+                formatTripKm(trip),
+                estimate: trip.hasEstimatedDistance,
                 reason: 'لم تُستلم قراءات سرعة متتالية ضمن الفجوة المسموحة.',
                 note: 'من تكامل قراءات السرعة (ليست من العداد) — تغطي '
                     '${formatPercent(trip.distanceCoverageRatio)} من مدة '
-                    'الرحلة.',
+                    'الرحلة.'
+                    '${trip.hasEstimatedDistance ? ' منها نحو '
+                        '${formatKm(trip.estimatedDistanceKm)} كم تقديراً '
+                        'أثناء انقطاع القراءات.' : ''}',
               ),
               TripDetailRow(
                 'متوسط السرعة',
@@ -762,7 +760,11 @@ Future<void> showTripDetails(BuildContext context, TripSummary trip) {
             _DtcSection(trip: trip),
             TripDetailSection(title: 'جودة البيانات', rows: [
               TripDetailRow('عدد القراءات', '${trip.sampleCount}'),
-              TripDetailRow('الفجوات غير المحتسبة', '${trip.gapCount}'),
+              TripDetailRow(
+                  trip.hasEstimatedDistance
+                      ? 'انقطاعات القراءة'
+                      : 'الفجوات غير المحتسبة',
+                  '${trip.gapCount}'),
               TripDetailRow('تغطية القراءات', formatPercent(trip.coverageRatio),
                   note: 'نسبة مدة الرحلة المغطاة بقراءات متتالية.'),
             ]),
@@ -970,5 +972,11 @@ String formatTripDuration(int seconds) {
 
 String formatKm(double km) =>
     km < 10 ? km.toStringAsFixed(2) : km.toStringAsFixed(1);
+
+/// مسافة الرحلة، بعلامة ≈ إن كان جزء منها مقدَّراً. null = غير متاحة.
+String? formatTripKm(TripSummary trip) => trip.distanceKm == null
+    ? null
+    : '${trip.hasEstimatedDistance ? '≈ ' : ''}'
+        '${formatKm(trip.distanceKm!)} كم';
 
 String formatPercent(double ratio) => '${(ratio * 100).round()}%';

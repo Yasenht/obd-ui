@@ -251,6 +251,35 @@ void main() {
           DtcCodec.decodeServicePayload(messages.single), ['P0108', 'P0109']);
     });
 
+    // DS-04: رد ELM حقيقي لـ 3-5 أكواد على CAN بلا رؤوس: سطر الطول، ثم
+    // الإطار 0 بستة بايتات بيانات، ثم الإطار 1 بسبعة مع البطانة — عدد
+    // البايتات بعد بايت الخدمة زوجي، فكانت تظهر أكواد وهمية.
+    test('بلا رؤوس، إطاران مرقّمان (وضع 07، 3 أكواد): لا أكواد وهمية', () {
+      final messages = ObdFrameParser.parse(
+          '008\r0: 47 03 01 33 02 00\r1: 03 00 00 00 00 00 00\r\r>',
+          headers: false);
+      final message = messages.firstWhere((m) => m.service == 0x47);
+      expect(message.canFormat, isTrue);
+      expect(DtcCodec.decodeServicePayload(message),
+          ['P0133', 'P0200', 'P0300']);
+    });
+
+    test('بلا رؤوس، إطاران مرقّمان (وضع 0A، 5 أكواد) ببطانة غير صفرية', () {
+      final messages = ObdFrameParser.parse(
+          '00C\r0: 4A 05 01 01 01 02\r1: 01 03 01 04 01 05 AA\r',
+          headers: false);
+      final message = messages.firstWhere((m) => m.service == 0x4A);
+      expect(DtcCodec.decodeServicePayload(message),
+          ['P0101', 'P0102', 'P0103', 'P0104', 'P0105']);
+    });
+
+    test('بلا رؤوس، سطر واحد بلا ترقيم: يبقى الاستنتاج كما كان', () {
+      final message =
+          ObdFrameParser.parse('43 01 33 00 00 00 00', headers: false).single;
+      expect(message.canFormat, isNull);
+      expect(DtcCodec.decodeServicePayload(message), ['P0133']);
+    });
+
     test('UDS 59 02: أكواد بحالتها', () {
       final uds = UdsParser.parse('59 02 FF 03 01 00 2F 41 23 13 08');
       expect(uds.positive, isTrue);

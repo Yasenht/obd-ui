@@ -159,6 +159,10 @@ void main() {
     device.responses['OBDH 03'] = '7E8 02 43 00';
     await controller.monitor.dtcTick();
     await settle();
+    // DS-22: غياب واحد لا يكفي، والتأكيد في الفحص التالي.
+    expect(controller.notificationCenter.activeCritical(), hasLength(1));
+    await controller.monitor.dtcTick();
+    await settle();
     expect(controller.notificationCenter.activeCritical(), isEmpty);
     expect(controller.notificationCenter.byId(critical.single.id)!.isResolved,
         isTrue);
@@ -177,6 +181,106 @@ void main() {
             r.method == 'POST' && r.url.path.endsWith('/notifications')),
         isTrue);
     controller.dispose();
+  });
+
+  // DS-22: وضع لم يُقرأ كان يُعلن زوال أعطاله ثم عودتها.
+  group('قراءة ناقصة لا تعني زوال العطل', () {
+    Future<(AppController, _FakeDevice)> withPending() async {
+      final device = _FakeDevice({
+        'OBDH 03': '7E8 04 43 01 03 01',
+        'OBDH 07': '7E8 04 47 01 01 71',
+        'OBDH 0A': '7E8 02 4A 00',
+      }, firmware: _v2());
+      final controller = await connected(device);
+      await controller.monitor.dtcTick();
+      await settle();
+      expect(controller.dtcCodes, containsAll(<String>['P0301', 'P0171']));
+      return (controller, device);
+    }
+
+    Future<int> autoScans(AppController c) async {
+      await c.loadHealthData();
+      return c.healthScans
+          .where((s) => s.details?['trigger'] == 'automatic')
+          .length;
+    }
+
+    VehicleNotification alert(AppController c) => c
+        .notificationCenter.notifications
+        .firstWhere((n) => n.dtcCode == 'P0171');
+
+    test('الفحص التلقائي: لا «زال» ولا «عاد» ولا جلسات زائدة', () async {
+      final (controller, device) = await withPending();
+      final alerts = controller.notificationCenter.notifications.length;
+      device.responses['OBDH 07'] = 'ERR:TIMEOUT';
+      for (var i = 0; i < 3; i++) {
+        await controller.monitor.dtcTick();
+      }
+      device.responses['OBDH 07'] = '7E8 04 47 01 01 71';
+      await controller.monitor.dtcTick();
+      await settle();
+      expect(controller.dtcCodes, containsAll(<String>['P0301', 'P0171']));
+      expect(alert(controller).isResolved, isFalse);
+      expect(controller.notificationCenter.notifications, hasLength(alerts));
+      expect(await autoScans(controller), 1);
+      final record =
+          controller.healthDtcRecords.firstWhere((r) => r.code == 'P0171');
+      expect(record.activeInLatestScan, isTrue);
+      expect(record.reappearanceCount, 0);
+      controller.dispose();
+    });
+
+    test('عطل جديد أثناء القراءة الناقصة: ينبّه فوراً ويبقى السابق', () async {
+      final (controller, device) = await withPending();
+      device.responses
+        ..['OBDH 07'] = 'ERR:TIMEOUT'
+        ..['OBDH 03'] = '7E8 06 43 02 03 01 02 17';
+      await controller.monitor.dtcTick();
+      await settle();
+      expect(controller.notificationCenter.activeCritical().single.dtcCode,
+          'P0217');
+      expect(controller.dtcCodes,
+          containsAll(<String>['P0301', 'P0217', 'P0171']));
+      await controller.loadHealthData();
+      expect(
+          controller.healthDtcRecords
+              .firstWhere((r) => r.code == 'P0171')
+              .activeInLatestScan,
+          isTrue);
+      controller.dispose();
+    });
+
+    test('زر القراءة والفحص الشامل: المعلّق الذي لم يُقرأ يبقى', () async {
+      final (controller, device) = await withPending();
+      device.responses['OBDH 07'] = 'ERR:TIMEOUT';
+      await controller.readDtc();
+      expect(controller.dtcCodes, containsAll(<String>['P0301', 'P0171']));
+      device.responses['OBDH 0100'] = '7E8 06 41 00 BE 3F A8 10';
+      final result = await controller.runComprehensiveScan();
+      expect(result!.faultsRead, isTrue);
+      expect(result.unreadStates.map((s) => s.name), ['pending']);
+      expect(controller.dtcCodes, containsAll(<String>['P0301', 'P0171']));
+      // رد فعلي «لا معلّقة»: يزول فوراً بطلب المستخدم.
+      device.responses['OBDH 07'] = '7E8 02 47 00';
+      await controller.readDtc();
+      expect(controller.dtcCodes, ['P0301']);
+      controller.dispose();
+    });
+
+    test('مسح المستخدم لا ينتظر تأكيداً', () async {
+      final (controller, device) = await withPending();
+      device.responses
+        ..['DTCCLR'] = 'OK'
+        ..['OBDH 03'] = '7E8 02 43 00'
+        ..['OBDH 07'] = '7E8 02 47 00';
+      await controller.clearFaultCodes();
+      expect(controller.dtcCodes, isEmpty);
+      await controller.monitor.dtcTick();
+      await settle();
+      expect(controller.dtcCodes, isEmpty);
+      expect(alert(controller).isResolved, isTrue);
+      controller.dispose();
+    });
   });
 
   test('pending → confirmed raises a status-change alert', () async {

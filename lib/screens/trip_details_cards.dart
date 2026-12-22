@@ -9,7 +9,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import 'trip_route_screen.dart';
-import 'trips_screen.dart' show formatKm, formatPercent, formatTripDuration;
+import 'trips_screen.dart' show formatTripKm, formatPercent, formatTripDuration;
 
 // ============================================================
 // بطاقات تفاصيل الرحلة: الملخص، المسار، العداد، الوقود، اكتمال البيانات
@@ -50,11 +50,7 @@ class TripSummaryCard extends StatelessWidget {
         spacing: AppSpace.xxl,
         runSpacing: AppSpace.md,
         children: [
-          stat(
-              'المسافة المسجّلة',
-              trip.distanceKm == null
-                  ? '—'
-                  : '${formatKm(trip.distanceKm!)} كم'),
+          stat('المسافة المسجّلة', formatTripKm(trip) ?? '—'),
           stat('المدة المسجّلة', formatTripDuration(trip.durationSeconds)),
           if (trip.averageSpeedKph != null)
             stat('متوسط السرعة',

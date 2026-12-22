@@ -22,7 +22,16 @@ enum AuthStage {
 }
 
 /// لماذا خرج المستخدم دون أن يطلب.
-enum SignOutReason { expired, revoked, suspended, disabled, offlineTooLong }
+enum SignOutReason {
+  expired,
+  revoked,
+  suspended,
+  disabled,
+  offlineTooLong,
+
+  /// حذف المستخدم حسابه بنفسه.
+  deleted,
+}
 
 /// لا تطبيق بلا حساب: قرار المالك (2026-12-17) بعد أن صار الخادم يتطلبه.
 ///
@@ -270,6 +279,25 @@ class AuthController extends ChangeNotifier implements SessionCredentials {
   Future<void> logoutAll() async {
     await api.logoutAll();
     await _end(null);
+  }
+
+  String? _deletedAccountId;
+
+  /// هل حُذف هذا الحساب للتو؟ يُجاب مرة واحدة، لمن يمسح بياناته من الهاتف.
+  bool takeDeleted(String? accountId) {
+    if (accountId == null || _deletedAccountId != accountId) return false;
+    _deletedAccountId = null;
+    return true;
+  }
+
+  /// يحذف الحساب على الخادم أولاً. إن رفض أو تعذّر فلا يتغير شيء على الهاتف.
+  Future<void> deleteAccount(String password) async {
+    final id = _account?.id;
+    if (id == null) return;
+    await api.deleteAccount(password);
+    if (_account?.id != id) return;
+    _deletedAccountId = id;
+    await _end(SignOutReason.deleted);
   }
 
   Future<void> _end(SignOutReason? reason) async {

@@ -34,6 +34,7 @@ class TripLogController extends ChangeNotifier {
     this.silenceGrace = const Duration(minutes: 2),
     this.isSilenceExcused,
     this.isDeviceConnected,
+    this.readInterval,
   })  : _store = store,
         _clock = clock ?? DateTime.now;
 
@@ -69,6 +70,23 @@ class TripLogController extends ChangeNotifier {
 
   /// هل الجهاز متصل الآن؟ يحدد سبب الانتهاء: صمت المركبة أم فقد البلوتوث.
   final bool Function()? isDeviceConnected;
+
+  /// الفترة المقصودة بين قراءتين الآن. القراءة البطيئة عمداً (الخلفية،
+  /// K-Line، الفيرموير القديم) ليست انقطاعاً، فيتبعها الحد المقبول.
+  final Duration Function()? readInterval;
+  static const Duration maxAllowedGap = Duration(seconds: 30);
+  Duration _lastInterval = Duration.zero;
+
+  /// قراءتان ونصف من أبطأ الفترتين: القراءة السابقة ربما جُدولت قبل الانتقال
+  /// بين المقدمة والخلفية. لا يقل عن [maxGap].
+  Duration _allowedGap() {
+    final current = readInterval?.call() ?? Duration.zero;
+    final slowest = current > _lastInterval ? current : _lastInterval;
+    _lastInterval = current;
+    final gap = slowest * 2.5;
+    if (gap <= maxGap) return maxGap;
+    return gap > maxAllowedGap ? maxAllowedGap : gap;
+  }
 
   late final TripDisconnectHandler _disconnect = TripDisconnectHandler(
     grace: silenceGrace,
@@ -309,7 +327,7 @@ class TripLogController extends ChangeNotifier {
       if (rpm == null || rpm <= 0) return;
       recorder = _beginTrip(sample.at);
     }
-    if (!recorder.addSample(sample)) return;
+    if (!recorder.addSample(sample, allowedGap: _allowedGap())) return;
     _disconnect.seen();
     if (_autoRecord &&
         recorder.shouldAutoEnd(sample, engineOffFor: engineOffFor)) {

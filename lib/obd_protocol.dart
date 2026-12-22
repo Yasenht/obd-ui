@@ -285,10 +285,15 @@ class ObdParser {
     // الأسطر الوسيطة من جسر ELM (SEARCHING.../BUS INIT...) تُتجاهل
     // قبل فحص الخطأ — نفس منهجية [parseDtc]. فحص isError على الرد
     // كاملاً كان يرفض ردوداً صحيحة يحملها سطر البانر بعده.
-    final payloadLines = _mergeFrames(cleaned)
+    //
+    // التقسيم إلى أسطر يجري على الرد الخام لا على [cleaned]: [cleaned]
+    // بلا فواصل أسطر، فكان سطر البانر يلتصق بالقيمة فيُحذفان معاً، وكانت
+    // ردود وحدتين (ECM وTCM) تلتصق فتُقرأ قيمة خاطئة (تقرير التدقيق:
+    // DS-03).
+    final payloadLines = _mergeFrames(response)
         .where((line) => !_isBannerLine(line))
         .toList();
-    final payload = payloadLines.join(' ').trim();
+    final payload = _selectPidPayload(payloadLines, pid);
 
     if (isError(payload)) {
       throw ObdProtocolException(
@@ -476,14 +481,45 @@ class ObdParser {
   static List<int> decodeSupportedPidBitmap(List<int> bitmap, int firstPid) =>
       _decodeSupportedPids(bitmap, firstPid);
 
-  static List<String> _mergeFrames(String response) {
+  /// يختار سطر الرد الخاص بـ [pid] حين يحمل الرد عدة أسطر (عدة وحدات
+  /// تحكم تجيب على الطلب نفسه، مثل ECM وTCM): أول سطر فيه العلامة
+  /// `41 <pid>` — أول من يجيب عادةً وحدة المحرك. إن لم يوجد سطر كهذا
+  /// تُضم الأسطر كما كانت (رد رقمي من الفيرموير، أو رسالة خطأ، أو خريطة
+  /// خام)، فيبقى سلوك الرد ذي السطر الواحد كما هو.
+  static String _selectPidPayload(List<String> lines, int pid) {
+    if (lines.length > 1) {
+      for (final line in lines) {
+        if (_indexOf(hexBytes(line), <int>[0x41, pid]) >= 0) {
+          return line.trim();
+        }
+      }
+    }
+    return lines.join(' ').trim();
+  }
+
+  static List<String> _mergeFrames(String response) =>
+      [for (final line in _mergeFrameRecords(response)) line.text];
+
+  /// مثل [mergedLines] مع علامة لكل سطر: هل جاء من إطارات مرقّمة
+  /// ("0:" "1:" ...)؟ هذه الأرقام لا يطبعها جسر ELM إلا لرسائل CAN
+  /// متعددة الإطارات (ISO 15765-2)، فيكون بايت عدد الأكواد بعد 43/47/4A
+  /// موجوداً حتماً — حتى لو كان عدد البايتات زوجياً بسبب بطانة الإطار
+  /// الأخير (تقرير التدقيق: DS-04).
+  static List<({String text, bool framed})> mergedFrameLines(
+          String response) =>
+      _mergeFrameRecords(response)
+          .where((line) => !_isBannerLine(line.text))
+          .toList(growable: false);
+
+  static List<({String text, bool framed})> _mergeFrameRecords(
+      String response) {
     final lines = response
         .split(RegExp(r'[\r\n]+'))
         .map((l) => l.replaceAll('>', '').trim())
         .where((l) => l.isNotEmpty)
         .toList();
 
-    final merged = <String>[];
+    final merged = <({String text, bool framed})>[];
     final frameBuffer = StringBuffer();
     for (final line in lines) {
       final m = RegExp(r'^\d+:\s*(.*)$').firstMatch(line);
@@ -491,13 +527,15 @@ class ObdParser {
         frameBuffer.write(' ${m.group(1)}');
       } else {
         if (frameBuffer.isNotEmpty) {
-          merged.add(frameBuffer.toString());
+          merged.add((text: frameBuffer.toString(), framed: true));
           frameBuffer.clear();
         }
-        merged.add(line);
+        merged.add((text: line, framed: false));
       }
     }
-    if (frameBuffer.isNotEmpty) merged.add(frameBuffer.toString());
+    if (frameBuffer.isNotEmpty) {
+      merged.add((text: frameBuffer.toString(), framed: true));
+    }
     return merged;
   }
 
@@ -521,17 +559,14 @@ class ObdParser {
     // "SEARCHING...\r\n43 03 30 00 ..." — a full mode-03 reply embedded
     // after an intermediary line. isError() used to throw away these
     // valid codes entirely and make the vehicle appear fault-free.
-    final lines = _mergeFrames(response).where((line) {
-      if (_isBannerLine(line)) return false;
-      return true;
-    }).toList();
+    final records = mergedFrameLines(response);
 
-    final joined = lines.join(' ');
+    final joined = records.map((line) => line.text).join(' ');
     if (isError(joined)) return const []; // a genuine error (ERROR/NO DATA...)
 
     final codes = <String>[];
 
-    for (final text in lines) {
+    for (final (:text, :framed) in records) {
       // الصيغة النصية: الأجهزة التي ترسل الأكواد حرفياً (مثل
       // "P0128, P0420, P0430") لا تحمل بايت وضع "43" إطلاقاً —
       // نلتقطها نصياً من كل سطر قبل فحص الصيغ البايتية.
@@ -554,11 +589,17 @@ class ObdParser {
       if (rest.isEmpty) continue;
 
       var index = 0;
-      if (rest.length.isOdd && _countByteValidates(rest)) {
+      var limit = rest.length;
+      if (framed) {
+        // رسالة CAN متعددة الإطارات: بايت العدد موجود حتماً، وما بعد
+        // الأكواد المعلنة بطانة (قد لا تكون أصفاراً) فلا تُقرأ أكواداً.
+        index = 1;
+        limit = (1 + rest[0] * 2).clamp(1, rest.length);
+      } else if (rest.length.isOdd && _countByteValidates(rest)) {
         index = 1; // تخطّ بايت عدد الأكواد في الصيغة القياسية CAN.
       }
 
-      for (var i = index; i + 1 < rest.length; i += 2) {
+      for (var i = index; i + 1 < limit; i += 2) {
         final high = rest[i];
         final low = rest[i + 1];
         if (high == 0 && low == 0) break;

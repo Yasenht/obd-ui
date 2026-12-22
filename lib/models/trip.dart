@@ -113,6 +113,42 @@ class TripMethods {
       'لم يُسجَّل أي مسار جغرافي.';
 }
 
+/// انقطاع في قراءات السرعة أثناء رحلة، والسرعتان حوله (كم/س).
+class TripGap {
+  const TripGap({
+    required this.startMs,
+    required this.endMs,
+    required this.startKph,
+    required this.endKph,
+  });
+
+  final int startMs;
+  final int endMs;
+  final double startKph;
+  final double endKph;
+
+  int get durationMs => endMs - startMs;
+
+  List<num> toRow() => <num>[startMs, endMs, startKph, endKph];
+
+  static List<TripGap> listFrom(Object? raw) => <TripGap>[
+        if (raw is List)
+          for (final row in raw)
+            if (row
+                case [
+                  final int start,
+                  final int end,
+                  final num from,
+                  final num to
+                ] when end > start && from.isFinite && to.isFinite)
+              TripGap(
+                  startMs: start,
+                  endMs: end,
+                  startKph: from.toDouble(),
+                  endKph: to.toDouble()),
+      ];
+}
+
 class TripSummary {
   const TripSummary({
     required this.id,
@@ -123,6 +159,8 @@ class TripSummary {
     required this.durationSeconds,
     this.distanceKm,
     this.distanceMethod = TripMethods.speedIntegration,
+    this.estimatedDistanceKm = 0,
+    this.distanceGaps = const <TripGap>[],
     this.distanceCoverageRatio = 0,
     this.averageSpeedKph,
     this.maxSpeedKph,
@@ -169,10 +207,24 @@ class TripSummary {
   final TripEndReason endReason;
   final int durationSeconds;
 
-  /// المسافة من تكامل السرعة للفترات المغطاة فقط؛ `null` بلا قراءات سرعة
-  /// متتالية صالحة.
+  /// المسافة: المقاسة من تكامل السرعة، ومعها [estimatedDistanceKm] إن وُجد.
+  /// `null` بلا قراءات سرعة متتالية صالحة.
   final double? distanceKm;
   final String distanceMethod;
+
+  /// الجزء المقدَّر من [distanceKm] أثناء انقطاع القراءات (لا مقاس).
+  final double estimatedDistanceKm;
+
+  /// انقطاعات لم تُقدَّر مسافتها.
+  final List<TripGap> distanceGaps;
+
+  /// أقل من 50 متراً لا يستحق علامة تقدير.
+  bool get hasEstimatedDistance => estimatedDistanceKm >= 0.05;
+
+  /// المسافة المقاسة وحدها، لما لا يقبل تقديراً (مثل معدل الوقود).
+  double? get measuredDistanceKm => distanceKm == null
+      ? null
+      : math.max(0, distanceKm! - estimatedDistanceKm);
 
   /// نسبة مدة الرحلة التي غطّتها قراءات السرعة المتكاملة (0..1).
   final double distanceCoverageRatio;
@@ -242,6 +294,38 @@ class TripSummary {
     })!;
   }
 
+  /// نسخة تضيف [km] مقدَّرة من المسار، ويتبعها عداد النهاية المحسوب.
+  TripSummary withEstimatedDistance(double km, {required List<TripGap> open}) {
+    final distance = (distanceKm ?? 0) + km;
+    final estimated = estimatedDistanceKm + km;
+    final start = odometerStartKm;
+    return TripSummary.fromJson(<String, dynamic>{
+      ...toJson(),
+      'distanceKm': distance,
+      'estimatedDistanceKm': estimated,
+      'distanceGaps': [for (final gap in open) gap.toRow()],
+      if (start != null && odometerEndSource == 'estimated')
+        'odometerEndKm': start + distance,
+      'completenessReasons': [
+        for (final reason in completenessReasons)
+          if (reason.startsWith(gapNotePrefix))
+            gapNote(gapCount, estimatedKm: estimated, open: open.length)
+          else
+            reason,
+      ],
+    })!;
+  }
+
+  static const String gapNotePrefix = 'فجوات في القراءات';
+
+  static String gapNote(int count,
+          {required double estimatedKm, required int open}) =>
+      estimatedKm < 0.05
+          ? '$gapNotePrefix: $count لم تُحتسب.'
+          : '$gapNotePrefix: $count، قُدّرت مسافتها بنحو '
+              '${estimatedKm.toStringAsFixed(1)} كم'
+              '${open == 0 ? '.' : '، وبقي $open بلا تقدير.'}';
+
   /// الفرق بين قراءتي العداد إن توفرتا (لا يُخلط بمسافة تكامل السرعة).
   double? get odometerDeltaKm {
     final start = odometerStartKm;
@@ -262,6 +346,9 @@ class TripSummary {
         'durationSeconds': durationSeconds,
         'distanceKm': distanceKm,
         'distanceMethod': distanceMethod,
+        if (estimatedDistanceKm > 0) 'estimatedDistanceKm': estimatedDistanceKm,
+        if (distanceGaps.isNotEmpty)
+          'distanceGaps': [for (final gap in distanceGaps) gap.toRow()],
         'distanceCoverageRatio': distanceCoverageRatio,
         'averageSpeedKph': averageSpeedKph,
         'maxSpeedKph': maxSpeedKph,
@@ -317,6 +404,9 @@ class TripSummary {
       distanceKm: _double(raw['distanceKm']),
       distanceMethod:
           _string(raw['distanceMethod']) ?? TripMethods.speedIntegration,
+      estimatedDistanceKm:
+          math.max(0, _double(raw['estimatedDistanceKm']) ?? 0),
+      distanceGaps: TripGap.listFrom(raw['distanceGaps']),
       distanceCoverageRatio: _ratio(raw['distanceCoverageRatio']) ?? 0,
       averageSpeedKph: _double(raw['averageSpeedKph']),
       maxSpeedKph: _double(raw['maxSpeedKph']),

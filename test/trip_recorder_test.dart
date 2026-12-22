@@ -74,7 +74,7 @@ void main() {
       expect(trip.maxSpeedKph, 60);
     });
 
-    test('الفجوات الأكبر من maxGap لا تُكامَل وتزيد gapCount', () {
+    test('الفجوات الأكبر من maxGap لا تُكامَل بل تُقدَّر، وتزيد gapCount', () {
       final recorder = started();
       for (var s = 0; s <= 10; s++) {
         recorder.addSample(sample(s, speed: 60, rpm: 2000));
@@ -85,7 +85,10 @@ void main() {
       final trip = recorder.stop(at(60), TripEndReason.userStopped);
 
       expect(trip.gapCount, 1);
-      expect(trip.distanceKm, closeTo(60 * 40 / 3600, 1e-9));
+      // المقاس كما كان؛ والفجوة (20 ث) تُقدَّر منفصلة عنه منذ DS-15.
+      expect(trip.measuredDistanceKm, closeTo(60 * 40 / 3600, 1e-9));
+      expect(trip.estimatedDistanceKm, closeTo(60 * 20 / 3600, 1e-9));
+      expect(trip.distanceKm, closeTo(1.0, 1e-9));
       expect(trip.coverageRatio, closeTo(40 / 60, 1e-9));
       expect(trip.movingSeconds, 40);
       expect(trip.completeness, TripCompleteness.complete);

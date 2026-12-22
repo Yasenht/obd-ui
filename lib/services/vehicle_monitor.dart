@@ -22,6 +22,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/diagnostic_scan.dart';
+import '../models/vehicle_health.dart';
 import 'dtc_change_detector.dart';
 import 'monitoring_settings.dart';
 
@@ -33,12 +34,14 @@ class MonitorDtcRead {
     this.raw = '',
     this.error,
     this.modes = const <String>['03'],
+    this.unread = const <DtcState>{},
   });
 
   const MonitorDtcRead.failed(String this.error)
       : ok = false,
         dtcs = const <ScannedDtc>[],
         raw = '',
+        unread = const <DtcState>{},
         modes = const <String>[];
 
   final bool ok;
@@ -48,6 +51,9 @@ class MonitorDtcRead {
 
   /// الأوضاع التي قُرئت فعلاً ('03'، '07'، '0A').
   final List<String> modes;
+
+  /// حالات سُئلت المركبة عنها ولم ترد: غيابها هنا لا يعني زوالها.
+  final Set<DtcState> unread;
 }
 
 /// ما يحتاجه المنظِّم من التطبيق.
@@ -124,6 +130,13 @@ class VehicleMonitor extends ChangeNotifier {
   int _scansCompleted = 0;
   int _consecutiveFailures = 0;
 
+  /// كم فحصاً متتالياً غاب فيه كل كود (انظر [holdUnconfirmed]).
+  final Map<String, int> _misses = <String, int>{};
+  bool _clearExpected = false;
+
+  /// مسح المستخدم الأكواد: غيابها في الفحص التالي متوقع ولا ينتظر تأكيداً.
+  void expectCleared() => _clearExpected = true;
+
   DateTime _now() => _clock().toUtc();
 
   String? get vehicleKey => _vehicleKey;
@@ -164,6 +177,8 @@ class VehicleMonitor extends ChangeNotifier {
       _monitoringSince = _now();
       _consecutiveFailures = 0;
       _lastScanError = null;
+      _misses.clear();
+      _clearExpected = false;
     }
     if (prefs.autoDtcScan) {
       if (_dtcTimer == null && !_dtcInFlight) {
@@ -255,8 +270,15 @@ class VehicleMonitor extends ChangeNotifier {
       _consecutiveFailures = 0;
       _lastDtcScanAt = at;
       _scansCompleted++;
-      final current = DtcSnapshot.fromScan(read.dtcs, at);
       final previous = await settings.snapshotFor(key);
+      final current = holdUnconfirmed(
+        previous,
+        DtcSnapshot.fromScan(read.dtcs, at),
+        unread: _clearExpected ? const <DtcState>{} : read.unread,
+        misses: _misses,
+        needed: _clearExpected ? 1 : 2,
+      );
+      _clearExpected = false;
       final changes = diffDtcSnapshots(previous, current);
       if (!_stillMonitoring(key)) return;
       if (changes.hasChanges) {

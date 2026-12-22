@@ -158,6 +158,29 @@ class AuthStrings {
   String get logoutAllMessage => _t(
       'سيُسجَّل خروجك من هذا الهاتف ومن كل جهاز آخر.',
       'You will be signed out on this phone and every other device.');
+  String get deleteAccount => _t('حذف الحساب', 'Delete account');
+  String get deleteAccountAsk =>
+      _t('حذف حسابك نهائياً؟', 'Delete your account for good?');
+  String get deleteAccountMessage => _t(
+      'يُحذف حسابك وسياراتك الشخصية وسجلاتها ورحلاتها من الخادم، وتُمسح بيانات '
+          'حسابك من هذا الهاتف. لا يمكن التراجع. سجلات سيارات الأسطول تبقى '
+          'لمالك الأسطول.',
+      'Your account, your own cars, their records and trips are deleted from '
+          'the server, and your account data is erased from this phone. This '
+          'can’t be undone. Records of fleet cars stay with the fleet owner.');
+  String get deleteAccountPassword => _t('اكتب كلمة المرور لتأكيد الحذف',
+      'Enter your password to confirm');
+  String deleteAccountError(HealthApiException error) => switch (error.code) {
+        'ACCOUNT_OWNS_FLEET' => _t(
+            'أنت مالك أسطول. لا يُحذف الحساب قبل إغلاق الأسطول أو نقل ملكيته.',
+            'You own a fleet. Close it or transfer it before deleting your '
+                'account.'),
+        _ when error.isEndpointUnavailable => _t(
+            'حذف الحساب غير متاح على الخادم بعد. لم يُحذف شيء.',
+            'Deleting accounts is not available on the server yet. Nothing was '
+                'deleted.'),
+        _ => this.error(error),
+      };
   String get cancel => _t('إلغاء', 'Cancel');
   String get retry => _t('إعادة المحاولة', 'Try again');
   String get back => _t('رجوع', 'Back');
@@ -220,6 +243,9 @@ class AuthStrings {
             'This account is suspended. Contact the fleet owner or support.'),
         SignOutReason.disabled =>
           _t('هذا الحساب غير نشط.', 'This account is not active.'),
+        SignOutReason.deleted => _t(
+            'حُذف حسابك ومُسحت بياناته من هذا الهاتف.',
+            'Your account was deleted and its data erased from this phone.'),
         SignOutReason.offlineTooLong => _t(
             'مضت مدة طويلة دون اتصال. سجّل الدخول لتأكيد حسابك.',
             'It has been too long without a connection. Sign in to confirm '

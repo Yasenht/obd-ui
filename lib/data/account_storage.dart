@@ -71,6 +71,26 @@ class AccountStorage {
         : Directory('${base.path}/accounts/${_digest(accountId!)}');
   }
 
+  /// حسابات مُحيت: عملية بدأت قبل المحو وتأخرت لا تكتب بياناتها من جديد.
+  static final Set<String> _erased = {};
+
+  /// قبل فتح الحساب: يُسمح بالكتابة من جديد إن دخل حساب مُحي سابقاً.
+  void open() => _erased.remove(prefix);
+
+  /// يمسح كل بيانات هذا الحساب من الهاتف بعد حذفه. بيانات الحسابات الأخرى
+  /// وبيانات الهاتف العامة لا تُمس.
+  Future<void> erase() async {
+    if (accountId == null) return;
+    _erased.add(prefix);
+    try {
+      await (await prefs()).clear();
+      final files = await directory();
+      if (await files.exists()) await files.delete(recursive: true);
+    } on Exception catch (error) {
+      debugPrint('AccountStorage: erase incomplete (${error.runtimeType})');
+    }
+  }
+
   // ---- بيانات سُجّلت قبل وجود الحساب ----
 
   static const String _decidedKey = 'device_data_decided_v1';
@@ -137,6 +157,14 @@ class ScopedPreferences implements SharedPreferences {
   String _key(String key) =>
       AccountStorage.isDeviceKey(key) ? key : '$_prefix$key';
 
+  /// كتابة لحساب مُحي تُهمل. مفاتيح الهاتف العامة لا تتأثر.
+  Future<bool> _write(
+          String key, Future<bool> Function(String scoped) write) async =>
+      AccountStorage._erased.contains(_prefix) &&
+              !AccountStorage.isDeviceKey(key)
+          ? false
+          : await write(_key(key));
+
   @override
   Set<String> getKeys() => {
         for (final key in _all.getKeys())
@@ -162,18 +190,19 @@ class ScopedPreferences implements SharedPreferences {
   bool containsKey(String key) => _all.containsKey(_key(key));
   @override
   Future<bool> setBool(String key, bool value) =>
-      _all.setBool(_key(key), value);
+      _write(key, (k) => _all.setBool(k, value));
   @override
-  Future<bool> setInt(String key, int value) => _all.setInt(_key(key), value);
+  Future<bool> setInt(String key, int value) =>
+      _write(key, (k) => _all.setInt(k, value));
   @override
   Future<bool> setDouble(String key, double value) =>
-      _all.setDouble(_key(key), value);
+      _write(key, (k) => _all.setDouble(k, value));
   @override
   Future<bool> setString(String key, String value) =>
-      _all.setString(_key(key), value);
+      _write(key, (k) => _all.setString(k, value));
   @override
   Future<bool> setStringList(String key, List<String> value) =>
-      _all.setStringList(_key(key), value);
+      _write(key, (k) => _all.setStringList(k, value));
   @override
   Future<bool> remove(String key) => _all.remove(_key(key));
 

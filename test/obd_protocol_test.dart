@@ -338,4 +338,113 @@ void main() {
     expect(
         ObdParser.toRawObdResponse('0142', '13.53'), '41 42 34 DA'); // 13530mV
   });
+
+  // DS-04: رد ELM327 حقيقي لـ CAN متعدد الإطارات بلا رؤوس — سطر الطول،
+  // ثم "0:" بستة بايتات بيانات (43 + العدد + 4 بايتات أكواد)، ثم "1:"
+  // بسبعة بايتات مع البطانة. عدد البايتات بعد 43 زوجي، فكان بايت العدد
+  // يُقرأ ككود فتظهر أكواد وهمية.
+  group('أكواد CAN متعددة الإطارات بلا رؤوس (DS-04)', () {
+    test('3 أكواد: P0133 وP0200 وP0300 لا P0301 وP3302 وP0003', () {
+      final codes = ObdParser.parseDtc(
+          '008\r0: 43 03 01 33 02 00\r1: 03 00 00 00 00 00 00\r\r>');
+      expect(codes, ['P0133', 'P0200', 'P0300']);
+    });
+
+    test('4 أكواد', () {
+      final codes = ObdParser.parseDtc(
+          '00A\r0: 43 04 01 33 02 00\r1: 03 00 04 20 00 00 00\r');
+      expect(codes, ['P0133', 'P0200', 'P0300', 'P0420']);
+    });
+
+    test('5 أكواد يملأ فيها الإطار الثاني تقريباً', () {
+      final codes = ObdParser.parseDtc(
+          '00C\r0: 43 05 01 01 01 02\r1: 01 03 01 04 01 05 00\r');
+      expect(codes, ['P0101', 'P0102', 'P0103', 'P0104', 'P0105']);
+    });
+
+    test('بطانة غير صفرية (AA) لا تُقرأ أكواداً', () {
+      final codes = ObdParser.parseDtc(
+          '008\r0: 43 03 01 33 02 00\r1: 03 00 AA AA AA AA AA\r');
+      expect(codes, ['P0133', 'P0200', 'P0300']);
+    });
+
+    test('خلف سطر SEARCHING...', () {
+      final codes = ObdParser.parseDtc(
+          'SEARCHING...\r008\r0: 43 03 01 33 02 00\r1: 03 00 00 00 00 00 00\r');
+      expect(codes, ['P0133', 'P0200', 'P0300']);
+    });
+
+    test('الصيغ ذات السطر الواحد لم تتغير', () {
+      // CAN إطار واحد: بايت العدد مع عدد فردي من البايتات.
+      expect(ObdParser.parseDtc('43 02 01 33 02 00\r'), ['P0133', 'P0200']);
+      // K-Line: بلا بايت عدد، مبطّن إلى 3 أكواد.
+      expect(ObdParser.parseDtc('43 01 33 00 00 00 00\r'), ['P0133']);
+      // لا أعطال.
+      expect(ObdParser.parseDtc('43 00\r'), isEmpty);
+    });
+  });
+
+  // DS-03: كان الرد يُنظَّف من فواصل الأسطر قبل تقسيمه، فتلتصق الأسطر.
+  group('ردود متعددة الأسطر (DS-03)', () {
+    test('ردّا وحدتين بسرعة صفر لا يُقرآن 13 كم/س', () {
+      final reading =
+          ObdParser.parsePid(pid: 0x0D, response: '41 0D 00\r41 0D 00\r\r>');
+      expect(reading.value, 0);
+    });
+
+    test('ردّا وحدتين مختلفان: تُؤخذ قيمة السطر الأول (وحدة المحرك)', () {
+      final reading =
+          ObdParser.parsePid(pid: 0x0D, response: '41 0D 32\r\n41 0D 30\r\n');
+      expect(reading.value, 50);
+    });
+
+    test('ردّا وحدتين لحرارة المحرك يُفكان من سطر واحد', () {
+      final reading =
+          ObdParser.parsePid(pid: 0x05, response: '41 05 7B\r41 05 7A\r');
+      expect(reading.value, 83);
+    });
+
+    test('رد يبدأ بسطر SEARCHING... يُقرأ ولا يُرفض', () {
+      final reading = ObdParser.parsePid(
+          pid: 0x0C, response: 'SEARCHING...\r41 0C 1A F8\r\r>');
+      expect(reading.value, 1726);
+    });
+
+    test('رد يبدأ بسطر BUS INIT: ...OK يُقرأ ولا يُرفض', () {
+      final reading = ObdParser.parsePid(
+          pid: 0x05, response: 'BUS INIT: ...OK\r41 05 7B\r\r>');
+      expect(reading.value, 83);
+    });
+
+    test('سطر NO DATA من وحدة ثانية لا يُسقط رد الوحدة الأولى', () {
+      final reading =
+          ObdParser.parsePid(pid: 0x0D, response: '41 0D 3C\rNO DATA\r');
+      expect(reading.value, 60);
+    });
+
+    test('خطأ حقيقي بلا رد صالح يبقى خطأً', () {
+      expect(
+        () => ObdParser.parsePid(pid: 0x0D, response: 'SEARCHING...\rNO DATA\r'),
+        throwsA(isA<ObdProtocolException>()),
+      );
+      expect(
+        () => ObdParser.parsePid(
+            pid: 0x0D, response: 'SEARCHING...\rUNABLE TO CONNECT\r'),
+        throwsA(isA<ObdProtocolException>()),
+      );
+    });
+
+    test('الرد ذو السطر الواحد والرد الرقمي من الفيرموير لم يتغيرا', () {
+      expect(ObdParser.parsePid(pid: 0x0C, response: '41 0C 1A F8\r').value,
+          1726);
+      expect(ObdParser.parsePid(pid: 0x06, response: '-33\r').value, -33);
+      expect(ObdParser.parsePid(pid: 0x0D, response: '41 0D 3C').value, 60);
+    });
+
+    test('الرد الخام يبقى محفوظاً في raw كما كان', () {
+      final reading =
+          ObdParser.parsePid(pid: 0x0D, response: '41 0D 00\r41 0D 00\r\r>');
+      expect(reading.raw, '41 0D 0041 0D 00');
+    });
+  });
 }

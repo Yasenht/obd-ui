@@ -715,6 +715,20 @@ void main() {
         final other = await const AccountStorage('u2').prefs();
         expect(other.containsKey('selected_vehicle_v1'), isFalse);
       });
+
+      // حذف الحساب يمسح بياناته بعد إغلاق متحكمه، ولا يمس الحساب الآخر.
+      shown!.selectVehicle(vehicle('v2'));
+      await settle();
+      await tester.runAsync(() => auth.deleteAccount('q'));
+      await settle();
+      expect(shown!.storage.accountId, isNull);
+      await tester.runAsync(() async {
+        final all = await SharedPreferences.getInstance();
+        final gone = const AccountStorage('u2').prefix;
+        expect(all.getKeys().where((k) => k.startsWith(gone)), isEmpty);
+        final mine = await const AccountStorage('u1').prefs();
+        expect(mine.containsKey('selected_vehicle_v1'), isTrue);
+      });
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       auth.dispose();

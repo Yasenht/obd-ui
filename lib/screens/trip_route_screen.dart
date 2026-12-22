@@ -233,7 +233,8 @@ class _RouteFooter extends StatelessWidget {
                       s.distance,
                       trip.distanceKm == null
                           ? '—'
-                          : '${formatKm(trip.distanceKm!)} ${s.km}'),
+                          : '${trip.hasEstimatedDistance ? '≈ ' : ''}'
+                              '${formatKm(trip.distanceKm!)} ${s.km}'),
                   stat(s.duration, formatTripDuration(trip.durationSeconds)),
                 ],
               ),

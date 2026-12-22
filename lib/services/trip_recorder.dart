@@ -2,8 +2,10 @@
 ///
 /// القواعد (المواصفة §14):
 /// - المسافة = تكامل شبه منحرف للسرعة (كم/س) بين قراءتين متتاليتين فقط
-///   عندما لا تتجاوز الفجوة [TripRecorder.maxGap]؛ الفجوات الأكبر تزيد
-///   `gapCount` ولا تُكامَل — لا تُخترع قيم للفترات غير المرصودة.
+///   عندما لا تتجاوز الفجوة [TripRecorder.maxGap]، أو الحد الأكبر الذي
+///   يمرّره المستدعي حين تكون القراءة نفسها أبطأ. الفجوات الأكبر تزيد
+///   `gapCount` ولا تُكامَل: قصيرها يُقدَّر من السرعتين حوله منفصلاً عن
+///   المقاس، والباقي يُحفظ في `distanceGaps` (انظر [TripGapEstimator]).
 /// - الوقود المستهلك من تكامل معدل الوقود (PID 015E) فقط. إن لم يُبلِّغ
 ///   ECU عن معدل الوقود إطلاقاً، يُحسب تقدير منخفض الثقة من MAF بافتراض
 ///   بنزين متكافئ (14.7:1، كثافة 0.745 كغ/ل) ويُعلَّم كتقدير.
@@ -19,6 +21,7 @@ import '../models/odometer.dart';
 import '../models/trip.dart';
 import '../models/vehicle_health.dart';
 import 'operating_condition.dart';
+import 'trip_gap_estimator.dart';
 
 class TripRecorder {
   TripRecorder({
@@ -39,6 +42,7 @@ class TripRecorder {
   static const double movingSpeedKph = 0.5;
   static const int maxDtcCodes = 100;
   static const int maxAbnormalReadings = 50;
+  static const int maxDistanceGaps = 100;
   static const int snapshotVersion = 1;
 
   _TripState? _state;
@@ -98,7 +102,10 @@ class TripRecorder {
 
   /// يضيف لقطة حية. يعيد `false` إن تُجوهلت (لا رحلة نشطة، أو قبل بداية
   /// الرحلة، أو خارج الترتيب الزمني/مكررة).
-  bool addSample(LiveSample sample) {
+  ///
+  /// [allowedGap]: الفجوة المقبولة لهذه اللقطة إن زادت على [maxGap].
+  bool addSample(LiveSample sample, {Duration? allowedGap}) {
+    final gapMs = math.max(_maxGapMs, allowedGap?.inMilliseconds ?? 0);
     final state = _state;
     if (state == null || _finished) return false;
     final atMs = sample.at.millisecondsSinceEpoch;
@@ -109,7 +116,7 @@ class TripRecorder {
     state.sampleCount++;
     if (prev != null) {
       final dt = atMs - prev.at.millisecondsSinceEpoch;
-      if (dt <= _maxGapMs) {
+      if (dt <= gapMs) {
         state.coveredMs += dt;
         final pRpm = _rpm(prev);
         final pSpeed = _speed(prev);
@@ -131,14 +138,15 @@ class TripRecorder {
 
     final speed = _speed(sample);
     if (speed != null) {
-      state.speed.add(atMs, speed, _maxGapMs);
+      state.bridge(atMs, speed, gapMs);
+      state.speed.add(atMs, speed, gapMs);
       state.maxSpeed =
           state.maxSpeed == null ? speed : math.max(state.maxSpeed!, speed);
     }
     final fuelRate = _bounded(sample[HealthSensorKeys.fuelRate], 0, 3300);
-    if (fuelRate != null) state.fuelRate.add(atMs, fuelRate, _maxGapMs);
+    if (fuelRate != null) state.fuelRate.add(atMs, fuelRate, gapMs);
     final maf = _bounded(sample[HealthSensorKeys.maf], 0, 700);
-    if (maf != null) state.maf.add(atMs, maf, _maxGapMs);
+    if (maf != null) state.maf.add(atMs, maf, gapMs);
     final fuelLevel = _bounded(sample[HealthSensorKeys.fuelLevel], 0, 100);
     if (fuelLevel != null) state.addFuelLevel(fuelLevel);
     final coolant = _bounded(sample[HealthSensorKeys.coolant], -60, 250);
@@ -279,8 +287,8 @@ class TripRecorder {
         durationMs <= 0 ? 0 : (covered / durationMs).clamp(0.0, 1.0);
 
     final speed = state.speed;
-    final distanceKm = speed.coveredMs > 0
-        ? speed.integral / Duration.millisecondsPerHour
+    final distanceKm = speed.coveredMs > 0 || state.estimatedKm > 0
+        ? speed.integral / Duration.millisecondsPerHour + state.estimatedKm
         : null;
     final averageSpeed =
         speed.coveredMs > 0 ? speed.integral / speed.coveredMs : null;
@@ -342,6 +350,8 @@ class TripRecorder {
       speedReadings: speed.readings,
       distanceCoverageRatio: distanceCoverage,
       endReason: reason,
+      estimatedKm: state.estimatedKm,
+      openGaps: state.gaps.length,
       stoppedBeforeEnd: (speed.lastValue ?? double.infinity) <= movingSpeedKph,
     );
 
@@ -357,6 +367,8 @@ class TripRecorder {
       durationSeconds: (durationMs / 1000).round(),
       distanceKm: distanceKm,
       distanceMethod: TripMethods.speedIntegration,
+      estimatedDistanceKm: state.estimatedKm,
+      distanceGaps: List<TripGap>.unmodifiable(state.gaps),
       distanceCoverageRatio: distanceCoverage,
       averageSpeedKph: averageSpeed,
       maxSpeedKph: state.maxSpeed,
@@ -410,6 +422,8 @@ class TripRecorder {
     required double distanceCoverageRatio,
     required TripEndReason? endReason,
     bool stoppedBeforeEnd = false,
+    double estimatedKm = 0,
+    int openGaps = 0,
   }) {
     final insufficient = <String>[
       if (sampleCount < minSamples)
@@ -424,8 +438,8 @@ class TripRecorder {
     String pct(double value) => '${(value * 100).round()}%';
     final notes = <String>[
       if (gapCount > 0)
-        'فجوات في القراءات: $gapCount (أطول من ${maxGap.inSeconds} ث) '
-            'لم تُحتسب.',
+        TripSummary.gapNote(gapCount,
+            estimatedKm: estimatedKm, open: openGaps),
       if (coverageRatio < minCoverage)
         'القراءات تغطي ${pct(coverageRatio)} فقط من مدة الرحلة.',
       if (speedReadings == 0)
@@ -606,6 +620,24 @@ class _TripState {
   _Integrator maf = _Integrator();
   double? maxSpeed;
 
+  /// مسافة مقدَّرة لانقطاعات قصيرة، وانقطاعات بقيت بلا تقدير.
+  double estimatedKm = 0;
+  List<TripGap> gaps = <TripGap>[];
+
+  /// قبل إضافة قراءة سرعة: ما بينها وبين سابقتها إن كان انقطاعاً.
+  void bridge(int atMs, double kph, int gapMs) {
+    final from = speed.lastAtMs, fromKph = speed.lastValue;
+    if (from == null || fromKph == null || atMs - from <= gapMs) return;
+    final gap = TripGap(
+        startMs: from, endMs: atMs, startKph: fromKph, endKph: kph);
+    final km = TripGapEstimator.fromSpeeds(gap);
+    if (km != null) {
+      estimatedKm += km;
+    } else if (gaps.length < TripRecorder.maxDistanceGaps) {
+      gaps.add(gap);
+    }
+  }
+
   int movingMs = 0;
   int idleMs = 0;
   int engineRunMs = 0;
@@ -674,6 +706,8 @@ class _TripState {
         'fuelRate': fuelRate.toJson(),
         'maf': maf.toJson(),
         'maxSpeed': maxSpeed,
+        if (estimatedKm > 0) 'estimatedKm': estimatedKm,
+        if (gaps.isNotEmpty) 'gaps': [for (final gap in gaps) gap.toRow()],
         if (fuelType != null) 'fuelType': fuelType,
         if (fuelFirst.isNotEmpty) 'fuelFirst': fuelFirst,
         if (fuelLast.isNotEmpty) 'fuelLast': fuelLast,
@@ -740,6 +774,8 @@ class _TripState {
       ..fuelRate = fuelRate
       ..maf = maf
       ..maxSpeed = _finite(raw['maxSpeed'])
+      ..estimatedKm = math.max(0, _finite(raw['estimatedKm']) ?? 0)
+      ..gaps = TripGap.listFrom(raw['gaps'])
       ..fuelType = raw['fuelType'] is String ? raw['fuelType'] as String : null
       ..fuelFirst = _finiteList(raw['fuelFirst'])
       ..fuelLast = _finiteList(raw['fuelLast'])
