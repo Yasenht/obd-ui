@@ -101,6 +101,7 @@ import '../services/vehicle_monitor.dart';
 import '../theme/app_theme_settings.dart';
 
 part 'app_controller_monitoring.dart';
+part 'app_controller_vehicle_deletion.dart';
 
 /// خدمة تحليل الأكواد تغلق عميلها بعد كل طلب؛ عميل الحساب مشترك فلا يُغلق.
 class _Unclosed extends http.BaseClient {
@@ -632,6 +633,10 @@ class AppController extends ChangeNotifier {
   String? _vehicleDetailsError;
   String? get vehicleDetailsError => _vehicleDetailsError;
 
+  /// رفض الخادم آخر تسجيل لأن الحساب بلغ حد السيارات.
+  bool _vehicleLimitReached = false;
+  bool get vehicleLimitReached => _vehicleLimitReached;
+
   /// اختيار مركبة من نتائج البحث كمركبة حالية (دون إعادة تسجيلها).
   ///
   /// [viewOnly]: من قائمة الأسطول. عرض المركبة لا يعني أن الجهاز موصول بها.
@@ -708,6 +713,7 @@ class AppController extends ChangeNotifier {
 
     _vehicleDetailsSaving = true;
     _vehicleDetailsError = null;
+    _vehicleLimitReached = false;
     notifyListeners();
     try {
       var record = await vehicleDetailsRepository.register(
@@ -748,6 +754,7 @@ class AppController extends ChangeNotifier {
       return record;
     } on VehicleApiException catch (error) {
       _vehicleDetailsError = error.message;
+      _vehicleLimitReached = error.code == 'VEHICLE_LIMIT_REACHED';
       log('VEHICLE DETAILS: فشل تسجيل المركبة: ${error.message}');
       return null;
     } catch (error) {
@@ -1031,6 +1038,9 @@ class AppController extends ChangeNotifier {
     _onActiveVehicleChanged();
     unawaited(_syncHealthIdentity());
   }
+
+  /// مركبات حُذفت في هذه الجلسة: لا يُضاف شيء باسمها إلى صندوق الإرسال.
+  final Set<String> _deletedVehicles = <String>{};
 
   Future<void> _forgetSelectedVehicle() async {
     try {
@@ -5428,6 +5438,7 @@ class AppController extends ChangeNotifier {
     required String vehicleId,
     required Map<String, dynamic> payload,
   }) async {
+    if (_deletedVehicles.contains(vehicleId)) return;
     try {
       await outbox.enqueue(PendingSubmission(
         id: id,

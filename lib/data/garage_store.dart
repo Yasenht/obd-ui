@@ -80,6 +80,12 @@ class GarageStore extends ChangeNotifier {
     await _persist();
   }
 
+  /// حُذفت المركبة نهائياً.
+  Future<void> remove(String vehicleId) async {
+    await load();
+    if (_vehicles.remove(_key(vehicleId)) != null) await _persist();
+  }
+
   Future<void> setQuality(GarageQuality value) async {
     await load();
     if (value == _quality) return;

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
+import '../models/account.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_management.dart';
 import '../theme/app_colors.dart';
@@ -26,8 +27,10 @@ import 'home_widgets/vehicle_overview_carousel.dart';
 import '../models/vehicle_catalog_data.dart';
 import '../models/vehicle_specs.dart';
 import '../services/vehicle_catalog.dart';
+import '../services/vehicle_management_api.dart';
 import '../services/vin_decoder.dart';
 import '../widgets/vehicle_brand_logo.dart';
+import '../widgets/vehicle_deletion.dart';
 import '../widgets/vehicle_picker.dart';
 import '../widgets/vehicle_spec_form.dart';
 
@@ -398,6 +401,122 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
   String? _error;
   List<Vehicle> _results = [];
 
+  /// سيارات الحساب نفسه. null = لم تُحمّل، أو خادم أقدم لا يعرضها.
+  List<Vehicle>? _owned;
+  int _ownedTotal = 0;
+  bool _ownedLoading = false;
+  bool _ownedFailed = false;
+  String? _deletedName;
+
+  /// ترك النموذج ليحذف سيارة: يبقى ما كتبه حتى يعود.
+  bool _formKept = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadOwned());
+    });
+  }
+
+  Future<void> _loadOwned({bool more = false}) async {
+    if (_ownedLoading) return;
+    setState(() {
+      _ownedLoading = true;
+      _ownedFailed = false;
+    });
+    try {
+      final previous = more ? _owned ?? const <Vehicle>[] : const <Vehicle>[];
+      final page = await context.controller.vehicleDetailsRepository
+          .owned(offset: previous.length);
+      if (!mounted) return;
+      final known = {for (final vehicle in previous) vehicle.id};
+      setState(() {
+        _owned = [
+          ...previous,
+          ...page.results.where((vehicle) => !known.contains(vehicle.id)),
+        ];
+        _ownedTotal = page.results.isEmpty
+            ? _owned!.length
+            : page.totalCount ?? _owned!.length;
+      });
+    } on VehicleApiException catch (error) {
+      if (!mounted) return;
+      // خادم أقدم لا يعرف هذه القائمة: يبقى البحث وحده كما كان.
+      final unsupported = const {400, 404, 405, 501}.contains(error.statusCode);
+      setState(() => _ownedFailed = !unsupported);
+    } finally {
+      if (mounted) setState(() => _ownedLoading = false);
+    }
+  }
+
+  Future<void> _delete(Vehicle vehicle) async {
+    setState(() => _deletedName = null);
+    final deleted =
+        await confirmVehicleDeletion(context, context.controller, vehicle);
+    if (!deleted || !mounted) return;
+    setState(() {
+      _owned = _owned?.where((item) => item.id != vehicle.id).toList();
+      _results = _results.where((item) => item.id != vehicle.id).toList();
+      if (_ownedTotal > 0) _ownedTotal--;
+      _deletedName = vehicle.vehicleName;
+    });
+  }
+
+  Widget _row(Vehicle vehicle) {
+    final controller = context.controller;
+    return MotionEntrance(
+      key: ValueKey(vehicle.id),
+      child: VehicleRow(
+        vehicle: vehicle,
+        current: controller.vehicleDetails?.id == vehicle.id,
+        onDelete: (_owned?.any((item) => item.id == vehicle.id) ?? false)
+            ? () => unawaited(_delete(vehicle))
+            : null,
+        onTap: () {
+          if (widget.pickOnly) {
+            Navigator.pop(context, vehicle);
+            return;
+          }
+          controller.selectVehicle(vehicle);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  /// ما يظهر قبل كتابة أي بحث.
+  List<Widget> _ownedSection() {
+    final owned = _owned;
+    if (owned == null || owned.isEmpty) {
+      return [
+        if (_ownedLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (_ownedFailed) ...[
+          const Text('تعذر تحميل سياراتك. تحقق من الإنترنت، أو ابحث بالاسم.'),
+          TextButton(
+              onPressed: () => unawaited(_loadOwned()),
+              child: const Text('إعادة المحاولة')),
+        ] else
+          Text(owned == null
+              ? 'أدخل اسماً أو رقم هيكل للبحث عن المركبات.'
+              : 'لا توجد سيارات في حسابك.'),
+      ];
+    }
+    return [
+      Text('سياراتي', style: Theme.of(context).textTheme.titleMedium),
+      ...owned.map(_row),
+      if (owned.length < _ownedTotal)
+        TextButton(
+            onPressed:
+                _ownedLoading ? null : () => unawaited(_loadOwned(more: true)),
+            child: Text(_ownedLoading ? 'جارٍ التحميل...' : 'عرض المزيد')),
+      if (_ownedFailed)
+        Text('تعذر تحميل البقية. أعد المحاولة.',
+            style: TextStyle(color: Palette.of(context).error)),
+    ];
+  }
+
   @override
   void dispose() {
     _generation++;
@@ -465,7 +584,10 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                         tooltip: 'العودة',
                         onPressed: controller.vehicleDetailsSaving
                             ? null
-                            : () => setState(() => _registering = false),
+                            : () => setState(() {
+                                  _registering = false;
+                                  _formKept = false;
+                                }),
                         icon: const Icon(Icons.arrow_back)),
                   Expanded(
                       child: Text(_registering ? 'إضافة مركبة' : 'اختيار مركبة',
@@ -477,17 +599,30 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                           : () => Navigator.pop(context),
                       icon: const Icon(Icons.close)),
                 ]),
-                if (_registering)
-                  MotionEntrance(
+                if (_registering || _formKept)
+                  Visibility(
                       key: const ValueKey('registration'),
-                      child: _VehicleRegistrationForm(onSaved: (vin) {
+                      visible: _registering,
+                      maintainState: true,
+                      child: MotionEntrance(
+                          child: _VehicleRegistrationForm(onShowMine: () {
+                        _search.clear();
+                        _searchChanged('');
                         setState(() {
                           _registering = false;
+                          _formKept = true;
+                        });
+                        if (_owned == null) unawaited(_loadOwned());
+                      }, onSaved: (vin) {
+                        setState(() {
+                          _registering = false;
+                          _formKept = false;
                           _search.text = vin;
                         });
                         _searchChanged(vin);
-                      }))
-                else ...[
+                        unawaited(_loadOwned());
+                      }))),
+                if (!_registering) ...[
                   TextField(
                       controller: _search,
                       onChanged: _searchChanged,
@@ -495,35 +630,25 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                           hintText: 'ابحث برقم الهيكل أو اسم المركبة',
                           prefixIcon: Icon(Icons.search))),
                   const SizedBox(height: 12),
-                  if (_loading)
+                  if (_deletedName case final name?) ...[
+                    Semantics(
+                        liveRegion: true,
+                        child: Text('حُذفت $name.',
+                            style:
+                                TextStyle(color: Palette.of(context).success))),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_search.text.trim().isEmpty)
+                    ..._ownedSection()
+                  else if (_loading)
                     const Center(child: CircularProgressIndicator())
                   else if (_error != null)
                     Text(_error!,
                         style: TextStyle(color: Palette.of(context).error))
                   else if (_results.isEmpty)
-                    Text(_search.text.trim().isEmpty
-                        ? 'أدخل اسماً أو رقم هيكل للبحث عن المركبات.'
-                        : 'لا توجد مركبات مطابقة.')
+                    const Text('لا توجد مركبات مطابقة.')
                   else
-                    ..._results.map((vehicle) => MotionEntrance(
-                        key: ValueKey(vehicle.id),
-                        child: ListTile(
-                          title: Text(vehicle.vehicleName),
-                          subtitle: Text([
-                            vehicle.make,
-                            vehicle.model,
-                            vehicle.year?.toString(),
-                            vehicle.vin
-                          ].whereType<String>().join(' • ')),
-                          onTap: () {
-                            if (widget.pickOnly) {
-                              Navigator.pop(context, vehicle);
-                              return;
-                            }
-                            controller.selectVehicle(vehicle);
-                            Navigator.pop(context);
-                          },
-                        ))),
+                    ..._results.map(_row),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                       onPressed: () {
@@ -535,7 +660,9 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                         });
                       },
                       icon: const Icon(Icons.add),
-                      label: const Text('إضافة مركبة جديدة')),
+                      label: Text(_formKept
+                          ? 'متابعة إضافة المركبة'
+                          : 'إضافة مركبة جديدة')),
                 ],
               ],
             )),
@@ -551,8 +678,11 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
 /// قاعدة بيانات الباك إند. كل خطوة تقبل الإدخال اليدوي، وفشل فك الترميز أو
 /// غياب المركبة عن الكتالوج لا يمنع التسجيل.
 class _VehicleRegistrationForm extends StatefulWidget {
-  const _VehicleRegistrationForm({this.onSaved});
+  const _VehicleRegistrationForm({this.onSaved, this.onShowMine});
   final void Function(String vin)? onSaved;
+
+  /// بلغ الحساب حد السيارات ويريد حذف واحدة.
+  final VoidCallback? onShowMine;
 
   @override
   State<_VehicleRegistrationForm> createState() =>
@@ -1043,7 +1173,27 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
                   : 'حفظ المركبة'),
             ),
 
-            if (controller.vehicleDetailsError != null) ...[
+            if (controller.vehicleLimitReached) ...[
+              const SizedBox(height: 8),
+              // سيارات حساب الأسطول يملكها مالكه، فلا يحذفها غيره.
+              if (controller.auth?.account?.type == AccountType.fleetManaged)
+                DiagNotice(
+                  icon: Icons.warning_amber_rounded,
+                  color: palette.warning,
+                  message: 'بلغ الأسطول الحد الأقصى لعدد السيارات. '
+                      'تواصل مع مالك الأسطول.',
+                )
+              else
+                DiagNotice(
+                  icon: Icons.warning_amber_rounded,
+                  color: palette.warning,
+                  message: 'بلغت الحد الأقصى لعدد السيارات. احذف سيارة لا '
+                      'تحتاجها، ثم أضف الجديدة. ما كتبته هنا يبقى كما هو.',
+                  action: OutlinedButton(
+                      onPressed: widget.onShowMine,
+                      child: const Text('عرض سياراتي')),
+                ),
+            ] else if (controller.vehicleDetailsError != null) ...[
               const SizedBox(height: 8),
               Text(
                 controller.vehicleDetailsError!,

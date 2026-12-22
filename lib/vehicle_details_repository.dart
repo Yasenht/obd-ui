@@ -74,6 +74,21 @@ class VehicleDetailsRepository {
     await (api as VehicleSpecsRemote).updateVehicleSpecs(id, specs);
   }
 
+  VehicleDeletionRemote get _deletion {
+    final api = _api;
+    if (api is VehicleDeletionRemote) return api as VehicleDeletionRemote;
+    throw const VehicleApiException('حذف المركبات غير مدعوم بعد.',
+        statusCode: 501);
+  }
+
+  /// حذف المركبة وسجلاتها من الخادم نهائياً. ترمي [VehicleApiException].
+  Future<void> delete(String vehicleId) =>
+      _deletion.deleteVehicle(vehicleId.replaceFirst('vehicle:', '').trim());
+
+  /// مركبات الحساب نفسه، الأحدث أولاً، دون كلمة بحث.
+  Future<PagedResult<Vehicle>> owned({int offset = 0, int limit = 50}) =>
+      _deletion.ownedVehicles(offset: offset, limit: limit);
+
   /// إغلاق موارد HTTP عند انتهاء استخدام المستودع.
   void dispose() {
     final api = _api;

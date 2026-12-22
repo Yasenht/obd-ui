@@ -482,6 +482,18 @@ class PendingSubmissionQueue extends ChangeNotifier {
     return true;
   }
 
+  /// حُذفت المركبة نهائياً: لا يُرسل شيء باسمها بعد الآن.
+  Future<void> discardVehicle(String vehicleId) async {
+    await _ensureLoaded();
+    if (_disposed) return;
+    final before = _pending.length + _failed.length;
+    _pending.removeWhere((item) => item.vehicleId == vehicleId);
+    _failed.removeWhere((item) => item.vehicleId == vehicleId);
+    if (_pending.length + _failed.length == before) return;
+    _notify();
+    await _persist();
+  }
+
   void _insertByCreatedAt(PendingSubmission item) {
     var index = _pending.length;
     while (index > 0 && _pending[index - 1].createdAt.isAfter(item.createdAt)) {

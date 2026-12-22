@@ -4,9 +4,9 @@
 |---|---|
 | Identifier | TASK-001 (audit item DS-08) |
 | Created | 2026-12-22 |
-| Status | `PENDING_BACKEND` — the owner will implement it later. Step-by-step guide in Arabic: [TASK-001-account-deletion-GUIDE.md](TASK-001-account-deletion-GUIDE.md) |
+| Status | Implemented, merged and deployed 2026-12-22. Kept as the original request. Guide in Arabic: [TASK-001-account-deletion-GUIDE.md](TASK-001-account-deletion-GUIDE.md) |
 | Backend | `Yasenht/backend-obd` |
-| App side | Built. Not integrated: the route does not exist yet |
+| App side | Built. Not yet tried with a real account on the live server |
 
 This is a technical request, not an approved contract. **Confirmed** = read in code. **Proposed** = needs review.
 

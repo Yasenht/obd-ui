@@ -650,6 +650,15 @@ class NotificationCenter extends ChangeNotifier {
     await _persist();
   }
 
+  /// حُذفت المركبة نهائياً: تنبيهاتها وحدها، وتبقى تنبيهات الجهاز.
+  Future<void> removeVehicle(String vehicleId) async {
+    await _ensureLoaded();
+    if (_disposed || !_items.any((n) => n.vehicleId == vehicleId)) return;
+    _items = _items.where((n) => n.vehicleId != vehicleId).toList();
+    _notify();
+    await _persist();
+  }
+
   void _rememberDismissed(String id) {
     _dismissedBackendIds.remove(id);
     _dismissedBackendIds.insert(0, id);

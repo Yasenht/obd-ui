@@ -77,9 +77,20 @@ abstract interface class VehicleSpecsRemote {
       String vehicleId, Map<String, dynamic> specs);
 }
 
+/// حذف مركبة وعرض مركبات الحساب (TASK-009).
+///
+/// واجهة منفصلة للسبب نفسه: المساران غير منشورين على كل خادم بعد.
+abstract interface class VehicleDeletionRemote {
+  /// `DELETE /api/vehicles/:id/` — نهائي، لمالك المركبة وحده.
+  Future<void> deleteVehicle(String vehicleId);
+
+  /// `GET /api/vehicles/?owned=true` — مركبات الحساب نفسه بلا كلمة بحث.
+  Future<PagedResult<Vehicle>> ownedVehicles({int offset, int limit});
+}
+
 /// تنفيذ [VehicleManagementApi] فوق REST API الخاص بالباك إند.
 class HttpVehicleManagementApi
-    implements VehicleManagementApi, VehicleSpecsRemote {
+    implements VehicleManagementApi, VehicleSpecsRemote, VehicleDeletionRemote {
   HttpVehicleManagementApi({
     this.baseUrl = 'https://backend-obd.onrender.com/api',
     this.timeout = const Duration(seconds: 30),
@@ -225,6 +236,29 @@ class HttpVehicleManagementApi
     );
   }
 
+  @override
+  Future<void> deleteVehicle(String vehicleId) async {
+    _requireVehicleId(vehicleId);
+    await _request(
+      () => _client.delete(
+        _uri('vehicles/${Uri.encodeComponent(vehicleId)}/'),
+        headers: _headers,
+      ),
+    );
+  }
+
+  @override
+  Future<PagedResult<Vehicle>> ownedVehicles(
+      {int offset = 0, int limit = 50}) async {
+    final data = await _get(_uri('vehicles/', <String, String>{
+      'owned': 'true',
+      'offset': '$offset',
+      'limit': '$limit',
+      'includeTotalCount': 'true',
+    }));
+    return PagedResult<Vehicle>.fromJson(data, Vehicle.fromJson);
+  }
+
   void _requireVehicleId(String vehicleId) {
     if (vehicleId.trim().isEmpty) {
       throw const VehicleApiException(
@@ -262,6 +296,7 @@ class HttpVehicleManagementApi
   ) async {
     try {
       final response = await send().timeout(timeout);
+      if (response.statusCode == 204) return const <String, dynamic>{};
       final decoded = _decodeBody(response);
 
       if (response.statusCode < 200 ||
