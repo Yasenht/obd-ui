@@ -92,12 +92,18 @@ class VehicleMonitor extends ChangeNotifier {
     this.busyRetry = const Duration(seconds: 5),
     this.initialDelay = const Duration(seconds: 15),
     this.sensorIntervalOf,
+    this.dtcIntervalOf,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   /// فترة جمع متكيّفة (حسب البروتوكول والفيرموير وحالة التطبيق)؛ null =
   /// [sensorInterval] الثابتة.
   final Duration Function()? sensorIntervalOf;
+
+  /// مثلها لفحص الأعطال؛ null = [dtcInterval] الثابتة.
+  final Duration Function()? dtcIntervalOf;
+
+  Duration get _dtcPeriod => dtcIntervalOf?.call() ?? dtcInterval;
 
   Duration get _sensorPeriod => sensorIntervalOf?.call() ?? sensorInterval;
 
@@ -183,15 +189,24 @@ class VehicleMonitor extends ChangeNotifier {
     if (prefs.autoDtcScan) {
       if (_dtcTimer == null && !_dtcInFlight) {
         _scheduleDtc(_lastDtcScanAt == null ||
-                _now().difference(_lastDtcScanAt!) >= dtcInterval
+                _now().difference(_lastDtcScanAt!) >= _dtcPeriod
             ? initialDelay
-            : dtcInterval - _now().difference(_lastDtcScanAt!));
+            : _dtcPeriod - _now().difference(_lastDtcScanAt!));
+      } else if (_dtcTimer != null) {
+        // قصرت الفترة (عاد المحرك أو فُتح التطبيق): لا يُنتظر الموعد البعيد.
+        // بلا فحص ناجح بعد (فشل الأخير) تُحسب الفترة من الآن.
+        final due = (_lastDtcScanAt ?? _now()).add(_dtcPeriod);
+        if (_nextDtcScanAt!.difference(due) > busyRetry) {
+          _scheduleDtc(due.difference(_now()));
+        }
       }
     } else {
       _cancelDtc();
     }
     if (prefs.sensorMonitoring) {
-      if (_sensorTimer == null && !_sensorInFlight) {
+      if (!_sensorInFlight &&
+          (_sensorTimer == null ||
+              _sensorDueAt!.difference(_now()) > _sensorPeriod)) {
         _scheduleSensor(_sensorPeriod);
       }
     } else {
@@ -228,8 +243,11 @@ class VehicleMonitor extends ChangeNotifier {
   void _scheduleSensor(Duration delay) {
     if (_disposed || _vehicleKey == null) return;
     _sensorTimer?.cancel();
+    _sensorDueAt = _now().add(delay);
     _sensorTimer = Timer(delay, () => unawaited(sensorTick()));
   }
+
+  DateTime? _sensorDueAt;
 
   bool _stillMonitoring(String key) =>
       !_disposed && _vehicleKey == key && port.monitorableVehicle == key;
@@ -293,7 +311,7 @@ class VehicleMonitor extends ChangeNotifier {
     } finally {
       _dtcInFlight = false;
       if (_stillMonitoring(key) && settings.preferences.autoDtcScan) {
-        _scheduleDtc(dtcInterval - _now().difference(started));
+        _scheduleDtc(_dtcPeriod - _now().difference(started));
       } else if (!_disposed) {
         refresh();
       }

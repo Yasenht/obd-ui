@@ -536,6 +536,51 @@ void main() {
     controller.dispose();
   });
 
+  test('DS-38: توفير البطارية لا يعمل والتطبيق مفتوح أو المحرك يعمل', () async {
+    final device = _FakeDevice({}, firmware: _v2());
+    final controller = await connected(device);
+    await controller.monitor.sensorTick();
+    controller.onAppLifecycleChanged(AppLifecycleState.paused);
+    expect(controller.liveRpm, greaterThan(0));
+    expect(controller.batterySaving, isFalse);
+    expect(
+        controller.liveRefreshInterval, lessThan(const Duration(seconds: 15)));
+    controller.dispose();
+  });
+
+  test('DS-38: المحرك متوقف في الخلفية: فترات أطول وإشعار يوضح ذلك', () async {
+    final device = _FakeDevice({}, firmware: _v2());
+    final controller = await connected(device);
+    controller.onAppLifecycleChanged(AppLifecycleState.paused);
+    final now = DateTime.now();
+    for (var ago = 180; ago >= 0; ago -= 15) {
+      controller.engineIdle
+          .update(now.subtract(Duration(seconds: ago)), rpm: 0, speed: 0);
+    }
+    expect(controller.batterySaving, isTrue);
+    expect(controller.liveRefreshInterval, const Duration(seconds: 15));
+    await controller.monitor.dtcTick();
+    await settle();
+    expect(host.texts.last, contains('توفير البطارية: المحرك متوقف'));
+    expect(
+        controller.monitor.nextDtcScanAt!
+            .difference(DateTime.now().toUtc())
+            .inMinutes,
+        greaterThanOrEqualTo(9));
+
+    // فتح التطبيق يعيد السرعة الكاملة فوراً.
+    controller.onAppLifecycleChanged(AppLifecycleState.resumed);
+    await settle();
+    expect(controller.batterySaving, isFalse);
+    expect(
+        controller.monitor.nextDtcScanAt!
+            .difference(DateTime.now().toUtc())
+            .inSeconds,
+        lessThanOrEqualTo(60));
+    expect(host.texts.last, contains('المراقبة نشطة'));
+    controller.dispose();
+  });
+
   test('user thresholds apply per vehicle and are synced', () async {
     final device = _FakeDevice({}, firmware: _v2());
     final controller = await connected(device);

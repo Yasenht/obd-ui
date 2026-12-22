@@ -20,6 +20,7 @@ import '../data/remote_health_repository.dart';
 import '../history_repository.dart';
 import '../models/fleet.dart';
 import '../services/drive_lock.dart';
+import '../services/engine_idle_watch.dart';
 import '../services/access_policy.dart';
 import '../services/fleet_api.dart';
 import '../services/fleet_telemetry_reporter.dart';
@@ -293,6 +294,9 @@ class AppController extends ChangeNotifier {
     sensorInterval: monitorSensorInterval ?? const Duration(seconds: 5),
     sensorIntervalOf:
         monitorSensorInterval == null ? () => liveRefreshInterval : null,
+    dtcIntervalOf: () => batterySaving && monitorDtcInterval < _idleDtcInterval
+        ? _idleDtcInterval
+        : monitorDtcInterval,
   );
 
   /// سجل شذوذ الحساسات ودورة حياته (يستهلك ناتج [_liveAlerts]).
@@ -3925,6 +3929,7 @@ class AppController extends ChangeNotifier {
   void _stopLive() {
     _liveRpm = null;
     _liveSpeed = null;
+    engineIdle.reset();
     _driveLock
       ..onDisconnected(tripLog.activeTrip?.id)
       ..onSpeed(moving: false);
@@ -3977,6 +3982,14 @@ class AppController extends ChangeNotifier {
       }
       // لا نعرض إلا قيماً ردّ بها الجهاز فعلاً — لا بيانات مصطنعة.
       _ingestLiveValues(values, DateTime.now());
+      engineIdle.update(DateTime.now(),
+          rpm: _liveRpm,
+          speed: _liveSpeed,
+          ecuSilent: _ecuCommunicating == false);
+      if (batterySaving != _wasSaving) {
+        _wasSaving = batterySaving;
+        _refreshMonitoring();
+      }
       // موقع الرحلة ضمن الدورة نفسها: لا مؤقّت ولا تزاحم مع قراءات المركبة.
       final trip = tripLog.activeTrip;
       if (trip != null) {
@@ -6021,10 +6034,22 @@ class AppController extends ChangeNotifier {
   /// بداية جلسة القراءة الحية الحالية (لفصل القراءات الحالية عن التاريخية).
   DateTime? get liveSessionStartedAt => _liveSessionStartedAt;
 
+  @visibleForTesting
+  final EngineIdleWatch engineIdle = EngineIdleWatch();
+  bool _wasSaving = false;
+  static const Duration _idleSensorInterval = Duration(seconds: 15);
+  static const Duration _idleDtcInterval = Duration(minutes: 10);
+
+  /// التطبيق في الخلفية والمحرك متوقف منذ دقيقتين: قراءات أبطأ توفيراً لبطارية
+  /// الهاتف (DS-38). تشغيل المحرك أو فتح التطبيق يعيد السرعة الكاملة.
+  bool get batterySaving =>
+      _appInBackground && engineIdle.isIdle(DateTime.now());
+
   /// فترة الجمع المتكيّفة: الفيرموير (v2 يجمّع الطلبات)، البروتوكول (CAN
   /// سريع؛ K-Line/J1850 بطيئة)، وحالة التطبيق (أبطأ في الخلفية توفيراً
   /// للبطارية). القيم الحرجة تُقرأ في كل دورة بغض النظر عن الفترة.
   Duration get liveRefreshInterval {
+    if (batterySaving) return _idleSensorInterval;
     final background = _appInBackground;
     if (!firmwareV2) {
       return Duration(seconds: background ? 10 : 5);

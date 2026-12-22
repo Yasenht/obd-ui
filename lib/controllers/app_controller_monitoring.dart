@@ -1045,7 +1045,9 @@ extension AppControllerMonitoring on AppController {
     final status = monitoringStatus;
     final last = monitor.lastDtcScanAt?.toLocal();
     final text = [
-      status.status.label,
+      batterySaving && status.status == MonitoringStatus.active
+          ? 'توفير البطارية: المحرك متوقف'
+          : status.status.label,
       if (last != null)
         'آخر فحص للأعطال ${last.hour.toString().padLeft(2, '0')}:'
             '${last.minute.toString().padLeft(2, '0')}',
