@@ -505,6 +505,7 @@ class ComprehensiveScanResult {
         for (final step in steps)
           if (step.status == ScanStepStatus.failed)
             ...switch (step.id) {
+              'dtc_stored' => const {DtcState.stored},
               'dtc_pending' => const {DtcState.pending},
               'dtc_permanent' => const {DtcState.permanent},
               _ => const <DtcState>{},
@@ -514,13 +515,23 @@ class ComprehensiveScanResult {
   /// قُرئت الأعطال فعلاً: ردت المركبة على طلب المخزّنة، ولم يتوقف الفحص قبل
   /// المعلّقة والدائمة. غير ذلك، خلوّ [dtcs] لا يعني خلوّ المركبة من الأعطال.
   bool get faultsRead {
-    ScanStepStatus? statusOf(String id) =>
-        steps.where((step) => step.id == id).firstOrNull?.status;
-    final stored = statusOf('dtc_stored');
+    final stored = _statusOf('dtc_stored');
     return (stored == ScanStepStatus.ok || stored == ScanStepStatus.empty) &&
-        statusOf('dtc_pending') != null &&
-        statusOf('dtc_permanent') != null;
+        _reachedLastFaultStep;
   }
+
+  /// وحدة أرسلت أكوادها المخزّنة وأخرى لم تكمل: ما وصل عطل حقيقي يُعرض،
+  /// لكن القراءة ليست كاملة ([faultsRead] = false).
+  bool get faultsPartlyRead =>
+      _statusOf('dtc_stored') == ScanStepStatus.failed &&
+      storedCodes.isNotEmpty &&
+      _reachedLastFaultStep;
+
+  bool get _reachedLastFaultStep =>
+      _statusOf('dtc_pending') != null && _statusOf('dtc_permanent') != null;
+
+  ScanStepStatus? _statusOf(String id) =>
+      steps.where((step) => step.id == id).firstOrNull?.status;
 
   List<String> codesWithState(DtcState state) => dtcs
       .where((item) => item.state == state)

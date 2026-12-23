@@ -105,6 +105,16 @@ base class _FakePlatform extends FlutterBluePlusPlatform {
   @override
   Future<bool> stopScan(BmStopScanRequest request) async => true;
 
+  int startScans = 0;
+  bool failScan = false;
+
+  @override
+  Future<bool> startScan(BmScanSettings request) async {
+    startScans++;
+    if (failScan) throw StateError('scan failed');
+    return true;
+  }
+
   @override
   Future<bool> connect(BmConnectRequest request) async {
     connectCalls++;
@@ -305,6 +315,35 @@ void main() {
     await ble.connect(device);
     expect(connected(), isTrue);
   }
+
+  // PA-49: البحث كان ينتهي بحالة «غير متصل» والرابط قائم.
+  test('البحث أثناء الاتصال لا يعلن انقطاعاً ولا يبدأ', () async {
+    await connect();
+    final scans = platform.startScans;
+    final seen = <ObdConnectionStatus>[];
+    final sub = ble.status.listen(seen.add);
+    await ble.scan(timeout: const Duration(milliseconds: 50));
+    await _wait(150);
+    expect(seen, isEmpty);
+    expect(connected(), isTrue);
+    expect(platform.startScans, scans);
+    expect(platform.linked, isTrue);
+    await sub.cancel();
+  });
+
+  test('البحث بلا اتصال يعمل كما كان، وفشله يظهر', () async {
+    final seen = <ObdConnectionStatus>[];
+    final sub = ble.status.listen(seen.add);
+    await ble.scan(timeout: const Duration(milliseconds: 50));
+    await _wait(20);
+    expect(seen,
+        [ObdConnectionStatus.scanning, ObdConnectionStatus.disconnected]);
+    platform.failScan = true;
+    await expectLater(ble.scan(), throwsA(anything));
+    platform.failScan = false;
+    expect(ble.currentStatus, ObdConnectionStatus.error);
+    await sub.cancel();
+  });
 
   test('انقطاع مفاجئ: يعود الاتصال تلقائياً', () async {
     await connect();

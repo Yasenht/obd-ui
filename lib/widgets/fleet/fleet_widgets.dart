@@ -164,8 +164,8 @@ class ViewOnlyNotice extends StatelessWidget {
       key: const ValueKey('view-only-notice'),
       icon: Icons.visibility_rounded,
       tone: StatusTone.info,
-      title: s.viewOnlyTitle,
-      text: s.viewOnly,
+      title: controller.deviceMayHaveMoved ? s.whichCarTitle : s.viewOnlyTitle,
+      text: controller.deviceMayHaveMoved ? s.whichCar : s.viewOnly,
       action: TextButton(
         key: const ValueKey('confirm-device-here'),
         onPressed: () => unawaited(controller.confirmDeviceInVehicle()),

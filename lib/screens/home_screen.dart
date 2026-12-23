@@ -298,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen>
       resizeToAvoidBottomInset: false,
       bottomNavigationBar: const QuickAIConversationBar(),
       body: RefreshIndicator(
-        onRefresh: controller.scan,
+        onRefresh: controller.refreshHome,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: kScreenPadding,

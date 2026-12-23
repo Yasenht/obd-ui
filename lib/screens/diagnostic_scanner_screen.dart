@@ -8,7 +8,6 @@ import '../controllers/app_scope.dart';
 import '../models/ai_usage.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/fault_insight.dart';
-import '../models/dtc_analysis.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_health.dart';
 import '../obd_frames.dart';
@@ -81,9 +80,6 @@ bool _stepRead(ComprehensiveScanResult r, String id) {
   return step != null &&
       (step.status == ScanStepStatus.ok || step.status == ScanStepStatus.empty);
 }
-
-/// نفس قاعدة التنبيهات المحلية للأعطال الحرجة في المتحكم.
-bool _isCriticalFault(DtcFault fault) => AppController.isCriticalFault(fault);
 
 Color _stepStatusColor(ScanStepStatus status, Palette palette) =>
     switch (status) {
@@ -164,6 +160,7 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
       verdict: DriveVerdict.evaluate(
         result: result,
         currentDtcs: c.scannedDtcs,
+        analysis: c.dtcAnalysis,
         thresholds: c.activeVehicleThresholds.$1,
         now: now,
       ),
@@ -768,18 +765,18 @@ class _SummaryMetrics extends StatelessWidget {
     final coverage = total == 0 ? 0 : (scanned * 100 / total).round();
 
     final analysis = c.dtcAnalysis;
+    final criticalCount =
+        DTCAnalysisResponseMapper.criticalCodes(r.dtcs, analysis: analysis)
+            .length;
     final String critical;
     if (codes.isEmpty) {
       critical = storedRead ? '0' : '—';
-    } else if (c.dtcAnalysisLoading) {
+    } else if (criticalCount == 0 && c.dtcAnalysisLoading) {
       critical = '…';
-    } else if (analysis == null) {
+    } else if (criticalCount == 0 && analysis == null) {
       critical = '—';
     } else {
-      critical = '${codes.where((code) {
-        final fault = analysis.faultForCode(code);
-        return fault != null && !fault.failed && _isCriticalFault(fault);
-      }).length}';
+      critical = '$criticalCount';
     }
 
     Color countColor(int value, Color active) =>
@@ -843,7 +840,7 @@ class _SummaryMetrics extends StatelessWidget {
         Text(
           'التغطية = الأنظمة المقروءة فعلاً من إجمالي $total نظاماً '
           '($coverage%). «—» تعني أن القيمة لم تُقرأ في هذا الفحص'
-          '${codes.isNotEmpty && analysis == null && !c.dtcAnalysisLoading ? '، وعدد الحرجة يتطلب تحليل الأكواد عبر الخادم' : ''}.',
+          '${critical == '—' && codes.isNotEmpty ? '، وعدد الحرجة يتطلب تحليل الأكواد عبر الخادم' : ''}.',
           style: TextStyle(
               fontSize: AppFontSize.micro,
               color: palette.textMuted,

@@ -54,8 +54,28 @@ class _ScriptedBle extends BleObdService {
   String? get lastDeviceId => 'AA:BB:CC:DD:EE:FF';
   @override
   Future<void> requestPermissions() async {}
+  int statusReads = 0;
+  int searches = 0;
+
+  /// جهاز لا يجيب عن طلب الحالة.
+  bool silentStatus = false;
+
   @override
-  Future<DeviceRuntimeStatus?> refreshDeviceStatus() async => null;
+  Future<DeviceRuntimeStatus?> refreshDeviceStatus() async {
+    statusReads++;
+    if (silentStatus) await Completer<void>().future;
+    return null;
+  }
+
+  @override
+  Future<void> scan({
+    Duration timeout = const Duration(seconds: 10),
+    int minRssi = -85,
+  }) async {
+    searches++;
+    emit(ObdConnectionStatus.scanning);
+    emit(ObdConnectionStatus.disconnected);
+  }
 
   @override
   Future<bool> reconnectToLastDevice() async {
@@ -281,6 +301,54 @@ void main() {
     expect(tester.getSize(find.byType(VehicleHeroImage)), imageBefore);
     expect(tester.takeException(), isNull);
 
+    await teardown(tester, controller, remote);
+  });
+
+  // PA-49: السحب يحدّث بيانات المركبة ولا يبحث عن أجهزة.
+  Future<void> pull(WidgetTester tester) async {
+    await tester.fling(
+        find.byType(RefreshIndicator).first, const Offset(0, 400), 1200);
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  for (final online in [true, false]) {
+    testWidgets('pull to refresh, connected=$online: data only, no search',
+        (tester) async {
+      final (controller, ble, remote) = await setup(tester);
+      if (online) ble.emit(ObdConnectionStatus.connected);
+      await tester.pump(const Duration(seconds: 1));
+      final reads = ble.statusReads;
+      final seen = <ObdConnectionStatus>[];
+      final sub = ble.states.stream.listen(seen.add);
+
+      await pull(tester);
+      expect(ble.searches, 0);
+      expect(seen, isEmpty);
+      expect(controller.connected, online);
+      expect(find.text('متصل'), online ? findsOneWidget : findsNothing);
+      expect(ble.statusReads - reads, online ? 1 : 0);
+      expect(controller.healthLoaded, isTrue);
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
+      unawaited(sub.cancel()); // انتظارها يعلق في ساعة الاختبار الوهمية
+      await teardown(tester, controller, remote);
+    });
+  }
+
+  testWidgets('pull to refresh: a silent device does not hold the spinner',
+      (tester) async {
+    final (controller, ble, remote) = await setup(tester);
+    ble.emit(ObdConnectionStatus.connected);
+    await tester.pump(const Duration(seconds: 1));
+    ble.silentStatus = true;
+    await pull(tester);
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(controller.connected, isTrue);
     await teardown(tester, controller, remote);
   });
 

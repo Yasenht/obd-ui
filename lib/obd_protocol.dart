@@ -291,7 +291,7 @@ class ObdParser {
     // ردود وحدتين (ECM وTCM) تلتصق فتُقرأ قيمة خاطئة (تقرير التدقيق:
     // DS-03).
     final payloadLines = _mergeFrames(response)
-        .where((line) => !_isBannerLine(line))
+        .where((line) => !isBannerLine(line))
         .toList();
     final payload = _selectPidPayload(payloadLines, pid);
 
@@ -474,7 +474,7 @@ class ObdParser {
   /// واجهات عامة لأدوات الفك المشتركة (تستخدمها [ObdFrameParser]) —
   /// نفس التنفيذ، بلا نسخة ثانية.
   static List<String> mergedLines(String response) => _mergeFrames(response)
-      .where((line) => !_isBannerLine(line))
+      .where((line) => !isBannerLine(line))
       .toList(growable: false);
   static bool dtcCountByteValidates(List<int> rest) =>
       _countByteValidates(rest);
@@ -508,7 +508,7 @@ class ObdParser {
   static List<({String text, bool framed})> mergedFrameLines(
           String response) =>
       _mergeFrameRecords(response)
-          .where((line) => !_isBannerLine(line.text))
+          .where((line) => !isBannerLine(line.text))
           .toList(growable: false);
 
   static List<({String text, bool framed})> _mergeFrameRecords(
@@ -540,7 +540,7 @@ class ObdParser {
   }
 
   
-  static bool _isBannerLine(String line) {
+  static bool isBannerLine(String line) {
     final upper = line.toUpperCase();
     return upper.contains('SEARCHING') ||
         upper.contains('BUS INIT') ||
@@ -662,7 +662,7 @@ class ObdParser {
     }
 
     for (final line in _mergeFrames(response)) {
-      if (_isBannerLine(line)) continue;
+      if (isBannerLine(line)) continue;
       final bytes = hexBytes(line);
       final marker = _indexOf(bytes, const [0x41, 0x01]);
       if (marker < 0) continue;

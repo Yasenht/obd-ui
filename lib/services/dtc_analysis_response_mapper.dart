@@ -7,12 +7,15 @@
 ///
 /// ضمانات السلامة:
 /// - التصنيف المحلي الحرج لا تُخفّضه نتيجة الذكاء الاصطناعي؛
+/// - العطل الذي لم يتأكد لا يُعد حرجاً ولا يأمر بالتوقف، كجواب «هل أقود؟»؛
 /// - لا يُعرض استبدال قطعة إلا مشروطاً بتأكيد العطل؛
 /// - تُحذف نصائح التنظيف غير المناسبة، والأسعار وأرقام القطع.
 library;
 
+import '../models/diagnostic_scan.dart';
 import '../models/dtc_analysis.dart';
 import '../models/fault_insight.dart';
+import '../models/vehicle_health.dart';
 import '../models/vehicle_notification.dart';
 import 'concise_text.dart';
 import 'dtc_classifier.dart';
@@ -28,6 +31,23 @@ class DTCAnalysisResponseMapper {
 
   String _t(String ar, String english) => en ? english : ar;
   String _g(GuideText text) => en ? text.en : text.ar;
+
+  /// أكواد تعرضها الشاشات حرجة. العدّادات تستخدمها حتى لا تخالف البطاقات.
+  static Set<String> criticalCodes(
+    Iterable<ScannedDtc> dtcs, {
+    Iterable<String> codes = const <String>[],
+    DtcAnalysisResult? analysis,
+  }) {
+    const mapper = DTCAnalysisResponseMapper();
+    return <String>{
+      for (final item in FaultObservation.group(dtcs, codes: codes))
+        if (mapper.map(item, analysis: analysis).severity ==
+            FaultSeverityLevel.critical)
+          item.code,
+    };
+  }
+
+  static const String criticalNote = 'عطل حرج: اطلب فحصه قبل مواصلة القيادة.';
 
   FaultInsight map(
     FaultObservation observation, {
@@ -45,10 +65,10 @@ class DTCAnalysisResponseMapper {
           : raw?.invalidCode == true
               ? FaultInsightSource.invalidCode
               : loading
-              ? FaultInsightSource.loading
-              : unavailable || raw != null
-                  ? FaultInsightSource.unavailable
-                  : FaultInsightSource.local,
+                  ? FaultInsightSource.loading
+                  : unavailable || raw != null
+                      ? FaultInsightSource.unavailable
+                      : FaultInsightSource.local,
     );
   }
 
@@ -110,12 +130,21 @@ class DTCAnalysisResponseMapper {
         advice.addRepair(FaultAction(_kindOf(solution), solution));
       }
     }
+    final confirmed = _confirmed(observation);
     final stop = local.severity == NotificationSeverity.critical &&
         guide.nextKind == FaultActionKind.stopDriving;
     // الحرج محلياً: «أوقف بأمان» يسبق أي خطوة يقترحها التحليل.
-    final next = stop || advice.next == null
+    var next = stop || advice.next == null
         ? FaultAction(guide.nextKind, _g(guide.next))
         : _concise(advice.next!);
+    if (!confirmed && next.kind == FaultActionKind.stopDriving) {
+      next = FaultAction(
+          FaultActionKind.inspect,
+          _t(
+              'لم يتأكد العطل بعد: افحصه قريباً، وتوقف بأمان إن ظهر ضوء أحمر.',
+              'Not confirmed yet: have it checked soon, and stop safely if a '
+                  'red light appears.'));
+    }
     final repair = advice.repair != null
         ? _concise(advice.repair!)
         : guide.repair != null && advice.replacement == null
@@ -125,7 +154,8 @@ class DTCAnalysisResponseMapper {
         advice.replacement ??
         (guide.replace == null ? null : _g(guide.replace!));
 
-    final severity = _severity(fault, local, hasLocalDefinition);
+    final severity =
+        _severity(fault, local, hasLocalDefinition, confirmed: confirmed);
     return FaultInsight(
       observation: observation,
       title: _title(observation, fault, known, local, manufacturer),
@@ -144,7 +174,7 @@ class DTCAnalysisResponseMapper {
           : _conditional(conciseText(replace, maxSentences: 1, maxChars: 130)),
       safetyNote: _clean(fault?.safetyNote) ??
           (severity == FaultSeverityLevel.critical && !stop
-              ? _t('عطل حرج: اطلب فحصه قبل مواصلة القيادة.',
+              ? _t(criticalNote,
                   'Critical fault: have it checked before driving on.')
               : null),
       source: source ??
@@ -184,6 +214,11 @@ class DTCAnalysisResponseMapper {
         .reduce((a, b) => _rank(a.severity) >= _rank(b.severity) ? a : b);
   }
 
+  /// بلا حالة معروفة (كود يدوي أو سجل قديم) يُعامل كالمؤكد.
+  static bool _confirmed(FaultObservation observation) =>
+      observation.states.isEmpty ||
+      observation.states.any((state) => state.isConfirmed);
+
   static int _rank(NotificationSeverity severity) => _levelOf(severity).index;
 
   static FaultSeverityLevel _levelOf(NotificationSeverity severity) =>
@@ -197,15 +232,16 @@ class DTCAnalysisResponseMapper {
       };
 
   FaultSeverityLevel _severity(
-      DtcFault? fault, LocalDtcAssessment local, bool hasDefinition) {
+      DtcFault? fault, LocalDtcAssessment local, bool hasDefinition,
+      {required bool confirmed}) {
     final localLevel =
         hasDefinition ? _levelOf(local.severity) : FaultSeverityLevel.unknown;
     var level = fault == null
         ? FaultSeverityLevel.unknown
         : faultSeverityOf(fault.severity, fault.severityPercentage);
-    // نفس قاعدة التنبيه الحرج في AppController.isCriticalFault.
-    if ((fault?.severityPercentage ?? 0) >= 85) {
-      level = FaultSeverityLevel.critical;
+    if (fault?.isCritical ?? false) level = FaultSeverityLevel.critical;
+    if (level == FaultSeverityLevel.critical && !confirmed) {
+      level = FaultSeverityLevel.high;
     }
     if (level == FaultSeverityLevel.unknown) return localLevel;
     // التحليل لا يُخفّض عطلاً حرجاً محلياً.

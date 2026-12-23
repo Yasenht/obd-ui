@@ -17,7 +17,7 @@ class _ControllerMonitorPort implements VehicleMonitorPort {
 
   @override
   String? get monitorableVehicle {
-    if (!_c.canDiagnose) return null;
+    if (!_c.canDiagnose || _c._vinCheck != null) return null;
     final link = _c.vehicleLink;
     // الجهاز يُبلغ صراحةً أن ECU لا تستجيب/في الاستعداد: إيقاف مؤقت.
     if (link == VehicleLinkState.noResponse ||
@@ -518,8 +518,9 @@ extension AppControllerMonitoring on AppController {
     if (!canDiagnose) {
       return const MonitorDtcRead.failed('لا اتصال تشخيص بالمركبة.');
     }
-    if (bleService.identifying) {
+    if (bleService.identifying || _vinCheckDue) {
       await bleService.identified;
+      await _checkVin();
       if (!canDiagnose) {
         return const MonitorDtcRead.failed('لا اتصال تشخيص بالمركبة.');
       }
@@ -640,7 +641,9 @@ extension AppControllerMonitoring on AppController {
     //    تُنشر من _persistDtcScan بتصنيف محلي).
     _applyScannedDtcs(dtcs);
     _lastScanCompletedAt = DateTime.now();
+    _reportMilStatus = null;
     _lastScanLiveMetrics = _liveMetricsSnapshot();
+    final lamp = _refreshMilStatus();
     notifyListeners();
     List<String> codesIn(DtcState state) => dtcs
         .where((d) => d.state == state)
@@ -650,6 +653,7 @@ extension AppControllerMonitoring on AppController {
     final scan = await _persistDtcScan(
       codes: codesIn(DtcState.stored),
       response: read.raw,
+      mil: await lamp,
       mode: ScanMode.dtcScan,
       scanId: sessionId,
       registeredVehicleId: vehicle.id,

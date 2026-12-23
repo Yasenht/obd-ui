@@ -101,6 +101,13 @@ class DtcFault {
     this.safetyNote,
   });
 
+  /// قاعدة واحدة للعطل «الحرج» من تحليل الخادم، لكل الشاشات والتنبيهات.
+  bool get isCritical =>
+      !failed &&
+      ((severityPercentage ?? 0) >= 85 ||
+          faultSeverityOf(severity) == FaultSeverityLevel.critical ||
+          nextAction?.kind == FaultActionKind.stopDriving);
+
   final String code;
   final bool success;
   final String? error;

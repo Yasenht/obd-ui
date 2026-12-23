@@ -176,6 +176,12 @@ enum DtcState {
 }
 
 extension DtcStateX on DtcState {
+  /// أكدت وحدة التحكم العطل. المعلّق والتاريخي ونحوهما لم يتأكدا.
+  bool get isConfirmed => switch (this) {
+        DtcState.stored || DtcState.confirmed || DtcState.permanent => true,
+        _ => false,
+      };
+
   String get label {
     switch (this) {
       case DtcState.stored:

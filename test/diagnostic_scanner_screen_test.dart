@@ -5,6 +5,7 @@ import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
 import 'package:drive_scope/models.dart';
 import 'package:drive_scope/models/diagnostic_scan.dart';
+import 'package:drive_scope/models/dtc_analysis.dart';
 import 'package:drive_scope/models/odometer.dart';
 import 'package:drive_scope/models/vehicle_health.dart';
 import 'package:drive_scope/screens/device_management_screen.dart';
@@ -13,6 +14,7 @@ import 'package:drive_scope/screens/vehicle_systems_screen.dart';
 import 'package:drive_scope/services/diagnostic_scan_service.dart';
 import 'package:drive_scope/theme/app_colors.dart';
 import 'package:drive_scope/theme/app_theme.dart';
+import 'package:drive_scope/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +51,12 @@ class _ResultController extends AppController {
     required this.result,
     required this.vehicle,
     this.codesClearedSinceScan = false,
+    this.analysis,
   }) : super(bleService: _FakeBle());
+
+  final DtcAnalysisResult? analysis;
+  @override
+  DtcAnalysisResult? get dtcAnalysis => analysis;
 
   final ComprehensiveScanResult result;
   final VehicleDetailsRecord vehicle;
@@ -142,7 +149,7 @@ ElevatedButton _elevatedWithLabel(WidgetTester tester, String label) {
   ));
 }
 
-ComprehensiveScanResult _richResult() {
+ComprehensiveScanResult _richResult({DateTime? at}) {
   const dtcs = <ScannedDtc>[
     ScannedDtc(
         code: 'P0128', state: DtcState.stored, sourceMode: '03', ecuId: '7E8'),
@@ -180,8 +187,8 @@ ComprehensiveScanResult _richResult() {
     ),
   ];
   return ComprehensiveScanResult(
-    startedAt: DateTime.utc(2026, 12, 1, 9),
-    completedAt: DateTime.utc(2026, 12, 1, 9, 1, 30),
+    startedAt: at ?? DateTime.utc(2026, 12, 1, 9),
+    completedAt: at ?? DateTime.utc(2026, 12, 1, 9, 1, 30),
     completeness: ScanCompleteness.partial,
     legacyFirmware: false,
     protocol: 'ISO 15765-4 CAN (11/500)',
@@ -448,6 +455,41 @@ void main() {
     );
     await _tearDown(tester, controller);
   });
+
+  // PA-10: الجواب والعدّاد وبطاقة العطل في الشاشة نفسها لا يتناقضون.
+  for (final (severity, title, critical) in const [
+    ('low', 'قُد بحذر، وافحصها قريباً', 0),
+    ('critical', 'توقف، ولا تكمل القيادة', 1),
+  ]) {
+    testWidgets('خطورة الخادم $severity: الجواب وعدّاد «حرجة» متفقان',
+        (tester) async {
+      _setPhoneSize(tester, height: 13000);
+      final controller = _ResultController(
+        // الجواب ينتهي بعد يوم من الفحص.
+        result: _richResult(at: DateTime.now()),
+        vehicle: _vehicle(),
+        analysis: DtcAnalysisResult.fromJson({
+          'success': true,
+          'status': 'faults_detected',
+          'faults': [
+            {'code': 'P0420', 'severity': severity, 'title': 'كفاءة المحفّز'},
+            // معلّق: لا يُعد حرجاً مهما قال الخادم.
+            {'code': 'P0171', 'severity': severity, 'title': 'خليط فقير'},
+          ],
+        }),
+      );
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(title), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is MetricTile && w.label == 'حرجة' && w.value == '$critical'),
+          findsOneWidget);
+      await _tearDown(tester, controller);
+    });
+  }
 
   // DS-17: الشاشة لا تعلن النجاح إلا بعد التأكد.
   for (final (outcome, text) in const [

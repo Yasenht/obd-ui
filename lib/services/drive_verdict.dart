@@ -1,14 +1,18 @@
 /// جواب «هل أقود السيارة؟» من نتيجة الفحص الشامل — محلي وبلا شبكة.
 ///
-/// درجات الأعطال من [DtcAlertClassifier] وحدود الحرارة من [AlertThresholds]:
-/// المصدران نفساهما اللذان تستخدمهما التنبيهات، فلا يختلف الجواب عن التنبيه.
+/// درجة كل عطل هي الأشد بين [DtcAlertClassifier] المحلي وما تعرضه بطاقة
+/// العطل من تحليل الخادم إن وصل، فلا يخالف الجواب شاشة الأعطال. الخادم يرفع
+/// الجواب ولا يخفّضه. حدود الحرارة من [AlertThresholds] كالتنبيهات.
 ///
 /// لا يوجد جواب «السيارة آمنة»: الفحص لا يرى المكابح ولا الإطارات.
 library;
 
 import '../models/diagnostic_scan.dart';
+import '../models/dtc_analysis.dart';
+import '../models/fault_insight.dart';
 import '../models/vehicle_health.dart';
 import '../models/vehicle_notification.dart';
+import 'dtc_analysis_response_mapper.dart';
 import 'dtc_classifier.dart';
 import 'local_alert_rules.dart';
 
@@ -82,19 +86,24 @@ class DriveVerdict {
     Iterable<ScannedDtc> currentDtcs,
   ) {
     if (result.completeness == ScanCompleteness.failed) return false;
-    final current = <String>{
-      for (final item in currentDtcs)
-        if (!result.unreadStates.contains(item.state)) item.key,
-    };
-    final scanned = result.dtcs.map((item) => item.key).toSet();
+    final unread = result.unreadStates;
+    Set<String> readKeys(Iterable<ScannedDtc> dtcs) => <String>{
+          for (final item in dtcs)
+            if (!unread.contains(item.state)) item.key,
+        };
+    final current = readKeys(currentDtcs);
+    final scanned = readKeys(result.dtcs);
     return current.length != scanned.length || !current.containsAll(scanned);
   }
 
   /// [currentDtcs] الأكواد المعروفة الآن، لا أكواد الفحص وحدها: كود حرج أُبقي
   /// من قراءة سابقة أو ظهر بعد الفحص يجب ألا يختفي من الجواب.
+  ///
+  /// [analysis] تحليل الخادم للأكواد نفسها، أو null قبل وصوله وبلا شبكة.
   static DriveVerdict evaluate({
     required ComprehensiveScanResult result,
     required Iterable<ScannedDtc> currentDtcs,
+    DtcAnalysisResult? analysis,
     required AlertThresholds thresholds,
     required DateTime now,
   }) {
@@ -104,14 +113,12 @@ class DriveVerdict {
     // الكود نفسه قد يأتي بأكثر من حالة أو وحدة: يبقى الأخطر.
     final worst = <String, (LocalDtcAssessment, String)>{};
     var confirmedCritical = false;
-    for (final item in currentDtcs) {
-      final fault = DtcAlertClassifier.assess(item.code, state: item.state);
-      if (fault.isCritical && _isConfirmed(item.state)) {
-        confirmedCritical = true;
-      }
+    for (final observation in FaultObservation.group(currentDtcs)) {
+      final fault = _assess(observation, analysis);
+      if (fault.isCritical) confirmedCritical = true;
       final known = worst[fault.code];
       if (known == null || fault.severity.index < known.$1.severity.index) {
-        worst[fault.code] = (fault, item.ecuId);
+        worst[fault.code] = (fault, observation.ecuId);
       }
     }
     final ordered = worst.values.toList()
@@ -190,10 +197,30 @@ class DriveVerdict {
     return verdict(DriveAnswer.nothingFound);
   }
 
-  static bool _isConfirmed(DtcState state) => switch (state) {
-        DtcState.stored || DtcState.confirmed || DtcState.permanent => true,
-        _ => false,
-      };
+  /// درجة العطل الواحد: الأشد بين حالاته محلياً وبين درجة بطاقته.
+  static LocalDtcAssessment _assess(
+      FaultObservation observation, DtcAnalysisResult? analysis) {
+    final local = observation.entries
+        .map((e) => DtcAlertClassifier.assess(e.code, state: e.state))
+        .reduce((a, b) => b.severity.index < a.severity.index ? b : a);
+    final card =
+        const DTCAnalysisResponseMapper().map(observation, analysis: analysis);
+    final shown = switch (card.severity) {
+      FaultSeverityLevel.critical => NotificationSeverity.critical,
+      FaultSeverityLevel.high => NotificationSeverity.high,
+      FaultSeverityLevel.warning => NotificationSeverity.medium,
+      FaultSeverityLevel.info => NotificationSeverity.low,
+      FaultSeverityLevel.unknown => null,
+    };
+    if (shown == null || shown.index >= local.severity.index) return local;
+    return local.raisedTo(
+      shown,
+      description: card.title,
+      recommendation: shown == NotificationSeverity.critical
+          ? DTCAnalysisResponseMapper.criticalNote
+          : null,
+    );
+  }
 
   /// وحدة أبلغت بعطل قُرئت فعلاً، فلا تُذكر ضمن ما لم يُفحص.
   static List<String> _notChecked(Iterable<ScannedDtc> dtcs) {

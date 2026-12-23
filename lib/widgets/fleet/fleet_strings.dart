@@ -179,6 +179,14 @@ class FleetStrings {
       'You are viewing this vehicle from the fleet. Readings from a connected '
           'device are not recorded for it until you confirm it is plugged in '
           'there.');
+  String get whichCarTitle =>
+      _t('هل الجهاز في هذه السيارة؟', 'Is the device in this vehicle?');
+  String get whichCar => _t(
+      'كان الجهاز يقرأ رقم هيكل هذه السيارة، ولم يصله الرقم هذه المرة. إن نقلته '
+          'إلى سيارة أخرى فاخترها، وإلا فأكّد لتبدأ القراءة.',
+      'The device used to read this vehicle\'s VIN, but got none this time. '
+          'If you moved it to another vehicle, select that one. Otherwise '
+          'confirm to start reading.');
   String get deviceIsHere =>
       _t('الجهاز موصول بهذه السيارة', 'The device is in this vehicle');
 

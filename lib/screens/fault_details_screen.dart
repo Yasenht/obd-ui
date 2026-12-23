@@ -174,6 +174,7 @@ class _FaultDetailsScreenState extends State<FaultDetailsScreen> {
               code: widget.code.toUpperCase(),
               system: DtcSystem.fromCode(widget.code),
               detectedInScan: detected,
+              level: insight.severity,
               fault: fault,
             ),
             const SizedBox(height: 10),
@@ -335,11 +336,15 @@ class _HeaderCard extends StatelessWidget {
     required this.code,
     required this.system,
     required this.detectedInScan,
+    required this.level,
     this.fault,
   });
 
   final String code;
   final DtcSystem system;
+
+  /// درجة البطاقة التي تلي الترويسة نفسها، لا نص الخادم الخام.
+  final FaultSeverityLevel level;
   final bool detectedInScan;
   final DtcFault? fault;
 
@@ -361,8 +366,8 @@ class _HeaderCard extends StatelessWidget {
             : 'مُكتشف في آخر فحص فعلي')
         : 'كود مُدخل يدوياً';
 
-    // لون الكود يتبع خطورة الخدمة فعلاً (لا أحمر افتراضي لكل كود).
-    final tone = severityToneOf(data?.severity, data?.severityPercentage);
+    // لون الكود يتبع درجته المعروضة (لا أحمر افتراضي لكل كود).
+    final tone = faultSeverityTone(level);
     final toneColor =
         tone == StatusTone.neutral ? palette.onPrimary : tone.color(palette);
     return Card(
@@ -450,9 +455,7 @@ class _HeaderCard extends StatelessWidget {
                 // (كود مكتشف أو مُدخل يدوياً على حد سواء).
                 if (data?.severity?.isNotEmpty == true ||
                     data?.severityPercentage != null)
-                  SeverityTag(
-                      severity: data!.severity,
-                      percentage: data.severityPercentage),
+                  FaultSeverityBadge(level: level),
                 if (data?.status?.isNotEmpty == true)
                   DiagTag(
                     label: 'الحالة: ${data!.status}',

@@ -548,6 +548,7 @@ void main() {
     late NoopSystemNotifier notifier;
     Completer<void>? gate;
     var fail = false;
+    var severity = 'low';
 
     Future<AppController> connected(_FakeDevice device) async {
       bodies = [];
@@ -578,7 +579,7 @@ void main() {
                   'description': 'd',
                   'faults': [
                     for (final code in body['codes'] as List)
-                      {'code': code, 'severity': 'low', 'summary': 's'}
+                      {'code': code, 'severity': severity, 'summary': 's'}
                   ],
                 }),
                 200,
@@ -606,7 +607,33 @@ void main() {
     setUp(() {
       gate = null;
       fail = false;
+      severity = 'low';
     });
+
+    // PA-10: التنبيه «الحرج» يتبع قاعدة الشاشات: مؤكد فقط.
+    for (final (mode, reply, alerts) in const [
+      ('03', '7E8 04 43 01 01 71', 1),
+      ('07', '7E8 04 47 01 01 71', 0),
+    ]) {
+      test('server-critical code read by mode $mode: $alerts critical alert',
+          () async {
+        severity = 'critical';
+        final controller = await connected(
+            _FakeDevice({'OBDH 03': '7E8 02 43 00', 'OBDH $mode': reply}));
+        await controller.monitor.dtcTick();
+        await settle();
+        await controller.analyzeDtcCodes(['P0171'], force: true);
+        await settle();
+        expect(
+            controller.dtcAnalysis!.faultForCode('P0171')!.isCritical, isTrue);
+        expect(controller.scannedDtcs.single.code, 'P0171');
+        expect(
+            controller.notificationCenter
+                .activeCritical(vehicleId: 'vehicle:veh_1'),
+            hasLength(alerts));
+        controller.dispose();
+      });
+    }
 
     test('automatic scans send evidence once and reuse it until it changes',
         () async {

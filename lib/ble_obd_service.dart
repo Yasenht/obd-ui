@@ -628,6 +628,8 @@ class BleObdService {
     _emitInfo();
   }
 
+  /// البحث عن أجهزة. لا يبدأ والجهاز متصل: نهايته تعلن «غير متصل» فتُغلق
+  /// الرحلة والرابط قائم.
   Future<void> scan({
     Duration timeout = const Duration(seconds: 10),
     int minRssi = -85,
@@ -643,6 +645,7 @@ class BleObdService {
       );
     }
 
+    if (_currentStatus == ObdConnectionStatus.connected) return;
     _setStatus(ObdConnectionStatus.scanning);
 
     await _scanSubscription?.cancel();
@@ -678,7 +681,7 @@ class BleObdService {
       },
       onError: (error) {
         debugPrint('BLE scan error: $error');
-        _setStatus(ObdConnectionStatus.error);
+        _scanFailed();
       },
     );
 
@@ -698,9 +701,15 @@ class BleObdService {
       }
     } catch (e) {
       debugPrint('BLE scan failed: $e');
-      _setStatus(ObdConnectionStatus.error);
+      _scanFailed();
       rethrow;
     }
+  }
+
+  /// فشل البحث لا يغيّر حالة اتصال نجح أثناءه.
+  void _scanFailed() {
+    if (_currentStatus == ObdConnectionStatus.connected) return;
+    _setStatus(ObdConnectionStatus.error);
   }
 
   Future<void> stopScan() async {
