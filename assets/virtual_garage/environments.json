@@ -1,0 +1,1335 @@
+{
+  "schema": 1,
+  "environments": [
+    {
+      "id": "showroom",
+      "sky": {
+        "top": "#3a3029",
+        "horizon": "#6b5a4b",
+        "ground": "#2a231e"
+      },
+      "floor": {
+        "color": "#4b4039",
+        "roughness": 0.2,
+        "metalness": 0.1,
+        "grain": 0.1,
+        "mirror": 0.14
+      },
+      "platform": {
+        "color": "#57493f",
+        "ring": "#f3d9b1",
+        "roughness": 0.22,
+        "metalness": 0.25
+      },
+      "sun": {
+        "direction": [
+          0.82,
+          0.57,
+          0
+        ],
+        "color": "#ffffff",
+        "intensity": 1.7,
+        "softness": 8
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1.15,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -2.4,
+            7,
+            0
+          ],
+          "size": [
+            0.7,
+            12
+          ],
+          "color": "#fff1dd",
+          "intensity": 16
+        },
+        {
+          "position": [
+            0,
+            7,
+            0
+          ],
+          "size": [
+            0.7,
+            12
+          ],
+          "color": "#fff1dd",
+          "intensity": 16
+        },
+        {
+          "position": [
+            2.4,
+            7,
+            0
+          ],
+          "size": [
+            0.7,
+            12
+          ],
+          "color": "#fff1dd",
+          "intensity": 16
+        },
+        {
+          "position": [
+            9,
+            3,
+            3
+          ],
+          "size": [
+            8,
+            3.6
+          ],
+          "color": "#dfe9ff",
+          "intensity": 3
+        }
+      ],
+      "props": [
+        {
+          "type": "studio_wall",
+          "color": "#4a3d33",
+          "light": "#ffdcae"
+        },
+        {
+          "type": "ceiling_lights",
+          "color": "#fff0da",
+          "count": 3
+        }
+      ],
+      "place": {
+        "picture": "places/showroom.webp",
+        "light": "places/showroom.hdr",
+        "low": -90,
+        "high": 90,
+        "brightness": 0.912,
+        "height": 1.75,
+        "radius": 20,
+        "mirror": 0.16,
+        "shadow": 0.4
+      }
+    },
+    {
+      "id": "home_garage",
+      "sky": {
+        "top": "#b9b2a8",
+        "horizon": "#cfc8bd",
+        "ground": "#8f897f"
+      },
+      "floor": {
+        "color": "#8d8a84",
+        "roughness": 0.42,
+        "grain": 0.22,
+        "mirror": 0.05
+      },
+      "sun": {
+        "direction": [
+          0.5,
+          1.3,
+          0.7
+        ],
+        "color": "#fff0d8",
+        "intensity": 1.4,
+        "softness": 8,
+        "fixed": true
+      },
+      "ambient": 0.3,
+      "exposure": 1,
+      "environmentIntensity": 1.5,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -2,
+            6,
+            0
+          ],
+          "size": [
+            0.8,
+            8
+          ],
+          "color": "#ffffff",
+          "intensity": 11
+        },
+        {
+          "position": [
+            2,
+            6,
+            0
+          ],
+          "size": [
+            0.8,
+            8
+          ],
+          "color": "#ffffff",
+          "intensity": 11
+        },
+        {
+          "position": [
+            0,
+            3,
+            12
+          ],
+          "size": [
+            9,
+            4
+          ],
+          "color": "#dcecff",
+          "intensity": 4
+        }
+      ],
+      "props": [
+        {
+          "type": "garage_door",
+          "color": "#e8e4dc",
+          "frame": "#b3aca0"
+        },
+        {
+          "type": "ceiling_lights",
+          "color": "#ffffff",
+          "count": 2,
+          "length": 5,
+          "height": 4.2
+        }
+      ],
+      "place": {
+        "picture": "places/home_garage.webp",
+        "light": "places/home_garage.hdr",
+        "low": -90,
+        "high": 90,
+        "brightness": 0.695,
+        "height": 1.75,
+        "radius": 26,
+        "mirror": 0.14,
+        "shadow": 0.45
+      }
+    },
+    {
+      "id": "industrial",
+      "sky": {
+        "top": "#23272a",
+        "horizon": "#4a5054",
+        "ground": "#2b2e30"
+      },
+      "floor": {
+        "color": "#54585b",
+        "roughness": 0.72,
+        "grain": 0.34
+      },
+      "sun": {
+        "direction": [
+          -0.33,
+          0.94,
+          -0.11
+        ],
+        "color": "#fff6e6",
+        "intensity": 1,
+        "softness": 9
+      },
+      "ambient": 0.45,
+      "exposure": 1,
+      "environmentIntensity": 1.35,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -3,
+            7,
+            1
+          ],
+          "size": [
+            0.6,
+            9
+          ],
+          "color": "#eef4ff",
+          "intensity": 14
+        },
+        {
+          "position": [
+            3,
+            7,
+            -1
+          ],
+          "size": [
+            0.6,
+            9
+          ],
+          "color": "#eef4ff",
+          "intensity": 14
+        },
+        {
+          "position": [
+            -10,
+            4,
+            0
+          ],
+          "size": [
+            8,
+            3
+          ],
+          "color": "#cfe0f5",
+          "intensity": 3
+        }
+      ],
+      "props": [
+        {
+          "type": "columns",
+          "color": "#6b6f72",
+          "trim": "#c9a227"
+        },
+        {
+          "type": "ceiling_lights",
+          "color": "#eef4ff",
+          "count": 2,
+          "length": 8
+        }
+      ],
+      "place": {
+        "picture": "places/industrial.webp",
+        "light": "places/industrial.hdr",
+        "low": -90,
+        "high": 90,
+        "brightness": 0.549,
+        "height": 1.75,
+        "radius": 24,
+        "mirror": 0.08,
+        "shadow": 0.45
+      }
+    },
+    {
+      "id": "coast_sunset",
+      "sky": {
+        "top": "#3b4a78",
+        "horizon": "#f2a263",
+        "ground": "#5c4a48",
+        "glow": "#ff9a4a",
+        "glowDirection": [
+          -0.2,
+          0.08,
+          -1
+        ],
+        "glowPower": 1.4
+      },
+      "floor": {
+        "color": "#3d3b3c",
+        "roughness": 0.85,
+        "grain": 0.4,
+        "radius": 34
+      },
+      "sun": {
+        "direction": [
+          0.15,
+          0.5,
+          -1
+        ],
+        "color": "#ffd2a0",
+        "intensity": 1.6,
+        "softness": 5,
+        "fixed": true
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -3,
+            2.5,
+            -12
+          ],
+          "size": [
+            9,
+            3
+          ],
+          "color": "#ffb777",
+          "intensity": 9
+        }
+      ],
+      "props": [
+        {
+          "type": "sea",
+          "color": "#3f5c7c",
+          "sun": "#ffd9a0"
+        },
+        {
+          "type": "road",
+          "line": "#d8cdbd"
+        }
+      ],
+      "place": {
+        "picture": "places/coast_sunset.webp",
+        "light": "places/coast_sunset.hdr",
+        "low": -90,
+        "high": 90,
+        "brightness": 0.714,
+        "height": 1.7,
+        "radius": 60,
+        "shadow": 0.35
+      }
+    },
+    {
+      "id": "night_city",
+      "sky": {
+        "top": "#05070f",
+        "horizon": "#1b2340",
+        "ground": "#0a0c14",
+        "glow": "#5a3d8a",
+        "glowDirection": [
+          0.6,
+          0.1,
+          -1
+        ],
+        "glowPower": 0.6
+      },
+      "floor": {
+        "color": "#15171d",
+        "roughness": 0.3,
+        "metalness": 0.15,
+        "grain": 0.3,
+        "mirror": 0.1
+      },
+      "sun": {
+        "direction": [
+          -0.47,
+          0.55,
+          0.69
+        ],
+        "color": "#ffd9a0",
+        "intensity": 0.9,
+        "softness": 8
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -10,
+            3,
+            3
+          ],
+          "size": [
+            10,
+            1.2
+          ],
+          "color": "#ff5fa8",
+          "intensity": 7
+        },
+        {
+          "position": [
+            10,
+            3,
+            -2
+          ],
+          "size": [
+            10,
+            1.2
+          ],
+          "color": "#4fc3ff",
+          "intensity": 8
+        },
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "size": [
+            3,
+            9
+          ],
+          "color": "#dbe4ff",
+          "intensity": 5
+        }
+      ],
+      "props": [
+        {
+          "type": "skyline",
+          "color": "#0b0e18",
+          "windows": [
+            "#ffd58a",
+            "#fff2cf",
+            "#8fc7ff"
+          ]
+        },
+        {
+          "type": "road",
+          "line": "#7f8796"
+        }
+      ],
+      "place": {
+        "picture": "places/night_city.webp",
+        "light": "places/night_city.hdr",
+        "low": -90,
+        "high": 90,
+        "brightness": 0.855,
+        "height": 1.75,
+        "radius": 50,
+        "mirror": 0.2,
+        "shadow": 0.35
+      }
+    },
+    {
+      "id": "desert",
+      "sky": {
+        "top": "#4f86bd",
+        "horizon": "#f0dcb8",
+        "ground": "#c69a63"
+      },
+      "floor": {
+        "color": "#c79d68",
+        "roughness": 1,
+        "grain": 0.2
+      },
+      "sun": {
+        "direction": [
+          0.52,
+          0.73,
+          -0.44
+        ],
+        "color": "#fff3dc",
+        "intensity": 3.4,
+        "softness": 2.2
+      },
+      "ambient": 0.5,
+      "exposure": 1,
+      "environmentIntensity": 1.2,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            6,
+            9,
+            5
+          ],
+          "size": [
+            3,
+            3
+          ],
+          "color": "#fff3d8",
+          "intensity": 18
+        }
+      ],
+      "props": [
+        {
+          "type": "hills",
+          "color": "#d3ab76",
+          "height": 6,
+          "distance": 58,
+          "seed": 5
+        },
+        {
+          "type": "hills",
+          "color": "#b98e60",
+          "height": 10,
+          "distance": 82,
+          "seed": 19
+        }
+      ],
+      "place": {
+        "picture": "places/desert.webp",
+        "light": "places/desert.hdr",
+        "low": -90,
+        "high": 90,
+        "brightness": 0.346,
+        "height": 1.7,
+        "radius": 60,
+        "shadow": 0.5
+      }
+    },
+    {
+      "id": "black_studio",
+      "sky": {
+        "top": "#0d0f12",
+        "horizon": "#23282f",
+        "ground": "#0a0b0d",
+        "reflection": 0.8
+      },
+      "floor": {
+        "color": "#14171b",
+        "roughness": 0.32,
+        "metalness": 0.2,
+        "grain": 0.06,
+        "mirror": 0.1
+      },
+      "platform": {
+        "color": "#1b1f25",
+        "ring": "#ffd369",
+        "roughness": 0.28,
+        "metalness": 0.4
+      },
+      "sun": {
+        "direction": [
+          0.5,
+          1.6,
+          0.7
+        ],
+        "color": "#ffffff",
+        "intensity": 1.5,
+        "softness": 6
+      },
+      "ambient": 0.25,
+      "exposure": 1.05,
+      "environmentIntensity": 1.15,
+      "contact": 0.85,
+      "panels": [
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "size": [
+            5,
+            12
+          ],
+          "color": "#ffffff",
+          "intensity": 7
+        },
+        {
+          "position": [
+            9,
+            3,
+            2
+          ],
+          "size": [
+            9,
+            2.2
+          ],
+          "color": "#eaf1ff",
+          "intensity": 5
+        },
+        {
+          "position": [
+            -9,
+            3.4,
+            -1
+          ],
+          "size": [
+            10,
+            1.6
+          ],
+          "color": "#fff3df",
+          "intensity": 5
+        },
+        {
+          "position": [
+            0,
+            3,
+            11
+          ],
+          "size": [
+            8,
+            1.6
+          ],
+          "color": "#ffffff",
+          "intensity": 4
+        }
+      ],
+      "props": [
+        {
+          "type": "studio_wall",
+          "color": "#171a1f",
+          "light": "#8fa0b5"
+        }
+      ],
+      "place": {
+        "light": "places/studio.hdr",
+        "brightness": 0.695
+      }
+    },
+    {
+      "id": "white_studio",
+      "sky": {
+        "top": "#f4f6f8",
+        "horizon": "#e3e7eb",
+        "ground": "#d3d8dd",
+        "reflection": 0.9
+      },
+      "floor": {
+        "color": "#cfd4d9",
+        "roughness": 0.45,
+        "grain": 0.03,
+        "mirror": 0.06
+      },
+      "platform": {
+        "color": "#e6e9ec",
+        "ring": "#8894a1",
+        "roughness": 0.35,
+        "metalness": 0.05
+      },
+      "sun": {
+        "direction": [
+          0.6,
+          1.7,
+          0.6
+        ],
+        "color": "#ffffff",
+        "intensity": 1.7,
+        "softness": 8
+      },
+      "ambient": 0.5,
+      "exposure": 0.92,
+      "environmentIntensity": 0.85,
+      "contact": 0.55,
+      "panels": [
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "size": [
+            8,
+            14
+          ],
+          "color": "#ffffff",
+          "intensity": 3
+        },
+        {
+          "position": [
+            10,
+            2,
+            0
+          ],
+          "size": [
+            12,
+            1
+          ],
+          "color": "#20262d",
+          "intensity": 1
+        },
+        {
+          "position": [
+            -10,
+            2,
+            0
+          ],
+          "size": [
+            12,
+            1
+          ],
+          "color": "#20262d",
+          "intensity": 1
+        }
+      ],
+      "place": {
+        "light": "places/studio.hdr",
+        "brightness": 0.695
+      }
+    },
+    {
+      "id": "minimal",
+      "sky": {
+        "top": "#4d5864",
+        "horizon": "#8b97a3",
+        "ground": "#3a434c"
+      },
+      "floor": {
+        "color": "#4a545e",
+        "roughness": 0.6,
+        "grain": 0.04
+      },
+      "sun": {
+        "direction": [
+          0.5,
+          1.5,
+          0.8
+        ],
+        "color": "#ffffff",
+        "intensity": 2,
+        "softness": 7
+      },
+      "ambient": 0.4,
+      "exposure": 1,
+      "environmentIntensity": 0.95,
+      "contact": 0.6,
+      "panels": [
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "size": [
+            6,
+            12
+          ],
+          "color": "#ffffff",
+          "intensity": 5
+        },
+        {
+          "position": [
+            -9,
+            3,
+            2
+          ],
+          "size": [
+            9,
+            2
+          ],
+          "color": "#ffffff",
+          "intensity": 3
+        }
+      ],
+      "place": {
+        "light": "places/studio.hdr",
+        "brightness": 0.695
+      }
+    }
+  ],
+  "driving": [
+    {
+      "id": "drive_coast",
+      "sky": {
+        "top": "#3f74b5",
+        "horizon": "#cfe3ee",
+        "ground": "#6d7f86",
+        "glow": "#fff1cf",
+        "glowDirection": [
+          0.5,
+          0.5,
+          0.7
+        ],
+        "glowPower": 0.35
+      },
+      "floor": {
+        "color": "#b59d78",
+        "roughness": 1,
+        "grain": 0.22,
+        "radius": 150
+      },
+      "road": {
+        "color": "#3a3d41",
+        "line": "#f1efe8",
+        "lanes": 2,
+        "texture": "asphalt"
+      },
+      "fog": {
+        "color": "#cfe0ea",
+        "near": 30,
+        "far": 125
+      },
+      "sun": {
+        "direction": [
+          0.89,
+          0.42,
+          -0.17
+        ],
+        "color": "#fff4e2",
+        "intensity": 3.2,
+        "softness": 2.2
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            5,
+            9,
+            4
+          ],
+          "size": [
+            3,
+            3
+          ],
+          "color": "#fff4dc",
+          "intensity": 16
+        }
+      ],
+      "roadside": [
+        {
+          "kind": "rail",
+          "spacing": 4,
+          "offset": 0.7,
+          "side": -1
+        },
+        {
+          "kind": "post",
+          "spacing": 25,
+          "offset": 0.6,
+          "side": 1
+        }
+      ],
+      "place": {
+        "picture": "places/drive_coast.webp",
+        "light": "places/drive_coast.hdr",
+        "low": -12,
+        "high": 62,
+        "brightness": 0.726
+      },
+      "ground": {
+        "texture": "sand",
+        "size": 5,
+        "tint": "#ffffff"
+      }
+    },
+    {
+      "id": "drive_highway",
+      "sky": {
+        "top": "#5a86b4",
+        "horizon": "#dfe6ea",
+        "ground": "#7c8580"
+      },
+      "floor": {
+        "color": "#69795a",
+        "roughness": 1,
+        "grain": 0.3,
+        "radius": 150
+      },
+      "road": {
+        "color": "#43464a",
+        "line": "#f4f4f0",
+        "lanes": 3,
+        "width": 11.4,
+        "texture": "asphalt"
+      },
+      "fog": {
+        "color": "#dbe3e8",
+        "near": 30,
+        "far": 125
+      },
+      "sun": {
+        "direction": [
+          -0.37,
+          0.72,
+          0.59
+        ],
+        "color": "#fffaf0",
+        "intensity": 3.2,
+        "softness": 2.2
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            0,
+            9,
+            0
+          ],
+          "size": [
+            6,
+            10
+          ],
+          "color": "#ffffff",
+          "intensity": 4
+        }
+      ],
+      "roadside": [
+        {
+          "kind": "post",
+          "spacing": 25,
+          "offset": 0.6
+        }
+      ],
+      "place": {
+        "picture": "places/drive_highway.webp",
+        "light": "places/drive_highway.hdr",
+        "low": -12,
+        "high": 62,
+        "brightness": 0.719
+      },
+      "ground": {
+        "texture": "grass",
+        "size": 4,
+        "tint": "#c3dc9a"
+      }
+    },
+    {
+      "id": "drive_night_city",
+      "sky": {
+        "top": "#05070f",
+        "horizon": "#1d2545",
+        "ground": "#0a0c14",
+        "glow": "#5a3d8a",
+        "glowDirection": [
+          0.3,
+          0.1,
+          1
+        ],
+        "glowPower": 0.6
+      },
+      "floor": {
+        "color": "#15171d",
+        "roughness": 1,
+        "grain": 0.3,
+        "radius": 150
+      },
+      "road": {
+        "color": "#1b1d22",
+        "line": "#b9bfca",
+        "lanes": 2,
+        "roughness": 0.42,
+        "metalness": 0.15,
+        "texture": "asphalt",
+        "tint": "#8a8c94"
+      },
+      "fog": {
+        "color": "#151b33",
+        "near": 30,
+        "far": 125
+      },
+      "sun": {
+        "direction": [
+          0.5,
+          1.2,
+          0.4
+        ],
+        "color": "#b9c8ff",
+        "intensity": 0.35,
+        "softness": 8,
+        "fixed": true
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -10,
+            3,
+            3
+          ],
+          "size": [
+            10,
+            1.2
+          ],
+          "color": "#ff5fa8",
+          "intensity": 2.6
+        },
+        {
+          "position": [
+            10,
+            3,
+            -2
+          ],
+          "size": [
+            10,
+            1.2
+          ],
+          "color": "#4fc3ff",
+          "intensity": 7
+        },
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "size": [
+            3,
+            9
+          ],
+          "color": "#dbe4ff",
+          "intensity": 4
+        }
+      ],
+      "roadside": [
+        {
+          "kind": "lamp",
+          "spacing": 32,
+          "offset": 1.4,
+          "side": 1,
+          "light": "#ffd9a0",
+          "glow": 55
+        },
+        {
+          "kind": "post",
+          "spacing": 12,
+          "offset": 0.8,
+          "side": -1
+        }
+      ],
+      "place": {
+        "picture": "places/drive_night_city.webp",
+        "light": "places/drive_night_city.hdr",
+        "low": -12,
+        "high": 62,
+        "brightness": 0.911
+      },
+      "ground": {
+        "texture": "asphalt",
+        "size": 4,
+        "tint": "#8d8f98"
+      }
+    },
+    {
+      "id": "drive_desert",
+      "sky": {
+        "top": "#4f86bd",
+        "horizon": "#f0dcb8",
+        "ground": "#c69a63"
+      },
+      "floor": {
+        "color": "#c79d68",
+        "roughness": 1,
+        "grain": 0.24,
+        "radius": 150
+      },
+      "road": {
+        "color": "#57504a",
+        "line": "#f0e2c4",
+        "lanes": 2,
+        "texture": "asphalt"
+      },
+      "fog": {
+        "color": "#ecd9b6",
+        "near": 30,
+        "far": 125
+      },
+      "sun": {
+        "direction": [
+          -0.68,
+          0.73,
+          0.05
+        ],
+        "color": "#fff3dc",
+        "intensity": 3.4,
+        "softness": 2.2
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            6,
+            9,
+            5
+          ],
+          "size": [
+            3,
+            3
+          ],
+          "color": "#fff3d8",
+          "intensity": 18
+        }
+      ],
+      "props": [
+        {
+          "type": "hills",
+          "color": "#d8b98a",
+          "height": 9,
+          "distance": 96,
+          "seed": 19
+        }
+      ],
+      "roadside": [
+        {
+          "kind": "post",
+          "spacing": 25,
+          "offset": 0.6
+        },
+        {
+          "kind": "rock",
+          "spacing": 19,
+          "offset": 6,
+          "jitter": 16,
+          "vary": 0.6,
+          "scale": 0.55,
+          "color": "#a98d6a"
+        }
+      ],
+      "place": {
+        "picture": "places/drive_desert.webp",
+        "light": "places/drive_desert.hdr",
+        "low": -12,
+        "high": 62,
+        "brightness": 0.346
+      },
+      "ground": {
+        "texture": "sand",
+        "size": 6,
+        "tint": "#f2d6ae"
+      }
+    },
+    {
+      "id": "drive_mountain",
+      "sky": {
+        "top": "#5c7fa6",
+        "horizon": "#d3dde4",
+        "ground": "#5c6660"
+      },
+      "floor": {
+        "color": "#5d6a52",
+        "roughness": 1,
+        "grain": 0.34,
+        "radius": 150
+      },
+      "road": {
+        "color": "#3d4043",
+        "line": "#eceae2",
+        "lanes": 2,
+        "texture": "asphalt"
+      },
+      "fog": {
+        "color": "#c9d5dd",
+        "near": 30,
+        "far": 125
+      },
+      "sun": {
+        "direction": [
+          -0.23,
+          0.66,
+          0.71
+        ],
+        "color": "#fff6e8",
+        "intensity": 3,
+        "softness": 2.4
+      },
+      "ambient": 0,
+      "exposure": 1,
+      "environmentIntensity": 1,
+      "contact": 0.8,
+      "panels": [
+        {
+          "position": [
+            -5,
+            9,
+            4
+          ],
+          "size": [
+            4,
+            4
+          ],
+          "color": "#ffffff",
+          "intensity": 10
+        }
+      ],
+      "props": [
+        {
+          "type": "hills",
+          "color": "#a9b7c0",
+          "height": 20,
+          "distance": 104,
+          "seed": 43
+        },
+        {
+          "type": "hills",
+          "color": "#7f9099",
+          "height": 11,
+          "distance": 92,
+          "seed": 12
+        }
+      ],
+      "roadside": [
+        {
+          "kind": "rail",
+          "spacing": 4,
+          "offset": 0.7,
+          "side": 1
+        },
+        {
+          "kind": "post",
+          "spacing": 25,
+          "offset": 0.6,
+          "side": -1
+        }
+      ],
+      "place": {
+        "picture": "places/drive_mountain.webp",
+        "light": "places/drive_mountain.hdr",
+        "low": -12,
+        "high": 62,
+        "brightness": 0.702
+      },
+      "ground": {
+        "texture": "grass",
+        "size": 4,
+        "tint": "#b4d894"
+      }
+    },
+    {
+      "id": "drive_minimal",
+      "sky": {
+        "top": "#1d2228",
+        "horizon": "#3b434c",
+        "ground": "#20252b"
+      },
+      "floor": {
+        "color": "#2a3037",
+        "roughness": 0.9,
+        "grain": 0.05,
+        "radius": 150
+      },
+      "road": {
+        "color": "#2f3338",
+        "line": "#cfd4d9",
+        "lanes": 2,
+        "width": 8.2,
+        "texture": "asphalt"
+      },
+      "fog": {
+        "color": "#3b434c",
+        "near": 22,
+        "far": 110
+      },
+      "sun": {
+        "direction": [
+          0.45,
+          1.4,
+          0.7
+        ],
+        "color": "#ffffff",
+        "intensity": 2.1,
+        "softness": 6
+      },
+      "ambient": 0.35,
+      "exposure": 1,
+      "environmentIntensity": 0.95,
+      "contact": 0.75,
+      "panels": [
+        {
+          "position": [
+            0,
+            8,
+            0
+          ],
+          "size": [
+            6,
+            12
+          ],
+          "color": "#ffffff",
+          "intensity": 5
+        },
+        {
+          "position": [
+            -9,
+            3,
+            2
+          ],
+          "size": [
+            9,
+            2
+          ],
+          "color": "#ffffff",
+          "intensity": 3
+        }
+      ],
+      "roadside": [
+        {
+          "kind": "post",
+          "spacing": 32,
+          "offset": 0.6
+        }
+      ],
+      "place": {
+        "light": "places/studio.hdr",
+        "brightness": 0.62
+      }
+    }
+  ]
+}

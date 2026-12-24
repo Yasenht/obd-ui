@@ -13,7 +13,9 @@ import 'package:drive_scope/models/maintenance_plan.dart';
 import 'package:drive_scope/models/odometer.dart';
 import 'package:drive_scope/models/vehicle_health.dart';
 import 'package:drive_scope/models/vehicle_image.dart';
+import 'package:drive_scope/screens/all_tools_screen.dart';
 import 'package:drive_scope/screens/home_screen.dart';
+import 'package:drive_scope/screens/home_widgets/home_quick_tools.dart';
 import 'package:drive_scope/services/vehicle_image_processing.dart';
 import 'package:drive_scope/screens/vehicle_image_editor.dart';
 import 'package:flutter/material.dart';
@@ -45,15 +47,20 @@ Future<Demo> boot(
   bool vehicleState = true,
   bool scanned = false,
   bool dtcs = true,
+  DateTime? lastActive,
+  bool ecuOdometer = true,
 }) async {
   configurePhoneView(tester);
   final prefix = 'c${int.parse(chapter.substring(2))}_';
   for (final f in Directory(shotsDir).listSync().whereType<File>()) {
     if (f.uri.pathSegments.last.startsWith(prefix)) f.deleteSync();
   }
-  SharedPreferences.setMockInitialValues(demoPrefs(withVehicle: vehicle));
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues(demoPrefs(withVehicle: vehicle, lastActive: lastActive));
   currentLog = CaptureLog(chapter);
-  final ble = VirtualFreematics()..dtcsPresent = dtcs;
+  final ble = VirtualFreematics()
+    ..dtcsPresent = dtcs
+    ..reportsOdometer = ecuOdometer;
   final backend = DemoBackend()..vehicleRegistered = registered;
   final printing = DemoPrinting();
   PrintingPlatform.instance = printing;
@@ -132,7 +139,10 @@ Future<void> seedVehicleState(WidgetTester tester, DemoAppController c, {bool im
   }
   final mc = c.maintenanceCenter;
   if (mc.vehicleId != demoHealthId) await fakeAwait(tester, mc.load(demoHealthId), label: 'mc.load');
-  await fakeAwait(tester, mc.recordOdometer(OdometerReading(km: demoOdometerKm.toDouble(), source: OdometerSource.ecu, recordedAt: DateTime.now())), label: 'odometer');
+  // قراءة مؤكدة قبل الرحلات الثلاث الأحدث، فتُضاف مسافاتها إلى العداد (سجل العداد).
+  await fakeAwait(tester, mc.recordOdometer(OdometerReading(km: demoOdometerKm - demoRecentTripsKm, source: OdometerSource.ecu, recordedAt: DateTime.now().subtract(const Duration(days: 4, hours: 12)))), label: 'odometer');
+  if (c.tripLog.vehicleId != demoHealthId) await fakeAwait(tester, c.tripLog.load(demoHealthId), label: 'trips', maxMs: 5000);
+  await fakeAwait(tester, c.odometerSync.catchUp(demoHealthId, c.tripLog.trips), label: 'odo catchUp', maxMs: 5000);
   if (mc.items.isEmpty) {
     MaintenancePlanItem item(String id, MaintenanceCategory cat, int interval, int last) =>
         MaintenancePlanItem(id: id, vehicleId: '', category: cat, intervalKm: interval.toDouble(), lastServiceKm: last.toDouble());
@@ -236,19 +246,56 @@ Future<void> scrollHomeTop(WidgetTester tester, String name) async {
   await settle(tester, 300);
 }
 
-/// فتح أداة من «المزيد من الأدوات» في الرئيسية.
-Future<void> openMoreTool(WidgetTester tester, String label, String name) async {
-  final more = find.text('المزيد من الأدوات');
-  await scrollTo(tester, more, '${name}_seekmore', topMargin: 420);
-  if (find.text(label).evaluate().isEmpty) {
-    await tapOn(tester, more, note: 'more tools');
-    await settle(tester, 600);
+/// انتظار انتهاء الفحص التلقائي الدوري (الحالة «متصل» لا «جارٍ الفحص»).
+Future<void> waitConnected(WidgetTester tester, Demo d) async {
+  for (var i = 0; i < 80 && !d.c.connected; i++) {
+    await tester.pump(const Duration(milliseconds: 250));
   }
-  await tester.ensureVisible(find.text(label).first);
   await settle(tester, 300);
-  await tapOn(tester, find.text(label), note: label);
+}
+
+/// آخر قائمة عمودية (تتجاوز قوائم الشرائح الأفقية داخل النماذج).
+Finder vScroll() => find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical);
+
+/// فتح أداة من تبويب «الأدوات» (شبكة الأدوات الاثنتي عشرة).
+Future<void> openMoreTool(WidgetTester tester, String label, String name) async {
+  await openTab(tester, 'الأدوات', '${name}_tab');
+  await settle(tester, 300);
+  final target = find.descendant(of: find.byType(AllToolsScreen), matching: find.text(label));
+  await tapOn(tester, target, note: label);
   await frames(tester, name, total: const Duration(milliseconds: 500));
   await settle(tester, 500);
+}
+
+/// زر في الشريط العلوي للرئيسية (السجل، الجرس) بتلميحه.
+Future<void> tapHeader(WidgetTester tester, String tooltip, String name) async {
+  await tapOn(tester, find.byTooltip(tooltip).first, note: tooltip, scroll: false);
+  await frames(tester, name, total: const Duration(milliseconds: 500));
+  await settle(tester, 500);
+}
+
+/// سحب أفقي مُلتقط (الدوّار) بخطوات.
+Future<void> swipeFrames(WidgetTester tester, Finder target, double dx, String name, {int steps = 18}) async {
+  final c = tester.getCenter(target.first);
+  currentLog?.add({'type': 'tap', 'x': c.dx, 'y': c.dy, 'note': 'swipe'});
+  final g = await tester.startGesture(c);
+  final files = <String>[];
+  for (var i = 0; i < steps; i++) {
+    await g.moveBy(Offset(dx / steps, 0));
+    await tester.pump(const Duration(milliseconds: 33));
+    final f = '${name}_${i.toString().padLeft(3, '0')}';
+    await shot(tester, f, logEntry: false);
+    files.add('shots/$f.png');
+  }
+  await g.up();
+  for (var i = 0; i < 16; i++) {
+    await tester.pump(const Duration(milliseconds: 33));
+    final f = '${name}_${(steps + i).toString().padLeft(3, '0')}';
+    await shot(tester, f, logEntry: false);
+    files.add('shots/$f.png');
+  }
+  currentLog?.add({'type': 'frames', 'name': name, 'fps': 30, 'files': files});
+  await settle(tester, 300);
 }
 
 Future<void> openTool(WidgetTester tester, String label, String name) async {
@@ -304,16 +351,20 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // V02–V04: أول تشغيل، والبحث عن الجهاز والاتصال، وكشف البروتوكول.
   testWidgets('ch01 launch, discover and connect the Freematics device', (tester) async {
     final d = await boot(tester, 'ch01', splash: true, vehicle: false, connected: false, registered: false);
     await step('splash', () async {
       await frames(tester, 'c1_splash', total: const Duration(milliseconds: 900));
       await settle(tester, 700);
-      await frames(tester, 'c1_home_enter', total: const Duration(milliseconds: 700));
+      await frames(tester, 'c1_home_enter', total: const Duration(milliseconds: 900));
+      await settle(tester, 400);
       await shot(tester, 'c1_home_empty');
+      markRect(tester, find.byKey(const ValueKey('home-connect-button')), 'connect_btn');
+      markRect(tester, find.text('إدارة الأجهزة'), 'manage_btn');
     });
     await step('device management', () async {
-      await tapOn(tester, find.widgetWithText(FilledButton, 'إدارة الاتصال'), note: 'manage connection');
+      await tapOn(tester, find.text('إدارة الأجهزة'), note: 'manage devices');
       await frames(tester, 'c1_to_device', total: const Duration(milliseconds: 500));
       await settle(tester, 400);
       await shot(tester, 'c1_device');
@@ -371,13 +422,9 @@ void main() {
     await step('tools', () async {
       await scrollTo(tester, find.text('إعادة محاولة الاتصال'), 'c1_scroll_tools', topMargin: 160);
       await shot(tester, 'c1_tools');
+      markRect(tester, find.text('إعادة محاولة الاتصال'), 'retry_btn');
       await scrollTo(tester, find.text('الفيرموير'), 'c1_scroll_fw', topMargin: 10);
       await shot(tester, 'c1_firmware');
-      await scrollTo(tester, find.text('التواصل مع المركبة'), 'c1_scroll_stat', topMargin: 10);
-      await shot(tester, 'c1_stat');
-    });
-    // [tutorial] إحصاءات الرابط وسجل الاتصال
-    await step('link stats and log', () async {
       await scrollTo(tester, find.text('إحصاءات الرابط'), 'c1_scroll_stats', topMargin: 10);
       await shot(tester, 'c1_stats');
       await scrollTo(tester, find.text('سجل الاتصال الأخير'), 'c1_scroll_log', topMargin: 10);
@@ -387,13 +434,23 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('ch02 register the vehicle and set a custom image', (tester) async {
-    final d = await boot(tester, 'ch02', vehicle: false, connected: true, registered: false, dtcs: false);
-    await tester.runAsync(() async {
-      // خطة الصيانة والسجل جاهزة لتظهر بعد اختيار المركبة.
-    });
-    await step('home connected', () async {
+  // V05–V12: انطواء بطاقة الترحيب، وتسجيل المركبة، والصورة والمواصفات،
+  // والدوّار، والأدوات.
+  testWidgets('ch02 register the vehicle, image, specs and the new home', (tester) async {
+    final d = await boot(tester, 'ch02', vehicle: false, connected: false, registered: false, dtcs: false);
+    await step('welcome collapse', () async {
+      await shot(tester, 'c2_home_disc');
+      d.ble.connectNow();
+      await tester.pump();
+      await tester.runAsync(() async {
+        await d.ble.loadProtocolCatalog();
+        await d.ble.refreshDetectionStatus();
+      });
+      await frames(tester, 'c2_collapse', total: const Duration(milliseconds: 2200));
+      await settle(tester, 800);
+      await dismissSnack(tester);
       await shot(tester, 'c2_home_connected');
+      markRect(tester, find.descendant(of: find.byType(AppBar), matching: find.text('متصل')), 'badge');
     });
     await step('vehicle sheet', () async {
       final pickBtn = find.text('اختيار أو إضافة مركبة');
@@ -401,23 +458,82 @@ void main() {
       await frames(tester, 'c2_sheet_open', total: const Duration(milliseconds: 450));
       await settle(tester, 600);
       await shot(tester, 'c2_sheet');
+      markRect(tester, find.text('إضافة مركبة جديدة'), 'add_vehicle');
       await tapOn(tester, find.text('إضافة مركبة جديدة'), note: 'add vehicle');
-      await frames(tester, 'c2_form_open', total: const Duration(milliseconds: 400));
+      await frames(tester, 'c2_form_open', total: const Duration(milliseconds: 450));
+      await settle(tester, 300);
       await shot(tester, 'c2_form');
     });
-    await step('read vin', () async {
+    await step('vin shortcut and read', () async {
+      await tapOn(tester, find.byKey(const ValueKey('registration-vin-shortcut')), note: 'vin shortcut', scroll: false);
+      await frames(tester, 'c2_to_vin', total: const Duration(milliseconds: 800));
+      await settle(tester, 400);
+      await shot(tester, 'c2_vin_step');
       await tapOn(tester, find.text('قراءة VIN من الجهاز'), note: 'read VIN');
-      await frames(tester, 'c2_vin_read', total: const Duration(milliseconds: 500), fps: 15);
-      await settle(tester, 500);
+      await frames(tester, 'c2_vin_read', total: const Duration(milliseconds: 600), fps: 15);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await settle(tester, 1200);
       await shot(tester, 'c2_vin');
+      final decoded = find.text('ما استُنتج من رقم الهيكل');
+      await scrollTo(tester, decoded, 'c2_scroll_decode', topMargin: 90);
+      await shot(tester, 'c2_decode');
+      markRect(tester, find.ancestor(of: decoded, matching: find.byType(Container)).first, 'decode_card');
+      final apply = find.byKey(const ValueKey('vin-decode-apply'));
+      await tapOn(tester, apply, note: 'apply');
+      await frames(tester, 'c2_apply', total: const Duration(milliseconds: 600));
+      await settle(tester, 600);
+      await shot(tester, 'c2_applied');
+      await dismissSnack(tester);
+    });
+    Future<void> pick(Key key, String query, String value, String tag) async {
+      await tapOn(tester, find.byKey(key), note: tag);
+      await frames(tester, '${tag}_open', total: const Duration(milliseconds: 450));
+      await settle(tester, 300);
+      await shot(tester, '${tag}_sheet');
+      final search = find.widgetWithText(TextField, 'ابحث…');
+      if (search.evaluate().isNotEmpty) {
+        final field = search.last;
+        final typed = <String>[];
+        for (var i = 1; i <= query.length; i++) {
+          await tester.enterText(field, query.substring(0, i));
+          await tester.pump(const Duration(milliseconds: 120));
+          final f = '${tag}_type_${(i - 1).toString().padLeft(3, '0')}';
+          await shot(tester, f, logEntry: false);
+          typed.add('shots/$f.png');
+        }
+        currentLog?.add({'type': 'frames', 'name': '${tag}_type', 'fps': 6, 'files': typed});
+        await settle(tester, 500);
+        await shot(tester, '${tag}_search');
+      }
+      await tapOn(tester, find.text(value).last, note: value, scroll: false);
+      await frames(tester, '${tag}_close', total: const Duration(milliseconds: 450));
+      await settle(tester, 400);
+    }
+
+    await step('form top', () async {
+      await scrollFrames(tester, 'c2_form_up', -3000, within: vScroll().last, duration: const Duration(milliseconds: 900));
+      await settle(tester, 300);
+      await shot(tester, 'c2_form_filled');
+    });
+    await step('make if needed', () async {
+      if (find.text(demoMake).evaluate().isEmpty) await pick(const ValueKey('spec-make'), 'Toyo', demoMake, 'c2_make');
+    });
+    await step('model', () => pick(const ValueKey('spec-model'), 'Cam', demoModel, 'c2_model'));
+    await step('year if needed', () async {
+      if (find.descendant(of: find.byKey(const ValueKey('spec-year')), matching: find.text('$demoYear')).evaluate().isEmpty) {
+        await pick(const ValueKey('spec-year'), '2019', '$demoYear', 'c2_year');
+      }
+      await shot(tester, 'c2_identity');
     });
     await step('name', () async {
-      final field = find.widgetWithText(TextField, 'مثال: سيارة العائلة / كامري 2019');
+      final field = find.byWidgetPredicate((w) => w is TextField && '${w.decoration?.labelText ?? ''}${w.decoration?.hintText ?? ''}'.contains('اسم المركبة'));
+      await scrollTo(tester, field, 'c2_scroll_name', topMargin: 330);
+      await tester.ensureVisible(field.first);
+      await settle(tester, 300);
       await tapOn(tester, field, note: 'name');
-      // [tutorial] كتابة الاسم حرفاً حرفاً
       final typed = <String>[];
       for (var i = 1; i <= demoVehicleName.length; i++) {
-        await tester.enterText(field, demoVehicleName.substring(0, i));
+        await tester.enterText(field.first, demoVehicleName.substring(0, i));
         await tester.pump(const Duration(milliseconds: 60));
         final f = 'c2_type_name_${(i - 1).toString().padLeft(3, '0')}';
         await shot(tester, f, logEntry: false);
@@ -427,45 +543,47 @@ void main() {
       await settle(tester, 300);
       await shot(tester, 'c2_name');
     });
-    Future<void> pick(String hint, String query, String value, String tag) async {
-      await tapOn(tester, find.text(hint), note: hint);
-      await frames(tester, '${tag}_open', total: const Duration(milliseconds: 400));
-      await settle(tester, 300);
-      await shot(tester, '${tag}_sheet');
-      final search = find.widgetWithText(TextField, 'ابحث…');
-      if (search.evaluate().isNotEmpty) {
-        await tester.enterText(search.last, query);
-        await settle(tester, 500);
-        await shot(tester, '${tag}_search');
-      }
-      await tapOn(tester, find.text(value).last, note: value, scroll: false);
-      await frames(tester, '${tag}_close', total: const Duration(milliseconds: 400));
-      await settle(tester, 300);
-    }
-
-    await step('make', () => pick('اختر الماركة', 'Toyo', demoMake, 'c2_make'));
-    await step('model', () => pick('اختر الموديل', 'Cam', demoModel, 'c2_model'));
-    await step('year', () => pick('اختر سنة الصنع', '2019', '$demoYear', 'c2_year'));
     await step('odometer', () async {
       final btn = find.byKey(const ValueKey('registration-read-odometer'));
+      await tester.ensureVisible(btn);
+      await settle(tester, 300);
       await tapOn(tester, btn, note: 'read odometer');
-      await frames(tester, 'c2_odo_read', total: const Duration(milliseconds: 500), fps: 15);
-      await settle(tester, 400);
+      await frames(tester, 'c2_odo_read', total: const Duration(milliseconds: 600), fps: 15);
+      await settle(tester, 500);
       await shot(tester, 'c2_odometer');
+      markRect(tester, find.byKey(const ValueKey('registration-odometer')), 'odo_field');
     });
     await step('save', () async {
-      await tapOn(tester, find.text('حفظ المركبة'), note: 'save');
+      final save = find.text('حفظ المركبة');
+      await tester.ensureVisible(save);
+      await settle(tester, 300);
+      await shot(tester, 'c2_before_save');
+      await tapOn(tester, save, note: 'save');
       await frames(tester, 'c2_saving', total: const Duration(milliseconds: 900), fps: 15);
       await settle(tester, 1200);
       await shot(tester, 'c2_saved');
       final result = find.textContaining(demoVin);
+      markRect(tester, result.last, 'result_tile');
       final tile = find.ancestor(of: result.last, matching: find.byType(ListTile));
       await tapOn(tester, tile.evaluate().isNotEmpty ? tile : result.last, note: 'select vehicle');
       await frames(tester, 'c2_selected', total: const Duration(milliseconds: 700));
       await settle(tester, 900);
       await decodeImages(tester);
-      await settle(tester, 300);
+      await settle(tester, 6000);
+      await dismissSnack(tester);
       await shot(tester, 'c2_home_vehicle');
+    });
+    await step('vehicle card details', () async {
+      // التفاصيل مطوية خلف «عرض المزيد» في بطاقة المركبة.
+      final more = find.byKey(const ValueKey('vehicle-card-more'));
+      await scrollTo(tester, more, 'c2_scroll_more', topMargin: 380);
+      await tapOn(tester, find.descendant(of: more, matching: find.text('عرض المزيد')), note: 'show more');
+      await settle(tester, 500);
+      await scrollTo(tester, find.text('رقم الهيكل (VIN)'), 'c2_scroll_card', topMargin: 380);
+      await shot(tester, 'c2_card');
+      markRect(tester, find.text('سنة الصنع'), 'card_year');
+      markRect(tester, find.text('رقم الهيكل (VIN)'), 'card_vin');
+      await scrollHomeTop(tester, 'c2_card_top');
     });
     await step('custom image', () async {
       final edit = find.byTooltip('تعديل صورة المركبة');
@@ -506,44 +624,80 @@ void main() {
       await scrollHomeTop(tester, 'c2_scroll_top');
       await decodeImages(tester);
       await shot(tester, 'c2_home_image');
+      await settle(tester, 6000);
+      await dismissSnack(tester);
     });
-    await step('home overview', () async {
-      await settle(tester, 6000); // اختفاء إشعار الحفظ قبل التمرير
-      await scrollTo(tester, find.text('حالة المركبة'), 'c2_scroll_overview', topMargin: 10);
-      await shot(tester, 'c2_overview');
-      await scrollTo(tester, find.text('الفحص الشامل'), 'c2_scroll_tools', topMargin: 80);
-      await shot(tester, 'c2_tools');
-    });
-    // [tutorial] فتح «المزيد من الأدوات» وموضع شريط التبويبات
-    await step('more tools', () async {
-      final more = find.text('المزيد من الأدوات');
-      await scrollTo(tester, more, 'c2_scroll_more', topMargin: 330);
-      await tapOn(tester, more, note: 'more tools');
-      await frames(tester, 'c2_more_open', total: const Duration(milliseconds: 600));
-      await settle(tester, 400);
-      await scrollFrames(tester, 'c2_more_scroll', 300, duration: const Duration(milliseconds: 900));
+    await step('vehicle specs', () async {
+      final row = find.text('المواصفات');
+      await scrollTo(tester, row, 'c2_scroll_specs', topMargin: 420);
+      await shot(tester, 'c2_specs_row');
+      await tapOn(tester, row, note: 'specs');
+      await frames(tester, 'c2_specs_open', total: const Duration(milliseconds: 500));
+      await settle(tester, 500);
+      await shot(tester, 'c2_specs_sheet');
+      final eng = find.textContaining('A25A-FKS');
+      if (eng.evaluate().isNotEmpty) {
+        await tester.ensureVisible(eng.first);
+        await settle(tester, 300);
+        await tapOn(tester, eng.first, note: 'engine', scroll: false);
+        await settle(tester, 400);
+      }
+      for (final label in ['بنزين', 'أوتوماتيك']) {
+        final f = find.text(label);
+        if (f.evaluate().isEmpty) continue;
+        await tester.ensureVisible(f.first);
+        await settle(tester, 300);
+        await tapOn(tester, f.first, note: label, scroll: false);
+        await settle(tester, 400);
+      }
+      final engine = find.textContaining('L ');
+      await shot(tester, 'c2_specs_filled');
+      final save = find.byKey(const ValueKey('vehicle-specs-save'));
+      await tester.ensureVisible(save);
       await settle(tester, 300);
-      await shot(tester, 'c2_more');
+      await shot(tester, 'c2_specs_ready');
+      markRect(tester, save, 'specs_save');
+      await tapOn(tester, save, note: 'save specs', scroll: false);
+      await frames(tester, 'c2_specs_saving', total: const Duration(milliseconds: 700));
+      await settle(tester, 600);
+      await shot(tester, 'c2_specs_saved');
+      engine.evaluate();
+      await settle(tester, 6000);
+      await dismissSnack(tester);
+    });
+    await step('quick tools and tools tab', () async {
+      final header = find.text('الأكثر استخداماً — وكل الأدوات في «الأدوات»');
+      await scrollTo(tester, header, 'c2_scroll_tools', topMargin: 330);
+      await shot(tester, 'c2_tools');
+      final more = find.descendant(of: find.byType(HomeQuickToolsSection), matching: find.text('عرض المزيد'));
+      markRect(tester, more, 'view_more');
+      await tapOn(tester, more, note: 'view more');
+      await frames(tester, 'c2_to_tools_tab', total: const Duration(milliseconds: 600));
+      await settle(tester, 500);
+      await shot(tester, 'c2_tools_tab');
+      markRect(tester, find.byType(GridView).evaluate().isNotEmpty ? find.byType(GridView) : find.byType(AllToolsScreen), 'tools_grid');
       markRect(tester, find.byType(NavigationBar), 'navbar');
     });
     await finish(tester, d);
   });
 
   // -------------------------------------------------------------------------
+  // V13–V19: الفحص الشامل، واللافتة الحرجة، والنتيجة، ومسح الأكواد،
+  // والأنظمة، وبطاقات الأعطال وتفاصيلها.
   testWidgets('ch03 comprehensive scan, systems and faults', (tester) async {
     final d = await boot(tester, 'ch03', dtcs: false);
     await step('home ready', () async {
+      final tool = find.descendant(of: find.byType(HomeQuickToolsSection), matching: find.text('الفحص الشامل'));
+      await scrollTo(tester, tool, 'c3_scroll_tool', topMargin: 330);
       await shot(tester, 'c3_home');
     });
     await step('open scanner', () async {
-      final hero = find.widgetWithText(FilledButton, 'فحص شامل');
-      await tapOn(tester, hero.evaluate().isNotEmpty ? hero : find.text('الفحص الشامل'), note: 'full scan');
+      await tapOn(tester, find.descendant(of: find.byType(HomeQuickToolsSection), matching: find.text('الفحص الشامل')), note: 'full scan');
       await frames(tester, 'c3_to_scanner', total: const Duration(milliseconds: 500));
       await settle(tester, 400);
       await shot(tester, 'c3_scanner');
       markRect(tester, find.text('بدء الفحص الشامل'), 'start_scan');
     });
-    // [tutorial] الحالة الفارغة قبل أول فحص
     await step('scanner empty state', () async {
       final empty = find.text('لم يُجرَ فحص شامل بعد');
       await scrollTo(tester, empty, 'c3_scroll_empty', topMargin: 330);
@@ -553,7 +707,7 @@ void main() {
     });
     await step('run scan', () async {
       d.ble.scanDelay = const Duration(milliseconds: 260);
-      d.ble.dtcsPresent = true; // الأعطال الحقيقية للمركبة التوضيحية تظهر بالفحص
+      d.ble.dtcsPresent = true;
       await tapOn(tester, find.text('بدء الفحص الشامل'), note: 'start scan');
       final files = <String>[];
       var i = 0;
@@ -589,7 +743,6 @@ void main() {
         await shot(tester, 'c3_sec_$k');
       }
     });
-    // [tutorial] قسم الإجراءات وحوارا مسح الأكواد (يُلغى في النهاية)
     await step('clear codes dialogs', () async {
       await scrollTo(tester, find.text('الإجراءات'), 'c3_scroll_actions', topMargin: 10);
       await shot(tester, 'c3_actions');
@@ -611,57 +764,76 @@ void main() {
       await tapOn(tester, find.text('إلغاء').last, note: 'cancel', scroll: false);
       await frames(tester, 'c3_clear_cancel', total: const Duration(milliseconds: 450));
       await settle(tester, 400);
+      await goBack(tester, 'c3_back_scanner');
+      await settle(tester, 500);
+      await dismissSnack(tester);
     });
     await step('systems screen', () async {
-      await tapOn(tester, find.byTooltip('أنظمة المركبة'), note: 'systems', scroll: false);
-      await frames(tester, 'c3_to_systems', total: const Duration(milliseconds: 500));
+      await openMoreTool(tester, 'أنظمة المركبة', 'c3_to_systems');
       await settle(tester, 400);
       await shot(tester, 'c3_systems');
+      markRect(tester, find.textContaining('الوسائد الهوائية'), 'srs_row');
       await scrollFrames(tester, 'c3_systems_scroll', 420, duration: const Duration(milliseconds: 900));
       await shot(tester, 'c3_systems2');
       await goBack(tester, 'c3_back_systems');
-      await goBack(tester, 'c3_back_home');
-      await settle(tester, 500);
-      await dismissSnack(tester);
-      await shot(tester, 'c3_home_banner');
     });
     await step('faults tab', () async {
-      await openTab(tester, 'الأعطال', 'c3_to_faults');
+      // تحليل ذكي جديد يستغرق ثوانٍ: يظهر الإرشاد المبدئي أولاً ثم النتيجة.
+      d.c.dtcAnalysisDelay = const Duration(seconds: 6);
+      unawaited(d.c.analyzeDtcCodes(d.c.dtcCodes, force: true));
+      await tester.pump();
+      await openTab(tester, 'الأدوات', 'c3_to_tools');
+      await tapOn(tester, find.byKey(const ValueKey('tool-grid-item:faults')), note: 'faults');
+      await settle(tester, 600);
+      await settle(tester, 600);
+      await dismissSnack(tester);
+      await shot(tester, 'c3_faults_pending');
+      final bar = find.textContaining('جارٍ تحليل');
+      if (bar.evaluate().isNotEmpty) markRect(tester, bar.first, 'pending_card');
+      final cause = find.text('السبب المرجّح');
+      for (var i = 0; i < 200 && d.c.dtcAnalysisLoading; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      cause.evaluate();
+      await ackCritical(tester, d);
+      await frames(tester, 'c3_faults_load', total: const Duration(milliseconds: 1000), fps: 15);
       await settle(tester, 800);
       await dismissSnack(tester);
       await shot(tester, 'c3_faults');
+      markRect(tester, find.text('السبب المرجّح').evaluate().isNotEmpty ? find.text('السبب المرجّح') : find.text('P0301'), 'fault_cause');
       await scrollFrames(tester, 'c3_faults_scroll', 520, duration: const Duration(milliseconds: 1100));
       await shot(tester, 'c3_faults2');
+      await scrollFrames(tester, 'c3_faults_up', -2000, duration: const Duration(milliseconds: 600));
     });
     await step('fault details', () async {
-      await scrollFrames(tester, 'c3_faults_up', -2000, duration: const Duration(milliseconds: 600));
-      await tapOn(tester, find.text('Cylinder 1 Misfire Detected'), note: 'P0301');
+      final title = find.text('خلل في احتراق الأسطوانة الأولى');
+      await scrollTo(tester, title, 'c3_scroll_p0301', topMargin: 250);
+      await tapOn(tester, title.first, note: 'P0301');
       await frames(tester, 'c3_to_details', total: const Duration(milliseconds: 500));
       await settle(tester, 800);
       await shot(tester, 'c3_details');
-      await scrollFrames(tester, 'c3_details_scroll', 560, duration: const Duration(milliseconds: 1100));
-      await shot(tester, 'c3_details2');
-      await scrollFrames(tester, 'c3_details_scroll2', 560, duration: const Duration(milliseconds: 1100));
-      await shot(tester, 'c3_details3');
-      await goBack(tester, 'c3_back_details');
-    });
-    await step('freeze frame', () async {
-      final ff = find.text('إطار التجميد (Mode 02)');
-      if (ff.evaluate().isNotEmpty) {
-        await scrollTo(tester, ff, 'c3_scroll_ff', topMargin: 40);
-        await shot(tester, 'c3_freeze');
+      for (var k = 0; k < 4; k++) {
+        await scrollFrames(tester, 'c3_details_scroll_$k', 560, duration: const Duration(milliseconds: 1100));
+        await shot(tester, 'c3_details${k + 2}');
+      }
+      final related = find.textContaining('مرتبط');
+      if (related.evaluate().isNotEmpty) {
+        await scrollTo(tester, related.first, 'c3_scroll_related', topMargin: 200);
+        await shot(tester, 'c3_related');
+        markRect(tester, related.first, 'related');
       }
     });
     await finish(tester, d);
   });
 
   // -------------------------------------------------------------------------
+  // V20–V25: البيانات الحية، والقراءة غير الطبيعية، وتسجيل الجلسة،
+  // والتنبيهات، والمراقبة والحدود.
   testWidgets('ch04 live data, smart alerts and notifications', (tester) async {
     final d = await boot(tester, 'ch04', scanned: true);
     final b = d.ble;
     await step('open live', () async {
-      await scrollTo(tester, find.text('البيانات الحية'), 'c4_scroll_tools', topMargin: 220);
-      await openTool(tester, 'البيانات الحية', 'c4_to_live');
+      await openMoreTool(tester, 'البيانات الحية', 'c4_to_live');
       await shot(tester, 'c4_live_wait');
       await frames(tester, 'c4_live_fill', total: const Duration(milliseconds: 3000), fps: 15);
       await shot(tester, 'c4_live');
@@ -675,16 +847,9 @@ void main() {
       b..rpm = 790..load = 23..throttle = 15.3..maf = 3.6..map = 33..timing = 9.5;
       await frames(tester, 'c4_rev_down', total: const Duration(milliseconds: 2400), fps: 15);
     });
-    await step('all readings', () async {
-      final all = find.text('كل القراءات');
-      await scrollTo(tester, all, 'c4_scroll_all', topMargin: 10);
-      await shot(tester, 'c4_all');
-      await scrollFrames(tester, 'c4_scroll_all2', 600, duration: const Duration(milliseconds: 1200));
-      await shot(tester, 'c4_all2');
-    });
-    // [tutorial] شريحة «درجات الحرارة» ووسوم حالة الحساسات
     await step('category chip', () async {
       await scrollTo(tester, find.text('كل القراءات'), 'c4_scroll_chips', topMargin: 10);
+      await shot(tester, 'c4_all');
       final chip = find.descendant(of: find.byType(ChoiceChip), matching: find.textContaining('درجات الحرارة'));
       await tapOn(tester, chip.first, note: 'temperature chip');
       await frames(tester, 'c4_chip', total: const Duration(milliseconds: 600));
@@ -692,20 +857,6 @@ void main() {
       await shot(tester, 'c4_chip_temp');
       markRect(tester, find.textContaining('حرارة سائل التبريد'), 'coolant_tile');
     });
-    await step('detail sheet', () async {
-      final rpmTile = find.textContaining('RPM');
-      if (rpmTile.evaluate().isNotEmpty) {
-        await tapOn(tester, rpmTile, note: 'rpm detail');
-        await frames(tester, 'c4_sheet_open', total: const Duration(milliseconds: 450));
-        await settle(tester, 600);
-        await shot(tester, 'c4_sheet');
-        await scrollFrames(tester, 'c4_sheet_scroll', 420, within: find.byType(Scrollable).last, duration: const Duration(milliseconds: 900));
-        await shot(tester, 'c4_sheet2');
-        await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
-        await settle(tester, 800);
-      }
-    });
-    // [tutorial] تسجيل جلسة القيادة ثم إيقافها وحفظها
     await step('recording', () async {
       await scrollFrames(tester, 'c4_rec_top', -4000, duration: const Duration(milliseconds: 600));
       await settle(tester, 300);
@@ -763,7 +914,6 @@ void main() {
       currentLog?.add({'type': 'frames', 'name': 'c4_crit', 'fps': 4, 'files': files});
       await shot(tester, 'c4_critical');
     });
-    // [tutorial] ورقة الحساس: سجل الحالة غير الطبيعية والرسم والنطاق المتوقع
     await step('anomaly sheet', () async {
       await settle(tester, 3000);
       final ack = find.text('تم الاطلاع');
@@ -779,7 +929,7 @@ void main() {
       await frames(tester, 'c4_anom_open', total: const Duration(milliseconds: 500));
       await settle(tester, 700);
       await shot(tester, 'c4_anom');
-      for (var k = 0; k < 3; k++) {
+      for (var k = 0; k < 2; k++) {
         await scrollFrames(tester, 'c4_anom_scroll_$k', 480, within: find.byType(Scrollable).last, duration: const Duration(milliseconds: 1100));
         await settle(tester, 200);
         await shot(tester, 'c4_anom${k + 2}');
@@ -787,39 +937,22 @@ void main() {
       await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
       await settle(tester, 800);
     });
-    await step('fuel and voltage', () async {
-      b..coolant = 95..fuel = 13..ctrlVolts = 12.6..battVolts = 12.6;
-      // قاعدة الوقود تحتاج 3 قراءات متتالية (يُقرأ كل 3 دورات) والجهد 3 قراءات
-      for (var i = 0; i < 30 && find.byType(SnackBar).evaluate().isEmpty; i++) {
-        await settle(tester, 1000);
-      }
-      await settle(tester, 600);
-      await shot(tester, 'c4_fuel_alert');
-      await dismissSnack(tester, name: 'c4_swipe_fuel');
-      for (var i = 0; i < 30 && find.byType(SnackBar).evaluate().isEmpty; i++) {
-        await settle(tester, 1000);
-      }
-      await settle(tester, 600);
-      await shot(tester, 'c4_fuel_volt');
-      await dismissSnack(tester, name: 'c4_swipe2');
-    });
     await step('notifications', () async {
       await goBack(tester, 'c4_back_home');
+      await openTab(tester, 'الرئيسية', 'c4_to_home');
       await scrollHomeTop(tester, 'c4_home_top');
+      await dismissSnack(tester);
+      await waitConnected(tester, d);
+      await decodeImages(tester);
       await shot(tester, 'c4_home_alerts');
-      await tapOn(tester, find.byType(Badge).evaluate().isNotEmpty ? find.byTooltip('التنبيهات').evaluate().isNotEmpty ? find.byTooltip('التنبيهات') : find.byIcon(Icons.notifications_rounded) : find.byIcon(Icons.notifications_none_rounded), note: 'bell', scroll: false);
+      final bell = find.byTooltip('التنبيهات');
+      await tapOn(tester, bell.evaluate().isNotEmpty ? bell.first : find.byIcon(Icons.notifications_rounded).first, note: 'bell', scroll: false);
       await frames(tester, 'c4_to_notifs', total: const Duration(milliseconds: 500));
       await settle(tester, 600);
+      await waitConnected(tester, d);
       await shot(tester, 'c4_notifs');
-      await scrollFrames(tester, 'c4_notifs_scroll', 600, duration: const Duration(milliseconds: 1300));
-      await shot(tester, 'c4_notifs2');
-      await scrollFrames(tester, 'c4_notifs_scroll2', 600, duration: const Duration(milliseconds: 1300));
-      await shot(tester, 'c4_notifs3');
     });
-    // [tutorial] تصفية التنبيهات حسب الخطورة ثم حذف تنبيه بالسحب
     await step('notification filter and swipe', () async {
-      await scrollFrames(tester, 'c4_notifs_up', -4000, duration: const Duration(milliseconds: 700));
-      await settle(tester, 300);
       await tapOn(tester, find.byTooltip('تصفية حسب الخطورة'), note: 'severity filter', scroll: false);
       await frames(tester, 'c4_sev_open', total: const Duration(milliseconds: 400));
       await settle(tester, 300);
@@ -828,6 +961,7 @@ void main() {
       await frames(tester, 'c4_sev_pick', total: const Duration(milliseconds: 500));
       await settle(tester, 500);
       await shot(tester, 'c4_notifs_critical');
+      markRect(tester, find.byTooltip('مسح التصفية'), 'filter_bar');
       await tapOn(tester, find.byTooltip('مسح التصفية'), note: 'clear filter', scroll: false);
       await frames(tester, 'c4_filter_clear', total: const Duration(milliseconds: 450));
       await settle(tester, 500);
@@ -864,17 +998,14 @@ void main() {
           await tapOn(tester, mon, note: 'monitoring');
           await frames(tester, 'c4_to_monitoring', total: const Duration(milliseconds: 500));
           await settle(tester, 500);
+          await waitConnected(tester, d);
           await shot(tester, 'c4_monitoring');
           await scrollFrames(tester, 'c4_mon_scroll', 650, duration: const Duration(milliseconds: 1300));
           await shot(tester, 'c4_monitoring2');
-          await scrollFrames(tester, 'c4_mon_scroll2', 650, duration: const Duration(milliseconds: 1300));
-          await shot(tester, 'c4_monitoring3');
         }
       }
     });
-    // [tutorial] تعديل حد تنبيه وحفظه
     await step('thresholds', () async {
-      // العنوان قد يكون فوق الشاشة بعد التمرير السابق: نمرّر إلى صف الحد نفسه.
       await scrollTo(tester, find.text('الوقود منخفض'), 'c4_scroll_limits', topMargin: 150);
       await shot(tester, 'c4_limits');
       final plus = find.byTooltip('زيادة حرارة المحرك فوق المعتاد');
@@ -895,15 +1026,38 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // V29–V30: السجل من الشريط العلوي، والتحليل الذكي للجلسات.
   testWidgets('ch05 history and multi-session AI analysis', (tester) async {
     final d = await boot(tester, 'ch05', scanned: true);
-    await step('history tab', () async {
-      await openTab(tester, 'السجل', 'c5_to_history');
+    await step('carousel', () async {
+      // الأخيرة: صفحات الدوّار (بطاقة المركبة فوقه لها صفحتا المجسّم والصورة).
+      final pv = find.byType(PageView).last;
+      await scrollTo(tester, pv, 'c5_scroll_carousel', topMargin: 60);
+      await settle(tester, 1500);
+      await shot(tester, 'c5_car_fav');
+      markRect(tester, find.byKey(const ValueKey('carousel-indicator-0')), 'car_dots');
+      // RTL: الصفحة التالية بالسحب نحو اليمين.
+      await swipeFrames(tester, pv, 260, 'c5_swipe1');
+      await settle(tester, 600);
+      await shot(tester, 'c5_car_health');
+      await swipeFrames(tester, pv, 260, 'c5_swipe2');
+      await settle(tester, 600);
+      await shot(tester, 'c5_car_maint');
+    });
+    await step('home top', () async {
+      await scrollHomeTop(tester, 'c5_car_top');
+    });
+    await step('history header', () async {
+      await shot(tester, 'c5_home');
+      markRect(tester, find.byKey(const ValueKey('header-history-button')), 'history_btn');
+      await tapOn(tester, find.byKey(const ValueKey('header-history-button')), note: 'history', scroll: false);
+      await frames(tester, 'c5_to_history', total: const Duration(milliseconds: 500));
+      await settle(tester, 600);
       await shot(tester, 'c5_history');
     });
-    // [tutorial] البحث في السجل وفتح تفاصيل عملية
     await step('history search', () async {
       final field = find.widgetWithText(TextField, 'بحث في السجل');
+      markRect(tester, field, 'search_field');
       await tapOn(tester, field, note: 'search', scroll: false);
       const q = 'P0301';
       final files = <String>[];
@@ -926,11 +1080,8 @@ void main() {
       await shot(tester, 'c5_hist_sheet');
       await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
       await settle(tester, 600);
+      await goBack(tester, 'c5_back_history');
     });
-    await step('back home', () async {
-      await openTab(tester, 'الرئيسية', 'c5_to_home');
-    });
-    // [tutorial] سجل صحة المركبة على الخادم (زر «سجل الصحة» في بطاقة المركبة)
     await step('health record', () async {
       final btn = find.text('سجل الصحة');
       await scrollTo(tester, btn, 'c5_scroll_hr', topMargin: 380);
@@ -939,27 +1090,12 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle(tester, 1200);
       await shot(tester, 'c5_health_record');
-      await scrollFrames(tester, 'c5_hr_scroll', 500, duration: const Duration(milliseconds: 1100));
-      await shot(tester, 'c5_health_record2');
       await goBack(tester, 'c5_back_hr');
-    });
-    await step('diagnostic history', () async {
-      final btn = find.text('سجل التشخيص');
-      await scrollTo(tester, btn, 'c5_scroll_btn', topMargin: 380);
-      await tapOn(tester, btn, note: 'diagnostic history');
-      await frames(tester, 'c5_to_diag', total: const Duration(milliseconds: 500));
-      await settle(tester, 900);
-      await shot(tester, 'c5_diag_history');
+      await scrollHomeTop(tester, 'c5_home_top');
     });
     await step('open analysis', () async {
-      final cmp = find.text('مقارنة الجلسات وتحليلها');
-      if (cmp.evaluate().isNotEmpty) {
-        await tapOn(tester, cmp, note: 'compare');
-      } else {
-        await goBack(tester, 'c5_back');
-        await openMoreTool(tester, 'التحليل الذكي للجلسات', 'c5_to_ai');
-      }
-      await frames(tester, 'c5_to_ai', total: const Duration(milliseconds: 500));
+      await openMoreTool(tester, 'التحليل الذكي للجلسات', 'c5_to_ai');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle(tester, 900);
       await shot(tester, 'c5_ai_sessions');
     });
@@ -974,14 +1110,6 @@ void main() {
       }
       await settle(tester, 300);
       await shot(tester, 'c5_selected');
-      final show = find.text('عرض');
-      await scrollTo(tester, show, 'c5_scroll_show', topMargin: 120);
-      await tapOn(tester, show, note: 'compare table');
-      await frames(tester, 'c5_table_open', total: const Duration(milliseconds: 450));
-      await settle(tester, 500);
-      await shot(tester, 'c5_table');
-      await scrollFrames(tester, 'c5_table_scroll', 380, duration: const Duration(milliseconds: 900));
-      await shot(tester, 'c5_table2');
     });
     await step('send analysis', () async {
       final preview = find.text('معاينة ما سيُرسل');
@@ -999,36 +1127,41 @@ void main() {
       for (var k = 0; k < 4; k++) {
         await scrollFrames(tester, 'c5_result_scroll_$k', 600, duration: const Duration(milliseconds: 1200));
         await shot(tester, 'c5_result${k + 2}');
+        final p1 = find.textContaining('فحص دائرة الوسادة الهوائية لدى مختص');
+        if (p1.evaluate().isNotEmpty && k == 2) markRect(tester, p1.first, 'priority1');
       }
     });
     await finish(tester, d);
   });
 
   // -------------------------------------------------------------------------
+  // V31–V32: «اسأل عن سيارتك...» من الرئيسية، وتبويب المساعد، والإجابة.
   testWidgets('ch06 AI vehicle assistant conversation', (tester) async {
     final d = await boot(tester, 'ch06', scanned: true);
-    await step('assistant home', () async {
-      await scrollTo(tester, find.text('المساعد الذكي للمركبة'), 'c6_scroll_tools', topMargin: 220);
-      await openTool(tester, 'المساعد الذكي للمركبة', 'c6_to_assistant');
+    await step('assistant tab glimpse', () async {
+      await openTab(tester, 'اسأل AI', 'c6_to_ai_tab');
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-      await settle(tester, 900);
-      await shot(tester, 'c6_assistant_home');
-      await scrollFrames(tester, 'c6_home_scroll', 500, duration: const Duration(milliseconds: 1100));
-      await shot(tester, 'c6_assistant_home2');
-      await scrollFrames(tester, 'c6_home_up', -1500, duration: const Duration(milliseconds: 600));
+      await settle(tester, 1200);
+      await shot(tester, 'c6_ai_tab');
+      await scrollFrames(tester, 'c6_ai_tab_scroll', 450, duration: const Duration(milliseconds: 1100));
+      await shot(tester, 'c6_ai_tab2');
+      await openTab(tester, 'الرئيسية', 'c6_to_home');
+      await settle(tester, 400);
+      await shot(tester, 'c6_home');
+      markRect(tester, find.text('اسأل عن سيارتك...'), 'ask_bar');
     });
-    await step('new chat', () async {
-      final newChat = find.text('محادثة جديدة');
-      await tapOn(tester, newChat, note: 'new chat');
-      await frames(tester, 'c6_to_chat', total: const Duration(milliseconds: 500));
-      await settle(tester, 600);
+    await step('quick bar', () async {
+      await tapOn(tester, find.text('اسأل عن سيارتك...'), note: 'ask bar', scroll: false);
+      await frames(tester, 'c6_to_chat', total: const Duration(milliseconds: 700));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await settle(tester, 800);
       await shot(tester, 'c6_chat_empty');
     });
     await step('type question', () async {
       final field = find.byType(TextField).last;
       await tapOn(tester, field, note: 'input', scroll: false);
       await settle(tester, 300);
-      const q = 'لماذا يتكرر عطل P0301 في سيارتي، وهل له علاقة بالصيانة؟';
+      const q = 'لماذا يتكرر عطل P0301 في سيارتي؟';
       final files = <String>[];
       for (var i = 2; i <= q.length; i += 2) {
         await tester.enterText(field, q.substring(0, i));
@@ -1073,7 +1206,7 @@ void main() {
       await shot(tester, 'c6_answer');
     });
     await step('read answer', () async {
-      for (var k = 0; k < 5; k++) {
+      for (var k = 0; k < 4; k++) {
         await scrollFrames(tester, 'c6_answer_scroll_$k', 520, within: find.byType(Scrollable).first, duration: const Duration(milliseconds: 1200));
         await shot(tester, 'c6_answer${k + 2}');
       }
@@ -1081,6 +1214,7 @@ void main() {
     await step('suggested action', () async {
       final act = find.text('افتح جدول الصيانة');
       if (act.evaluate().isNotEmpty) {
+        markRect(tester, act, 'action_btn');
         await tapOn(tester, act, note: 'open maintenance');
         await frames(tester, 'c6_to_maintenance', total: const Duration(milliseconds: 600));
         await settle(tester, 800);
@@ -1091,14 +1225,15 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('ch07 maintenance, baseline and health score', (tester) async {
-    final d = await boot(tester, 'ch07', scanned: true);
+  // V28, V33–V35: مركز الصيانة، وسجل العداد، وخط الأساس، وتبويب الصحة.
+  testWidgets('ch07 maintenance, odometer, baseline and health score', (tester) async {
+    final d = await boot(tester, 'ch07', scanned: true, ecuOdometer: false);
     await step('maintenance', () async {
-      await scrollTo(tester, find.text('مركز الصيانة'), 'c7_scroll_tools', topMargin: 260);
+      final tool = find.descendant(of: find.byType(HomeQuickToolsSection), matching: find.text('مركز الصيانة'));
+      await scrollTo(tester, tool, 'c7_scroll_tools', topMargin: 330);
       await openTool(tester, 'مركز الصيانة', 'c7_to_maint');
       await shot(tester, 'c7_maint');
     });
-    // [tutorial] تسجيل صيانة زيت المحرك المتأخرة
     await step('log service', () async {
       final logBtn = find.widgetWithText(TextButton, 'تسجيل');
       await scrollTo(tester, logBtn, 'c7_scroll_log', topMargin: 330);
@@ -1117,19 +1252,19 @@ void main() {
       await scrollFrames(tester, 'c7_log_up', -3000, duration: const Duration(milliseconds: 600));
       await settle(tester, 300);
     });
-    await step('maintenance rest', () async {
-      for (var k = 0; k < 4; k++) {
-        await scrollFrames(tester, 'c7_maint_scroll_$k', 560, duration: const Duration(milliseconds: 1200));
-        await shot(tester, 'c7_maint${k + 2}');
-      }
-      final menu = find.byTooltip('خيارات البند');
-      if (menu.evaluate().isNotEmpty) {
-        await tapOn(tester, menu, note: 'item menu');
-        await frames(tester, 'c7_menu_open', total: const Duration(milliseconds: 350));
-        await shot(tester, 'c7_item_menu');
-        await tester.tapAt(const Offset(30, 400));
-        await settle(tester, 500);
-      }
+    await step('odometer history', () async {
+      final hist = find.byKey(const ValueKey('odometer-history'));
+      await shot(tester, 'c7_odo_card');
+      await tapOn(tester, hist, note: 'odometer history');
+      await frames(tester, 'c7_odo_open', total: const Duration(milliseconds: 500));
+      await settle(tester, 700);
+      await shot(tester, 'c7_odo_history');
+      final synced = find.text('متزامن مع الخادم');
+      if (synced.evaluate().isNotEmpty) markRect(tester, synced.first, 'odo_synced');
+      final trip = find.text('رحلة مسجّلة');
+      if (trip.evaluate().isNotEmpty) markRect(tester, trip.first, 'odo_trip');
+      await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
+      await settle(tester, 600);
       await goBack(tester, 'c7_back_maint');
     });
     await step('baseline', () async {
@@ -1137,24 +1272,29 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle(tester, 900);
       await shot(tester, 'c7_baseline_local');
-      await tapOn(tester, find.byTooltip('تحديث من الخادم'), note: 'fetch baseline', scroll: false);
-      await frames(tester, 'c7_baseline_fetch', total: const Duration(milliseconds: 700), fps: 15);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-      await settle(tester, 1200);
+      final refresh = find.byTooltip('تحديث من الخادم');
+      if (refresh.evaluate().isNotEmpty) {
+        await tapOn(tester, refresh, note: 'fetch baseline', scroll: false);
+        await frames(tester, 'c7_baseline_fetch', total: const Duration(milliseconds: 700), fps: 15);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await settle(tester, 1200);
+      }
       await shot(tester, 'c7_baseline');
-      for (var k = 0; k < 6; k++) {
+      for (var k = 0; k < 4; k++) {
         await scrollFrames(tester, 'c7_base_scroll_$k', 580, duration: const Duration(milliseconds: 1200));
         await shot(tester, 'c7_baseline${k + 2}');
       }
       await goBack(tester, 'c7_back_baseline');
     });
     await step('health tab', () async {
-      await openTab(tester, 'الصحة', 'c7_to_health');
+      await openTab(tester, 'الأدوات', 'c7_to_tools');
+      await tapOn(tester, find.byKey(const ValueKey('tool-grid-item:health')), note: 'health');
+      await settle(tester, 600);
       await frames(tester, 'c7_health_anim', total: const Duration(milliseconds: 1200));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await settle(tester, 800);
       await shot(tester, 'c7_health');
-      for (var k = 0; k < 11; k++) {
+      for (var k = 0; k < 10; k++) {
         await scrollFrames(tester, 'c7_health_scroll_$k', 600, duration: const Duration(milliseconds: 1200));
         await shot(tester, 'c7_health${k + 2}');
       }
@@ -1163,15 +1303,88 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('ch08 reports, trips, sync, systems and settings', (tester) async {
-    final d = await boot(tester, 'ch08', scanned: true);
+  // V26–V27, V36–V38: الرحلات ومسارها، والتقارير، والمزامنة ومعلومات
+  // الصفحة، والإعدادات.
+  testWidgets('ch08 trips, route, reports, sync and settings', (tester) async {
+    final d = await boot(tester, 'ch08', scanned: true, ecuOdometer: false);
+    await step('trips', () async {
+      final tool = find.descendant(of: find.byType(HomeQuickToolsSection), matching: find.text('الرحلات'));
+      await scrollTo(tester, tool, 'c8_scroll_trips_tool', topMargin: 330);
+      await openTool(tester, 'الرحلات', 'c8_to_trips');
+      await settle(tester, 600);
+      await shot(tester, 'c8_trips');
+      final total = find.text('مجموع المسافة');
+      if (total.evaluate().isNotEmpty) markRect(tester, total.first, 'trips_total');
+      await scrollFrames(tester, 'c8_trips_scroll', 520, duration: const Duration(milliseconds: 1100));
+      await shot(tester, 'c8_trips2');
+    });
+    await step('route consent', () async {
+      final sw = find.byKey(const ValueKey('trip-route-switch'));
+      if (sw.evaluate().isNotEmpty) {
+        await scrollTo(tester, sw, 'c8_scroll_route_switch', topMargin: 330);
+        await shot(tester, 'c8_route_card');
+        await tapOn(tester, sw, note: 'route switch');
+        await frames(tester, 'c8_consent_open', total: const Duration(milliseconds: 450));
+        await settle(tester, 300);
+        await shot(tester, 'c8_consent');
+        markRect(tester, find.byKey(const ValueKey('trip-route-consent')), 'consent_btn');
+        await tapOn(tester, find.byKey(const ValueKey('trip-route-consent')), note: 'agree', scroll: false);
+        await frames(tester, 'c8_consent_ok', total: const Duration(milliseconds: 450));
+        await settle(tester, 500);
+        await shot(tester, 'c8_route_on');
+      }
+    });
+    await step('trip details', () async {
+      await scrollFrames(tester, 'c8_trips_up', -4000, duration: const Duration(milliseconds: 600));
+      await settle(tester, 300);
+      final list = find.text('الرحلات المسجّلة');
+      await scrollTo(tester, list, 'c8_scroll_list', topMargin: 60);
+      await shot(tester, 'c8_trip_list');
+      // الرحلة التي لها مسار (trip-demo-1) هي الثانية في القائمة.
+      final opts = find.byTooltip('خيارات الرحلة');
+      await tapOn(tester, opts.at(1), note: 'trip options', scroll: false);
+      await frames(tester, 'c8_trip_menu', total: const Duration(milliseconds: 350));
+      await settle(tester, 300);
+      await tapOn(tester, find.text('التفاصيل').last, note: 'trip details', scroll: false);
+      await frames(tester, 'c8_trip_open', total: const Duration(milliseconds: 500));
+      await settle(tester, 700);
+      await shot(tester, 'c8_trip_details');
+      final added0 = find.text('أُضيفت إلى العداد');
+      if (added0.evaluate().isNotEmpty) markRect(tester, find.ancestor(of: added0.first, matching: find.byType(Row)).first, 'odo_added');
+      final view = find.byKey(const ValueKey('view-trip-route'));
+      if (view.evaluate().isNotEmpty) {
+        await tester.ensureVisible(view);
+        await settle(tester, 300);
+        await shot(tester, 'c8_view_route');
+        await tapOn(tester, view, note: 'view route', scroll: false);
+        await frames(tester, 'c8_route_open', total: const Duration(milliseconds: 1200));
+        await settle(tester, 900);
+        await shot(tester, 'c8_route');
+        final fit = find.byKey(const ValueKey('fit-trip-route'));
+        if (fit.evaluate().isNotEmpty) {
+          await tapOn(tester, fit, note: 'fit', scroll: false);
+          await frames(tester, 'c8_route_fit', total: const Duration(milliseconds: 700));
+          await settle(tester, 400);
+          await shot(tester, 'c8_route2');
+        }
+        markRect(tester, find.byKey(const ValueKey('trip-route-map')), 'route_map');
+        await goBack(tester, 'c8_back_route');
+      }
+      for (var k = 0; k < 4; k++) {
+        await scrollFrames(tester, 'c8_trip_scroll_$k', 460, within: find.byType(Scrollable).last, duration: const Duration(milliseconds: 1000));
+        await shot(tester, 'c8_trip_details${k + 2}');
+        final cons = find.text('متوسط الاستهلاك');
+        if (k == 0 && cons.evaluate().isNotEmpty) markRect(tester, find.ancestor(of: cons.first, matching: find.byType(Row)).first, 'consumption');
+      }
+    });
+    await step('close trips', () async {
+      await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
+      await settle(tester, 600);
+      await goBack(tester, 'c8_back_trips');
+    });
     await step('reports center', () async {
-      await scrollTo(tester, find.text('مركز التقارير'), 'c8_scroll_tools', topMargin: 260);
-      await openTool(tester, 'مركز التقارير', 'c8_to_reports');
+      await openMoreTool(tester, 'مركز التقارير', 'c8_to_reports');
       await shot(tester, 'c8_reports');
-      await scrollFrames(tester, 'c8_reports_scroll', 600, duration: const Duration(milliseconds: 1200));
-      await shot(tester, 'c8_reports2');
-      await scrollFrames(tester, 'c8_reports_up', -2000, duration: const Duration(milliseconds: 600));
     });
     await step('generate report', () async {
       final action = find.byKey(const ValueKey('report-action-comprehensive'));
@@ -1179,7 +1392,6 @@ void main() {
       await frames(tester, 'c8_options_open', total: const Duration(milliseconds: 450));
       await settle(tester, 400);
       await shot(tester, 'c8_options');
-      // [tutorial] خيار الخصوصية: إخفاء رقم الهيكل جزئياً
       final mask = find.text('إخفاء رقم الهيكل (VIN) جزئياً');
       if (mask.evaluate().isNotEmpty) {
         await tapOn(tester, mask, note: 'mask VIN', scroll: false);
@@ -1194,14 +1406,14 @@ void main() {
       for (var i = 0; i < 12; i++) {
         await tester.runAsync(() async {
           await Future<void>.delayed(const Duration(milliseconds: 250));
-          await d.printing.servePending('${shotsDir}/../pdf');
+          await d.printing.servePending('$outDir/pdf');
         });
         await tester.pump(const Duration(milliseconds: 200));
       }
       await decodeImages(tester, 6);
       await settle(tester, 800);
       await shot(tester, 'c8_preview');
-      for (var k = 0; k < 3; k++) {
+      for (var k = 0; k < 2; k++) {
         await scrollFrames(tester, 'c8_preview_scroll_$k', 640, duration: const Duration(milliseconds: 1300));
         await decodeImages(tester, 2);
         await shot(tester, 'c8_preview${k + 2}');
@@ -1215,36 +1427,12 @@ void main() {
       await goBack(tester, 'c8_back_preview');
       await goBack(tester, 'c8_back_reports');
     });
-    await step('systems', () async {
-      await openMoreTool(tester, 'أنظمة المركبة', 'c8_to_systems');
-      await shot(tester, 'c8_systems');
-      await goBack(tester, 'c8_back_systems');
-    });
-    await step('trips', () async {
-      await openMoreTool(tester, 'الرحلات', 'c8_to_trips');
-      await shot(tester, 'c8_trips');
-      await scrollFrames(tester, 'c8_trips_scroll', 500, duration: const Duration(milliseconds: 1100));
-      await shot(tester, 'c8_trips2');
-      // [tutorial] تفاصيل رحلة
-      final chip = find.text('رحلة مكتملة');
-      if (chip.evaluate().isNotEmpty) {
-        await tapOn(tester, chip.first, note: 'trip details');
-        await frames(tester, 'c8_trip_open', total: const Duration(milliseconds: 500));
-        await settle(tester, 600);
-        await shot(tester, 'c8_trip_details');
-        await scrollFrames(tester, 'c8_trip_scroll', 420, within: find.byType(Scrollable).last, duration: const Duration(milliseconds: 1000));
-        await shot(tester, 'c8_trip_details2');
-        await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
-        await settle(tester, 600);
-      }
-      await goBack(tester, 'c8_back_trips');
-    });
-    await step('sync', () async {
+    await step('sync and page info', () async {
       await openMoreTool(tester, 'المزامنة مع الخادم', 'c8_to_sync');
       await shot(tester, 'c8_sync');
-      // [tutorial] «مزامنة الآن»
       final now = find.text('مزامنة الآن');
       if (now.evaluate().isNotEmpty) {
+        markRect(tester, now, 'sync_now');
         await tapOn(tester, now, note: 'sync now');
         await frames(tester, 'c8_syncing', total: const Duration(milliseconds: 900), fps: 15);
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
@@ -1253,11 +1441,23 @@ void main() {
         await settle(tester, 6000);
         await dismissSnack(tester);
       }
+      final info = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('page-info:'));
+      if (info.evaluate().isNotEmpty) {
+        await tapOn(tester, info.first, note: 'page info', scroll: false);
+        await frames(tester, 'c8_info_open', total: const Duration(milliseconds: 500));
+        await settle(tester, 500);
+        await shot(tester, 'c8_info');
+        await scrollFrames(tester, 'c8_info_scroll', 420, within: find.byType(Scrollable).last, duration: const Duration(milliseconds: 1000));
+        await shot(tester, 'c8_info2');
+        await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
+        await settle(tester, 600);
+      }
       await goBack(tester, 'c8_back_sync');
     });
     await step('settings and theme', () async {
       await openTab(tester, 'الإعدادات', 'c8_to_settings');
       await shot(tester, 'c8_settings');
+      markRect(tester, find.text('الفاتح'), 'theme_light');
       await tapOn(tester, find.text('الفاتح'), note: 'light theme');
       await frames(tester, 'c8_theme_light', total: const Duration(milliseconds: 600));
       await shot(tester, 'c8_settings_light');
@@ -1268,9 +1468,9 @@ void main() {
       await openTab(tester, 'الإعدادات', 'c8_back_settings');
       await tapOn(tester, find.text('الداكن'), note: 'dark theme');
       await frames(tester, 'c8_theme_dark', total: const Duration(milliseconds: 600));
-      // [tutorial] الحركة وسهولة الاستخدام والمراقبة
       await scrollTo(tester, find.text('تقليل الحركة'), 'c8_scroll_motion', topMargin: 200);
       await shot(tester, 'c8_settings_motion');
+      markRect(tester, find.text('تقليل الحركة'), 'reduce_motion');
       final adv = find.text('عرض الأدوات المتقدمة');
       if (adv.evaluate().isNotEmpty) {
         await tapOn(tester, adv, note: 'advanced');
@@ -1291,18 +1491,37 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // [tutorial] رسالة خطأ واضحة: مركبة مختارة وجهاز التشخيص غير متصل.
-  testWidgets('ch09 disconnected device state', (tester) async {
-    final d = await boot(tester, 'ch09', connected: false);
-    await step('home disconnected', () async {
-      await shot(tester, 'c9_home_disconnected');
+  // V34 (الترحيب بعد الغياب) وV39 (فارغة • خطأ): جهاز غير متصل بعد غياب.
+  testWidgets('ch09 welcome back, error and empty states', (tester) async {
+    final d = await boot(tester, 'ch09', connected: false, seed: false, lastActive: DateTime.now().subtract(const Duration(days: 3, hours: 4)));
+    await step('welcome back', () async {
+      // التطبيق يعود إلى الواجهة بعد غياب 3 أيام (كما يفعل التطبيق عند الفتح).
+      await fakeAwait(tester, d.c.userActivity.onForeground(), label: 'foreground', maxMs: 3000);
+      await settle(tester, 1500);
+      await decodeImages(tester);
+      await shot(tester, 'c9_welcome_back');
+      final card = find.byKey(const ValueKey('smart-welcome-back-card'));
+      if (card.evaluate().isNotEmpty) {
+        await scrollTo(tester, card, 'c9_scroll_wb', topMargin: 120);
+        await shot(tester, 'c9_welcome_card');
+        markRect(tester, find.byKey(const ValueKey('welcome-back-odometer')), 'wb_odometer');
+      }
     });
-    await step('scanner disconnected', () async {
-      await scrollTo(tester, find.text('الفحص الشامل'), 'c9_scroll_tools', topMargin: 220);
-      await openTool(tester, 'الفحص الشامل', 'c9_to_scanner');
+    await step('connect failure', () async {
+      await scrollHomeTop(tester, 'c9_home_top');
+      d.ble.lastIdOverride = d.ble.freematics.remoteId.str;
+      await tapOn(tester, find.byKey(const ValueKey('home-connect-button')), note: 'connect', scroll: false);
+      await frames(tester, 'c9_connecting', total: const Duration(milliseconds: 1500), fps: 15);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+      await settle(tester, 2500);
+      await shot(tester, 'c9_connect_failed');
+    });
+    await step('empty trips', () async {
+      final tool = find.descendant(of: find.byType(HomeQuickToolsSection), matching: find.text('الرحلات'));
+      await scrollTo(tester, tool, 'c9_scroll_tools', topMargin: 330);
+      await openTool(tester, 'الرحلات', 'c9_to_trips');
       await settle(tester, 600);
-      await shot(tester, 'c9_scanner_disconnected');
-      markRect(tester, find.text('جهاز التشخيص غير متصل'), 'disc_card');
+      await shot(tester, 'c9_trips_empty');
     });
     await finish(tester, d);
   });

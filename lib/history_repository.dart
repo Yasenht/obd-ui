@@ -1,9 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/account_storage.dart';
 import 'models.dart';
 
 class HistoryRepository {
+  HistoryRepository({Future<SharedPreferences> Function()? preferencesLoader})
+      : _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
+
+  final Future<SharedPreferences> Function() _preferencesLoader;
   static const _storageKey = 'inspection_history_v1';
 
   /// سلسلة عمليات الحفظ — كل حفظ يقرأ ويكتب نفس المفتاح في
@@ -12,8 +17,8 @@ class HistoryRepository {
   Future<void> _saveQueue = Future.value();
 
   Future<List<InspectionRecord>> load() async {
-    final preferences = await SharedPreferences.getInstance();
-    final raw = preferences.getString(_storageKey);
+    final preferences = await _preferencesLoader();
+    final raw = await preferences.loadString(_storageKey);
     if (raw == null || raw.isEmpty) return <InspectionRecord>[];
     try {
       final records = decodeHistory(raw);
@@ -44,13 +49,13 @@ class HistoryRepository {
   Future<void> _saveNow(InspectionRecord record) async {
     final records = await load();
     records.insert(0, record);
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _preferencesLoader();
     await preferences.setString(
         _storageKey, encodeHistory(records.take(100).toList()));
   }
 
   Future<void> clear() async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _preferencesLoader();
     await preferences.remove(_storageKey);
   }
 }

@@ -247,6 +247,20 @@ class VehicleImageRepository extends ChangeNotifier {
     return meta;
   }
 
+  /// حُذفت المركبة نهائياً: تُمحى صورتها من الهاتف بلا طلب إلى الخادم.
+  Future<void> forget(String vehicleKey) async {
+    await load();
+    final meta = _meta.remove(vehicleKey);
+    final pending = _pendingDeletes.remove(vehicleKey);
+    if (meta == null && !pending) return;
+    if (meta != null) {
+      _bytes.remove(meta.fileName);
+      await _files.delete(meta.fileName).catchError((Object _) {});
+    }
+    await _persist();
+    _notify();
+  }
+
   /// استعادة الصورة الافتراضية: حذف المخصصة محلياً وطلب حذفها من الخادم.
   Future<void> restoreDefault(String vehicleKey) async {
     _requireVehicleKey(vehicleKey);

@@ -90,10 +90,28 @@ class SectionHeader extends StatelessWidget {
 // ============================================================
 
 class StatusPill extends StatelessWidget {
-  const StatusPill({super.key, required this.status, this.compact = false});
+  const StatusPill({
+    super.key,
+    required this.status,
+    this.compact = false,
+    this.label,
+    this.color,
+    this.semanticsLabel,
+  });
 
   final ObdConnectionStatus status;
   final bool compact;
+
+  /// تسمية بديلة (لغة الواجهة، أو حالة أدق مثل «تعذّر الاتصال»). null =
+  /// [labelOf].
+  final String? label;
+
+  /// لون بديل للنبرة (مثل تحذير عند اتصال الجهاز دون تواصل مع المركبة).
+  /// null = [colorOf].
+  final Color? color;
+
+  /// وصف قارئ الشاشة كاملاً. null = «حالة الاتصال: التسمية».
+  final String? semanticsLabel;
 
   static Color colorOf(ObdConnectionStatus status, BuildContext context) {
     final palette = Palette.of(context);
@@ -133,13 +151,13 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = colorOf(status, context);
-    final label = labelOf(status);
+    final color = this.color ?? colorOf(status, context);
+    final label = this.label ?? labelOf(status);
     final busy = status == ObdConnectionStatus.connecting ||
         status == ObdConnectionStatus.scanning ||
         status == ObdConnectionStatus.reconnecting;
     return Semantics(
-      label: 'حالة الاتصال: $label',
+      label: semanticsLabel ?? 'حالة الاتصال: $label',
       liveRegion: true,
       excludeSemantics: true,
       child: AnimatedContainer(
@@ -170,7 +188,7 @@ class StatusPill extends StatelessWidget {
                 duration: AppMotion.duration(context, AppMotion.short),
                 child: Text(
                   label,
-                  key: ValueKey(status),
+                  key: ValueKey('$status|$label'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -339,7 +357,6 @@ class _ErrorBannerState extends State<ErrorBanner> {
                 if (widget.onDismiss != null)
                   IconButton(
                     tooltip: 'إغلاق',
-                    visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.close_rounded,
                         size: AppSizes.iconSm + 2, color: palette.textMuted),
                     onPressed: widget.onDismiss,
@@ -375,7 +392,7 @@ class _ErrorBannerState extends State<ErrorBanner> {
               ),
             if (details != null)
               AnimatedSize(
-                duration: AppMotion.duration(context, AppMotion.card),
+                duration: AppMotion.sizeDuration(context, AppMotion.card),
                 curve: AppMotion.standard,
                 alignment: AlignmentDirectional.topStart,
                 child: _showDetails
@@ -732,14 +749,19 @@ class ActionTile extends StatelessWidget {
     final caption = enabled ? subtitle : (disabledReason ?? subtitle);
     final align =
         centered ? CrossAxisAlignment.center : CrossAxisAlignment.start;
+    // أداة فعّالة بلا لون مخصص: مربع الأيقونة بلون الإبراز (#FFD369) والأيقونة
+    // داكنة فوقه (10.43:1). المعطّلة تبقى رمادية خفيفة.
+    final filled = enabled && accent == null;
+    final accentColor = AppAccentColor.of(context);
     final iconBox = Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: palette.tint(iconTone),
+        color: filled ? accentColor.accentColor : palette.tint(iconTone),
         borderRadius: AppRadius.mdAll,
       ),
-      child: Icon(icon, size: 22, color: iconTone),
+      child: Icon(icon,
+          size: 22, color: filled ? accentColor.onAccentColor : iconTone),
     );
     return Semantics(
       button: true,
@@ -913,8 +935,7 @@ Future<bool> confirmAction(
           style: destructive
               ? FilledButton.styleFrom(
                   backgroundColor: palette.error,
-                  foregroundColor:
-                      palette.isDark ? AppColors.oliveDark : Colors.white)
+                  foregroundColor: palette.onError)
               : null,
           onPressed: () => Navigator.pop(context, true),
           child: Text(confirmLabel),

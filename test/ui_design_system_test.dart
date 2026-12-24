@@ -17,9 +17,11 @@ import 'package:drive_scope/screens/diagnostic_common.dart';
 import 'package:drive_scope/screens/fault_details_screen.dart';
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/screens/settings_screen.dart';
+import 'package:drive_scope/services/vehicle_assistant_controller.dart';
 import 'package:drive_scope/theme/app_colors.dart';
 import 'package:drive_scope/theme/app_theme.dart';
 import 'package:drive_scope/widgets/app_motion.dart';
+import 'package:drive_scope/widgets/assistant_components.dart';
 import 'package:drive_scope/widgets/common.dart';
 import 'package:drive_scope/widgets/live_gauge.dart';
 import 'package:flutter/material.dart';
@@ -368,6 +370,45 @@ void main() {
       expect(find.text('رد خام 7E8'), findsOneWidget);
     });
 
+    testWidgets('تقليل الحركة: الأقسام التي يتغيّر حجمها تفتح وتُغلق بلا خطأ',
+        (tester) async {
+      await tester.pumpWidget(_host(
+          const MotionExpandable(
+              title: 'تفاصيل تقنية', child: Text('رد خام 7E8')),
+          reduceMotion: true));
+      for (final shown in [true, false]) {
+        await tester.tap(find.text('تفاصيل تقنية'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('رد خام 7E8'), shown ? findsOneWidget : findsNothing);
+      }
+
+      await tester.pumpWidget(_host(
+          const ErrorBanner(message: 'تعذّر الاتصال', details: 'raw 7E8'),
+          reduceMotion: true));
+      await tester.tap(find.text('التفاصيل التقنية'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('raw 7E8'), findsOneWidget);
+
+      Widget send(AssistantRequestPhase? phase) => _host(
+          Row(children: [
+            AssistantSendButton(
+                sending: phase != null,
+                phase: phase,
+                onSend: () {},
+                onStop: () {}),
+          ]),
+          reduceMotion: true);
+      await tester.pumpWidget(send(null));
+      final idle = tester.getSize(find.byType(AssistantSendButton)).width;
+      await tester.pumpWidget(send(AssistantRequestPhase.connecting));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AssistantSendButton)).width,
+          greaterThan(idle));
+    });
+
     testWidgets('مخطط القراءات: اللمس يحدد أقرب قراءة فعلية', (tester) async {
       final t0 = DateTime(2026, 12, 5, 10);
       final points = [
@@ -474,6 +515,7 @@ void main() {
       await tester.tap(find.text('الإعدادات'));
       await tester.pumpAndSettle();
       final state = tester.state<MainShellState>(find.byType(MainShell));
+      // الإعدادات آخر التبويبات الخمسة.
       expect(state.currentIndex, 4);
 
       await tester.binding.handlePopRoute();
@@ -500,9 +542,12 @@ void main() {
       final controller = AppController();
       await tester.pumpWidget(shell(controller));
       await tester.pump();
-      expect(find.text('مرحباً بك في مركز تشخيص سيارتك'), findsOneWidget);
-      expect(find.text('إدارة الاتصال'), findsOneWidget);
-      expect(find.textContaining('اختر مركبتك'), findsOneWidget);
+      // بطاقة الترحيب المدمجة (HOME_SCREEN_HERO_CARD_REDESIGN.md §7).
+      expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
+      expect(find.text('الاتصال بالجهاز'), findsOneWidget);
+      expect(find.text('إدارة الأجهزة'), findsOneWidget);
+      // بلا مركبة: بطاقة المركبة توجّه لاختيار مركبة.
+      expect(find.textContaining('حدّد مركبة مسجّلة'), findsOneWidget);
       controller.dispose();
     });
 

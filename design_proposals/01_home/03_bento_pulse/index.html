@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriveScope — الرئيسية — شبكة النبض</title>
+<script>
+  document.documentElement.dataset.theme = location.hash === '#dark' ? 'dark' : 'light';
+  document.fonts.ready.then(() => document.documentElement.setAttribute(
+    'data-page-height', Math.ceil(document.body.getBoundingClientRect().height)));
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+<style>
+/* ───────── Tokens ───────── */
+:root{
+  --font:'Rubik', system-ui, sans-serif;
+  --r-hero:28px; --r-vehicle:24px; --r-mid:22px; --r-tile:18px; --r-inner:12px; --r-pill:999px;
+  --gap:12px; --margin:16px;
+  --press:cubic-bezier(.2,.8,.2,1);
+}
+[data-theme="light"]{
+  --page:#EEF1F8; --tile:#FFFFFF; --tint:#E4E9FB; --line:#D3DAF0;
+  --ink:#0B1250; --muted:#4F5785;
+  --cobalt:#111FA2; --hero:#111FA2; --hero-text:#FFFFFF; --hero-sub:#C9D1FF; --hero-accent:#53CBF3;
+  --electric:#5478FF; --elink:#3350E8; --scan:#3352EE;
+  --cyan:#53CBF3; --on-cyan:#0B1250;
+  --yellow:#FFDE42; --on-yellow:#111FA2;
+  --warn:#C2560C; --warn-tint:#FFF1E6; --warn-on-tint:#B0500B;
+  --nav:#0B1250; --nav-label:#B7C0F5;
+  --ambient:0 12px 32px rgba(11,18,80,.20);
+  --car-body:#4865F5; --car-body-2:#111FA2; --car-glass:#18226E; --car-line:rgba(255,255,255,.32);
+  --car-tire:#0B1250; --car-rim:#CBD4FF; --car-light-front:#E9FBFF; --car-light-rear:#E5484D;
+  --car-shadow:rgba(11,18,80,.38);
+  --glyph-opacity:.26;
+}
+[data-theme="dark"]{
+  --page:#070B2E; --tile:#111A55; --tint:#1A2478; --line:#2A3585;
+  --ink:#F2F4FF; --muted:#A5AEE6;
+  --cobalt:#111FA2; --hero:#1B2BD0; --hero-text:#FFFFFF; --hero-sub:#D2D9FF; --hero-accent:#53CBF3;
+  --electric:#5478FF; --elink:#8FA6FF; --scan:#3D5CF5;
+  --cyan:#53CBF3; --on-cyan:#0B1250;
+  --yellow:#FFDE42; --on-yellow:#111FA2;
+  --warn:#FFB066; --warn-tint:rgba(255,176,102,.14); --warn-on-tint:#FFB066;
+  --nav:#1A2378; --nav-label:#9AA6E8;
+  --ambient:0 12px 32px rgba(0,0,0,.45);
+  --car-body:#7B95FF; --car-body-2:#2F45D8; --car-glass:#070B2E; --car-line:rgba(255,255,255,.30);
+  --car-tire:#03051A; --car-rim:#AFC0FF; --car-light-front:#E9FBFF; --car-light-rear:#FF6B6B;
+  --car-shadow:rgba(0,0,0,.75);
+  --glyph-opacity:.30;
+}
+
+/* ───────── Base ───────── */
+*{box-sizing:border-box}
+html{background:var(--page)}
+body{margin:0 0 0 auto; width:390px; background:var(--page); color:var(--ink);
+  font-family:var(--font); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;}
+p,h1,h2,h3{margin:0}
+button{font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:inherit}
+button:focus-visible{outline:3px solid var(--electric); outline-offset:2px}
+bdi{unicode-bidi:isolate}
+.ms{font-family:'Material Symbols Rounded'; font-weight:normal; font-style:normal; font-size:24px; line-height:1;
+  letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; direction:ltr;
+  font-feature-settings:'liga'; -webkit-font-smoothing:antialiased;
+  font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24; flex:none}
+.flip{transform:scaleX(-1)} /* directional glyphs mirrored for RTL */
+.num{font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+.press{transition:transform 140ms var(--press)}
+.press:active{transform:scale(.97)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ───────── Status bar ───────── */
+.statusbar{height:50px; display:flex; align-items:center; justify-content:space-between;
+  padding-inline:30px 26px; padding-top:6px; color:var(--ink)}
+.sb-time{font-weight:600; font-size:16px; letter-spacing:-.01em}
+.sb-icons{display:flex; align-items:center; gap:6px; direction:ltr}
+.sb-icons svg{display:block}
+.sb-batt{display:flex; align-items:center; gap:4px; font-size:12px; font-weight:600}
+
+/* ───────── App bar ───────── */
+.appbar{display:flex; align-items:center; gap:8px; padding:4px var(--margin) 8px; height:60px}
+.wordmark{font-weight:800; font-size:22px; letter-spacing:-.03em; margin-inline-end:auto; color:var(--ink)}
+.dev-chip{min-height:44px; display:flex; align-items:center}
+.dev-chip > span{display:flex; align-items:center; gap:6px; height:36px; padding-inline:10px 14px;
+  border-radius:var(--r-pill); background:var(--tile); color:var(--muted); font-weight:500; font-size:13px}
+.dev-chip .ms{font-size:18px; color:var(--muted)}
+.bell{position:relative; width:44px; height:44px; border-radius:50%; background:var(--tile);
+  display:grid; place-items:center; color:var(--ink)}
+.bell .ms{font-size:23px}
+.badge{position:absolute; top:-2px; inset-inline-end:-2px; min-width:20px; height:20px; padding-inline:5px;
+  border-radius:10px; background:var(--warn); color:#fff; font-size:12px; font-weight:700; line-height:20px; text-align:center;
+  box-shadow:0 0 0 2px var(--page)}
+[data-theme="dark"] .badge{color:#2A1400}
+
+/* ───────── Layout grid ───────── */
+.content{padding-inline:var(--margin)}
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:var(--gap)}
+.span2{grid-column:1 / -1}
+.tile{background:var(--tile); border-radius:var(--r-tile); position:relative}
+.sec-head{margin:30px 2px 12px}
+.sec-head h2{font-size:20px; font-weight:700; letter-spacing:-.01em}
+.sec-head p{font-size:13px; color:var(--muted); margin-top:2px}
+
+/* ───────── A · Connection hero ───────── */
+.hero{background:var(--hero); color:var(--hero-text); border-radius:var(--r-hero);
+  padding:22px 22px 22px; position:relative; overflow:hidden; isolation:isolate; margin-top:4px}
+.hero-glyph{position:absolute; left:-46px; top:14px; z-index:-1;
+  font-size:236px; color:var(--hero-accent); opacity:var(--glyph-opacity);
+  font-variation-settings:'FILL' 0,'wght' 160,'GRAD' 0,'opsz' 48}
+.hero-greet{font-size:13px; font-weight:500; color:var(--hero-accent)}
+.hero-title{font-size:31px; font-weight:800; line-height:1.14; letter-spacing:-.01em; margin-top:10px}
+.hero-sub{font-size:15px; color:var(--hero-sub); margin-top:8px}
+.cta{margin-top:20px; display:inline-flex; align-items:center; gap:8px; height:52px; padding-inline:18px 22px;
+  border-radius:18px; background:var(--yellow); color:var(--on-yellow); font-weight:600; font-size:16px}
+.cta .ms{font-size:22px}
+.cta:focus-visible{outline-color:#fff}
+
+/* ───────── B · Vehicle ───────── */
+.vehicle{border-radius:var(--r-vehicle); margin-top:46px; padding:16px 16px 16px}
+.stage{position:relative; height:42px}
+.car{position:absolute; inset-inline-end:-6px; top:-68px; width:244px; height:auto; display:block; overflow:visible}
+.photo-ctrl{display:flex; align-items:center; gap:4px; flex:none}
+.photo-ctrl .chip{font-size:12px; padding-inline:7px 9px; gap:4px}
+.photo-ctrl .chip .ms{font-size:15px}
+.edit-photo{width:44px; height:44px; border-radius:50%; background:var(--tint); color:var(--elink); display:grid; place-items:center}
+.edit-photo .ms{font-size:21px}
+.chip{display:inline-flex; align-items:center; gap:5px; height:28px; padding-inline:9px 11px; border-radius:var(--r-pill);
+  background:var(--tint); color:var(--ink); font-size:12.5px; font-weight:500; white-space:nowrap}
+.chip .ms{font-size:16px; color:var(--elink)}
+.v-id{display:flex; align-items:center; gap:12px; margin-top:14px}
+.brand-tile{width:62px; height:50px; border-radius:16px; background:var(--tint); display:grid; place-items:center; flex:none}
+.brand-tile span{font-style:italic; font-weight:800; font-size:10.5px; letter-spacing:.02em; color:var(--ink)}
+.v-names{flex:1; min-width:0}
+.v-model{font-size:24px; font-weight:800; line-height:1.1; letter-spacing:-.02em}
+.v-nick{font-size:14px; color:var(--muted); margin-top:3px; display:flex; align-items:center; gap:4px}
+.v-nick .ms{font-size:16px}
+.switch{position:absolute; inset-inline-start:0; top:-6px; min-height:44px; display:flex; align-items:center}
+.switch > span{display:inline-flex; align-items:center; gap:6px; height:40px; padding-inline:12px 16px;
+  border-radius:var(--r-pill); background:var(--tint); color:var(--elink); font-weight:600; font-size:14px}
+.switch .ms{font-size:20px}
+
+/* ───────── C/D · Key numbers ───────── */
+.stat{padding:14px 16px 16px; min-height:112px; display:flex; flex-direction:column; justify-content:space-between}
+.stat-top{display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:28px}
+.stat-label{font-size:13px; font-weight:500; color:var(--muted)}
+.stat-val{display:flex; align-items:baseline; gap:5px; margin-top:10px}
+.stat-val bdi{font-size:31px; font-weight:800; line-height:1}
+.stat-unit{font-size:14px; font-weight:500; color:var(--muted)}
+.chip-src{height:26px; font-size:12px; padding-inline:7px 9px}
+.chip-src .ms{font-size:15px}
+
+/* ───────── Health bento ───────── */
+.health{grid-template-rows:auto auto auto auto}
+.ring-tile{grid-row:span 2; border-radius:var(--r-mid); padding:14px 12px 14px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center}
+.ring{position:relative; width:108px; height:108px}
+.ring svg{display:block}
+.ring-center{position:absolute; inset:0; display:grid; place-content:center; gap:1px}
+.ring-center b{font-size:17px; font-weight:700; line-height:1.2}
+.ring-center small{font-size:12px; color:var(--muted)}
+.ring-label{margin-top:10px; font-size:14px; font-weight:600; display:flex; align-items:center; gap:2px}
+.ring-label .ms{font-size:18px; color:var(--muted)}
+.st{padding:12px 12px; min-height:80px; display:flex; align-items:center; gap:10px}
+.st-ic{width:38px; height:38px; border-radius:var(--r-inner); background:var(--tint); display:grid; place-items:center; flex:none}
+.st-ic .ms{font-size:21px; color:var(--elink)}
+.st-txt{min-width:0}
+.st-txt b{display:block; font-size:15px; font-weight:600; line-height:1.3}
+.st-txt span{display:block; font-size:13px; color:var(--muted); line-height:1.35}
+.st.warn .st-ic{background:var(--warn-tint)}
+.st.warn .st-ic .ms{color:var(--warn)}
+.st.warn .st-txt span{color:var(--warn-on-tint); font-weight:500}
+[data-theme="light"] .st.warn .st-txt span{color:var(--warn)}
+.details{min-height:64px; padding:10px 14px 10px 10px; display:flex; align-items:center; gap:10px}
+.details .st-txt{flex:1}
+.details .chev{color:var(--muted); font-size:24px}
+
+/* ───────── Records (lighter weight) ───────── */
+.rec{min-height:56px; border-radius:var(--r-tile); border:1.5px solid var(--line); display:flex; align-items:center; gap:8px;
+  padding-inline:16px 12px; font-weight:600; font-size:14px; white-space:nowrap}
+.rec .ms{font-size:20px; color:var(--elink)}
+.rec .go{margin-inline-start:auto; color:var(--muted); font-size:20px}
+
+/* ───────── Tools bento ───────── */
+.tool{padding:14px; display:flex; flex-direction:column; gap:10px; min-height:116px}
+.tool .st-ic{width:40px; height:40px}
+.tool b{display:block; font-size:15px; font-weight:600; line-height:1.3}
+.tool span.sub{display:block; font-size:13px; color:var(--muted); margin-top:2px; line-height:1.35}
+.scan{background:var(--scan); color:#fff; border-radius:var(--r-vehicle); padding:18px 18px 18px 16px; min-height:120px;
+  flex-direction:row; align-items:center; gap:14px}
+.scan .scan-ic{width:60px; height:60px; border-radius:18px; background:rgba(255,255,255,.16); display:grid; place-items:center; flex:none}
+.scan .scan-ic .ms{font-size:34px; color:#fff}
+.scan b{font-size:21px; font-weight:700}
+.scan span.sub{color:rgba(255,255,255,.92); font-size:14px}
+.scan .go{margin-inline-start:auto; font-size:26px; color:#fff}
+.assist{grid-row:span 2; border-radius:var(--r-mid); justify-content:space-between}
+.assist .ai-ic{width:52px; height:52px; border-radius:16px; background:var(--cyan); display:grid; place-items:center}
+.assist .ai-ic .ms{font-size:28px; color:var(--on-cyan)}
+.assist b{font-size:17px; font-weight:700}
+.ask{display:flex; align-items:center; gap:6px; height:40px; border-radius:var(--r-pill); background:var(--tint);
+  padding-inline:12px 8px; font-size:12.5px; color:var(--muted); white-space:nowrap}
+.ask .ms{font-size:18px; color:var(--elink)}
+.more{min-height:64px; flex-direction:row; align-items:center; gap:12px; padding:10px 14px 10px 10px; background:transparent;
+  border:1.5px solid var(--line)}
+.more .st-ic{width:40px; height:40px; background:var(--tile)}
+.more .go{margin-inline-start:auto; color:var(--muted)}
+.more > div{min-width:0}
+
+/* ───────── E/F · Vehicle data ───────── */
+.vin{padding-block:14px; padding-inline:16px 10px; display:flex; align-items:center; gap:10px}
+.vin .vin-txt{flex:1}
+.lbl{font-size:13px; font-weight:500; color:var(--muted)}
+.vin-val{font-size:18px; font-weight:600; letter-spacing:.05em; margin-top:2px; direction:ltr; text-align:right}
+.icon-btn{width:44px; height:44px; border-radius:14px; background:var(--tint); color:var(--elink); display:grid; place-items:center; flex:none}
+.icon-btn .ms{font-size:21px}
+.specs{padding-block:12px 16px; padding-inline:16px}
+.specs .icon-btn{margin-inline-end:-6px}
+.specs-head{display:flex; align-items:center; justify-content:space-between}
+.spec-chips{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:6px}
+.spec{height:36px; padding-inline:10px; border-radius:var(--r-pill); background:var(--tint); display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:500}
+
+/* ───────── Bottom nav ───────── */
+.navwrap{padding:30px var(--margin) 0}
+.nav{height:70px; border-radius:35px; background:var(--nav); box-shadow:var(--ambient);
+  display:flex; align-items:center; justify-content:space-between; padding-inline:9px}
+.nav-item{width:56px; height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  color:var(--nav-label); font-size:12px; font-weight:500}
+.nav-item .ms{font-size:24px; font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24}
+.nav-item.on{width:auto; height:52px; flex-direction:row; gap:7px; padding-inline:16px 18px; border-radius:26px;
+  background:var(--yellow); color:var(--on-yellow); font-size:15px; font-weight:600}
+.nav-item.on .ms{font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24}
+.home-ind{width:134px; height:5px; border-radius:3px; background:var(--ink); margin:16px auto 0}
+.safe{height:9px}
+
+/* ───────── Motion (documented; demo classes are NOT on the page at render) ───────── */
+@keyframes drum{from{transform:translateY(-90%)}to{transform:none}}
+.motion-demo .stat-val bdi .d{display:inline-block; animation:drum 700ms cubic-bezier(.2,.9,.25,1) both}
+@keyframes pulse{from{transform:scale(.4); opacity:.55}to{transform:scale(1.5); opacity:0}}
+.hero.is-connecting .hero-ring{position:absolute; inset-inline-end:10px; top:40px; width:170px; height:170px; border-radius:50%;
+  border:2px solid var(--hero-accent); animation:pulse 1600ms cubic-bezier(.2,.6,.3,1) infinite; z-index:-1}
+@media (prefers-reduced-motion: reduce){
+  .press{transition:none} .press:active{transform:none}
+  .motion-demo .stat-val bdi .d{animation:none}
+  .hero.is-connecting .hero-ring{animation:none; opacity:.35}
+}
+</style>
+</head>
+<body>
+
+<!-- Status bar -->
+<div class="statusbar" aria-hidden="true">
+  <span class="sb-time">2:11</span>
+  <span class="sb-icons">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C14 1.4 11.4.3 8.5.3S3 1.4 1 3.4l1.2 1.3C3.9 3.1 6.1 2.2 8.5 2.2Zm0 3.6c1.4 0 2.7.5 3.7 1.4l1.2-1.3c-1.3-1.2-3-1.9-4.9-1.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4Zm0 3.5c-.5 0-1 .2-1.3.5L8.5 11.2l1.3-1.4c-.3-.3-.8-.5-1.3-.5Z"/></svg>
+    <span class="sb-batt">
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-opacity=".45"/><rect x="2" y="2" width="4.4" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" fill="currentColor" fill-opacity=".45"/></svg>
+      <span>22%</span>
+    </span>
+  </span>
+</div>
+
+<!-- App bar -->
+<header class="appbar">
+  <bdi class="wordmark" dir="ltr">DriveScope</bdi>
+  <button class="dev-chip press" aria-label="جهاز التشخيص غير متصل، إدارة الأجهزة">
+    <span><span class="ms" aria-hidden="true">bluetooth_disabled</span>الجهاز</span>
+  </button>
+  <button class="bell press" aria-label="الإشعارات، 7 غير مقروءة">
+    <span class="ms" aria-hidden="true">notifications</span>
+    <span class="badge num" aria-hidden="true">7</span>
+  </button>
+</header>
+
+<main class="content">
+
+  <!-- A · Connection hero -->
+  <section class="hero" aria-labelledby="hero-title">
+    <span class="ms hero-glyph" aria-hidden="true">bluetooth_disabled</span>
+    <span class="hero-ring" aria-hidden="true"></span>
+    <p class="hero-greet">مرحباً بك في مركز تشخيص سيارتك</p>
+    <h1 class="hero-title" id="hero-title">جهاز التشخيص<br>غير متصل</h1>
+    <p class="hero-sub">اتصل بالجهاز لقراءة حالة المركبة.</p>
+    <button class="cta press"><span class="ms" aria-hidden="true">bluetooth_searching</span>إدارة الاتصال</button>
+  </section>
+
+  <!-- B · Vehicle (signature: car breaks out of the tile's top edge) -->
+  <section class="tile vehicle" aria-label="المركبة الحالية">
+    <div class="stage">
+      <!-- shared car.svg, inlined -->
+      <svg class="car" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="صورة المركبة">
+        <defs>
+          <linearGradient id="carBodyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--car-body)"/>
+            <stop offset="1" stop-color="var(--car-body-2, var(--car-body))"/>
+          </linearGradient>
+          <filter id="carShadowBlur" x="-10%" y="-200%" width="120%" height="500%">
+            <feGaussianBlur stdDeviation="6"/>
+          </filter>
+        </defs>
+        <g transform="translate(640 0) scale(-1 1)">
+          <ellipse class="car-shadow" cx="326" cy="214" rx="292" ry="9" fill="var(--car-shadow)" filter="url(#carShadowBlur)"/>
+          <path class="car-body" fill="url(#carBodyGrad)"
+            d="M44 160 C38 150 38 134 46 124 L56 116 C80 108 120 104 160 102
+               C200 84 230 62 262 54 C300 46 350 45 378 50 C410 60 440 84 462 100
+               C510 104 560 110 590 118 C606 124 614 134 614 146 L612 162
+               C610 168 604 172 596 172 L548 172 A56 56 0 0 0 436 172 L210 172
+               A54 54 0 0 0 102 172 L60 172 C50 172 44 168 44 160 Z"/>
+          <path class="car-glass" fill="var(--car-glass)"
+            d="M178 104 C210 86 236 68 266 60 C300 53 346 52 372 56 C398 66 420 82 440 100 L178 104 Z"/>
+          <path class="car-pillar" fill="url(#carBodyGrad)" d="M318 53 L331 53 L333 103 L320 103 Z"/>
+          <g class="car-line" fill="none" stroke="var(--car-line)" stroke-width="1.6" stroke-linecap="round">
+            <path d="M72 126 C200 118 420 112 600 126"/>
+            <path d="M224 105 C217 122 214 150 216 170"/>
+            <path d="M326 104 L328 170"/>
+            <path d="M436 103 C432 125 430 150 432 168"/>
+          </g>
+          <rect class="car-handle" x="282" y="118" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+          <rect class="car-handle" x="398" y="116" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+          <path class="car-mirror" fill="url(#carBodyGrad)" d="M436 94 C446 88 456 89 458 98 L442 101 Z"/>
+          <path class="car-light-front" fill="var(--car-light-front)" d="M584 117 C598 120 608 127 611 134 L588 130 Z"/>
+          <path class="car-light-rear" fill="var(--car-light-rear)" d="M46 124 L72 119 L74 129 L44 134 Z"/>
+          <g class="car-wheel">
+            <circle cx="156" cy="170" r="42" fill="var(--car-tire)"/>
+            <circle cx="156" cy="170" r="28" fill="var(--car-rim)"/>
+            <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+              <path d="M156 146 L156 194"/><path d="M134 158 L178 182"/><path d="M134 182 L178 158"/>
+            </g>
+            <circle cx="156" cy="170" r="7" fill="var(--car-tire)"/>
+          </g>
+          <g class="car-wheel">
+            <circle cx="492" cy="170" r="42" fill="var(--car-tire)"/>
+            <circle cx="492" cy="170" r="28" fill="var(--car-rim)"/>
+            <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+              <path d="M492 146 L492 194"/><path d="M470 158 L514 182"/><path d="M470 182 L514 158"/>
+            </g>
+            <circle cx="492" cy="170" r="7" fill="var(--car-tire)"/>
+          </g>
+        </g>
+      </svg>
+      <button class="switch press" aria-label="تبديل المركبة أو إضافة مركبة">
+        <span><span class="ms" aria-hidden="true">swap_horiz</span>تبديل</span>
+      </button>
+    </div>
+    <div class="v-id">
+      <div class="brand-tile" role="img" aria-label="HYUNDAI"><span dir="ltr">HYUNDAI</span></div>
+      <div class="v-names">
+        <p class="v-model"><bdi dir="ltr">Sonata</bdi></p>
+        <p class="v-nick">بوي</p>
+      </div>
+      <div class="photo-ctrl">
+        <span class="chip"><span class="ms" aria-hidden="true">image</span>صورة مخصصة</span>
+        <button class="edit-photo press" aria-label="تغيير صورة المركبة"><span class="ms" aria-hidden="true">photo_camera</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- C/D · Key numbers -->
+  <div class="grid" style="margin-top:var(--gap)">
+    <section class="tile stat" aria-label="عداد المسافة">
+      <div class="stat-top">
+        <span class="stat-label">عداد المسافة</span>
+        <span class="chip chip-src"><span class="ms" aria-hidden="true">edit_note</span>يدوي</span>
+      </div>
+      <p class="stat-val"><bdi class="num" dir="ltr">129,204</bdi><span class="stat-unit">كم</span></p>
+    </section>
+    <section class="tile stat" aria-label="سنة الصنع">
+      <div class="stat-top"><span class="stat-label">سنة الصنع</span></div>
+      <p class="stat-val"><bdi class="num" dir="ltr">2011</bdi></p>
+    </section>
+  </div>
+
+  <!-- Health -->
+  <div class="sec-head">
+    <h2>حالة المركبة</h2>
+    <p>ملخص من آخر بيانات فعلية</p>
+  </div>
+  <div class="grid health">
+    <button class="tile ring-tile press" aria-label="تقييم الصحة: غير كافٍ، فتح تبويب الصحة">
+      <div class="ring" aria-hidden="true">
+        <svg width="108" height="108" viewBox="0 0 108 108">
+          <circle cx="54" cy="54" r="46" fill="none" stroke="var(--tint)" stroke-width="10"/>
+          <circle cx="54" cy="54" r="46" fill="none" stroke="var(--muted)" stroke-opacity=".55" stroke-width="2" stroke-dasharray="2 7.63" stroke-linecap="round"/>
+        </svg>
+        <div class="ring-center"><b>غير كافٍ</b><small>لا تقييم بعد</small></div>
+      </div>
+      <span class="ring-label">تقييم الصحة<span class="ms" aria-hidden="true">chevron_left</span></span>
+    </button>
+    <button class="tile st press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">car_repair</span></span>
+      <span class="st-txt"><b>الأعطال</b><span>لم تُقرأ بعد</span></span>
+    </button>
+    <button class="tile st press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">build</span></span>
+      <span class="st-txt"><b>الصيانة</b><span>لا خطة بعد</span></span>
+    </button>
+    <button class="tile st warn press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">notification_important</span></span>
+      <span class="st-txt"><b>التنبيهات</b><span><bdi class="num">7</bdi> غير مقروءة</span></span>
+    </button>
+    <button class="tile st press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">sensors_off</span></span>
+      <span class="st-txt"><b>المراقبة</b><span>بانتظار الاتصال</span></span>
+    </button>
+    <button class="tile details span2 press" aria-expanded="false">
+      <span class="st-ic"><span class="ms" aria-hidden="true">fact_check</span></span>
+      <span class="st-txt"><b>تفاصيل الاتصال والفحص</b><span>غير متصل</span></span>
+      <span class="ms chev" aria-hidden="true">expand_more</span>
+    </button>
+    <button class="rec press"><span class="ms" aria-hidden="true">shield</span>سجل الصحة</button>
+    <button class="rec press"><span class="ms" aria-hidden="true">history</span>سجل التشخيص</button>
+  </div>
+
+  <!-- Tools -->
+  <div class="sec-head"><h2>الأدوات</h2></div>
+  <div class="grid tools">
+    <button class="tile tool scan span2 press">
+      <span class="scan-ic"><span class="ms" aria-hidden="true">troubleshoot</span></span>
+      <span><b>الفحص الشامل</b><span class="sub">كل الأنظمة والأكواد</span></span>
+      <span class="ms go" aria-hidden="true">chevron_left</span>
+    </button>
+    <button class="tile tool assist press">
+      <span class="ai-ic"><span class="ms" aria-hidden="true">smart_toy</span></span>
+      <span><b>المساعد الذكي للمركبة</b></span>
+      <span class="ask"><span class="ms" aria-hidden="true">chat_bubble</span>اسأل عن حالة مركبتك</span>
+    </button>
+    <button class="tile tool press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">speed</span></span>
+      <span><b>البيانات الحية</b><span class="sub">قراءات ومقاييس مباشرة</span></span>
+    </button>
+    <button class="tile tool press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">handyman</span></span>
+      <span><b>مركز الصيانة</b><span class="sub">المستحق والقادم</span></span>
+    </button>
+    <button class="tile tool press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">description</span></span>
+      <span><b>مركز التقارير</b><span class="sub"><bdi>PDF</bdi> للمشاركة</span></span>
+    </button>
+    <button class="tile tool press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">settings_bluetooth</span></span>
+      <span><b>إدارة الجهاز</b><span class="sub"><bdi>Bluetooth</bdi> والبروتوكول</span></span>
+    </button>
+    <button class="tile tool more span2 press">
+      <span class="st-ic"><span class="ms" aria-hidden="true">apps</span></span>
+      <div><b>المزيد من الأدوات</b><span class="sub">أنظمة المركبة، الرحلات، خط الأساس و3 أخرى</span></div>
+      <span class="ms go" aria-hidden="true">chevron_left</span>
+    </button>
+  </div>
+
+  <!-- E/F · Vehicle data (moved below: rarely needed) -->
+  <div class="sec-head"><h2>بيانات المركبة</h2></div>
+  <div class="grid">
+    <section class="tile vin span2">
+      <div class="vin-txt">
+        <p class="lbl">رقم الهيكل <bdi dir="ltr">(VIN)</bdi></p>
+        <p class="vin-val"><bdi dir="ltr">KMHEC41BBBA229520</bdi></p>
+      </div>
+      <button class="icon-btn press" aria-label="نسخ رقم الهيكل"><span class="ms" aria-hidden="true">content_copy</span></button>
+    </section>
+    <section class="tile specs span2">
+      <div class="specs-head">
+        <p class="lbl">المواصفات</p>
+        <button class="icon-btn press" aria-label="تعديل المواصفات"><span class="ms" aria-hidden="true">edit</span></button>
+      </div>
+      <div class="spec-chips">
+        <span class="spec"><bdi dir="ltr">4 cyl</bdi></span>
+        <span class="spec"><bdi dir="ltr">2.0L</bdi></span>
+        <span class="spec"><bdi dir="ltr">YF</bdi></span>
+        <span class="spec">بنزين</span>
+        <span class="spec">أوتوماتيك</span>
+        <span class="spec"><bdi dir="ltr">FWD</bdi></span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- Bottom nav (last thing on the page, in normal flow) -->
+<div class="navwrap">
+  <nav class="nav" aria-label="التنقل الرئيسي">
+    <button class="nav-item on" aria-current="page"><span class="ms" aria-hidden="true">home</span>الرئيسية</button>
+    <button class="nav-item"><span class="ms" aria-hidden="true">car_repair</span>الأعطال</button>
+    <button class="nav-item"><span class="ms" aria-hidden="true">monitor_heart</span>الصحة</button>
+    <button class="nav-item"><span class="ms" aria-hidden="true">history</span>السجل</button>
+    <button class="nav-item"><span class="ms" aria-hidden="true">settings</span>الإعدادات</button>
+  </nav>
+  <div class="home-ind" aria-hidden="true"></div>
+  <div class="safe"></div>
+</div>
+
+</body>
+</html>

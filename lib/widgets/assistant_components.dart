@@ -5,12 +5,15 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../models/backend_analysis.dart';
+import '../models/maintenance_plan.dart';
 import '../models/vehicle_health.dart';
 import '../screens/diagnostic_common.dart';
 import '../services/vehicle_assistant_controller.dart';
 import '../theme/app_colors.dart';
+import 'app_motion.dart';
 import 'assistant_markdown.dart';
 import 'common.dart';
 import 'health_chart.dart';
@@ -30,7 +33,30 @@ class AssistantStrings {
   String get language => en ? 'en' : 'ar';
   String _t(String ar, String english) => en ? english : ar;
 
-  String get title => _t('المساعد الذكي للمركبة', 'AI Vehicle Assistant');
+  /// الاسم الموحّد لكل مداخل المساعد: التبويب، البطاقة، الأزرار، والعنوان.
+  static const String askAiAr = 'اسأل AI';
+  static const String askAiEn = 'Ask AI';
+  String get askAi => _t(askAiAr, askAiEn);
+  String get title => askAi;
+
+  /// أسئلة الأسطول المقترحة.
+  List<String> get fleetQuestions => en
+      ? const [
+          'Which vehicles need urgent maintenance?',
+          'Which vehicles have critical faults now?',
+          'Which vehicles have not sent data recently?',
+          'What are the most repeated faults across the fleet?',
+          'Summarize the health of my fleet.',
+        ]
+      : const [
+          'أي السيارات تحتاج صيانة عاجلة؟',
+          'أي السيارات فيها أعطال حرجة الآن؟',
+          'أي السيارات لم ترسل بيانات مؤخراً؟',
+          'ما أكثر الأعطال تكراراً في الأسطول؟',
+          'لخّص لي صحة الأسطول.',
+        ];
+  String get reportTitle =>
+      _t('إجابة مساعد المركبة', 'Vehicle assistant answer');
   String get assistantName => _t('مساعد DriveScope', 'DriveScope Assistant');
   String get subtitle => _t('إجابات مبنية على بيانات مركبتك الفعلية وسجلها',
       'Answers grounded in your vehicle\'s actual data and history');
@@ -100,6 +126,16 @@ class AssistantStrings {
       'It may have been deleted or belongs to another vehicle.');
   String get liveUnavailableTitle =>
       _t('البيانات الحية غير متاحة', 'Live data unavailable');
+  String get showMore => _t('إظهار المزيد', 'Show more');
+  String get showLess => _t('إظهار أقل', 'Show less');
+  String get moreDetails => _t('التفاصيل والأدلة', 'Details and evidence');
+  String get askDetail => _t('اشرح أكثر', 'Explain more');
+  String get askDetailPrompt => _t('اشرح إجابتك السابقة بالتفصيل.',
+      'Explain your previous answer in detail.');
+  String get likelyCause => _t('السبب المرجّح', 'Likely cause');
+  String get suspectedComponent =>
+      _t('المكوّن المشتبه به', 'Suspected component');
+  String get nextStep => _t('الخطوة التالية', 'Next step');
   String get retry => _t('إعادة المحاولة', 'Retry');
   String get regenerate => _t('إعادة التوليد', 'Regenerate');
   String get copy => _t('نسخ', 'Copy');
@@ -322,10 +358,10 @@ class AssistantStrings {
 
 Color assistantSeverityColor(FindingSeverity? severity, Palette palette) =>
     switch (severity) {
-      FindingSeverity.critical => AppColors.error,
-      FindingSeverity.high => AppColors.error,
-      FindingSeverity.medium => AppColors.warning,
-      FindingSeverity.low => AppColors.success,
+      FindingSeverity.critical => palette.error,
+      FindingSeverity.high => palette.error,
+      FindingSeverity.medium => palette.warning,
+      FindingSeverity.low => palette.success,
       FindingSeverity.info => palette.onPrimary,
       null => palette.textMuted,
     };
@@ -338,7 +374,7 @@ Color assistantSeverityColor(FindingSeverity? severity, Palette palette) =>
           Icons.directions_car_rounded
         ),
       AssistantInfoKind.confirmedDiagnostic => (
-          AppColors.success,
+          palette.success,
           Icons.verified_rounded
         ),
       AssistantInfoKind.historical => (
@@ -350,18 +386,18 @@ Color assistantSeverityColor(FindingSeverity? severity, Palette palette) =>
           Icons.psychology_alt_rounded
         ),
       AssistantInfoKind.possibleCause => (
-          AppColors.warning,
+          palette.warning,
           Icons.help_outline_rounded
         ),
       AssistantInfoKind.assumption => (
-          AppColors.warning,
+          palette.warning,
           Icons.report_gmailerrorred_rounded
         ),
       AssistantInfoKind.generalKnowledge => (
           palette.textMuted,
           Icons.menu_book_rounded
         ),
-      AssistantInfoKind.unavailable => (AppColors.error, Icons.block_rounded),
+      AssistantInfoKind.unavailable => (palette.error, Icons.block_rounded),
     };
 
 IconData assistantSourceIcon(AssistantSourceType? type) => switch (type) {
@@ -437,9 +473,9 @@ class AssistantMetaChips extends StatelessWidget {
         DiagTag(
           label: '${s.evidence}: ${s.sufficiency(message.dataSufficiency!)}',
           color: switch (message.dataSufficiency!) {
-            AssistantDataSufficiency.sufficient => AppColors.success,
-            AssistantDataSufficiency.partial => AppColors.warning,
-            _ => AppColors.error,
+            AssistantDataSufficiency.sufficient => palette.success,
+            AssistantDataSufficiency.partial => palette.warning,
+            _ => palette.error,
           },
           icon: Icons.fact_check_rounded,
         ),
@@ -575,9 +611,8 @@ class AssistantSourceTile extends StatelessWidget {
                   if (onOpen == null)
                     Text(
                       blockedReason ?? s.notOpenable,
-                      style: const TextStyle(
-                          fontSize: AppFontSize.micro,
-                          color: AppColors.warning),
+                      style: TextStyle(
+                          fontSize: AppFontSize.micro, color: palette.warning),
                     ),
                 ],
               ),
@@ -641,6 +676,29 @@ class AssistantDtcCardView extends StatelessWidget {
             Text(card.description!,
                 style: TextStyle(
                     fontSize: AppFontSize.caption, color: palette.textMuted)),
+          for (final (label, value) in <(String, String?)>[
+            (s.likelyCause, card.likelyCause),
+            (s.suspectedComponent, card.suspectedComponent),
+            (s.nextStep, card.nextAction),
+          ])
+            if (value != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: '$label: ',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: palette.textMuted)),
+                    TextSpan(text: value),
+                  ]),
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption,
+                      color: palette.text,
+                      height: 1.45),
+                ),
+              ),
           if (card.ecu != null ||
               card.occurrences != null ||
               card.lastSeen != null)
@@ -674,9 +732,9 @@ class AssistantSensorCardView extends StatelessWidget {
     final palette = Palette.of(context);
     final s = AssistantStrings.of(context);
     final color = switch (card.status) {
-      AssistantReadingStatus.normal => AppColors.success,
-      AssistantReadingStatus.attention => AppColors.warning,
-      AssistantReadingStatus.abnormal => AppColors.error,
+      AssistantReadingStatus.normal => palette.success,
+      AssistantReadingStatus.attention => palette.warning,
+      AssistantReadingStatus.abnormal => palette.error,
       null => palette.onPrimary,
     };
     String number(double? value) =>
@@ -742,6 +800,119 @@ class AssistantSensorCardView extends StatelessWidget {
   }
 }
 
+/// نص بطاقة الصيانة بلغة الواجهة.
+///
+/// الخادم يرسل مفاتيح (`brakeFluid`، `dueNow`) وأرقاماً بإشارة سالبة؛ هنا
+/// تصبح أسماء بنود مركز الصيانة نفسها وعبارات مثل «متأخر 9,006 كم». العنوان
+/// الذي ليس مفتاحاً معروفاً (بند مخصّص) يُعرض كما وصل.
+class AssistantMaintenanceText {
+  AssistantMaintenanceText(this.card, {required this.english, DateTime? now})
+      : _now = now ?? DateTime.now();
+
+  final AssistantMaintenanceCard card;
+  final bool english;
+  final DateTime _now;
+
+  String _t(String ar, String en) => english ? en : ar;
+
+  static String _key(String value) =>
+      value.replaceAll(RegExp(r'[\s_\-]'), '').toLowerCase();
+
+  late final MaintenanceDueState? state = () {
+    final raw = card.state;
+    if (raw == null) return null;
+    return MaintenanceDueState.values
+        .where((value) => _key(value.name) == _key(raw))
+        .firstOrNull;
+  }();
+
+  bool get _urgent =>
+      state == MaintenanceDueState.overdue ||
+      state == MaintenanceDueState.dueNow;
+
+  String get title {
+    final category = MaintenanceCategory.defaultSet
+        .where((value) => _key(value.name) == _key(card.title))
+        .firstOrNull;
+    if (category == null) return card.title;
+    if (!english) return category.label;
+    final words = category.name.replaceAllMapped(
+        RegExp('[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');
+    return words[0].toUpperCase() + words.substring(1);
+  }
+
+  String _km(double value) =>
+      '${formatMaintenanceKm(value.abs())} ${_t('كم', 'km')}';
+
+  String? get _stateLabel => switch (state) {
+        null => card.state,
+        final value when !english => value.label,
+        MaintenanceDueState.ok => 'On schedule',
+        MaintenanceDueState.upcoming => 'Coming up',
+        MaintenanceDueState.dueNow => 'Due now',
+        MaintenanceDueState.overdue => 'Overdue',
+        MaintenanceDueState.unknown => 'Not enough data',
+      };
+
+  /// الحالة والمسافة، مثل «مستحق الآن • متبقٍ 390 كم».
+  String? get status {
+    final label = _stateLabel;
+    final remaining = card.remainingKm;
+    String? distance;
+    if (remaining == null) {
+      if (card.nextDueKm case final double due) {
+        distance = _t('عند ${_km(due)}', 'at ${_km(due)}');
+      }
+    } else if (remaining.round() < 0) {
+      if (state == MaintenanceDueState.overdue) {
+        return _t('متأخر ${_km(remaining)}', 'Overdue by ${_km(remaining)}');
+      }
+      distance = _t('متأخر ${_km(remaining)}', '${_km(remaining)} overdue');
+    } else if (remaining.round() > 0 && state != MaintenanceDueState.overdue) {
+      // متأخر بالزمن وما زالت له مسافة: المسافة هنا تُربك.
+      distance = _t('متبقٍ ${_km(remaining)}', '${_km(remaining)} left');
+    }
+    final parts = <String>[
+      if (label != null) label,
+      if (distance != null) distance,
+    ];
+    return parts.isEmpty ? null : parts.join(' • ');
+  }
+
+  /// موعد قادم بالتاريخ. بند مستحق بالمسافة الآن وتاريخه بعيد (سنة مثلاً) لا
+  /// يُعرض تاريخه: يناقض الحالة.
+  String? get due {
+    final date = card.nextDueDate;
+    if (date == null) return null;
+    if (_urgent && date.difference(_now) > const Duration(days: 30)) {
+      return null;
+    }
+    // اليوم نفسه ليس متأخراً.
+    return date.add(const Duration(days: 1)).isBefore(_now)
+        ? _t('كان موعده: ${_day(date)}', 'Was due: ${_day(date)}')
+        : _t('موعده: ${_day(date)}', 'Due: ${_day(date)}');
+  }
+
+  String? get lastDone {
+    final parts = <String>[
+      if (card.lastDoneAt case final DateTime at) _day(at),
+      if (card.lastDoneKm case final double km)
+        _t('عند ${_km(km)}', 'at ${_km(km)}'),
+    ];
+    return parts.isEmpty
+        ? null
+        : '${_t('آخر صيانة', 'Last service')}: ${parts.join(' • ')}';
+  }
+
+  /// مواعيد الصيانة أيام تقويمية محفوظة كمنتصف ليل UTC: لا ساعة لها، ولا
+  /// ينزاح يومها مع المنطقة الزمنية.
+  String _day(DateTime value) {
+    final utc = value.toUtc();
+    final day = utc == maintenanceCalendarDate(utc) ? utc : value.toLocal();
+    return DateFormat('d MMMM yyyy', english ? 'en' : 'ar').format(day);
+  }
+}
+
 class AssistantMaintenanceCardView extends StatelessWidget {
   const AssistantMaintenanceCardView(
       {super.key, required this.card, this.onOpen});
@@ -752,8 +923,18 @@ class AssistantMaintenanceCardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final overdue = (card.state ?? '').toLowerCase().contains('overdue');
-    final color = overdue ? AppColors.error : palette.onPrimary;
+    final text = AssistantMaintenanceText(card,
+        english: AssistantStrings.of(context).en);
+    // نفس دلالة الألوان في مركز الصيانة.
+    final color = switch (text.state) {
+      MaintenanceDueState.overdue ||
+      MaintenanceDueState.dueNow =>
+        palette.error,
+      MaintenanceDueState.upcoming => palette.warning,
+      _ => palette.textMuted,
+    };
+    final muted =
+        TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted);
     return _CardFrame(
       onTap: onOpen,
       child: Row(
@@ -765,24 +946,20 @@ class AssistantMaintenanceCardView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(card.title,
+                Text(text.title,
                     style: TextStyle(
                         fontSize: AppFontSize.bodySmall,
                         fontWeight: FontWeight.w700,
                         color: palette.text)),
-                Text(
-                  <String>[
-                    if (card.state != null) card.state!,
-                    if (card.remainingKm != null)
-                      '${formatDiagNumber(card.remainingKm!)} km',
-                    if (card.nextDueDate != null)
-                      assistantTime(card.nextDueDate!),
-                    if (card.lastDoneAt != null)
-                      assistantTime(card.lastDoneAt!),
-                  ].join(' • '),
-                  style: TextStyle(
-                      fontSize: AppFontSize.micro, color: palette.textMuted),
-                ),
+                if (text.status case final String status)
+                  Text(status,
+                      style: TextStyle(
+                          fontSize: AppFontSize.caption,
+                          fontWeight: FontWeight.w700,
+                          color: color)),
+                if (text.due case final String due) Text(due, style: muted),
+                if (text.lastDone case final String last)
+                  Text(last, style: muted),
                 if (card.note != null)
                   Text(card.note!,
                       style: TextStyle(
@@ -869,6 +1046,124 @@ class AssistantHealthSummaryView extends StatelessWidget {
   }
 }
 
+/// AssistantSendButton — زر مربع الكتابة في المحادثة، بثلاث حالات:
+/// - جاهز: سهم إرسال.
+/// - الرسالة في طريقها إلى الخادم: يتّسع ويعرض «جارٍ الإرسال…» مع حلقة.
+/// - المساعد يجيب: الحلقة وحدها (مرحلة الإجابة مكتوبة فوق مربع الكتابة).
+///
+/// الضغط أثناء الإرسال أو الإجابة يوقف الطلب.
+class AssistantSendButton extends StatelessWidget {
+  const AssistantSendButton({
+    super.key,
+    required this.sending,
+    required this.phase,
+    required this.onSend,
+    required this.onStop,
+  });
+
+  final bool sending;
+  final AssistantRequestPhase? phase;
+  final VoidCallback onSend;
+  final VoidCallback onStop;
+
+  /// الرسالة لم يستلمها الخادم بعد.
+  static bool isDelivering(AssistantRequestPhase? phase) =>
+      phase == AssistantRequestPhase.creatingConversation ||
+      phase == AssistantRequestPhase.connecting;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AssistantStrings.of(context);
+    final accent = AppAccentColor.of(context);
+    final delivering = sending && isDelivering(phase);
+    final cancelling = phase == AssistantRequestPhase.cancelling;
+    final onPressed = !sending
+        ? onSend
+        : cancelling
+            ? null
+            : onStop;
+    final foreground = accent.onAccentColor;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onPressed != null,
+      liveRegion: delivering,
+      label: delivering ? s.sending : null,
+      child: MotionPress(
+        child: Tooltip(
+          message: sending ? s.stop : s.send,
+          child: Material(
+            key: const ValueKey('assistant-send-button'),
+            color: accent.accentColor,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: SizedBox(
+                height: AppSizes.minTouchTarget,
+                child: AnimatedSize(
+                  duration: AppMotion.sizeDuration(context, AppMotion.short),
+                  curve: AppMotion.standard,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (delivering)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                              start: AppSpace.lg),
+                          // الزر يشارك الصف مع حقل الكتابة: تكبير الخط لا
+                          // يبتلع الحقل.
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 110),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ExcludeSemantics(
+                                child: Text(
+                                  s.sending,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: AppFontSize.caption,
+                                    fontWeight: FontWeight.w700,
+                                    color: foreground,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      SizedBox.square(
+                        dimension: AppSizes.minTouchTarget,
+                        child: sending
+                            ? Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  SizedBox.square(
+                                    dimension: 26,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: foreground,
+                                    ),
+                                  ),
+                                  Icon(Icons.stop_rounded,
+                                      size: 16, color: foreground),
+                                ],
+                              )
+                            : Icon(Icons.send_rounded,
+                                size: AppSizes.iconMd, color: foreground),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// شريحة مرفق قابلة للحذف قبل الإرسال.
 class AssistantAttachmentChip extends StatelessWidget {
   const AssistantAttachmentChip({
@@ -893,7 +1188,6 @@ class AssistantAttachmentChip extends StatelessWidget {
       ),
       onDeleted: onRemove,
       deleteIcon: const Icon(Icons.close_rounded, size: 16),
-      visualDensity: VisualDensity.compact,
     );
   }
 }

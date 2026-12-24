@@ -12,9 +12,26 @@ import '../widgets/app_motion.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() => _build(brightness: Brightness.light);
+  static ThemeData light([AppThemeColors colors = AppThemeColors.original]) =>
+      _of(colors, Brightness.light);
 
-  static ThemeData dark() => _build(brightness: Brightness.dark);
+  static ThemeData dark([AppThemeColors colors = AppThemeColors.original]) =>
+      _of(colors, Brightness.dark);
+
+  /// الثيم لا يتغيّر إلا بتغيّر الألوان، بينما جذر التطبيق يُعاد بناؤه كثيراً
+  /// أثناء القراءة الحية: يُبنى مرة ويُعاد استخدامه.
+  static final Map<(AppThemeColors, Brightness), ThemeData> _cache =
+      <(AppThemeColors, Brightness), ThemeData>{};
+  static const int _cacheSize = 8;
+
+  static ThemeData _of(AppThemeColors colors, Brightness brightness) {
+    final key = (colors, brightness);
+    // الأحدث استخداماً آخِراً: سحب منتقي الألوان لا يُخرج ثيم التطبيق الحالي.
+    final cached = _cache.remove(key);
+    if (cached != null) return _cache[key] = cached;
+    if (_cache.length >= _cacheSize) _cache.remove(_cache.keys.first);
+    return _cache[key] = _build(colors: colors, brightness: brightness);
+  }
 
   /// سلّم الطباعة الموحد (أحجام من [AppFontSize]).
   static TextTheme _textTheme(Color text, Color muted) {
@@ -45,28 +62,49 @@ class AppTheme {
     );
   }
 
-  static ThemeData _build({required Brightness brightness}) {
+  static ThemeData _build({
+    required AppThemeColors colors,
+    required Brightness brightness,
+  }) {
     final bool isDark = brightness == Brightness.dark;
-    final Palette palette = isDark ? Palette.dark : Palette.light;
+    final Palette palette = Palette.resolve(colors, brightness);
 
-    final Color primary = isDark ? AppColors.oliveLight : AppColors.olive;
+    final Color primary = palette.onPrimary;
     final Color background = palette.background;
     final Color card = palette.card;
     final Color text = palette.text;
     final Color textMuted = palette.textMuted;
     final Color border = palette.border;
     final Color surface = palette.surface;
+    // AppAccentColor: الإبراز للإجراءات والعناصر المختارة فقط. اللون الأساسي
+    // (primary) يبقى للنصوص والروابط والحقول والأزرار الثانوية.
+    final AppAccentColor accent = AppAccentColor.resolve(colors, palette);
+    WidgetStateProperty<Color?> accentFill() =>
+        WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return accent.accentDisabledColor;
+          }
+          if (states.contains(WidgetState.pressed)) {
+            return accent.accentPressedColor;
+          }
+          return accent.accentColor;
+        });
+    WidgetStateProperty<Color?> onAccentFill() =>
+        WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.disabled)
+                ? accent.onAccentDisabledColor
+                : accent.onAccentColor);
 
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: primary,
-      onPrimary: isDark ? AppColors.oliveDark : Colors.white,
+      onPrimary: ThemeColorMath.onColor(primary),
       primaryContainer: primary.withValues(alpha: isDark ? 0.22 : 0.12),
       onPrimaryContainer: text,
-      secondary: AppColors.secondary,
-      onSecondary: AppColors.lightText,
+      secondary: colors.secondary,
+      onSecondary: ThemeColorMath.onColor(colors.secondary),
       tertiary: palette.accent,
-      onTertiary: isDark ? AppColors.oliveDark : Colors.white,
+      onTertiary: ThemeColorMath.onColor(palette.accent),
       error: palette.error,
       onError: isDark ? AppColors.oliveDark : Colors.white,
       errorContainer: palette.tint(palette.error),
@@ -97,6 +135,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      extensions: <ThemeExtension<dynamic>>[palette, accent],
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: AppPageTransitions(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -177,27 +216,29 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: colorScheme.onPrimary,
-          disabledBackgroundColor: surface,
-          disabledForegroundColor: textMuted,
           minimumSize: buttonMinSize,
           padding: buttonPadding,
           elevation: 0,
           shape: buttonShape,
           textStyle: buttonText,
+        ).copyWith(
+          backgroundColor: accentFill(),
+          foregroundColor: onAccentFill(),
+          iconColor: onAccentFill(),
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         ),
       ),
+      // FilledButton.tonal يأخذ ألوانه من secondaryContainer (لا يتأثر).
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: colorScheme.onPrimary,
-          disabledBackgroundColor: surface,
-          disabledForegroundColor: textMuted,
           minimumSize: buttonMinSize,
           padding: buttonPadding,
           shape: buttonShape,
           textStyle: buttonText,
+          backgroundColor: accent.accentColor,
+          foregroundColor: accent.onAccentColor,
+          disabledBackgroundColor: accent.accentDisabledColor,
+          disabledForegroundColor: accent.onAccentDisabledColor,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -230,14 +271,14 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: primary,
-        foregroundColor: colorScheme.onPrimary,
+        backgroundColor: accent.accentColor,
+        foregroundColor: accent.onAccentColor,
         elevation: 2,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
-          selectedBackgroundColor: primary.withValues(alpha: 0.16),
+          selectedBackgroundColor: accent.accentContainerColor,
           selectedForegroundColor: text,
           foregroundColor: textMuted,
           side: BorderSide(color: border),
@@ -250,48 +291,56 @@ class AppTheme {
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) return textMuted;
           if (states.contains(WidgetState.selected)) return Colors.white;
-          return isDark ? AppColors.darkTextMuted : Colors.grey.shade300;
+          return isDark ? textMuted : Colors.grey.shade300;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
             return surface;
           }
-          if (states.contains(WidgetState.selected)) return primary;
-          return isDark ? AppColors.darkBorder : AppColors.lightBorder;
+          if (states.contains(WidgetState.selected)) {
+            return accent.accentControlColor;
+          }
+          return border;
         }),
         // أيقونة داخل المقبض: الحالة لا تُفهم من اللون وحده.
         thumbIcon: WidgetStateProperty.resolveWith((states) =>
             states.contains(WidgetState.selected)
-                ? Icon(Icons.check_rounded, size: 14, color: primary)
+                ? Icon(Icons.check_rounded,
+                    size: 14, color: accent.accentControlColor)
                 : null),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(AppRadius.xs + 1))),
         side: BorderSide(color: textMuted, width: 1.6),
-        fillColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected) ? primary : null),
-        checkColor: WidgetStatePropertyAll(colorScheme.onPrimary),
+        fillColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? accent.accentControlColor
+                : null),
+        checkColor: WidgetStatePropertyAll(accent.onAccentControlColor),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) =>
-            states.contains(WidgetState.selected) ? primary : textMuted),
+            states.contains(WidgetState.selected)
+                ? accent.accentForegroundColor
+                : textMuted),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: primary,
+        activeTrackColor: accent.accentControlColor,
         inactiveTrackColor: border,
-        thumbColor: primary,
+        thumbColor: accent.accentControlColor,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: card,
-        indicatorColor: primary.withValues(alpha: 0.16),
+        indicatorColor: accent.accentContainerColor,
         indicatorShape: const StadiumBorder(),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-              color:
-                  states.contains(WidgetState.selected) ? primary : textMuted,
+              color: states.contains(WidgetState.selected)
+                  ? accent.accentForegroundColor
+                  : textMuted,
               size: AppSizes.iconLg,
             )),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -299,17 +348,17 @@ class AppTheme {
           return TextStyle(
             fontSize: AppFontSize.micro + 0.5,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: selected ? primary : textMuted,
+            color: selected ? accent.accentForegroundColor : textMuted,
           );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: card,
-        indicatorColor: primary.withValues(alpha: 0.16),
-        selectedIconTheme: IconThemeData(color: primary),
+        indicatorColor: accent.accentContainerColor,
+        selectedIconTheme: IconThemeData(color: accent.accentForegroundColor),
         unselectedIconTheme: IconThemeData(color: textMuted),
         selectedLabelTextStyle: TextStyle(
-            color: primary,
+            color: accent.accentForegroundColor,
             fontWeight: FontWeight.w800,
             fontSize: AppFontSize.caption),
         unselectedLabelTextStyle:
@@ -319,7 +368,7 @@ class AppTheme {
       tabBarTheme: TabBarThemeData(
         labelColor: primary,
         unselectedLabelColor: textMuted,
-        indicatorColor: primary,
+        indicatorColor: accent.accentForegroundColor,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: border,
         labelStyle: const TextStyle(
@@ -329,11 +378,11 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surface,
-        selectedColor: primary.withValues(alpha: 0.18),
+        selectedColor: accent.accentContainerColor,
         labelStyle: TextStyle(color: text, fontSize: AppFontSize.caption),
         side: BorderSide(color: border),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
-        checkmarkColor: primary,
+        checkmarkColor: accent.accentForegroundColor,
       ),
       badgeTheme: BadgeThemeData(
         backgroundColor: palette.error,
@@ -352,10 +401,15 @@ class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? AppColors.darkSurface : AppColors.oliveDark,
+        backgroundColor: isDark ? surface : AppColors.oliveDark,
         contentTextStyle: const TextStyle(
             color: Colors.white, fontSize: AppFontSize.bodySmall, height: 1.4),
-        actionTextColor: isDark ? AppColors.accentOnDark : AppColors.secondary,
+        // الشريط داكن في الوضعين: لون إجرائه من لوحة الوضع الداكن.
+        actionTextColor: isDark
+            ? palette.accent
+            : colors.isOriginal
+                ? AppColors.secondary
+                : Palette.resolve(colors, Brightness.dark).accent,
         behavior: SnackBarBehavior.floating,
         elevation: 2,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),

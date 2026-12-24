@@ -244,22 +244,18 @@ class _BluetoothCard extends StatelessWidget {
               ),
             )
           else
-            SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: canReconnect && !reconnecting ? onReconnect : null,
-                icon: reconnecting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.settings_backup_restore_rounded,
-                        size: 19),
-                label: Text(lastId == null
-                    ? 'لا يوجد جهاز سابق لإعادة الاتصال'
-                    : 'إعادة الاتصال بآخر جهاز'),
-              ),
+            ElevatedButton.icon(
+              onPressed: canReconnect && !reconnecting ? onReconnect : null,
+              icon: reconnecting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.settings_backup_restore_rounded, size: 19),
+              label: Text(lastId == null
+                  ? 'لا يوجد جهاز سابق لإعادة الاتصال'
+                  : 'إعادة الاتصال بآخر جهاز'),
             ),
         ],
       ),
@@ -295,20 +291,17 @@ class _DeviceScanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed:
-                  c.busy || scanning || c.connected ? null : () => c.scan(),
-              icon: scanning
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.search_rounded, size: 19),
-              label: Text(scanning ? 'جارٍ البحث...' : 'البحث عن الأجهزة'),
-            ),
+          ElevatedButton.icon(
+            onPressed:
+                c.busy || scanning || c.connected ? null : () => c.scan(),
+            icon: scanning
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.search_rounded, size: 19),
+            label: Text(scanning ? 'جارٍ البحث...' : 'البحث عن الأجهزة'),
           ),
           if (c.connected) ...[
             const SizedBox(height: 8),
@@ -639,11 +632,10 @@ class _VehicleCommCard extends StatelessWidget {
     final status = c.deviceStatus;
     final scan = c.lastScanResult;
     final linkColor = switch (c.vehicleLink) {
-      VehicleLinkState.active =>
-        palette.isDark ? AppColors.oliveLight : AppColors.success,
+      VehicleLinkState.active => palette.healthy,
       VehicleLinkState.noResponse ||
       VehicleLinkState.standby =>
-        AppColors.warning,
+        palette.warning,
       VehicleLinkState.unknown => palette.textMuted,
     };
 
@@ -747,19 +739,16 @@ class _VehicleCommCard extends StatelessWidget {
             value: c.bleMtu == null ? 'غير معروف' : '${c.bleMtu} بايت',
           ),
           const SizedBox(height: 6),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: c.connected && !refreshing ? onRefresh : null,
-              icon: refreshing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync_rounded, size: 19),
-              label: const Text('تحديث حالة الجهاز (STAT?)'),
-            ),
+          OutlinedButton.icon(
+            onPressed: c.connected && !refreshing ? onRefresh : null,
+            icon: refreshing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync_rounded, size: 19),
+            label: const Text('تحديث حالة الجهاز (STAT?)'),
           ),
         ],
       ),
@@ -774,8 +763,14 @@ class _VehicleCommCard extends StatelessWidget {
 class _LinkStatsCard extends StatelessWidget {
   const _LinkStatsCard();
 
+  // يتغيّر مع كل أمر، فيتابع السجل الفني مباشرة.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: context.controller.debugLogChanges,
+        builder: (context, _) => _card(context),
+      );
+
+  Widget _card(BuildContext context) {
     final c = context.controller;
     final palette = Palette.of(context);
     final stats = c.linkStats;
@@ -845,8 +840,14 @@ class _CommLogCard extends StatelessWidget {
 
   static const int _limit = 30;
 
+  // يتغيّر مع كل أمر، فيتابع السجل الفني مباشرة.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: context.controller.debugLogChanges,
+        builder: (context, _) => _card(context),
+      );
+
+  Widget _card(BuildContext context) {
     final AppController c = context.controller;
     final palette = Palette.of(context);
     final all = c.debugLogs;
@@ -862,7 +863,6 @@ class _CommLogCard extends StatelessWidget {
         children: [
           IconButton(
             tooltip: 'نسخ السجل',
-            visualDensity: VisualDensity.compact,
             onPressed: recent.isEmpty
                 ? null
                 : () {
@@ -876,7 +876,6 @@ class _CommLogCard extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'مسح السجل',
-            visualDensity: VisualDensity.compact,
             onPressed: all.isEmpty ? null : c.clearDebugLogs,
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
           ),

@@ -158,6 +158,14 @@ class SensorAnomalyTracker extends ChangeNotifier {
     }
   }
 
+  /// حُذفت المركبة نهائياً: ينساها المتتبع، ومحو القرص على المستدعي.
+  void forget(String vehicleKey) {
+    _records.remove(vehicleKey);
+    _loading.remove(vehicleKey);
+    _lastPersisted.remove(vehicleKey);
+    _notify();
+  }
+
   Future<void> _persist(String vehicleKey) async {
     try {
       final prefs = await _preferencesLoader();

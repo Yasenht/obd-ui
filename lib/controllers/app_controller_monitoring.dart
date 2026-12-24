@@ -17,7 +17,7 @@ class _ControllerMonitorPort implements VehicleMonitorPort {
 
   @override
   String? get monitorableVehicle {
-    if (!_c.canDiagnose) return null;
+    if (!_c.canDiagnose || _c._vinCheck != null) return null;
     final link = _c.vehicleLink;
     // الجهاز يُبلغ صراحةً أن ECU لا تستجيب/في الاستعداد: إيقاف مؤقت.
     if (link == VehicleLinkState.noResponse ||
@@ -32,6 +32,7 @@ class _ControllerMonitorPort implements VehicleMonitorPort {
       _c._busy ||
       _c._comprehensiveScanning ||
       _c._healthScanning ||
+      _c.bodySignals.scanning ||
       _c._detectionActionBusy;
 
   @override
@@ -179,6 +180,16 @@ extension AppControllerMonitoring on AppController {
 
   /// يستدعيها مستمع دورة حياة التطبيق في الواجهة.
   void onAppLifecycleChanged(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(userActivity.onForeground());
+      // صلاحية أو سيارة سُحبت والتطبيق في الخلفية.
+      if (auth?.signedIn ?? false) unawaited(auth!.refreshAccount());
+    } else if (state != AppLifecycleState.inactive && !_appInBackground) {
+      unawaited(userActivity.onBackground());
+      unawaited(tripLog.flush());
+      unawaited(tripRoutes.flush());
+      unawaited(flushHealthReadings());
+    }
     final background = state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
@@ -187,9 +198,111 @@ extension AppControllerMonitoring on AppController {
     if (!background) {
       // عودة للواجهة: إعادة تقييم فورية (قد يكون النظام علّق المؤقتات).
       _refreshMonitoring();
+      bleService.retryReconnectNow();
       unawaited(syncPendingSubmissions());
+      final vehicleId = _activeVehicleKey;
+      if (vehicleId != null) unawaited(_pullRemoteOdometer(vehicleId));
     }
     notifyListeners();
+  }
+
+  // ---- رسالة العودة بعد الغياب (SmartWelcomeBackCard) ----
+
+  /// لا تظهر فوق تحذير حرج نشط، ولا أثناء القيادة أو الفحص.
+  bool get canShowWelcomeBack =>
+      _welcomeBackDataReady &&
+      !vehicleInMotion &&
+      !healthScanning &&
+      notificationCenter.activeCritical(vehicleId: _activeVehicleKey).isEmpty;
+
+  /// عند الإقلاع تُستعاد المركبة وبياناتها تدريجياً: لا تُكتب رسالة تقول
+  /// «لا مركبة» أو «لا قراءة عداد» قبل معرفة ذلك فعلاً.
+  bool get _welcomeBackDataReady {
+    if (_started && !_vehicleRestoreDone) return false;
+    final vehicleId = _activeVehicleKey;
+    if (vehicleId == null) return true;
+    return maintenanceCenter.vehicleId == vehicleId &&
+        !maintenanceCenter.loading &&
+        (!odometerSync.started || odometerSync.ledgerFor(vehicleId) != null);
+  }
+
+  /// عداد المركبة النشطة (من مركز الصيانة)، أو null إن لم يُحمَّل لها.
+  OdometerReading? get activeOdometer {
+    final vehicleId = _activeVehicleKey;
+    return vehicleId != null && maintenanceCenter.vehicleId == vehicleId
+        ? maintenanceCenter.currentOdometer
+        : null;
+  }
+
+  WelcomeBackContext welcomeBackContext(WelcomeBackReturn pending) {
+    final vehicle = vehicleDetails;
+    final vehicleId = _activeVehicleKey;
+    if (vehicle == null || vehicleId == null) {
+      return WelcomeBackContext(
+          inactiveFor: pending.inactiveFor, variation: pending.variation);
+    }
+    final reading = activeOdometer;
+    final due = maintenanceCenter.vehicleId == vehicleId
+        ? maintenanceCenter.dueSoon
+        : const <MaintenanceDueSummary>[];
+    final recent = reading != null &&
+        DateTime.now().difference(reading.recordedAt) <
+            WelcomeBackPolicy.longAbsence;
+    return WelcomeBackContext(
+      inactiveFor: pending.inactiveFor,
+      variation: pending.variation,
+      vehicleName: vehicle.name,
+      odometer: reading,
+      automaticOdometer: recent &&
+          (reading.source == OdometerSource.ecu ||
+              (reading.isTripAccumulated &&
+                  odometerSync.reliabilityOf(vehicleId) ==
+                      OdometerReliability.estimated)),
+      recordedTripKm: tripLog.vehicleId == vehicleId
+          ? tripLog.trips
+              .where((trip) =>
+                  trip.completeness != TripCompleteness.insufficient &&
+                  (trip.endedAt?.isAfter(pending.lastActiveAt) ?? false))
+              .fold<double>(0, (sum, trip) => sum + (trip.distanceKm ?? 0))
+          : 0,
+      pendingTripKm: odometerSync.pendingTripKm(vehicleId),
+      overdueMaintenance: due.where((item) => item.overdue).length,
+      upcomingMaintenance: due.where((item) => !item.overdue).length,
+      vehicleSpecsMissing: vehicle.specs == null,
+    );
+  }
+
+  // ---- حالة مزامنة العداد (من صندوق الإرسال الموجود) ----
+
+  /// حالة مزامنة عداد مركبة: قراءاتها ورحلاتها المنتظرة في صندوق الإرسال.
+  OdometerSyncState odometerSyncState(String? vehicleId) {
+    if (vehicleId == null) return OdometerSyncState.none;
+    if (odometerSync.conflictFor(vehicleId) != null) {
+      return OdometerSyncState.conflict;
+    }
+    bool relevant(PendingSubmission item) =>
+        item.vehicleId == vehicleId &&
+        (item.kind == PendingSubmissionKind.odometer ||
+            item.kind == PendingSubmissionKind.trip);
+    if (outbox.failed.any(relevant)) return OdometerSyncState.failed;
+    if (outbox.items.any(relevant)) return OdometerSyncState.pending;
+    return odometerSync
+            .historyFor(vehicleId)
+            .any((record) => record.submissionId != null)
+        ? OdometerSyncState.synced
+        : OdometerSyncState.none;
+  }
+
+  /// حالة مزامنة سطر واحد من سجل تحديثات العداد.
+  OdometerSyncState odometerRecordSyncState(OdometerUpdateRecord record) {
+    final id = record.submissionId;
+    if (id == null) return OdometerSyncState.none;
+    if (outbox.failed.any((item) => item.id == id)) {
+      return OdometerSyncState.failed;
+    }
+    return outbox.items.any((item) => item.id == id)
+        ? OdometerSyncState.pending
+        : OdometerSyncState.synced;
   }
 
   Future<void> updateMonitoringPreferences(MonitoringPreferences next) async {
@@ -406,6 +519,13 @@ extension AppControllerMonitoring on AppController {
     if (!canDiagnose) {
       return const MonitorDtcRead.failed('لا اتصال تشخيص بالمركبة.');
     }
+    if (bleService.identifying || _vinCheckDue) {
+      await bleService.identified;
+      await _checkVin();
+      if (!canDiagnose) {
+        return const MonitorDtcRead.failed('لا اتصال تشخيص بالمركبة.');
+      }
+    }
     if (firmwareV2) {
       final quick =
           await scanService.readDtcsQuick(priority: CommandPriority.low);
@@ -415,6 +535,7 @@ extension AppControllerMonitoring on AppController {
         raw: quick.raw,
         error: quick.error,
         modes: const <String>['03', '07', '0A'],
+        unread: quick.unread,
       );
     }
     String? lastError;
@@ -466,6 +587,17 @@ extension AppControllerMonitoring on AppController {
     final now = DateTime.now().toUtc();
     final sessionId = 'scan-${now.microsecondsSinceEpoch}';
     final odometer = maintenanceCenter.currentOdometer?.km;
+    // أكواد لم يتأكد زوالها تبقى معروضة ومسجّلة كما كانت.
+    final reported = read.dtcs.map((d) => d.code.toUpperCase()).toSet();
+    final dtcs = <ScannedDtc>[
+      ...read.dtcs,
+      for (final MapEntry(key: code, value: state) in current.states.entries)
+        if (!reported.contains(code))
+          _scannedDtcs
+                  .where((d) => d.code.toUpperCase() == code)
+                  .firstOrNull ??
+              ScannedDtc(code: code, state: state, sourceMode: ''),
+    ];
     final assessments = <String, LocalDtcAssessment>{
       for (final entry in current.states.entries)
         entry.key: DtcAlertClassifier.assess(entry.key, state: entry.value),
@@ -508,11 +640,13 @@ extension AppControllerMonitoring on AppController {
 
     // 4) قائمة الأعطال المعروضة + سجل الصحة (التنبيهات الجديدة/المتكررة
     //    تُنشر من _persistDtcScan بتصنيف محلي).
-    _applyScannedDtcs(read.dtcs);
+    _applyScannedDtcs(dtcs);
     _lastScanCompletedAt = DateTime.now();
+    _reportMilStatus = null;
     _lastScanLiveMetrics = _liveMetricsSnapshot();
+    final lamp = _refreshMilStatus();
     notifyListeners();
-    List<String> codesIn(DtcState state) => read.dtcs
+    List<String> codesIn(DtcState state) => dtcs
         .where((d) => d.state == state)
         .map((d) => d.code)
         .toSet()
@@ -520,6 +654,7 @@ extension AppControllerMonitoring on AppController {
     final scan = await _persistDtcScan(
       codes: codesIn(DtcState.stored),
       response: read.raw,
+      mil: await lamp,
       mode: ScanMode.dtcScan,
       scanId: sessionId,
       registeredVehicleId: vehicle.id,
@@ -527,7 +662,7 @@ extension AppControllerMonitoring on AppController {
       pendingCodes: codesIn(DtcState.pending),
       permanentCodes: codesIn(DtcState.permanent),
       states: current.states,
-      ecuByCode: _ecuOf(read.dtcs),
+      ecuByCode: _ecuOf(dtcs),
       details: <String, dynamic>{
         'trigger': 'automatic',
         'intervalSeconds': monitorDtcInterval.inSeconds,
@@ -545,6 +680,7 @@ extension AppControllerMonitoring on AppController {
           ],
         },
         'dtcs': read.dtcs.map((d) => d.toJson()).toList(),
+        'unread': read.unread.map((state) => state.name).toList(),
       },
       rawCommand: 'AUTO ${read.modes.join('/')}',
       notes: 'فحص تلقائي دوري (قراءة فقط) — حُفظ لأن الأعطال تغيّرت عن '
@@ -557,7 +693,9 @@ extension AppControllerMonitoring on AppController {
     // 6) التحليل المفصل (الخادم/Gemini) بعد التنبيهات المحلية لا قبلها.
     if (current.codes.isNotEmpty) {
       unawaited(analyzeDtcCodes(current.codes.toList()..sort(),
-          scanId: scan?.id, vehicleId: vehicle.id));
+          scanId: scan?.id,
+          vehicleId: vehicle.id,
+          trigger: 'automatic_monitoring'));
     }
   }
 
@@ -793,6 +931,7 @@ extension AppControllerMonitoring on AppController {
           'protocol': _liveIsCan ? 'can' : null,
         },
       );
+      aiUsage.used();
       if (suggestion != null) {
         await monitoringSettings.setAiReference(vehicleKey, suggestion);
         _liveAlerts.reset(vehicleKey);
@@ -913,7 +1052,9 @@ extension AppControllerMonitoring on AppController {
     final status = monitoringStatus;
     final last = monitor.lastDtcScanAt?.toLocal();
     final text = [
-      status.status.label,
+      batterySaving && status.status == MonitoringStatus.active
+          ? 'توفير البطارية: المحرك متوقف'
+          : status.status.label,
       if (last != null)
         'آخر فحص للأعطال ${last.hour.toString().padLeft(2, '0')}:'
             '${last.minute.toString().padLeft(2, '0')}',

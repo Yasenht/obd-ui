@@ -39,13 +39,16 @@ class SensorSparkline extends StatelessWidget {
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: CustomPaint(
-        painter: _SparklinePainter(
-          values: values,
-          color: lineColor,
-          gridColor: palette.border,
-          fillColor: lineColor.withValues(alpha: 0.12),
-          showLastPoint: showLastPoint,
+      // طبقة مستقلة: نص يتغير كل ثانية بجوار المخطط لا يعيد رسمه.
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _SparklinePainter(
+            values: values,
+            color: lineColor,
+            gridColor: palette.border,
+            fillColor: lineColor.withValues(alpha: 0.12),
+            showLastPoint: showLastPoint,
+          ),
         ),
       ),
     );

@@ -5,8 +5,12 @@ import '../controllers/app_scope.dart';
 import '../models/monitoring.dart';
 import '../obd_protocol.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_color_picker.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/auth/auth_strings.dart';
 import '../widgets/common.dart';
+import 'appearance_screen.dart';
+import 'auth/account_screen.dart';
 import 'monitoring_settings_screen.dart';
 
 /// شاشة الإعدادات: المظهر، أدوات الاتصال الفنية (المنفذ اليدوي
@@ -43,6 +47,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (controller.auth case final auth?) ...[
+              SectionHeader(
+                title: AuthStrings.of(context).account,
+                icon: Icons.account_circle_rounded,
+              ),
+              const SizedBox(height: AppSpace.sm + 2),
+              AccountEntryCard(auth: auth),
+              const SizedBox(height: AppSpace.xl),
+            ],
             SectionHeader(
               title: 'المظهر',
               subtitle: 'اختر وضع العرض — يُحفظ التحديد تلقائياً',
@@ -50,6 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: AppSpace.sm + 2),
             _buildThemeSelector(context, controller, palette),
+            _buildAppearanceEntry(context, controller),
             const SizedBox(height: AppSpace.xl),
             SectionHeader(
               title: 'الحركة وسهولة الاستخدام',
@@ -91,7 +105,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   _buildManualTerminal(context, controller, palette),
                   const SizedBox(height: AppSpace.md),
-                  _buildDebugLogCard(context, controller, palette),
+                  ListenableBuilder(
+                    listenable: controller.debugLogChanges,
+                    builder: (context, _) =>
+                        _buildDebugLogCard(context, controller, palette),
+                  ),
                 ],
               ),
             ),
@@ -113,6 +131,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      ),
+    );
+  }
+
+  /// مدخل شاشة ألوان التطبيق، مع اسم الطقم الحالي وألوانه.
+  Widget _buildAppearanceEntry(BuildContext context, AppController controller) {
+    final s = AppearanceStrings.of(context);
+    final settings = controller.themeSettings;
+    final preset = settings.preset;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.format_paint_rounded),
+        title: Text(s.title),
+        subtitle: Text(preset == null ? s.custom : s.presetName(preset)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ColorDot(color: settings.colors.primary, size: 16),
+            const SizedBox(width: AppSpace.xs),
+            ColorDot(color: settings.colors.accent, size: 16),
+            const SizedBox(width: AppSpace.sm),
+            const Icon(Icons.chevron_left_rounded),
+          ],
+        ),
+        onTap: () => AppearanceScreen.open(context),
       ),
     );
   }

@@ -8,10 +8,11 @@ import '../models/odometer.dart';
 import '../models/trip.dart';
 import '../models/vehicle_health.dart';
 import 'operating_condition.dart';
+import 'trip_disconnect_handler.dart';
 import 'trip_recorder.dart';
 
 /// منسّق سجل الرحلات: يغذّي [TripRecorder] باللقطات الحية، ويحفظ الملخصات
-/// ولقطة الرحلة الجارية عبر [TripStore]، ويستعيد الرحلات المقطوعة كجزئية.
+/// ولقطة الرحلة الجارية عبر [TripStore]، ويستعيد الرحلات المقطوعة كمكتملة.
 ///
 /// التوصيل المطلوب من التطبيق:
 /// - [load] عند تغيّر المركبة المختارة (بهوية سجل الصحة `vehicle:<id>`).
@@ -26,9 +27,14 @@ class TripLogController extends ChangeNotifier {
     this.maxGap = const Duration(seconds: 10),
     this.engineOffFor = const Duration(seconds: 60),
     this.persistEvery = const Duration(seconds: 15),
-    this.autoRecordDefault = false,
+    this.alwaysAutoRecord = false,
     this.classifier = const OperatingConditionClassifier(),
     this.odometerLookup,
+    this.fuelTypeLookup,
+    this.silenceGrace = const Duration(minutes: 2),
+    this.isSilenceExcused,
+    this.isDeviceConnected,
+    this.readInterval,
   })  : _store = store,
         _clock = clock ?? DateTime.now;
 
@@ -43,7 +49,9 @@ class TripLogController extends ChangeNotifier {
 
   /// أقل فاصل بين حفظَين للقطة الرحلة الجارية.
   final Duration persistEvery;
-  final bool autoRecordDefault;
+
+  /// التسجيل تلقائي دائماً: يُتجاهل أي إيقاف محفوظ من إصدار سابق.
+  final bool alwaysAutoRecord;
   final OperatingConditionClassifier classifier;
 
   /// مصدر اختياري لقراءة العداد عند بداية/نهاية الرحلة. تُقبل القراءة فقط
@@ -51,9 +59,50 @@ class TripLogController extends ChangeNotifier {
   final OdometerReading? Function(String vehicleId)? odometerLookup;
   static const Duration odometerMaxAge = Duration(seconds: 60);
 
-  /// يُستدعى بعد إنهاء كل رحلة وحفظها (بما فيها الجزئية وغير الكافية —
+  /// رمز نوع وقود المركبة (يُحفظ مع الرحلة عند بدئها).
+  final String? Function(String vehicleId)? fuelTypeLookup;
+
+  /// صمت المركبة هذه المدة والجهاز متصل = فقد تواصل مؤكد يُنهي الرحلة.
+  /// الأقصر (قراءات فائتة) فجوة داخلها. انقطاع الجهاز نفسه لا ينتظرها:
+  /// يصل عبر [onConnectionLost].
+  final Duration silenceGrace;
+  final bool Function()? isSilenceExcused;
+
+  /// هل الجهاز متصل الآن؟ يحدد سبب الانتهاء: صمت المركبة أم فقد البلوتوث.
+  final bool Function()? isDeviceConnected;
+
+  /// الفترة المقصودة بين قراءتين الآن. القراءة البطيئة عمداً (الخلفية،
+  /// K-Line، الفيرموير القديم) ليست انقطاعاً، فيتبعها الحد المقبول.
+  final Duration Function()? readInterval;
+  static const Duration maxAllowedGap = Duration(seconds: 30);
+  Duration _lastInterval = Duration.zero;
+
+  /// قراءتان ونصف من أبطأ الفترتين: القراءة السابقة ربما جُدولت قبل الانتقال
+  /// بين المقدمة والخلفية. لا يقل عن [maxGap].
+  Duration _allowedGap() {
+    final current = readInterval?.call() ?? Duration.zero;
+    final slowest = current > _lastInterval ? current : _lastInterval;
+    _lastInterval = current;
+    final gap = slowest * 2.5;
+    if (gap <= maxGap) return maxGap;
+    return gap > maxAllowedGap ? maxAllowedGap : gap;
+  }
+
+  late final TripDisconnectHandler _disconnect = TripDisconnectHandler(
+    grace: silenceGrace,
+    isExcused: isSilenceExcused,
+    onConfirmed: () => unawaited(_finalizeAfterSilence()),
+  );
+
+  /// يُثري ملخص الرحلة بعد حفظها وقبل الإعلان عن انتهائها (مثل المسار).
+  Future<TripSummary> Function(TripSummary trip)? onFinalizing;
+
+  /// يُستدعى بعد إنهاء كل رحلة وحفظها (بما فيها غير الكافية —
   /// الحقل `completeness` يحدد ما يُرسل للباك إند).
   void Function(TripSummary trip)? onTripCompleted;
+
+  /// يُستدعى بعد أن يحذف المستخدم رحلة محفوظة (لا عند قصّ الأقدم آلياً).
+  void Function(TripSummary trip)? onTripDeleted;
 
   String? _vehicleId;
   bool _loading = false;
@@ -103,7 +152,7 @@ class TripLogController extends ChangeNotifier {
     final token = ++_loadToken;
     final active = _recorder;
     if (active != null && active.isActive && active.vehicleId != vehicleId) {
-      // تغيّرت المركبة أثناء التسجيل: تُنهى الرحلة كجزئية (سبب غير معروف).
+      // تغيّرت المركبة أثناء التسجيل: تُنهى الرحلة (سبب غير معروف).
       await _finalize(TripEndReason.unknown,
           at: active.lastSampleAt ?? _clock());
     }
@@ -119,8 +168,8 @@ class TripLogController extends ChangeNotifier {
     _notify();
     final warnings = <String>[];
     try {
-      final storedAuto = await _store.loadAutoRecord();
-      _autoRecord = storedAuto ?? autoRecordDefault;
+      _autoRecord =
+          alwaysAutoRecord || (await _store.loadAutoRecord() ?? false);
       if (!_recoveryDone) {
         await _recoverInterrupted(warnings);
         _recoveryDone = true;
@@ -153,7 +202,7 @@ class TripLogController extends ChangeNotifier {
     }
   }
 
-  /// يُنهي أي رحلة بقيت جارية من جلسة سابقة كرحلة جزئية (أُغلق التطبيق).
+  /// يُنهي أي رحلة بقيت جارية من جلسة سابقة عند آخر قراءة (أُغلق التطبيق).
   Future<void> _recoverInterrupted(List<String> warnings) async {
     final ids = await _store.inProgressVehicleIds();
     var recovered = 0;
@@ -187,13 +236,13 @@ class TripLogController extends ChangeNotifier {
         _store.clearInProgress(id),
       ]);
       recovered++;
-      _emitCompleted(summary);
+      _emitCompleted(await _enrich(summary));
     }
     if (recovered > 0) {
       warnings.add(recovered == 1
-          ? 'استُعيدت رحلة انقطع تسجيلها عند إغلاق التطبيق وحُفظت كرحلة جزئية.'
+          ? 'استُعيدت رحلة انقطع تسجيلها عند إغلاق التطبيق وحُفظت في السجل.'
           : 'استُعيدت $recovered رحلات انقطع تسجيلها عند إغلاق التطبيق '
-              'وحُفظت كرحلات جزئية.');
+              'وحُفظت في السجل.');
     }
   }
 
@@ -247,17 +296,39 @@ class TripLogController extends ChangeNotifier {
     return _finalize(TripEndReason.userStopped, at: _clock());
   }
 
+  /// اتصال جديد بالجهاز: يُستأنف التسجيل التلقائي حتى لو أنهى المستخدم
+  /// الرحلة السابقة ثم انقطع الاتصال قبل رصد توقف المحرك.
+  void onDeviceConnected() => _autoStartSuppressed = false;
+
   void onLiveSample(LiveSample sample) {
     if (_disposed || _vehicleId == null) return;
+    // جهد الجهاز وحده ليس تواصلاً مع المركبة: منفذ OBD يبقى مغذّى والمفتاح
+    // مطفأ، فلا يُبقي ذلك الرحلة مفتوحة.
+    if (!sample.values.keys.any((key) => key != HealthSensorKeys.battery)) {
+      return;
+    }
     final rpm = sample[HealthSensorKeys.rpm];
     var recorder = _recorder;
+    final lastAt = recorder?.lastSampleAt;
+    if (recorder != null &&
+        recorder.isActive &&
+        lastAt != null &&
+        sample.at.difference(lastAt) >= silenceGrace &&
+        _disconnect.confirmedBefore(_clock())) {
+      // عاد التواصل بعد انقطاع مؤكد لم يُعالج في وقته (التطبيق معلّق).
+      unawaited(_finalizeAfterSilence());
+      recorder = null;
+    }
     if (recorder == null || !recorder.isActive) {
       if (rpm != null && rpm <= 0) _autoStartSuppressed = false;
       if (!ready || !_autoRecord || _autoStartSuppressed) return;
+      // قراءة تأخرت عن انقطاع الجهاز لا تبدأ رحلة جديدة.
+      if (isDeviceConnected?.call() == false) return;
       if (rpm == null || rpm <= 0) return;
       recorder = _beginTrip(sample.at);
     }
-    if (!recorder.addSample(sample)) return;
+    if (!recorder.addSample(sample, allowedGap: _allowedGap())) return;
+    _disconnect.seen();
     if (_autoRecord &&
         recorder.shouldAutoEnd(sample, engineOffFor: engineOffFor)) {
       unawaited(_finalize(TripEndReason.engineOff, at: sample.at));
@@ -288,14 +359,21 @@ class TripLogController extends ChangeNotifier {
     _notify();
   }
 
-  /// انقطع الاتصال بالجهاز: تُنهى الرحلة الجارية كجزئية.
-  Future<TripSummary?> onConnectionLost() async {
+  /// انقطع الاتصال بالجهاز: تُنهى الرحلة الجارية عند آخر قراءة.
+  ///
+  /// يستدعيها التطبيق فور انقطاع الجهاز، مقصوداً كان أو مفاجئاً.
+  Future<TripSummary?> onConnectionLost(
+      [TripEndReason reason = TripEndReason.connectionLost]) async {
     _autoStartSuppressed = false;
     final recorder = _recorder;
     if (recorder == null || !recorder.isActive) return null;
-    return _finalize(TripEndReason.connectionLost,
-        at: recorder.lastSampleAt ?? _clock());
+    return _finalize(reason, at: recorder.lastSampleAt ?? _clock());
   }
+
+  Future<TripSummary?> _finalizeAfterSilence() => onConnectionLost(
+      isDeviceConnected?.call() ?? false
+          ? TripEndReason.ecuConnectionLost
+          : TripEndReason.connectionLost);
 
   /// يحفظ لقطة الرحلة الجارية فوراً (مثلاً عند انتقال التطبيق للخلفية).
   Future<void> flush() async {
@@ -314,8 +392,10 @@ class TripLogController extends ChangeNotifier {
     final vehicleId = _vehicleId;
     if (vehicleId == null) return false;
     try {
+      final target = _trips.where((trip) => trip.id == tripId).firstOrNull;
       final deleted = await _store.deleteTrip(vehicleId, tripId);
       _trips = _trips.where((trip) => trip.id != tripId).toList();
+      if (deleted && target != null) onTripDeleted?.call(target);
       _notify();
       return deleted;
     } catch (error) {
@@ -325,12 +405,32 @@ class TripLogController extends ChangeNotifier {
     }
   }
 
+  /// يحذف محلياً رحلة حذفها الخادم (جهاز آخر أو `409 TRIP_DELETED`) دون
+  /// [onTripDeleted]: لا طلب حذف جديد ولا رسالة خطأ. لأي مركبة. آمن للتكرار.
+  Future<bool> removeDeletedTrip(String vehicleId, String tripId) async {
+    try {
+      final deleted = await _store.deleteTrip(vehicleId, tripId);
+      if (vehicleId == _vehicleId &&
+          _trips.any((trip) => trip.id == tripId)) {
+        _trips = _trips.where((trip) => trip.id != tripId).toList();
+        _notify();
+      }
+      return deleted;
+    } catch (error) {
+      debugPrint('TripLogController: تعذّر حذف الرحلة $tripId: $error');
+      return false;
+    }
+  }
+
   // ------------------------------------------------------------------
 
   TripRecorder _beginTrip(DateTime at) {
     final vehicleId = _vehicleId!;
     final recorder = TripRecorder(maxGap: maxGap, classifier: classifier)
-      ..start(vehicleId, at, odometer: _freshOdometer(vehicleId, at));
+      ..start(vehicleId, at,
+          // آخر قراءة معروفة (بمصدرها): تبقى ثابتة مع الرحلة.
+          odometer: odometerLookup?.call(vehicleId),
+          fuelType: fuelTypeLookup?.call(vehicleId));
     _recorder = recorder;
     _lastPersistAt = null;
     _refreshPreview();
@@ -344,8 +444,9 @@ class TripLogController extends ChangeNotifier {
     final vehicleId = recorder.vehicleId!;
     _recorder = null;
     _activePreview = null;
-    final summary =
-        recorder.stop(at, reason, odometer: _freshOdometer(vehicleId, at));
+    _disconnect.stop();
+    var summary =
+        recorder.stop(at, reason, odometer: _endOdometer(recorder, at));
     if (summary.vehicleId == _vehicleId) {
       _trips = <TripSummary>[
         summary,
@@ -363,9 +464,28 @@ class TripLogController extends ChangeNotifier {
     } catch (error) {
       _error = 'تعذّر حفظ الرحلة: $error';
     }
+    summary = await _enrich(summary);
     _emitCompleted(summary);
     _notify();
     return summary;
+  }
+
+  /// الرحلة محفوظة قبل هذه الخطوة: فشلها أو انقطاعها لا يفقد شيئاً.
+  Future<TripSummary> _enrich(TripSummary summary) async {
+    final hook = onFinalizing;
+    if (hook == null) return summary;
+    try {
+      final enriched = await hook(summary);
+      if (identical(enriched, summary)) return summary;
+      await _store.saveTrip(enriched);
+      _trips = <TripSummary>[
+        for (final trip in _trips) trip.id == enriched.id ? enriched : trip,
+      ];
+      return enriched;
+    } catch (error) {
+      debugPrint('TripLogController: enrich failed: $error');
+      return summary;
+    }
   }
 
   void _emitCompleted(TripSummary summary) {
@@ -378,11 +498,14 @@ class TripLogController extends ChangeNotifier {
     }
   }
 
-  OdometerReading? _freshOdometer(String vehicleId, DateTime at) {
-    final lookup = odometerLookup;
-    if (lookup == null) return null;
-    final reading = lookup(vehicleId);
-    if (reading == null) return null;
+  /// قراءة مؤكدة حديثة أُخذت أثناء الرحلة؛ وإلا يُحسب عداد النهاية.
+  OdometerReading? _endOdometer(TripRecorder recorder, DateTime at) {
+    final reading = odometerLookup?.call(recorder.vehicleId!);
+    if (reading == null ||
+        reading.isEstimated ||
+        !reading.recordedAt.isAfter(recorder.startedAt!)) {
+      return null;
+    }
     final age = at.difference(reading.recordedAt).abs();
     return age <= odometerMaxAge ? reading : null;
   }
@@ -419,7 +542,8 @@ class TripLogController extends ChangeNotifier {
 
   @override
   void dispose() {
-    // لا تُنهى الرحلة هنا: تُحفظ لقطتها وتُستعاد كجزئية في التشغيل التالي.
+    _disconnect.stop();
+    // لا تُنهى الرحلة هنا: تُحفظ لقطتها وتُستعاد في التشغيل التالي.
     _persistNow();
     _disposed = true;
     super.dispose();

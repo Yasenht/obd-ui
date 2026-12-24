@@ -1,0 +1,17 @@
+{
+  "name": "drivescope-virtual-garage-engine",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Three.js engine bundled into assets/virtual_garage/engine.js",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

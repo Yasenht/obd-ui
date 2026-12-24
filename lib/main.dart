@@ -5,29 +5,34 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'controllers/account_host.dart';
 import 'controllers/app_controller.dart';
 import 'controllers/app_scope.dart';
+import 'controllers/auth_controller.dart';
 import 'models/vehicle_notification.dart';
+import 'screens/auth/account_gate.dart';
 import 'screens/home_widgets/vehicle_overview.dart'
     show buildNotificationsScreen, openNotificationLink;
 import 'screens/main_shell.dart';
 import 'screens/notifications_screen.dart' show notificationSeverityColor;
+import 'services/app_log.dart';
 import 'services/vehicle_catalog.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'widgets/drive_lock.dart';
 import 'widgets/app_motion.dart';
 
 void main() async {
+  installAppLog();
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ar');
-  final controller = AppController();
-  await controller.loadPreferences();
-  unawaited(controller.loadHistory());
-  unawaited(controller.loadHealthData());
+  final auth = AuthController();
+  // بلا انتظار: قد يسأل الخادم. [AccountHost] يعرض التحميل حتى تُعرف الجلسة.
+  unawaited(auth.restore());
   // كتالوج المركبات المضمّن: تحميل مسبق في الخلفية حتى تفتح شاشة إضافة
   // المركبة فوراً (حتى اكتماله تعمل القائمة الأصلية).
   unawaited(VehicleCatalog.shared.load());
-  runApp(AppScope(controller: controller, child: const ObdScannerApp()));
+  runApp(AccountHost(auth: auth, child: const ObdScannerApp()));
 }
 
 class ObdScannerApp extends StatefulWidget {
@@ -38,29 +43,49 @@ class ObdScannerApp extends StatefulWidget {
 }
 
 class _ObdScannerAppState extends State<ObdScannerApp> {
-  bool _showSplash = true;
+  late final AppController _controller =
+      context.getInheritedWidgetOfExactType<AppScope>()!.controller;
+  late Object _look = _lookNow();
+
+  /// كل ما يستعمله جذر التطبيق من المتحكم. غيره (قراءات، سجل، رحلة) لا يعيد
+  /// بناء الجذر: الشاشات تتابعه بنفسها.
+  Object _lookNow() => (
+        _controller.themeMode,
+        _controller.themeSettings.colors,
+        _controller.reduceMotion || _controller.vehicleInMotion,
+        _controller.reduceMotion,
+        _controller.hapticsEnabled,
+      );
+
+  void _onControllerChanged() {
+    final next = _lookNow();
+    if (next != _look) setState(() => _look = next);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        setState(() => _showSplash = false);
-      }
-    });
+    _look = _lookNow();
+    _controller.addListener(_onControllerChanged);
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = AppScope.of(context);
+    final controller = _controller;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'DriveScope — فاحص OBD',
       themeMode: controller.themeMode,
       themeAnimationDuration:
           controller.reduceMotion ? Duration.zero : AppMotion.card,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(controller.themeSettings.colors),
+      darkTheme: AppTheme.dark(controller.themeSettings.colors),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -77,10 +102,18 @@ class _ObdScannerAppState extends State<ObdScannerApp> {
         hapticsEnabled: controller.hapticsEnabled,
         child: Directionality(
           textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+          // لمس الشاشة (في أي شاشة) نشاط فعلي؛ لا يعترض اللمسات.
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => controller.userActivity.recordInteraction(),
+            child: DriveTypingGuard(
+              controller: controller,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
       ),
-      home: _showSplash ? const SplashScreen() : _BootShell(),
+      home: const AccountGate(child: _BootShell()),
     );
   }
 }
@@ -112,12 +145,18 @@ class _BootShellState extends State<_BootShell> {
       // المعروضة لا تدّعي أنها نشطة إن لم يسمح النظام بذلك).
       _lifecycle =
           AppLifecycleListener(onStateChange: controller.onAppLifecycleChanged);
+      // فتح التطبيق أمام المستخدم (لا تشغيل في الخلفية).
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) {
+        unawaited(controller.userActivity.onForeground());
+      }
       _alertsSub = controller.inAppAlerts.listen(_showInAppAlert);
       _openSub = controller.notificationOpenRequests.listen(_openNotification);
       controller.notificationCenter.addListener(_syncCriticalBanner);
       final pending = controller.takePendingNotificationOpen();
       if (pending != null) _openNotification(pending);
       _syncCriticalBanner();
+      unawaited(AccountGate.afterOpen(context, controller));
     });
   }
 
@@ -212,10 +251,10 @@ class _BootShellState extends State<_BootShell> {
       ..hideCurrentMaterialBanner()
       ..showMaterialBanner(MaterialBanner(
         backgroundColor: Color.alphaBlend(
-            AppColors.error.withValues(alpha: 0.12),
+            Palette.of(context).error.withValues(alpha: 0.12),
             Theme.of(context).colorScheme.surface),
-        leading: const Icon(Icons.warning_amber_rounded,
-            color: AppColors.error, size: 28),
+        leading: Icon(Icons.warning_amber_rounded,
+            color: Palette.of(context).error, size: 28),
         content: Semantics(
           liveRegion: true,
           child: Text(
@@ -246,76 +285,6 @@ class _BootShellState extends State<_BootShell> {
 
   @override
   Widget build(BuildContext context) => const MainShell();
-}
-
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.oliveDark,
-      body: Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(
-              begin: AppMotion.reduced(context) ? 1 : 0.85, end: 1),
-          duration:
-              AppMotion.duration(context, const Duration(milliseconds: 700)),
-          curve: Curves.easeOutBack,
-          builder: (context, value, child) {
-            return Transform.scale(scale: value, child: child);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 104,
-                height: 104,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 28,
-                      spreadRadius: 4,
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.directions_car_filled_rounded,
-                  size: 52,
-                  color: AppColors.lightBorder,
-                ),
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'DriveScope',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.darkText,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'مركز تشخيص المركبات عبر OBD-II',
-                style: TextStyle(
-                  color: AppColors.lightBorder,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// يطبّق سياسات الواجهة العامة على كل الشجرة مرة واحدة:

@@ -9,6 +9,7 @@ import '../models/dtc_analysis.dart';
 import '../models/vehicle_health.dart';
 import '../obd_protocol.dart';
 import 'arabic_shaper.dart';
+import 'dtc_analysis_response_mapper.dart';
 
 class _KeepTogether extends pw.SingleChildWidget {
   _KeepTogether(pw.Widget child) : super(child: child);
@@ -69,7 +70,13 @@ class DiagnosticReportData {
     this.healthScoreLine,
     this.scanCompletenessLabel,
     this.extraSections = const <ReportSection>[],
+    this.title,
+    this.subtitle,
   });
+
+  /// تقرير لا يخص مركبة واحدة (الأسطول): عنوانه هنا، وبلا قسم المركبة.
+  final String? title;
+  final String? subtitle;
 
   final String? vehicleLabel;
 
@@ -318,8 +325,10 @@ class DiagnosticReportService {
         build: (context) => [
           _header(data),
           pw.SizedBox(height: 14),
-          _KeepTogether(_vehicleSection(data)),
-          pw.SizedBox(height: 14),
+          if (data.title == null) ...[
+            _KeepTogether(_vehicleSection(data)),
+            pw.SizedBox(height: 14),
+          ],
           if (options.includeSummary && scanBased) ...[
             _KeepTogether(_summarySection(data)),
             pw.SizedBox(height: 14),
@@ -525,7 +534,7 @@ class DiagnosticReportService {
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text(
-                _t('DriveScope — ${_options.type.label}'),
+                _t('DriveScope — ${data.title ?? _options.type.label}'),
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                   fontSize: 18,
@@ -534,7 +543,8 @@ class DiagnosticReportService {
               ),
               pw.SizedBox(height: 4),
               pw.Text(
-                _t('نتائج فحص OBD-II الفعلي عبر جهاز التشخيص'),
+                _t(data.subtitle ??
+                    'نتائج فحص OBD-II الفعلي عبر جهاز التشخيص'),
                 style: pw.TextStyle(fontSize: 10, color: PdfColors.white),
               ),
             ],
@@ -762,16 +772,11 @@ class DiagnosticReportService {
         .map((item) => item.code)
         .toSet()
         .length;
-    var critical = 0;
-    for (final code in data.dtcCodes) {
-      final fault = data.analysis?.faultForCode(code);
-      final severity = (fault?.severity ?? '').toLowerCase();
-      if (severity.contains('critical') ||
-          severity.contains('حرج') ||
-          (fault?.severityPercentage ?? 0) >= 85) {
-        critical++;
-      }
-    }
+    final critical = DTCAnalysisResponseMapper.criticalCodes(
+      data.scannedDtcs,
+      codes: data.dtcCodes,
+      analysis: data.analysis,
+    ).length;
     final scanned = data.systems
         .where((item) =>
             item.state == SystemScanState.noFaults ||
@@ -809,7 +814,9 @@ class DiagnosticReportService {
             <String>['عدد الأعطال المكتشفة', '${data.dtcCodes.length}'],
             <String>[
               'الأعطال الحرجة',
-              data.analysis == null ? 'غير متوفر (لا تحليل)' : '$critical'
+              data.analysis == null && critical == 0
+                  ? 'غير متوفر (لا تحليل)'
+                  : '$critical'
             ],
             <String>['الأعطال المعلّقة (Mode 07)', '${countState(DtcState.pending)}'],
             <String>['الأعطال الدائمة (Mode 0A)', '${countState(DtcState.permanent)}'],

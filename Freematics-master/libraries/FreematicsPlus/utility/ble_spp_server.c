@@ -261,6 +261,10 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
     case ESP_GAP_BLE_ADV_DATA_RAW_SET_COMPLETE_EVT:
         esp_ble_gap_start_advertising(&spp_adv_params);
         break;
+    case ESP_GAP_BLE_ADV_STOP_COMPLETE_EVT:
+        // stopped by ble_set_adv_interval(): start again with the new interval
+        if (!is_connected) esp_ble_gap_start_advertising(&spp_adv_params);
+        break;
     case ESP_GAP_BLE_ADV_START_COMPLETE_EVT:
         //advertising start complete event to indicate advertising start successfully or failed
         if((err = param->adv_start_cmpl.status) != ESP_BT_STATUS_SUCCESS) {
@@ -426,6 +430,20 @@ static void gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_
             }
         }
     } while (0);
+}
+
+void ble_set_adv_interval(int min, int max)
+{
+    spp_adv_params.adv_int_min = min;
+    spp_adv_params.adv_int_max = max;
+    if (!is_connected) esp_ble_gap_stop_advertising();
+}
+
+void ble_stop(void)
+{
+    esp_bluedroid_disable();
+    esp_bluedroid_deinit();
+    btStop();
 }
 
 void ble_init(const char* adv_name)

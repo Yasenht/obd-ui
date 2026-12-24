@@ -74,7 +74,7 @@ void main() {
       expect(trip.maxSpeedKph, 60);
     });
 
-    test('الفجوات الأكبر من maxGap لا تُكامَل وتزيد gapCount', () {
+    test('الفجوات الأكبر من maxGap لا تُكامَل بل تُقدَّر، وتزيد gapCount', () {
       final recorder = started();
       for (var s = 0; s <= 10; s++) {
         recorder.addSample(sample(s, speed: 60, rpm: 2000));
@@ -85,10 +85,13 @@ void main() {
       final trip = recorder.stop(at(60), TripEndReason.userStopped);
 
       expect(trip.gapCount, 1);
-      expect(trip.distanceKm, closeTo(60 * 40 / 3600, 1e-9));
+      // المقاس كما كان؛ والفجوة (20 ث) تُقدَّر منفصلة عنه منذ DS-15.
+      expect(trip.measuredDistanceKm, closeTo(60 * 40 / 3600, 1e-9));
+      expect(trip.estimatedDistanceKm, closeTo(60 * 20 / 3600, 1e-9));
+      expect(trip.distanceKm, closeTo(1.0, 1e-9));
       expect(trip.coverageRatio, closeTo(40 / 60, 1e-9));
       expect(trip.movingSeconds, 40);
-      expect(trip.completeness, TripCompleteness.partial);
+      expect(trip.completeness, TripCompleteness.complete);
       expect(trip.completenessReasons.join(' '), contains('فجوات'));
     });
 
@@ -102,7 +105,7 @@ void main() {
       expect(trip.distanceKm, closeTo(0.6, 1e-9));
     });
 
-    test('بلا قراءات سرعة تبقى المسافة null والرحلة جزئية', () {
+    test('بلا قراءات سرعة تبقى المسافة null والرحلة مكتملة', () {
       final recorder = started();
       for (var s = 0; s <= 40; s += 2) {
         recorder.addSample(sample(s, rpm: 900, coolant: 90));
@@ -111,7 +114,7 @@ void main() {
       expect(trip.distanceKm, isNull);
       expect(trip.averageSpeedKph, isNull);
       expect(trip.maxSpeedKph, isNull);
-      expect(trip.completeness, TripCompleteness.partial);
+      expect(trip.completeness, TripCompleteness.complete);
       expect(trip.completenessReasons.join(' '), contains('سرعة'));
     });
   });
@@ -164,24 +167,26 @@ void main() {
       expect(trip.completenessReasons.join(' '), contains('30'));
     });
 
-    test('انقطاع الاتصال أو إغلاق التطبيق أو سبب مجهول = جزئية', () {
+    test('انقطاع الاتصال أو إغلاق التطبيق أو سبب مجهول = مكتملة مع ملاحظة', () {
       for (final reason in [
         TripEndReason.connectionLost,
         TripEndReason.appClosed,
         TripEndReason.unknown,
       ]) {
         final trip = steady(60).stop(at(60), reason);
-        expect(trip.completeness, TripCompleteness.partial, reason: '$reason');
+        expect(trip.completeness, TripCompleteness.complete, reason: '$reason');
+        expect(trip.hasMissingData, isTrue);
         expect(trip.endReason, reason);
       }
     });
 
-    test('تغطية أقل من 90% = جزئية حتى بلا فجوات', () {
+    test('تغطية أقل من 90% = مكتملة مع ملاحظة', () {
       // آخر لقطة عند 40 ث والإيقاف عند 60 ث: تغطية 40/60.
       final trip = steady(40).stop(at(60), TripEndReason.userStopped);
       expect(trip.gapCount, 0);
       expect(trip.coverageRatio, closeTo(40 / 60, 1e-9));
-      expect(trip.completeness, TripCompleteness.partial);
+      expect(trip.completeness, TripCompleteness.complete);
+      expect(trip.hasMissingData, isTrue);
     });
 
     test('إيقاف المستخدم بتغطية كاملة = مكتملة', () {
@@ -318,8 +323,18 @@ void main() {
       final trip = recorder.stop(at(40), TripEndReason.userStopped);
       expect(trip.odometerStartKm, 1000);
       expect(trip.odometerStartSource, 'manual');
-      expect(trip.odometerEndKm, isNull);
-      expect(trip.odometerDeltaKm, isNull);
+      // عداد النهاية = عداد البداية + مسافة الرحلة (0.4 كم)، كتقدير.
+      expect(trip.odometerEndKm, closeTo(1000 + trip.distanceKm!, 1e-9));
+      expect(trip.odometerEndSource, 'estimated');
+
+      final unknown = started();
+      for (var s = 0; s <= 40; s++) {
+        unknown.addSample(sample(s, speed: 36, rpm: 1500));
+      }
+      final noOdometer = unknown.stop(at(40), TripEndReason.userStopped);
+      expect(noOdometer.odometerStartKm, isNull);
+      expect(noOdometer.odometerEndKm, isNull);
+      expect(noOdometer.odometerDeltaKm, isNull);
 
       final ecu = started();
       for (var s = 0; s <= 40; s++) {
@@ -363,7 +378,7 @@ void main() {
       expect(b, a);
     });
 
-    test('الاستعادة بعد الإغلاق تُنهى كجزئية (appClosed)', () {
+    test('الاستعادة بعد الإغلاق تُنهى كمكتملة (appClosed)', () {
       final recorder = started();
       for (var s = 0; s <= 120; s += 2) {
         recorder.addSample(sample(s, speed: 50, rpm: 1700));
@@ -372,7 +387,7 @@ void main() {
           jsonDecode(jsonEncode(recorder.toSnapshot())))!;
       final trip =
           restored.stop(restored.lastSampleAt!, TripEndReason.appClosed);
-      expect(trip.completeness, TripCompleteness.partial);
+      expect(trip.completeness, TripCompleteness.complete);
       expect(trip.endReason, TripEndReason.appClosed);
       expect(trip.endedAt, at(120));
     });
@@ -422,6 +437,19 @@ void main() {
         'completeness': 'bogus',
       });
       expect(weird!.completeness, TripCompleteness.insufficient);
+    });
+
+    test('رحلة محفوظة سابقاً كجزئية تُقرأ مكتملة ويبقى سبب النقص', () {
+      final old = TripSummary.fromJson(<String, dynamic>{
+        'id': 'x',
+        'vehicleId': vehicle,
+        'startedAt': t0.toIso8601String(),
+        'durationSeconds': 600,
+        'completeness': 'partial',
+        'completenessReasons': ['انتهى التسجيل: انقطع الاتصال بالجهاز.'],
+      })!;
+      expect(old.completeness, TripCompleteness.complete);
+      expect(old.hasMissingData, isTrue);
     });
 
     test('المجاميع تستثني الرحلات غير الكافية', () {

@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,13 +16,17 @@ import 'package:printing/printing.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/backend_analysis.dart';
 import '../services/report_service.dart';
 import '../services/vehicle_assistant_controller.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/assistant_components.dart';
 import '../widgets/assistant_markdown.dart';
+import '../widgets/ai_assistant_response_renderer.dart';
+import '../widgets/drive_lock.dart';
 import '../widgets/common.dart';
 import 'assistant_navigation.dart';
 import 'diagnostic_common.dart';
@@ -52,7 +57,10 @@ Future<void> openVehicleAssistant(
 typedef AssistantAttachmentsBuilder = List<AssistantAttachment?> Function(
     AppController controller, String language);
 
-/// زر "اسأل المساعد الذكي" الموحّد للشاشات الأخرى (§11).
+/// زر «اسأل AI» الموحّد للشاشات الأخرى (§11).
+///
+/// النص الظاهر واحد في كل مكان؛ [hint] يصف لقارئ الشاشة وعند الضغط المطوّل ما
+/// سيُسأل عنه في هذه الشاشة.
 class AskAssistantButton extends StatelessWidget {
   const AskAssistantButton({
     super.key,
@@ -60,7 +68,7 @@ class AskAssistantButton extends StatelessWidget {
     this.attachments,
     this.promptAr,
     this.promptEn,
-    this.label,
+    this.hint,
     this.compact = false,
   });
 
@@ -69,13 +77,13 @@ class AskAssistantButton extends StatelessWidget {
   final AssistantAttachmentsBuilder? attachments;
   final String? promptAr;
   final String? promptEn;
-  final String? label;
+  final String? hint;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final s = AssistantStrings.of(context);
-    final text = label ?? (s.en ? 'Ask AI Assistant' : 'اسأل المساعد الذكي');
+    final text = s.askAi;
     void open() {
       final controller = context.controller;
       openVehicleAssistant(
@@ -89,16 +97,20 @@ class AskAssistantButton extends StatelessWidget {
 
     if (compact) {
       return IconButton(
-        tooltip: text,
+        tooltip: hint ?? text,
         icon: const Icon(Icons.psychology_alt_rounded),
         onPressed: open,
       );
     }
-    return OutlinedButton.icon(
+    final button = OutlinedButton.icon(
       onPressed: open,
       icon: const Icon(Icons.psychology_alt_rounded, size: 18),
       label: Text(text),
     );
+    final description = hint;
+    return description == null
+        ? button
+        : Tooltip(message: description, child: button);
   }
 }
 
@@ -106,10 +118,35 @@ class AskAssistantButton extends StatelessWidget {
 // الصفحة الرئيسية للمساعد (§13.1)
 // ============================================================
 
+/// أي مساعد تستخدمه الشاشات تحته: مساعد الأسطول، أو مساعد المركبة الحالية.
+class AssistantScope extends InheritedWidget {
+  const AssistantScope(
+      {super.key, required this.assistant, required super.child});
+
+  final VehicleAssistantController assistant;
+
+  @override
+  bool updateShouldNotify(AssistantScope oldWidget) =>
+      assistant != oldWidget.assistant;
+}
+
+/// مساعد الأسطول إن كانت الشاشة له، وإلا مساعد المركبة الحالية.
+VehicleAssistantController assistantOf(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<AssistantScope>()?.assistant ??
+    context.controller.assistant;
+
+bool _isFleet(BuildContext context) =>
+    context.getInheritedWidgetOfExactType<AssistantScope>() != null;
+
 class VehicleAssistantScreen extends StatefulWidget {
-  const VehicleAssistantScreen({super.key, this.source});
+  const VehicleAssistantScreen(
+      {super.key, this.source, this.fleetId, this.fleetName});
 
   final String? source;
+
+  /// أسئلة عن الأسطول كله بدل المركبة الحالية.
+  final String? fleetId;
+  final String? fleetName;
 
   @override
   State<VehicleAssistantScreen> createState() => _VehicleAssistantScreenState();
@@ -124,6 +161,10 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    if (widget.fleetId case final id?) {
+      context.controller.fleetAssistant
+          .setVehicle('fleet:$id', label: widget.fleetName);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
@@ -131,13 +172,20 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
     if (!mounted) return;
     final controller = context.controller;
     final s = AssistantStrings.of(context);
-    final assistant = controller.assistant;
+    final assistant = _assistant;
     if (!assistant.hasVehicle) return;
     await Future.wait<void>(<Future<void>>[
       assistant.loadConversations(),
       assistant.loadSuggestions(
         language: s.language,
-        local: controller.assistantLocalSuggestions(s.language),
+        local: widget.fleetId == null
+            ? controller.assistantLocalSuggestions(s.language)
+            : <AssistantSuggestion>[
+                for (final question in s.fleetQuestions)
+                  AssistantSuggestion(
+                      text: question,
+                      origin: AssistantSuggestionOrigin.general),
+              ],
         source: widget.source ?? 'assistant_home',
       ),
     ]);
@@ -149,34 +197,45 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
     super.dispose();
   }
 
-  void _openConversation(String id) {
-    final assistant = context.controller.assistant;
-    unawaited(assistant.openConversation(id));
+  VehicleAssistantController get _assistant => widget.fleetId == null
+      ? context.controller.assistant
+      : context.controller.fleetAssistant;
+
+  /// شاشة المحادثة مسار جديد، فيُمرَّر إليها مساعد الأسطول صراحة.
+  void _pushConversation() {
+    final fleet = widget.fleetId == null ? null : _assistant;
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const AssistantConversationScreen()));
+        builder: (_) => fleet == null
+            ? const AssistantConversationScreen()
+            : AssistantScope(
+                assistant: fleet, child: const AssistantConversationScreen())));
+  }
+
+  void _openConversation(String id) {
+    unawaited(_assistant.openConversation(id));
+    _pushConversation();
   }
 
   void _newConversation({AssistantSuggestion? suggestion}) {
-    final assistant = context.controller.assistant;
-    assistant.prepare(
+    _assistant.prepare(
       source: widget.source ?? 'assistant_home',
       attachments: suggestion?.attachments ?? const <AssistantAttachment>[],
       prompt: suggestion?.text,
     );
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const AssistantConversationScreen()));
+    _pushConversation();
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
     final s = AssistantStrings.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(s.title)),
+    final fleetId = widget.fleetId;
+    final screen = Scaffold(
+      appBar: AppBar(title: Text(widget.fleetName ?? s.title)),
       body: ListenableBuilder(
-        listenable: controller.assistant,
+        listenable: _assistant,
         builder: (context, _) {
-          final assistant = controller.assistant;
+          final assistant = _assistant;
           if (!assistant.hasVehicle) {
             return EmptyState(
               icon: Icons.directions_car_outlined,
@@ -184,7 +243,9 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
               message: s.vehicleNotSelectedMessage,
             );
           }
-          final overview = controller.assistantOverview();
+          if (controller.driveLocked) return const DriveLockPanel();
+          final overview =
+              fleetId == null ? controller.assistantOverview() : null;
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -199,6 +260,10 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
                     icon: const Icon(Icons.add_comment_rounded),
                     label: Text(s.newConversation),
                   ),
+                ),
+                AiUsageLine(
+                  controller: controller.aiUsage,
+                  use: fleetId == null ? AiUse.assistant : AiUse.fleetAssistant,
                 ),
                 MotionEntrance(
                   index: 1,
@@ -227,6 +292,9 @@ class _VehicleAssistantScreenState extends State<VehicleAssistantScreen> {
         },
       ),
     );
+    return fleetId == null
+        ? screen
+        : AssistantScope(assistant: _assistant, child: screen);
   }
 }
 
@@ -524,7 +592,7 @@ class _ConversationMenu extends StatelessWidget {
 Future<void> renameAssistantConversation(
     BuildContext context, AssistantConversation conversation) async {
   final s = AssistantStrings.of(context);
-  final assistant = context.controller.assistant;
+  final assistant = assistantOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final field = TextEditingController(text: conversation.title);
   final title = await showDialog<String>(
@@ -557,7 +625,7 @@ Future<void> renameAssistantConversation(
 Future<bool> deleteAssistantConversation(
     BuildContext context, AssistantConversation conversation) async {
   final s = AssistantStrings.of(context);
-  final assistant = context.controller.assistant;
+  final assistant = assistantOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
@@ -569,7 +637,9 @@ Future<bool> deleteAssistantConversation(
             onPressed: () => Navigator.pop(context, false),
             child: Text(s.cancel)),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          style: FilledButton.styleFrom(
+              backgroundColor: Palette.of(context).error,
+              foregroundColor: Palette.of(context).onError),
           onPressed: () => Navigator.pop(context, true),
           child: Text(s.delete),
         ),
@@ -631,7 +701,10 @@ class _IssueView extends StatelessWidget {
 // ============================================================
 
 class AssistantConversationScreen extends StatefulWidget {
-  const AssistantConversationScreen({super.key});
+  const AssistantConversationScreen({super.key, this.autofocus = false});
+
+  /// تركيز حقل الكتابة بعد اكتمال انتقال الفتح (من QuickAIConversationBar).
+  final bool autofocus;
 
   @override
   State<AssistantConversationScreen> createState() =>
@@ -652,14 +725,35 @@ class _AssistantConversationScreenState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final assistant = context.controller.assistant;
+    final assistant = assistantOf(context);
     if (!identical(assistant, _assistant)) {
       _assistant?.removeListener(_onChange);
       _assistant = assistant;
       assistant.addListener(_onChange);
       final prefill = assistant.takePrefill();
       if (prefill != null) _input.text = prefill;
+      if (widget.autofocus) _focusAfterTransition();
     }
+  }
+
+  /// لوحة المفاتيح بعد انتهاء حركة الفتح (لا تتزاحم الحركتان).
+  void _focusAfterTransition() {
+    final animation = ModalRoute.of(context)?.animation;
+    void focus() {
+      if (mounted) _focus.requestFocus();
+    }
+
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => focus());
+      return;
+    }
+    void listener(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      animation.removeStatusListener(listener);
+      focus();
+    }
+
+    animation.addStatusListener(listener);
   }
 
   @override
@@ -709,19 +803,22 @@ class _AssistantConversationScreenState
     final text = _input.text.trim();
     if (text.isEmpty) return;
     _input.clear();
-    final reason = controller.assistant.attachments
-            .any((item) => item.type == AssistantAttachmentType.liveSnapshot)
+    final assistant = assistantOf(context);
+    final reason = _isFleet(context) ||
+            assistant.attachments.any(
+                (item) => item.type == AssistantAttachmentType.liveSnapshot)
         ? null
         : controller.assistantLiveUnavailableReason(s.language);
-    await controller.assistant
-        .send(text, language: s.language, liveUnavailableReason: reason);
+    await assistant.send(text,
+        language: s.language, liveUnavailableReason: reason);
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
     final s = AssistantStrings.of(context);
-    final assistant = controller.assistant;
+    final assistant = assistantOf(context);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ListenableBuilder(
       listenable: assistant,
       builder: (context, _) {
@@ -770,27 +867,50 @@ class _AssistantConversationScreenState
                   title: s.vehicleNotSelectedTitle,
                   message: s.vehicleNotSelectedMessage,
                 )
-              : Column(
-                  children: [
-                    _buildNotices(controller, assistant, s),
-                    Expanded(child: _buildMessages(controller, assistant, s)),
-                    _Composer(
-                      assistant: assistant,
-                      input: _input,
-                      focus: _focus,
-                      onSend: _send,
+              : controller.driveLocked
+                  ? const DriveLockPanel()
+                  : LayoutBuilder(
+                      builder: (context, box) => Column(
+                        children: [
+                          // مع لوحة المفاتيح على شاشة صغيرة: التنبيهات تُمرَّر
+                          // ولا تدفع مربع الكتابة خارج الشاشة.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxHeight: math.max(
+                                    0,
+                                    math.min(box.maxHeight * 0.4,
+                                        box.maxHeight - 300))),
+                            child: SingleChildScrollView(
+                                child: _buildNotices(controller, assistant, s)),
+                          ),
+                          Expanded(
+                              child: _buildMessages(controller, assistant, s)),
+                          AiUsageComposerNotice(
+                              controller: controller.aiUsage,
+                              use: _use,
+                              compact: typing),
+                          _Composer(
+                            assistant: assistant,
+                            input: _input,
+                            focus: _focus,
+                            onSend: _send,
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
         );
       },
     );
   }
 
+  AiUse get _use => _isFleet(context) ? AiUse.fleetAssistant : AiUse.assistant;
+
   Widget _buildNotices(AppController controller,
       VehicleAssistantController assistant, AssistantStrings s) {
     final notices = <Widget>[];
-    final liveReason = controller.assistantLiveUnavailableReason(s.language);
+    final liveReason = _isFleet(context)
+        ? null
+        : controller.assistantLiveUnavailableReason(s.language);
     if (liveReason != null && !_liveNoticeDismissed) {
       notices.add(Row(
         children: [
@@ -812,28 +932,35 @@ class _AssistantConversationScreenState
     final issue = assistant.sendIssue;
     if (issue != null) {
       final failed = assistant.lastFailedRequestId;
-      notices.add(Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _IssueView(issue: issue),
-          Wrap(
-            alignment: WrapAlignment.end,
-            children: [
-              if (failed != null)
-                TextButton.icon(
-                  onPressed:
-                      assistant.sending ? null : () => assistant.retry(failed),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(s.retry),
-                ),
-              TextButton(
-                onPressed: assistant.clearSendIssue,
-                child: Text(s.en ? 'Dismiss' : 'إخفاء'),
-              ),
-            ],
-          ),
-        ],
-      ));
+      // انتهاء الحد يقوله السطر فوق مربع الكتابة، فلا يتكرر هنا.
+      notices.add(AiUsageBuilder(
+          controller: controller.aiUsage,
+          builder: (context, _) => controller.aiUsage
+                  .blocked(_use, issue.refusal)
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _IssueView(issue: issue),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (failed != null)
+                          TextButton.icon(
+                            onPressed: assistant.sending
+                                ? null
+                                : () => assistant.retry(failed),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(s.retry),
+                          ),
+                        TextButton(
+                          onPressed: assistant.clearSendIssue,
+                          child: Text(s.en ? 'Dismiss' : 'إخفاء'),
+                        ),
+                      ],
+                    ),
+                  ],
+                )));
     }
     if (notices.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -995,7 +1122,7 @@ class _UserBubble extends StatelessWidget {
             color: palette.onPrimary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(kRadius),
             border: failed
-                ? Border.all(color: AppColors.error.withValues(alpha: 0.5))
+                ? Border.all(color: palette.error.withValues(alpha: 0.5))
                 : null,
           ),
           child: Column(
@@ -1041,13 +1168,12 @@ class _UserBubble extends StatelessWidget {
                     },
                     style: TextStyle(
                       fontSize: AppFontSize.micro,
-                      color: failed ? AppColors.error : palette.textMuted,
+                      color: failed ? palette.error : palette.textMuted,
                     ),
                   ),
                   if (failed && assistant.canRetry(message.requestId)) ...[
                     TextButton(
-                      style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact),
+                      style: TextButton.styleFrom(),
                       onPressed: () => assistant.retry(message.requestId!),
                       child: Text(s.retry),
                     ),
@@ -1081,7 +1207,6 @@ class _AssistantBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final s = AssistantStrings.of(context);
-    final controller = context.controller;
     final waiting = message.status == AssistantMessageStatus.pending ||
         (message.status == AssistantMessageStatus.streaming &&
             message.content.isEmpty);
@@ -1089,6 +1214,9 @@ class _AssistantBubble extends StatelessWidget {
         message.dataSufficiency == AssistantDataSufficiency.insufficient ||
             message.dataSufficiency == AssistantDataSufficiency.none;
     final done = message.status == AssistantMessageStatus.completed;
+    final finished =
+        done || message.status == AssistantMessageStatus.incomplete;
+    final mode = AIResponseDetailMode.forQuestion(question);
     final children = <Widget>[
       Row(
         children: [
@@ -1120,6 +1248,61 @@ class _AssistantBubble extends StatelessWidget {
       const SizedBox(height: 8),
     ];
 
+    final notices = <Widget>[];
+    if (message.status == AssistantMessageStatus.failed ||
+        message.status == AssistantMessageStatus.incomplete ||
+        message.status == AssistantMessageStatus.cancelled) {
+      notices.add(Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: DiagNotice(
+          title: switch (message.status) {
+            AssistantMessageStatus.incomplete => s.incomplete,
+            AssistantMessageStatus.cancelled => s.cancelled,
+            _ => s.failedAnswer,
+          },
+          message: message.errorMessage ?? '',
+          icon: Icons.error_outline_rounded,
+          color: message.status == AssistantMessageStatus.cancelled
+              ? palette.textMuted
+              : AppColors.error,
+        ),
+      ));
+    }
+
+    // كل ما يتبع الإجابة: مطوي حتى يطلبه المستخدم.
+    final more = <Widget>[];
+    if (finished) {
+      if (message.suggestedActions.isNotEmpty) {
+        more.add(_ActionsBlock(actions: message.suggestedActions));
+      }
+      // سؤال متابعة واحد ظاهر (والبقية ضمن التفاصيل)، وطلب التفصيل صريح.
+      final followUps = <Widget>[
+        for (final text in message.followUpQuestions.take(1))
+          _followUpChip(text),
+        if (isLast && done && mode == AIResponseDetailMode.concise)
+          ActionChip(
+            avatar: const Icon(Icons.notes_rounded, size: 16),
+            label: Text(s.askDetail,
+                style: const TextStyle(fontSize: AppFontSize.caption)),
+            onPressed: () => onFollowUp(s.askDetailPrompt),
+          ),
+      ];
+      if (followUps.isNotEmpty) {
+        more.add(Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(spacing: 6, runSpacing: 6, children: followUps),
+        ));
+      }
+      more.add(const SizedBox(height: 8));
+      more.add(AssistantMetaChips(message: message));
+      more.add(_Toolbar(
+        message: message,
+        assistant: assistant,
+        canRegenerate: isLast && !message.local,
+        question: question,
+      ));
+    }
+
     if (waiting) {
       children.addAll([
         const LinearProgressIndicator(minHeight: 3),
@@ -1131,9 +1314,16 @@ class _AssistantBubble extends StatelessWidget {
         ),
       ]);
     } else {
-      if (message.content.isNotEmpty) {
-        children.add(AssistantMarkdown(message.content));
-      }
+      children.add(AIAssistantResponseRenderer(
+        message: message,
+        mode: mode,
+        essential: <Widget>[
+          if (finished) ..._essential(context, insufficient),
+          if (finished) ...notices,
+        ],
+        details: finished ? _details(context) : const [],
+        more: more,
+      ));
       if (message.status == AssistantMessageStatus.streaming) {
         children.addAll([
           const SizedBox(height: 4),
@@ -1157,144 +1347,7 @@ class _AssistantBubble extends StatelessWidget {
       }
     }
 
-    if (message.status == AssistantMessageStatus.failed ||
-        message.status == AssistantMessageStatus.incomplete ||
-        message.status == AssistantMessageStatus.cancelled) {
-      children.add(Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: DiagNotice(
-          title: switch (message.status) {
-            AssistantMessageStatus.incomplete => s.incomplete,
-            AssistantMessageStatus.cancelled => s.cancelled,
-            _ => s.failedAnswer,
-          },
-          message: message.errorMessage ?? '',
-          icon: Icons.error_outline_rounded,
-          color: message.status == AssistantMessageStatus.cancelled
-              ? palette.textMuted
-              : AppColors.error,
-        ),
-      ));
-    }
-
-    if (done || message.status == AssistantMessageStatus.incomplete) {
-      if (insufficient) {
-        children.add(Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: DiagNotice(
-            title: s.en ? 'Insufficient data' : 'البيانات غير كافية',
-            message: s.en
-                ? 'This answer is based on incomplete information. See the limitations and recommended tests below.'
-                : 'هذه الإجابة مبنية على معلومات ناقصة. راجع الحدود والفحوصات المقترحة أدناه.',
-            icon: Icons.data_array_rounded,
-            color: AppColors.warning,
-          ),
-        ));
-      }
-      if (message.sections.isNotEmpty) {
-        children.add(const SizedBox(height: 8));
-        children.addAll([
-          for (final section in message.sections)
-            AssistantSectionView(section: section),
-        ]);
-      }
-      final components = <Widget>[
-        for (final card in message.dtcCards)
-          AssistantDtcCardView(
-            card: card,
-            onOpen: () => openAssistantSource(
-                context,
-                AssistantSource(
-                    rawType: 'dtc',
-                    type: AssistantSourceType.dtc,
-                    code: card.code)),
-          ),
-        for (final card in message.sensorCards)
-          AssistantSensorCardView(
-            card: card,
-            onOpen: () => showAssistantSensorChart(context, card.key),
-          ),
-        for (final card in message.maintenanceCards)
-          AssistantMaintenanceCardView(
-            card: card,
-            onOpen: () => openAssistantSource(
-                context,
-                AssistantSource(
-                    rawType: 'maintenance',
-                    type: AssistantSourceType.maintenanceRecord,
-                    id: card.id)),
-          ),
-        for (final chart in message.charts) AssistantChartView(chart: chart),
-        if (message.healthSummary != null)
-          AssistantHealthSummaryView(
-            summary: message.healthSummary!,
-            onOpen: () => openAssistantSource(
-                context,
-                const AssistantSource(
-                    rawType: 'health_score',
-                    type: AssistantSourceType.healthScore)),
-          ),
-      ];
-      if (components.isNotEmpty) {
-        children.add(const SizedBox(height: 8));
-        children.addAll(components);
-      }
-      if (message.recommendedTests.isNotEmpty) {
-        children.add(_ListBlock(
-            title: s.recommendedTests,
-            icon: Icons.checklist_rounded,
-            items: message.recommendedTests));
-      }
-      if (message.limitations.isNotEmpty) {
-        children.add(_ListBlock(
-            title: s.limitations,
-            icon: Icons.info_outline_rounded,
-            items: message.limitations));
-      }
-      if (message.sources.isNotEmpty) {
-        children.add(_SourcesBlock(message: message, controller: controller));
-      }
-      if (message.suggestedActions.isNotEmpty) {
-        children.add(_ActionsBlock(actions: message.suggestedActions));
-      }
-      if (message.followUpQuestions.isNotEmpty) {
-        children.add(Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.followUps,
-                  style: TextStyle(
-                      fontSize: AppFontSize.caption,
-                      fontWeight: FontWeight.w800,
-                      color: palette.textMuted)),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final text in message.followUpQuestions)
-                    ActionChip(
-                      label: Text(text,
-                          style:
-                              const TextStyle(fontSize: AppFontSize.caption)),
-                      onPressed: () => onFollowUp(text),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ));
-      }
-      children.add(const SizedBox(height: 8));
-      children.add(AssistantMetaChips(message: message));
-      children.add(_Toolbar(
-        message: message,
-        assistant: assistant,
-        canRegenerate: isLast && !message.local,
-        question: question,
-      ));
-    }
+    if (!finished) children.addAll(notices);
 
     // Material (لا Container ملوّن) حتى تظهر تأثيرات ListTile/ExpansionTile.
     return Padding(
@@ -1314,6 +1367,128 @@ class _AssistantBubble extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _followUpChip(String text) => ActionChip(
+        label:
+            Text(text, style: const TextStyle(fontSize: AppFontSize.caption)),
+        onPressed: () => onFollowUp(text),
+      );
+
+  static const int _visibleMaintenance = 3;
+
+  Widget _maintenanceCard(
+          BuildContext context, AssistantMaintenanceCard card) =>
+      AssistantMaintenanceCardView(
+        card: card,
+        onOpen: () => openAssistantSource(
+            context,
+            AssistantSource(
+                rawType: 'maintenance',
+                type: AssistantSourceType.maintenanceRecord,
+                id: card.id)),
+      );
+
+  /// ما يظهر دائماً مع الخلاصة: نقص البيانات، الأعطال (كلها)، وأقرب الصيانات.
+  List<Widget> _essential(BuildContext context, bool insufficient) {
+    final s = AssistantStrings.of(context);
+    final cards = <Widget>[
+      for (final card in message.dtcCards)
+        AssistantDtcCardView(
+          card: card,
+          onOpen: () => openAssistantSource(
+              context,
+              AssistantSource(
+                  rawType: 'dtc',
+                  type: AssistantSourceType.dtc,
+                  code: card.code)),
+        ),
+      for (final card in message.maintenanceCards.take(_visibleMaintenance))
+        _maintenanceCard(context, card),
+    ];
+    return <Widget>[
+      if (insufficient)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: DiagNotice(
+            title: s.en ? 'Insufficient data' : 'البيانات غير كافية',
+            message: s.en
+                ? 'Tap "Show more" for limitations and recommended tests.'
+                : 'اضغط «إظهار المزيد» لمعرفة الحدود والفحوصات المقترحة.',
+            icon: Icons.data_array_rounded,
+            color: AppColors.warning,
+          ),
+        ),
+      if (cards.isNotEmpty) ...[const SizedBox(height: 8), ...cards],
+    ];
+  }
+
+  /// كل ما سوى الخلاصة — محفوظ كاملاً خلف «التفاصيل والأدلة».
+  List<Widget> _details(BuildContext context) {
+    final palette = Palette.of(context);
+    final s = AssistantStrings.of(context);
+    final components = <Widget>[
+      for (final card in message.maintenanceCards.skip(_visibleMaintenance))
+        _maintenanceCard(context, card),
+      for (final card in message.sensorCards)
+        AssistantSensorCardView(
+          card: card,
+          onOpen: () => showAssistantSensorChart(context, card.key),
+        ),
+      for (final chart in message.charts) AssistantChartView(chart: chart),
+      if (message.healthSummary != null)
+        AssistantHealthSummaryView(
+          summary: message.healthSummary!,
+          onOpen: () => openAssistantSource(
+              context,
+              const AssistantSource(
+                  rawType: 'health_score',
+                  type: AssistantSourceType.healthScore)),
+        ),
+    ];
+    return <Widget>[
+      if (message.sections.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        for (final section in message.sections)
+          AssistantSectionView(section: section),
+      ],
+      if (components.isNotEmpty) ...[const SizedBox(height: 8), ...components],
+      if (message.recommendedTests.isNotEmpty)
+        _ListBlock(
+            title: s.recommendedTests,
+            icon: Icons.checklist_rounded,
+            items: message.recommendedTests),
+      if (message.limitations.isNotEmpty)
+        _ListBlock(
+            title: s.limitations,
+            icon: Icons.info_outline_rounded,
+            items: message.limitations),
+      if (message.sources.isNotEmpty)
+        _SourcesBlock(message: message, controller: context.controller),
+      if (message.followUpQuestions.length > 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.followUps,
+                  style: TextStyle(
+                      fontSize: AppFontSize.caption,
+                      fontWeight: FontWeight.w800,
+                      color: palette.textMuted)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final text in message.followUpQuestions.skip(1))
+                    _followUpChip(text),
+                ],
+              ),
+            ],
+          ),
+        ),
+    ];
   }
 }
 
@@ -1477,7 +1652,6 @@ class _Toolbar extends StatelessWidget {
       children: [
         IconButton(
           tooltip: s.copy,
-          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.copy_rounded, size: 18),
           onPressed: message.content.isEmpty
               ? null
@@ -1490,7 +1664,6 @@ class _Toolbar extends StatelessWidget {
         ),
         IconButton(
           tooltip: s.share,
-          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.share_rounded, size: 18),
           onPressed: message.content.isEmpty
               ? null
@@ -1500,7 +1673,6 @@ class _Toolbar extends StatelessWidget {
         if (canRegenerate)
           IconButton(
             tooltip: s.regenerate,
-            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.autorenew_rounded, size: 18),
             onPressed: assistant.sending
                 ? null
@@ -1510,14 +1682,13 @@ class _Toolbar extends StatelessWidget {
         if (canFeedback) ...[
           IconButton(
             tooltip: s.feedbackHelpful,
-            visualDensity: VisualDensity.compact,
             icon: Icon(
               feedback == AssistantFeedbackType.helpful
                   ? Icons.thumb_up_alt_rounded
                   : Icons.thumb_up_alt_outlined,
               size: 18,
               color: feedback == AssistantFeedbackType.helpful
-                  ? AppColors.success
+                  ? palette.success
                   : palette.textMuted,
             ),
             onPressed: () async {
@@ -1528,7 +1699,6 @@ class _Toolbar extends StatelessWidget {
           ),
           IconButton(
             tooltip: s.feedbackNotHelpful,
-            visualDensity: VisualDensity.compact,
             icon: Icon(
               feedback != null && feedback != AssistantFeedbackType.helpful
                   ? Icons.thumb_down_alt_rounded
@@ -1536,7 +1706,7 @@ class _Toolbar extends StatelessWidget {
               size: 18,
               color:
                   feedback != null && feedback != AssistantFeedbackType.helpful
-                      ? AppColors.error
+                      ? palette.error
                       : palette.textMuted,
             ),
             onPressed: () => _negativeFeedback(context),
@@ -1660,7 +1830,7 @@ Future<void> shareAssistantAnswer(
   final bytes = await controller.generateSectionReport(
     options: ReportOptions.forType(ReportType.aiAnalysis),
     sections: <ReportSection>[
-      ReportSection(title: s.title, paragraphs: paragraphs)
+      ReportSection(title: s.reportTitle, paragraphs: paragraphs)
     ],
     referenceTime: message.createdAt,
   );
@@ -1673,7 +1843,7 @@ Future<void> shareAssistantAnswer(
     bytes: bytes,
     filename: 'assistant-answer-'
         '${(message.createdAt ?? DateTime.now()).toIso8601String().split('T').first}.pdf',
-    subject: s.title,
+    subject: s.reportTitle,
   );
 }
 
@@ -1733,9 +1903,12 @@ class _Composer extends StatelessWidget {
                 ),
               if (assistant.attachmentIssue != null)
                 Text(assistant.attachmentIssue!,
-                    style: const TextStyle(
-                        fontSize: AppFontSize.micro, color: AppColors.error)),
-              if (sending && assistant.phase != null)
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.error)),
+              // أثناء الإرسال يقولها الزر نفسه.
+              if (sending &&
+                  assistant.phase != null &&
+                  !AssistantSendButton.isDelivering(assistant.phase))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(s.phase(assistant.phase!),
@@ -1746,13 +1919,15 @@ class _Composer extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  IconButton(
-                    tooltip: s.attach,
-                    icon: const Icon(Icons.attach_file_rounded),
-                    onPressed: sending
-                        ? null
-                        : () => showAssistantAttachSheet(context),
-                  ),
+                  // سجلات الأسطول يجمعها الخادم من السيارات المسموحة.
+                  if (!_isFleet(context))
+                    IconButton(
+                      tooltip: s.attach,
+                      icon: const Icon(Icons.attach_file_rounded),
+                      onPressed: sending
+                          ? null
+                          : () => showAssistantAttachSheet(context),
+                    ),
                   Expanded(
                     child: TextField(
                       controller: input,
@@ -1769,20 +1944,12 @@ class _Composer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  sending
-                      ? IconButton.filledTonal(
-                          tooltip: s.stop,
-                          icon: const Icon(Icons.stop_rounded),
-                          onPressed: assistant.phase ==
-                                  AssistantRequestPhase.cancelling
-                              ? null
-                              : assistant.cancel,
-                        )
-                      : IconButton.filled(
-                          tooltip: s.send,
-                          icon: const Icon(Icons.send_rounded),
-                          onPressed: onSend,
-                        ),
+                  AssistantSendButton(
+                    sending: sending,
+                    phase: assistant.phase,
+                    onSend: onSend,
+                    onStop: assistant.cancel,
+                  ),
                 ],
               ),
             ],

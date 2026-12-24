@@ -1,11 +1,13 @@
 /// نموذج ملخص الرحلة (المواصفة §14).
 ///
-/// كل حقل غير معروف يبقى `null` — لا تُملأ قيمة مفترضة. الرحلة غير
-/// المكتملة لا تُعرض كرحلة مكتملة: [TripSummary.completeness] يحدد ذلك
-/// مع أسباب صريحة في [TripSummary.completenessReasons].
+/// كل حقل غير معروف يبقى `null` — لا تُملأ قيمة مفترضة. كل رحلة انتهت
+/// ببيانات كافية مكتملة ([TripSummary.completeness]) مهما كان سبب
+/// انتهائها، وما نقص من قراءاتها في [TripSummary.completenessReasons].
 library;
 
 import 'dart:math' as math;
+
+import 'trip_location.dart';
 
 /// مدى اكتمال تسجيل الرحلة.
 enum TripCompleteness { complete, partial, insufficient }
@@ -25,8 +27,8 @@ extension TripCompletenessX on TripCompleteness {
   String get explanation {
     switch (this) {
       case TripCompleteness.complete:
-        return 'سُجّلت الرحلة من بدايتها إلى نهايتها دون فجوات تُذكر في '
-            'القراءات الحية.';
+        return 'انتهت الرحلة وحُفظت. تُحسب القيم من القراءات المسجّلة '
+            'فقط.';
       case TripCompleteness.partial:
         return 'سُجّل جزء من الرحلة فقط (فجوات في القراءات أو انقطاع اتصال '
             'أو إغلاق التطبيق) — القيم المحسوبة تخص الجزء المسجّل وقد تنقص '
@@ -44,7 +46,13 @@ enum TripEndReason {
   engineOff,
   connectionLost,
   appClosed,
-  unknown
+  unknown,
+
+  /// فصل المستخدم الجهاز من التطبيق.
+  deviceDisconnected,
+
+  /// الجهاز متصل لكن المركبة توقفت عن الرد (المفتاح مطفأ غالباً).
+  ecuConnectionLost,
 }
 
 extension TripEndReasonX on TripEndReason {
@@ -60,12 +68,18 @@ extension TripEndReasonX on TripEndReason {
         return 'أُغلق التطبيق أثناء التسجيل';
       case TripEndReason.unknown:
         return 'سبب غير معروف';
+      case TripEndReason.deviceDisconnected:
+        return 'فُصل الجهاز';
+      case TripEndReason.ecuConnectionLost:
+        return 'توقفت المركبة عن الرد';
     }
   }
 
-  /// أسباب انتهاء لا تضمن أن الرحلة سُجّلت حتى نهايتها الفعلية.
+  /// أسباب انتهاء لا تضمن أن الرحلة سُجّلت حتى نهايتها الفعلية (ملاحظة
+  /// على البيانات، لا تغيّر أن الرحلة مكتملة).
   bool get impliesPartial =>
       this == TripEndReason.connectionLost ||
+      this == TripEndReason.deviceDisconnected ||
       this == TripEndReason.appClosed ||
       this == TripEndReason.unknown;
 }
@@ -89,9 +103,50 @@ class TripMethods {
   /// كثافة البنزين المفترضة (كغ/لتر).
   static const double gasolineDensityKgPerL = 0.745;
 
+  static const String gpsRecordedNote =
+      'من GNSS جهاز Freematics أثناء الرحلة. محفوظ على هذا الهاتف فقط.';
+
+  static const String gpsNotRecordedNote = 'لم يُسجَّل مسار لهذه الرحلة.';
+
   static const String gpsUnavailableNote =
       'موقع GPS من جهاز Freematics غير متاح للتطبيق في هذا الإصدار — '
       'لم يُسجَّل أي مسار جغرافي.';
+}
+
+/// انقطاع في قراءات السرعة أثناء رحلة، والسرعتان حوله (كم/س).
+class TripGap {
+  const TripGap({
+    required this.startMs,
+    required this.endMs,
+    required this.startKph,
+    required this.endKph,
+  });
+
+  final int startMs;
+  final int endMs;
+  final double startKph;
+  final double endKph;
+
+  int get durationMs => endMs - startMs;
+
+  List<num> toRow() => <num>[startMs, endMs, startKph, endKph];
+
+  static List<TripGap> listFrom(Object? raw) => <TripGap>[
+        if (raw is List)
+          for (final row in raw)
+            if (row
+                case [
+                  final int start,
+                  final int end,
+                  final num from,
+                  final num to
+                ] when end > start && from.isFinite && to.isFinite)
+              TripGap(
+                  startMs: start,
+                  endMs: end,
+                  startKph: from.toDouble(),
+                  endKph: to.toDouble()),
+      ];
 }
 
 class TripSummary {
@@ -104,6 +159,8 @@ class TripSummary {
     required this.durationSeconds,
     this.distanceKm,
     this.distanceMethod = TripMethods.speedIntegration,
+    this.estimatedDistanceKm = 0,
+    this.distanceGaps = const <TripGap>[],
     this.distanceCoverageRatio = 0,
     this.averageSpeedKph,
     this.maxSpeedKph,
@@ -116,6 +173,11 @@ class TripSummary {
     this.fuelEstimateL,
     this.fuelEstimateMethod,
     this.fuelCoverageRatio,
+    this.fuelType,
+    this.fuelStartPct,
+    this.fuelEndPct,
+    this.refuelDetected = false,
+    this.route,
     this.sampleCount = 0,
     this.gapCount = 0,
     this.coverageRatio = 0,
@@ -145,10 +207,24 @@ class TripSummary {
   final TripEndReason endReason;
   final int durationSeconds;
 
-  /// المسافة من تكامل السرعة للفترات المغطاة فقط؛ `null` بلا قراءات سرعة
-  /// متتالية صالحة.
+  /// المسافة: المقاسة من تكامل السرعة، ومعها [estimatedDistanceKm] إن وُجد.
+  /// `null` بلا قراءات سرعة متتالية صالحة.
   final double? distanceKm;
   final String distanceMethod;
+
+  /// الجزء المقدَّر من [distanceKm] أثناء انقطاع القراءات (لا مقاس).
+  final double estimatedDistanceKm;
+
+  /// انقطاعات لم تُقدَّر مسافتها.
+  final List<TripGap> distanceGaps;
+
+  /// أقل من 50 متراً لا يستحق علامة تقدير.
+  bool get hasEstimatedDistance => estimatedDistanceKm >= 0.05;
+
+  /// المسافة المقاسة وحدها، لما لا يقبل تقديراً (مثل معدل الوقود).
+  double? get measuredDistanceKm => distanceKm == null
+      ? null
+      : math.max(0, distanceKm! - estimatedDistanceKm);
 
   /// نسبة مدة الرحلة التي غطّتها قراءات السرعة المتكاملة (0..1).
   final double distanceCoverageRatio;
@@ -173,6 +249,19 @@ class TripSummary {
 
   /// نسبة مدة الرحلة التي غطّتها قراءات الوقود المستخدمة (فعلية أو تقديرية).
   final double? fuelCoverageRatio;
+
+  /// رمز نوع وقود المركبة عند بدء الرحلة (VehicleFuelType.code) إن عُرف.
+  final String? fuelType;
+
+  /// مستوى الخزان (%) من PID 012F في أول الرحلة وآخرها؛ null = لم يُقرأ.
+  final double? fuelStartPct;
+  final double? fuelEndPct;
+
+  /// ارتفع مستوى الخزان أثناء الرحلة (تزوّد بالوقود).
+  final bool refuelDetected;
+
+  /// ملخص المسار المسجّل؛ null = لا مسار. الإحداثيات ليست هنا.
+  final TripRouteInfo? route;
   final int sampleCount;
   final int gapCount;
 
@@ -194,6 +283,49 @@ class TripSummary {
 
   bool get isActive => endedAt == null;
 
+  /// نسخة تحمل ملخص المسار المسجّل.
+  TripSummary withRoute(TripRouteInfo? info) {
+    if (info == null) return this;
+    return TripSummary.fromJson(<String, dynamic>{
+      ...toJson(),
+      'route': info.toJson(),
+      'gpsAvailable': info.isDrawable,
+      'gpsNote': TripMethods.gpsRecordedNote,
+    })!;
+  }
+
+  /// نسخة تضيف [km] مقدَّرة من المسار، ويتبعها عداد النهاية المحسوب.
+  TripSummary withEstimatedDistance(double km, {required List<TripGap> open}) {
+    final distance = (distanceKm ?? 0) + km;
+    final estimated = estimatedDistanceKm + km;
+    final start = odometerStartKm;
+    return TripSummary.fromJson(<String, dynamic>{
+      ...toJson(),
+      'distanceKm': distance,
+      'estimatedDistanceKm': estimated,
+      'distanceGaps': [for (final gap in open) gap.toRow()],
+      if (start != null && odometerEndSource == 'estimated')
+        'odometerEndKm': start + distance,
+      'completenessReasons': [
+        for (final reason in completenessReasons)
+          if (reason.startsWith(gapNotePrefix))
+            gapNote(gapCount, estimatedKm: estimated, open: open.length)
+          else
+            reason,
+      ],
+    })!;
+  }
+
+  static const String gapNotePrefix = 'فجوات في القراءات';
+
+  static String gapNote(int count,
+          {required double estimatedKm, required int open}) =>
+      estimatedKm < 0.05
+          ? '$gapNotePrefix: $count لم تُحتسب.'
+          : '$gapNotePrefix: $count، قُدّرت مسافتها بنحو '
+              '${estimatedKm.toStringAsFixed(1)} كم'
+              '${open == 0 ? '.' : '، وبقي $open بلا تقدير.'}';
+
   /// الفرق بين قراءتي العداد إن توفرتا (لا يُخلط بمسافة تكامل السرعة).
   double? get odometerDeltaKm {
     final start = odometerStartKm;
@@ -214,6 +346,9 @@ class TripSummary {
         'durationSeconds': durationSeconds,
         'distanceKm': distanceKm,
         'distanceMethod': distanceMethod,
+        if (estimatedDistanceKm > 0) 'estimatedDistanceKm': estimatedDistanceKm,
+        if (distanceGaps.isNotEmpty)
+          'distanceGaps': [for (final gap in distanceGaps) gap.toRow()],
         'distanceCoverageRatio': distanceCoverageRatio,
         'averageSpeedKph': averageSpeedKph,
         'maxSpeedKph': maxSpeedKph,
@@ -226,6 +361,11 @@ class TripSummary {
         'fuelEstimateL': fuelEstimateL,
         'fuelEstimateMethod': fuelEstimateMethod,
         'fuelCoverageRatio': fuelCoverageRatio,
+        if (fuelType != null) 'fuelType': fuelType,
+        if (fuelStartPct != null) 'fuelStartPct': fuelStartPct,
+        if (fuelEndPct != null) 'fuelEndPct': fuelEndPct,
+        if (refuelDetected) 'refuelDetected': true,
+        if (route != null) 'route': route!.toJson(),
         'sampleCount': sampleCount,
         'gapCount': gapCount,
         'coverageRatio': coverageRatio,
@@ -264,6 +404,9 @@ class TripSummary {
       distanceKm: _double(raw['distanceKm']),
       distanceMethod:
           _string(raw['distanceMethod']) ?? TripMethods.speedIntegration,
+      estimatedDistanceKm:
+          math.max(0, _double(raw['estimatedDistanceKm']) ?? 0),
+      distanceGaps: TripGap.listFrom(raw['distanceGaps']),
       distanceCoverageRatio: _ratio(raw['distanceCoverageRatio']) ?? 0,
       averageSpeedKph: _double(raw['averageSpeedKph']),
       maxSpeedKph: _double(raw['maxSpeedKph']),
@@ -276,6 +419,11 @@ class TripSummary {
       fuelEstimateL: _double(raw['fuelEstimateL']),
       fuelEstimateMethod: _string(raw['fuelEstimateMethod']),
       fuelCoverageRatio: _ratio(raw['fuelCoverageRatio']),
+      fuelType: _string(raw['fuelType']),
+      fuelStartPct: _double(raw['fuelStartPct']),
+      fuelEndPct: _double(raw['fuelEndPct']),
+      refuelDetected: raw['refuelDetected'] == true,
+      route: TripRouteInfo.fromJson(raw['route']),
       sampleCount: _int(raw['sampleCount']) ?? 0,
       gapCount: _int(raw['gapCount']) ?? 0,
       coverageRatio: _ratio(raw['coverageRatio']) ?? 0,
@@ -286,14 +434,27 @@ class TripSummary {
       odometerStartSource: _string(raw['odometerStartSource']),
       odometerEndKm: _double(raw['odometerEndKm']),
       odometerEndSource: _string(raw['odometerEndSource']),
-      // الافتراضي عند الغموض "غير كافية" — لا تُرقّى رحلة إلى مكتملة.
-      completeness: _enumByName(TripCompleteness.values, raw['completeness'],
-          TripCompleteness.insufficient),
+      completeness: _completeness(raw['completeness']),
       completenessReasons: _stringList(raw['completenessReasons']),
       gpsAvailable: raw['gpsAvailable'] == true,
       gpsNote: _string(raw['gpsNote']) ?? TripMethods.gpsUnavailableNote,
     );
   }
+
+  /// رحلات محفوظة من إصدارات سابقة كجزئية تُعرض مكتملة كالجديدة.
+  /// الافتراضي عند الغموض "غير كافية".
+  static TripCompleteness _completeness(Object? raw) {
+    final value = _enumByName(
+        TripCompleteness.values, raw, TripCompleteness.insufficient);
+    return value == TripCompleteness.partial
+        ? TripCompleteness.complete
+        : value;
+  }
+
+  /// في التسجيل نقص (فجوات أو انقطاع): المسافة الفعلية قد تكون أكبر.
+  bool get hasMissingData =>
+      completeness == TripCompleteness.partial ||
+      completenessReasons.isNotEmpty;
 
   /// حمولة الإرسال إلى الباك إند (snake_case، القيم المجهولة `null` صراحة).
   Map<String, dynamic> toBackendPayload() => <String, dynamic>{
@@ -332,6 +493,10 @@ class TripSummary {
           'estimate_method': fuelEstimateMethod,
           'estimate_confidence': fuelEstimateL == null ? null : 'low',
           'coverage_ratio': fuelCoverageRatio,
+          'type': fuelType,
+          'start_level_pct': fuelStartPct,
+          'end_level_pct': fuelEndPct,
+          'refuel_detected': refuelDetected,
         },
         'data_quality': <String, dynamic>{
           'sample_count': sampleCount,
@@ -350,6 +515,13 @@ class TripSummary {
         'gps': <String, dynamic>{
           'available': gpsAvailable,
           'note': gpsNote,
+          // ملخص فقط: الإحداثيات لا تُرسل ما دام الخادم بلا تحقق من
+          // الملكية (TRIP_ROUTE_AND_TELEMETRY_BACKEND_REQUIREMENTS.md).
+          if (route != null) ...<String, dynamic>{
+            'source': route!.source,
+            'point_count': route!.pointCount,
+            'gap_count': route!.gapCount,
+          },
         },
       };
 

@@ -6,15 +6,19 @@ import '../controllers/app_scope.dart';
 import '../data/remote_health_repository.dart';
 import '../models.dart';
 import '../models/dtc_analysis.dart';
+import '../models/fault_insight.dart';
 import '../models/vehicle_health.dart';
+import '../services/dtc_analysis_response_mapper.dart';
 import '../services/dtc_analysis_service.dart';
 import '../services/report_service.dart';
 import '../services/record_ai_analysis.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/diagnostic_fault_card.dart';
 import 'ai_analysis_screen.dart';
 import 'diagnostic_common.dart';
+import 'scan_comparison_screen.dart';
 import 'vehicle_assistant_screen.dart';
 
 /// Remote history is public on the currently documented backend.
@@ -118,6 +122,9 @@ class _VehicleDiagnosticHistoryScreenState
                   message: 'السجل البعيد عام حالياً ولا يتمتع بخصوصية حساب.',
                 ),
                 const SizedBox(height: AppSpace.md),
+                // المقارنة تقرأ الفحوص المحفوظة في الهاتف للمركبة الحالية.
+                if (AppScope.maybeOf(context)?.assistantVehicleId == _vehicleId)
+                  const CompareScansButton(),
                 // المقارنة بين الجلسات موجودة في «التحليل الذكي للجلسات»
                 // (اختيار متعدد + جدول مقارنة) — نصل إليها بدل تكرارها.
                 if (_records.length >= 2)
@@ -264,6 +271,14 @@ class _DiagnosticRecordDetailsScreenState
   Map<String, dynamic>? _record;
   String? _error;
   bool _busy = false;
+
+  /// خدمة الحساب الحالي، أو الافتراضية خارج شجرة التطبيق.
+  DtcAnalysisService get _analysisService =>
+      context
+          .getInheritedWidgetOfExactType<AppScope>()
+          ?.controller
+          .dtcAnalysisService ??
+      DtcAnalysisService();
   bool _aiLoading = false;
   String? _aiError;
   RecordAiAnalysis? _aiAnalysis;
@@ -361,12 +376,13 @@ class _DiagnosticRecordDetailsScreenState
       setState(() => _error = 'لا يتوفر إصدار السجل المطلوب لحفظ التحليل.');
       return;
     }
+    final service = _analysisService;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final analysis = await DtcAnalysisService().analyzeCodes(codes);
+      final analysis = await service.analyzeCodes(codes);
       final updated = await widget.repository.updateScanAnalysis(
           widget.vehicleId, widget.scanId, version, analysis.toJson());
       if (!mounted) return;
@@ -423,7 +439,7 @@ class _DiagnosticRecordDetailsScreenState
       String? analysisError;
       if (missing.isNotEmpty) {
         try {
-          reportAnalysis = await DtcAnalysisService()
+          reportAnalysis = await _analysisService
               .completeCodes(allCodes, reportAnalysis);
         } catch (error) {
           analysisError = '$error';
@@ -479,6 +495,20 @@ class _DiagnosticRecordDetailsScreenState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// خلاصة عطل من تحليل محفوظ (قديم أو جديد) — بلا طلب شبكة.
+  FaultInsight _savedInsight(Map<dynamic, dynamic> raw) {
+    final fault = DtcFault.fromJson(Map<String, dynamic>.from(raw));
+    return DTCAnalysisResponseMapper(en: FaultStrings.of(context).en).mapFault(
+      FaultObservation(code: fault.code),
+      fault: fault.failed ? null : fault,
+      source: fault.invalidCode
+          ? FaultInsightSource.invalidCode
+          : fault.failed
+              ? FaultInsightSource.unavailable
+              : null,
+    );
   }
 
   @override
@@ -549,6 +579,13 @@ class _DiagnosticRecordDetailsScreenState
                               '${fault['code'] ?? ''} • ${fault['title'] ?? fault['error'] ?? ''}'),
                           subtitle: Text('${fault['severity'] ?? ''}'),
                           children: [
+                            // الخلاصة أولاً، ثم كل الحقول المحفوظة كما هي.
+                            DiagnosticFaultCard(
+                              insight: _savedInsight(fault),
+                              embedded: true,
+                              showDetails: false,
+                              margin: const EdgeInsets.all(AppSpace.sm),
+                            ),
                             for (final key in [
                               'description',
                               'meaning',

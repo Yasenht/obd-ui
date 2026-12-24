@@ -233,6 +233,8 @@ class DiscoveredEcu {
     this.supportedPidCount = 0,
     this.respondedModes = const <String>{},
     this.udsResult,
+    this.calibrationIds = const <String>[],
+    this.cvns = const <String>[],
   });
 
   /// معرّف الرد (مثل 7E8).
@@ -250,6 +252,11 @@ class DiscoveredEcu {
   /// ملخص محاولة UDS المحسّنة (إن جُرّبت).
   final String? udsResult;
 
+  /// أرقام نسخة برنامج الوحدة (CAL-ID) وأرقام التحقق منها (CVN). لا تدخل في
+  /// [toJson]: عقد الخادم لا يذكرها، وتبقى نصاً في خطوة `calibration`.
+  final List<String> calibrationIds;
+  final List<String> cvns;
+
   String get displayName => name ?? role;
 
   DiscoveredEcu copyWith({
@@ -257,6 +264,8 @@ class DiscoveredEcu {
     Set<String>? respondedModes,
     int? supportedPidCount,
     String? udsResult,
+    List<String>? calibrationIds,
+    List<String>? cvns,
   }) =>
       DiscoveredEcu(
         id: id,
@@ -266,6 +275,8 @@ class DiscoveredEcu {
         supportedPidCount: supportedPidCount ?? this.supportedPidCount,
         respondedModes: respondedModes ?? this.respondedModes,
         udsResult: udsResult ?? this.udsResult,
+        calibrationIds: calibrationIds ?? this.calibrationIds,
+        cvns: cvns ?? this.cvns,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -325,9 +336,11 @@ class ScannedDtc {
       ),
       sourceMode: '${raw['sourceMode'] ?? ''}',
       ecuId: '${raw['ecuId'] ?? ''}',
-      udsStatus: raw['udsStatus'] is num ? (raw['udsStatus'] as num).toInt() : null,
-      failureType:
-          raw['failureType'] is num ? (raw['failureType'] as num).toInt() : null,
+      udsStatus:
+          raw['udsStatus'] is num ? (raw['udsStatus'] as num).toInt() : null,
+      failureType: raw['failureType'] is num
+          ? (raw['failureType'] as num).toInt()
+          : null,
       detail: '${raw['detail'] ?? ''}',
     );
   }
@@ -486,6 +499,39 @@ class ComprehensiveScanResult {
   final double? adapterVoltage;
   final bool enhancedAttempted;
   final bool cancelled;
+
+  /// حالات فشلت قراءة وضعها: خلوّ [dtcs] منها لا يعني زوالها.
+  Set<DtcState> get unreadStates => <DtcState>{
+        for (final step in steps)
+          if (step.status == ScanStepStatus.failed)
+            ...switch (step.id) {
+              'dtc_stored' => const {DtcState.stored},
+              'dtc_pending' => const {DtcState.pending},
+              'dtc_permanent' => const {DtcState.permanent},
+              _ => const <DtcState>{},
+            },
+      };
+
+  /// قُرئت الأعطال فعلاً: ردت المركبة على طلب المخزّنة، ولم يتوقف الفحص قبل
+  /// المعلّقة والدائمة. غير ذلك، خلوّ [dtcs] لا يعني خلوّ المركبة من الأعطال.
+  bool get faultsRead {
+    final stored = _statusOf('dtc_stored');
+    return (stored == ScanStepStatus.ok || stored == ScanStepStatus.empty) &&
+        _reachedLastFaultStep;
+  }
+
+  /// وحدة أرسلت أكوادها المخزّنة وأخرى لم تكمل: ما وصل عطل حقيقي يُعرض،
+  /// لكن القراءة ليست كاملة ([faultsRead] = false).
+  bool get faultsPartlyRead =>
+      _statusOf('dtc_stored') == ScanStepStatus.failed &&
+      storedCodes.isNotEmpty &&
+      _reachedLastFaultStep;
+
+  bool get _reachedLastFaultStep =>
+      _statusOf('dtc_pending') != null && _statusOf('dtc_permanent') != null;
+
+  ScanStepStatus? _statusOf(String id) =>
+      steps.where((step) => step.id == id).firstOrNull?.status;
 
   List<String> codesWithState(DtcState state) => dtcs
       .where((item) => item.state == state)

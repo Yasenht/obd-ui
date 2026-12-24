@@ -21,14 +21,17 @@ bool isSafeImageFileName(String name) =>
     RegExp(r'^[A-Za-z0-9_\-]{1,120}\.jpg$').hasMatch(name);
 
 class AppSupportImageFileStore implements VehicleImageFileStore {
-  AppSupportImageFileStore();
+  AppSupportImageFileStore({Future<Directory> Function()? baseDirectory})
+      : _baseDirectory = baseDirectory ?? getApplicationSupportDirectory;
+
+  final Future<Directory> Function() _baseDirectory;
 
   Directory? _dir;
 
   Future<Directory> _directory() async {
     final cached = _dir;
     if (cached != null) return cached;
-    final base = await getApplicationSupportDirectory();
+    final base = await _baseDirectory();
     final dir = Directory('${base.path}/vehicle_images');
     if (!dir.existsSync()) dir.createSync(recursive: true);
     return _dir = dir;

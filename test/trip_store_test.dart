@@ -249,7 +249,22 @@ void main() {
       controller.dispose();
     });
 
-    test('انقطاع الاتصال يُنهي الرحلة كجزئية', () async {
+    test('بعد إنهاء يدوي: اتصال جديد بالجهاز يعيد التسجيل التلقائي', () async {
+      final controller = TripLogController(
+          store: TripStore(), clock: () => t0, alwaysAutoRecord: true);
+      await controller.load(vehicleA);
+      controller.onLiveSample(live(1));
+      expect(controller.isRecording, isTrue);
+      await controller.stopTrip();
+      controller.onLiveSample(live(2));
+      expect(controller.isRecording, isFalse, reason: 'أنهاها المستخدم');
+      controller.onDeviceConnected();
+      controller.onLiveSample(live(3));
+      expect(controller.isRecording, isTrue);
+      controller.dispose();
+    });
+
+    test('انقطاع الاتصال يُنهي الرحلة كمكتملة', () async {
       var now = t0;
       final controller =
           TripLogController(store: TripStore(), clock: () => now);
@@ -262,13 +277,14 @@ void main() {
       now = t0.add(const Duration(seconds: 90));
       final summary = await controller.onConnectionLost();
       expect(summary!.endReason, TripEndReason.connectionLost);
-      expect(summary.completeness, TripCompleteness.partial);
+      expect(summary.completeness, TripCompleteness.complete);
       expect(summary.endedAt, t0.add(const Duration(seconds: 60)));
-      expect(controller.totals.partialCount, 1);
+      expect(controller.totals.completeCount, 1);
+      expect(controller.totals.partialCount, 0);
       controller.dispose();
     });
 
-    test('رحلة مقطوعة من جلسة سابقة تُستعاد كجزئية (appClosed)', () async {
+    test('رحلة مقطوعة من جلسة سابقة تُستعاد كمكتملة (appClosed)', () async {
       final store = TripStore();
       final first = TripLogController(store: store, clock: () => t0);
       await first.load(vehicleA);
@@ -288,7 +304,7 @@ void main() {
 
       expect(completed, hasLength(1));
       expect(completed.single.endReason, TripEndReason.appClosed);
-      expect(completed.single.completeness, TripCompleteness.partial);
+      expect(completed.single.completeness, TripCompleteness.complete);
       expect(completed.single.sampleCount, 91);
       expect(second.trips.single.id, completed.single.id);
       expect(second.warning, contains('استُعيدت'));
@@ -296,7 +312,7 @@ void main() {
       second.dispose();
     });
 
-    test('تغيير المركبة أثناء التسجيل يُنهي الرحلة كجزئية', () async {
+    test('تغيير المركبة أثناء التسجيل يُنهي الرحلة كمكتملة', () async {
       final store = TripStore();
       final controller = TripLogController(store: store, clock: () => t0);
       await controller.load(vehicleA);
@@ -309,7 +325,7 @@ void main() {
       expect(controller.trips, isEmpty);
       final a = await store.loadTrips(vehicleA);
       expect(a.trips.single.endReason, TripEndReason.unknown);
-      expect(a.trips.single.completeness, TripCompleteness.partial);
+      expect(a.trips.single.completeness, TripCompleteness.complete);
       controller.dispose();
     });
 

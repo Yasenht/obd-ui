@@ -5,18 +5,26 @@ import '../ble_obd_service.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/diagnostic_scan.dart';
-import '../models/dtc_analysis.dart';
+import '../models/fault_insight.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_health.dart';
 import '../obd_frames.dart';
+import '../obd_monitor_units.dart';
 import '../services/diagnostic_scan_service.dart';
+import '../services/drive_verdict.dart';
+import '../services/dtc_analysis_response_mapper.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/diagnostic_fault_card.dart';
+import '../widgets/drive_verdict_card.dart';
 import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
 import 'fault_details_screen.dart';
+import 'scan_comparison_screen.dart';
 import 'vehicle_assistant_screen.dart';
 import 'vehicle_systems_screen.dart';
 import '../models/protocol_detection.dart';
@@ -73,22 +81,10 @@ bool _stepRead(ComprehensiveScanResult r, String id) {
       (step.status == ScanStepStatus.ok || step.status == ScanStepStatus.empty);
 }
 
-/// نفس قاعدة التنبيهات المحلية للأعطال الحرجة في المتحكم.
-bool _isCriticalFault(DtcFault fault) => AppController.isCriticalFault(fault);
-
-Color _dtcStateColor(DtcState state, Palette palette) => switch (state) {
-      DtcState.permanent ||
-      DtcState.stored ||
-      DtcState.confirmed =>
-        AppColors.error,
-      DtcState.pending || DtcState.intermittent => AppColors.warning,
-      DtcState.historical || DtcState.unknown => palette.textMuted,
-    };
-
 Color _stepStatusColor(ScanStepStatus status, Palette palette) =>
     switch (status) {
       ScanStepStatus.ok => palette.onPrimary,
-      ScanStepStatus.failed => AppColors.error,
+      ScanStepStatus.failed => palette.error,
       ScanStepStatus.empty ||
       ScanStepStatus.unsupported ||
       ScanStepStatus.skipped =>
@@ -126,10 +122,13 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
       context,
       result == null
           ? FriendlyError.from(controller.error ?? 'لم يكتمل الفحص.').message
-          : result.cancelled
-              ? 'أُلغي الفحص — النتائج تشمل الخطوات المنفّذة فقط.'
-              : '${result.completeness.label}: '
-                  '${result.allCodes.length} كود مُبلَّغ عنه',
+          : !identical(result, controller.lastScanResult)
+              ? '${result.cancelled ? 'أُلغي الفحص' : 'توقف الفحص'} قبل اكتمال '
+                  'قراءة الأعطال — بقيت نتيجة الفحص السابق.'
+              : result.cancelled
+                  ? 'أُلغي الفحص — النتائج تشمل الخطوات المنفّذة فقط.'
+                  : '${result.completeness.label}: '
+                      '${result.allCodes.length} كود مُبلَّغ عنه',
       tone: tone,
     );
   }
@@ -152,6 +151,27 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
   void _cancel() {
     context.controller.cancelComprehensiveScan();
     setState(() => _cancelRequested = true);
+  }
+
+  /// جواب «هل أقود السيارة؟» يسبق تفاصيل النتيجة.
+  Widget _driveVerdict(AppController c, ComprehensiveScanResult result) {
+    final now = DateTime.now();
+    return DriveVerdictCard(
+      verdict: DriveVerdict.evaluate(
+        result: result,
+        currentDtcs: c.scannedDtcs,
+        analysis: c.dtcAnalysis,
+        thresholds: c.activeVehicleThresholds.$1,
+        now: now,
+      ),
+      scannedAt: result.completedAt,
+      now: now,
+      onShowFault: (code, ecuId) =>
+          _push(context, FaultDetailsScreen(code: code, ecuId: ecuId)),
+      onRescan: c.comprehensiveScanning || _scanBlockReason(c) != null
+          ? null
+          : _start,
+    );
   }
 
   @override
@@ -239,6 +259,12 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
+              _driveVerdict(c, result),
+              if (!c.comprehensiveScanning)
+                CompareScansButton(
+                  scanId: c.lastScanSessionId,
+                  onNewScan: () => Navigator.of(context).pop(),
+                ),
               _ResultHeaderCard(result: result),
               _SummaryMetrics(result: result),
               const SizedBox(height: 12),
@@ -269,7 +295,7 @@ class _DiagnosticScannerScreenState extends State<DiagnosticScannerScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: AskAssistantButton(
                     source: 'diagnostic_scanner',
-                    label: 'اسأل المساعد عن نتيجة هذا الفحص',
+                    hint: 'اسأل AI عن نتيجة هذا الفحص',
                     attachments: (c, language) => [
                       c.assistantCurrentReportAttachment(language),
                       ...c.assistantActiveDtcAttachments(language),
@@ -313,11 +339,10 @@ class _ScannerHeaderCard extends StatelessWidget {
             vehicle.year?.toString(),
           ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
     final linkColor = switch (c.vehicleLink) {
-      VehicleLinkState.active =>
-        palette.isDark ? AppColors.oliveLight : AppColors.success,
+      VehicleLinkState.active => palette.healthy,
       VehicleLinkState.noResponse ||
       VehicleLinkState.standby =>
-        AppColors.warning,
+        palette.warning,
       VehicleLinkState.unknown => palette.textMuted,
     };
     final readVin = c.vin;
@@ -396,13 +421,10 @@ class _DisconnectedCard extends StatelessWidget {
         message: 'اتصل بجهاز Freematics عبر Bluetooth لبدء فحص جديد.'
             '${hasResult ? ' النتائج أدناه من آخر فحص وليست قراءة حالية.' : ''}',
         compact: true,
-        action: SizedBox(
-          height: 42,
-          child: OutlinedButton.icon(
-            onPressed: () => _push(context, const DeviceManagementScreen()),
-            icon: const Icon(Icons.developer_board_rounded, size: 18),
-            label: const Text('إدارة الجهاز والاتصال'),
-          ),
+        action: OutlinedButton.icon(
+          onPressed: () => _push(context, const DeviceManagementScreen()),
+          icon: const Icon(Icons.developer_board_rounded, size: 18),
+          label: const Text('إدارة الجهاز والاتصال'),
         ),
       ),
     );
@@ -603,16 +625,12 @@ class _ResultHeaderCard extends StatelessWidget {
     final r = result;
     final color = switch (r.completeness) {
       ScanCompleteness.complete => palette.onPrimary,
-      ScanCompleteness.partial => AppColors.warning,
-      ScanCompleteness.failed => AppColors.error,
+      ScanCompleteness.partial => palette.warning,
+      ScanCompleteness.failed => palette.error,
     };
     // بعد مسح الأكواد أو قراءة أحدث تتغيّر قائمة الأكواد الحالية في المتحكم
     // بينما تبقى هذه النتيجة كما هي — ننبّه بدل عرضها كحالة راهنة.
-    final currentKeys = c.scannedDtcs.map((d) => d.key).toSet();
-    final resultKeys = r.dtcs.map((d) => d.key).toSet();
-    final stale = r.completeness != ScanCompleteness.failed &&
-        (currentKeys.length != resultKeys.length ||
-            !currentKeys.containsAll(resultKeys));
+    final stale = DriveVerdict.codesChangedSince(r, c.scannedDtcs);
     final failedSteps =
         r.steps.where((s) => s.status == ScanStepStatus.failed).toList();
     final unsupportedSteps =
@@ -747,18 +765,18 @@ class _SummaryMetrics extends StatelessWidget {
     final coverage = total == 0 ? 0 : (scanned * 100 / total).round();
 
     final analysis = c.dtcAnalysis;
+    final criticalCount =
+        DTCAnalysisResponseMapper.criticalCodes(r.dtcs, analysis: analysis)
+            .length;
     final String critical;
     if (codes.isEmpty) {
       critical = storedRead ? '0' : '—';
-    } else if (c.dtcAnalysisLoading) {
+    } else if (criticalCount == 0 && c.dtcAnalysisLoading) {
       critical = '…';
-    } else if (analysis == null) {
+    } else if (criticalCount == 0 && analysis == null) {
       critical = '—';
     } else {
-      critical = '${codes.where((code) {
-        final fault = analysis.faultForCode(code);
-        return fault != null && !fault.failed && _isCriticalFault(fault);
-      }).length}';
+      critical = '$criticalCount';
     }
 
     Color countColor(int value, Color active) =>
@@ -822,7 +840,7 @@ class _SummaryMetrics extends StatelessWidget {
         Text(
           'التغطية = الأنظمة المقروءة فعلاً من إجمالي $total نظاماً '
           '($coverage%). «—» تعني أن القيمة لم تُقرأ في هذا الفحص'
-          '${codes.isNotEmpty && analysis == null && !c.dtcAnalysisLoading ? '، وعدد الحرجة يتطلب تحليل الأكواد عبر الخادم' : ''}.',
+          '${critical == '—' && codes.isNotEmpty ? '، وعدد الحرجة يتطلب تحليل الأكواد عبر الخادم' : ''}.',
           style: TextStyle(
               fontSize: AppFontSize.micro,
               color: palette.textMuted,
@@ -849,7 +867,7 @@ class _MilReadinessCard extends StatelessWidget {
     final milColor = r.milOn == null
         ? palette.textMuted
         : r.milOn!
-            ? AppColors.error
+            ? palette.error
             : palette.onPrimary;
     final milLabel = r.milOn == null
         ? 'مصباح العطل: غير مقروء'
@@ -1087,94 +1105,54 @@ class _ScannedFaultTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.controller;
     final palette = Palette.of(context);
-    final fault = c.dtcAnalysis?.faultForCode(code);
-    final valid = fault != null && !fault.failed ? fault : null;
-    final headline = valid?.title?.isNotEmpty == true
-        ? valid!.title!
-        : valid?.nameEn?.isNotEmpty == true
-            ? valid!.nameEn!
-            : null;
+    final analysis = c.dtcAnalysis;
+    final mapper = DTCAnalysisResponseMapper(en: FaultStrings.of(context).en);
 
-    Widget severityLine() {
-      if (valid != null && valid.severity?.isNotEmpty == true) {
-        final pct = valid.severityPercentage;
-        return DiagTag(
-          label: 'الخطورة: ${valid.severity}'
-              '${pct == null ? '' : ' (${pct.toStringAsFixed(0)}%)'}',
-          color: _isCriticalFault(valid) ? AppColors.error : AppColors.warning,
-          icon: Icons.speed_rounded,
-        );
-      }
-      final text = c.dtcAnalysisLoading
-          ? 'جارٍ جلب الخطورة من خدمة التحليل...'
+    Widget footer(FaultObservation item) {
+      final fault = analysis?.faultForObservation(item);
+      final sources = <String>{
+        for (final entry in item.entries)
+          if (entry.sourceMode.isNotEmpty) _sourceLabel(entry.sourceMode),
+      };
+      final pct = fault?.severityPercentage;
+      final text = fault != null && !fault.failed
+          ? fault.severity?.isNotEmpty == true
+              ? 'الخطورة حسب الخدمة: ${fault.severity}'
+                  '${pct == null ? '' : ' (${pct.toStringAsFixed(0)}%)'}'
+              : 'لم تُرجع الخدمة خطورة لهذا الكود.'
           : fault?.failed == true
               ? 'تعذر تحليل هذا الكود.'
-              : c.dtcAnalysis == null
-                  ? 'الخطورة غير متاحة — اطلب تحليل الأكواد.'
-                  : 'لم تُرجع الخدمة خطورة لهذا الكود.';
-      return Text(text,
-          style:
-              TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted));
+              : null;
+      return Text(
+        [
+          _ecuLabel(item.ecuId),
+          ...sources,
+          if (text != null) text,
+        ].join(' • '),
+        style: TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted),
+      );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(kRadiusSmall),
-          onTap: () => _push(context, FaultDetailsScreen(code: code)),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    DtcCodeBadge(code: code, compact: true),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        headline ?? 'اضغط لعرض التفاصيل',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.caption,
-                          fontWeight: headline == null
-                              ? FontWeight.w500
-                              : FontWeight.w700,
-                          color: headline == null
-                              ? palette.textMuted
-                              : palette.text,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded,
-                        color: palette.textMuted, size: 18),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final entry in entries)
-                      DiagTag(
-                        label: '${entry.state.label} • '
-                            '${_ecuLabel(entry.ecuId)}'
-                            '${entry.sourceMode.isEmpty ? '' : ' • ${_sourceLabel(entry.sourceMode)}'}',
-                        color: _dtcStateColor(entry.state, palette),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                severityLine(),
-              ],
+    // الكود نفسه من وحدتين = بطاقتان (لا تُدمج الملاحظات).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in FaultObservation.group(entries, ecus: ecus))
+          DiagnosticFaultCard(
+            insight: mapper.map(
+              item,
+              analysis: analysis,
+              loading: c.dtcAnalysisLoading,
+              unavailable: c.dtcAnalysisError != null,
             ),
+            embedded: true,
+            showDetails: false,
+            margin: const EdgeInsets.only(bottom: 8),
+            footer: footer(item),
+            onTap: () => _push(
+                context, FaultDetailsScreen(code: code, ecuId: item.ecuId)),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -1373,8 +1351,8 @@ class _Mode06Card extends StatelessWidget {
                 for (final test in tests) _monitorRow(context, palette, test),
                 const SizedBox(height: 4),
                 Text(
-                  'القيم بترميز الوحدة الخام (UAS) كما أبلغت بها ECU؛ المقارنة '
-                  'بالحدود تتم بنفس الترميز.',
+                  'الحدود من السيارة نفسها. القيمة «الخام» رقم لا نعرف وحدته، '
+                  'لكن مقارنته بحدوده صحيحة.',
                   style: TextStyle(
                       fontSize: AppFontSize.micro, color: palette.textMuted),
                 ),
@@ -1387,13 +1365,24 @@ class _Mode06Card extends StatelessWidget {
       BuildContext context, Palette palette, Map<String, dynamic> test) {
     final mid = _int(test['mid']);
     final tid = _int(test['tid']);
+    final value = _int(test['value']);
+    final min = _int(test['min']);
+    final max = _int(test['max']);
+    final unitId = _int(test['unitScalingId']);
+    final text = value == null || min == null || max == null || unitId == null
+        ? null
+        : MonitorTestText(unitId: unitId, value: value, min: min, max: max);
+    final notCompleted = text?.notCompleted ?? false;
     final passed = test['passed'] == true;
-    final known = test['passed'] is bool;
+    final known = test['passed'] is bool && !notCompleted;
+    final name = mid == null || tid == null
+        ? null
+        : monitorTestName(mid, tid) ?? 'اختبار خاص بالشركة المصنّعة';
     final color = !known
         ? palette.textMuted
         : passed
             ? palette.onPrimary
-            : AppColors.error;
+            : palette.error;
     final ecu = '${test['ecuId'] ?? ''}';
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -1404,7 +1393,7 @@ class _Mode06Card extends StatelessWidget {
         border: Border.all(
             color: passed || !known
                 ? palette.border
-                : AppColors.error.withValues(alpha: 0.4)),
+                : palette.error.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1425,20 +1414,37 @@ class _Mode06Card extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               DiagTag(
-                label: !known
-                    ? 'غير محدد'
-                    : passed
-                        ? 'ضمن الحدود'
-                        : 'خارج الحدود',
+                label: notCompleted
+                    ? 'لم يكتمل'
+                    : !known
+                        ? 'غير محدد'
+                        : passed
+                            ? 'ضمن الحدود'
+                            : 'خارج الحدود',
                 color: color,
-                icon: passed ? Icons.done_rounded : Icons.close_rounded,
+                icon: !known
+                    ? Icons.remove_rounded
+                    : passed
+                        ? Icons.done_rounded
+                        : Icons.close_rounded,
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'TID ${tid == null ? '?' : _hex2(tid)} • القيمة ${test['value'] ?? '?'} '
-            '• الحد الأدنى ${test['min'] ?? '?'} • الحد الأقصى ${test['max'] ?? '?'}'
+            text == null
+                ? 'القيمة غير متاحة'
+                : notCompleted
+                    ? 'لم تُكمل السيارة هذا الاختبار بعد آخر مسح للأكواد.'
+                    : 'القيمة ${text.valueText} • المسموح ${text.limitsText}'
+                        '${text.hasUnit ? '' : ' (خام، وحدة ${_hex2(unitId!)})'}',
+            style:
+                TextStyle(fontSize: AppFontSize.caption, color: palette.text),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${name == null ? '' : '$name • '}'
+            'TID ${tid == null ? '?' : _hex2(tid)}'
             '${ecu.isEmpty ? '' : ' • ECU $ecu'}',
             style: TextStyle(
                 fontSize: AppFontSize.micro, color: palette.textMuted),
@@ -1519,6 +1525,20 @@ class _EcusCard extends StatelessWidget {
                           value: '${ecu.supportedPidCount}',
                           labelWidth: 96,
                         ),
+                        if (ecu.calibrationIds.isNotEmpty)
+                          DiagInfoRow(
+                            label: 'نسخة البرنامج',
+                            value: ecu.calibrationIds.join('\n'),
+                            ltr: true,
+                            labelWidth: 96,
+                          ),
+                        if (ecu.cvns.isNotEmpty)
+                          DiagInfoRow(
+                            label: 'رقم التحقق',
+                            value: ecu.cvns.join('\n'),
+                            ltr: true,
+                            labelWidth: 96,
+                          ),
                         if (ecu.udsResult != null)
                           DiagInfoRow(
                             label: 'نتيجة UDS',
@@ -1727,7 +1747,6 @@ class _StepTileState extends State<_StepTile> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
                 onPressed: () => setState(() => _showRaw = !_showRaw),
@@ -1827,12 +1846,17 @@ class _AnalysisActionCard extends StatelessWidget {
               ],
             )
           else if (c.dtcAnalysisError != null)
-            Text(
-              c.dtcAnalysisError!,
-              style: const TextStyle(
-                  fontSize: AppFontSize.caption,
-                  color: AppColors.warning,
-                  height: 1.45),
+            AiLimitGate(
+              controller: c.aiUsage,
+              use: AiUse.analyses,
+              refusal: c.dtcAnalysisRefusal,
+              child: Text(
+                c.dtcAnalysisError!,
+                style: TextStyle(
+                    fontSize: AppFontSize.caption,
+                    color: palette.warning,
+                    height: 1.45),
+              ),
             )
           else if (analysis != null)
             Text(
@@ -1848,15 +1872,13 @@ class _AnalysisActionCard extends StatelessWidget {
                   fontSize: AppFontSize.caption, color: palette.textMuted),
             ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: enabled ? () => c.analyzeDtcCodes(codes) : null,
-              icon: const Icon(Icons.auto_awesome_rounded, size: 19),
-              label: Text(analysis == null && c.dtcAnalysisError == null
-                  ? 'طلب تحليل الأكواد'
-                  : 'إعادة تحليل الأكواد'),
-            ),
+          ElevatedButton.icon(
+            onPressed:
+                enabled ? () => c.analyzeDtcCodes(codes, force: true) : null,
+            icon: const Icon(Icons.auto_awesome_rounded, size: 19),
+            label: Text(analysis == null && c.dtcAnalysisError == null
+                ? 'طلب تحليل الأكواد'
+                : 'إعادة تحليل الأكواد'),
           ),
         ],
       ),
@@ -1924,9 +1946,9 @@ class _SaveSessionCard extends StatelessWidget {
           if (c.healthRemoteError != null && !saving) ...[
             Text(
               c.healthRemoteError!,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: AppFontSize.caption,
-                  color: AppColors.error,
+                  color: palette.error,
                   height: 1.45),
             ),
             const SizedBox(height: 8),
@@ -1941,20 +1963,16 @@ class _SaveSessionCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed:
-                  reason == null && !saving ? () => _save(context) : null,
-              icon: saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.cloud_done_outlined, size: 19),
-              label: Text(saving ? 'جارٍ الحفظ...' : 'حفظ الجلسة على الخادم'),
-            ),
+          ElevatedButton.icon(
+            onPressed: reason == null && !saving ? () => _save(context) : null,
+            icon: saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.cloud_done_outlined, size: 19),
+            label: Text(saving ? 'جارٍ الحفظ...' : 'حفظ الجلسة على الخادم'),
           ),
         ],
       ),
@@ -2038,20 +2056,17 @@ class _ReportCard extends StatelessWidget {
       subtitle: 'يجمع معلومات المركبة وVIN، وقت الفحص، الأكواد، إطار التجميد، '
           'MIL والجاهزية، والبيانات المقروءة وشرح الأعطال.',
       icon: Icons.picture_as_pdf_rounded,
-      child: SizedBox(
-        height: 44,
-        child: ElevatedButton.icon(
-          onPressed: enabled ? () => _export(context) : null,
-          icon: c.reportGenerating
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.ios_share_rounded, size: 19),
-          label: Text(
-              c.hasReadDtc ? 'تصدير التقرير ومشاركته' : 'أجرِ فحصاً أولاً'),
-        ),
+      child: ElevatedButton.icon(
+        onPressed: enabled ? () => _export(context) : null,
+        icon: c.reportGenerating
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.ios_share_rounded, size: 19),
+        label:
+            Text(c.hasReadDtc ? 'تصدير التقرير ومشاركته' : 'أجرِ فحصاً أولاً'),
       ),
     );
   }
@@ -2167,7 +2182,8 @@ class _ClearCodesCard extends StatelessWidget {
                   : null,
               child: Text(
                 'امسح الأكواد الآن',
-                style: TextStyle(color: acknowledged ? AppColors.error : null),
+                style: TextStyle(
+                    color: acknowledged ? Palette.of(context).error : null),
               ),
             ),
           ],
@@ -2187,17 +2203,29 @@ class _ClearCodesCard extends StatelessWidget {
     if (!await _confirmStepTwo(context, vehicleName)) return;
     if (!context.mounted) return;
 
-    final raw = await c.clearFaultCodes();
+    final outcome = await c.clearFaultCodes();
     if (!context.mounted) return;
+    final codes = c.dtcCodes.join('، ');
     await showResultSheet(
       context,
       title: 'مسح أكواد الأعطال',
-      success: raw != null,
-      summary: raw != null
-          ? 'نُفّذ أمر المسح — ذاكرة الأعطال في وحدة التحكم مُمسحة. المسح لا '
-              'يعني الإصلاح: انتظر قليلاً ثم أعد الفحص الشامل للتحقق.'
-          : (c.error ?? 'فشل مسح الأكواد — لم تُمسح ذاكرة الأعطال.'),
-      raw: raw,
+      success: outcome == DtcClearOutcome.cleared,
+      summary: switch (outcome) {
+        DtcClearOutcome.cleared when codes.isEmpty =>
+          'تم المسح. أعاد التطبيق القراءة ولم يجد أكواداً. المسح لا يعني '
+              'الإصلاح: قد يعود الكود بعد القيادة إن بقي العطل.',
+        DtcClearOutcome.cleared =>
+          'تم المسح. بقيت أكواد دائمة: $codes. لا يحذفها أي جهاز، والسيارة '
+              'تزيلها بنفسها بعد أن تتأكد من زوال العطل.',
+        DtcClearOutcome.stillPresent =>
+          'ما زالت هذه الأكواد موجودة بعد المسح: $codes. إما أن السيارة رفضت '
+              'المسح أو أن العطل عاد فوراً. أطفئ المحرك واترك المفتاح على وضع '
+              'التشغيل ثم أعد المحاولة، فإن بقيت فالعطل يحتاج إصلاحاً.',
+        DtcClearOutcome.unverified =>
+          'أُرسل أمر المسح، وتعذر التأكد من نتيجته. الأكواد المعروضة من آخر '
+              'قراءة قبل المسح. أعد فحص الأكواد لمعرفة النتيجة.',
+        null => c.error ?? 'فشل مسح الأكواد — لم تُمسح ذاكرة الأعطال.',
+      },
     );
   }
 
@@ -2211,11 +2239,13 @@ class _ClearCodesCard extends StatelessWidget {
         ? 'اتصل بجهاز التشخيص أولاً.'
         : !c.canDiagnose
             ? 'اختر مركبة مسجّلة مطابقة قبل المسح كي يُسجَّل الحدث في سجلها.'
-            : moving
-                ? 'المركبة تتحرك (${formatDiagNumber(speed)} km/h) — المسح ممنوع.'
-                : c.comprehensiveScanning || c.busy
-                    ? 'عملية أخرى جارية على الجهاز.'
-                    : null;
+            : c.clearingCodes
+                ? 'جارٍ المسح ثم قراءة الأكواد من جديد للتأكد…'
+                : moving
+                    ? 'المركبة تتحرك (${formatDiagNumber(speed)} km/h) — المسح ممنوع.'
+                    : c.comprehensiveScanning || c.busy
+                        ? 'عملية أخرى جارية على الجهاز.'
+                        : null;
 
     return DiagCard(
       title: 'مسح أكواد الأعطال',
@@ -2236,17 +2266,14 @@ class _ClearCodesCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: reason == null ? () => _clear(context) : null,
-              icon: const Icon(Icons.delete_sweep_rounded, size: 20),
-              label: const Text('مسح الأكواد'),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: palette.error,
+              foregroundColor: palette.onError,
             ),
+            onPressed: reason == null ? () => _clear(context) : null,
+            icon: const Icon(Icons.delete_sweep_rounded, size: 20),
+            label: const Text('مسح الأكواد'),
           ),
         ],
       ),

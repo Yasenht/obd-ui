@@ -27,6 +27,20 @@ PendingSubmission item(
 HealthApiException apiError(HealthApiErrorKind kind) =>
     HealthApiException('خطأ ${kind.name}', kind: kind);
 
+class _CountingPreferences extends Fake implements SharedPreferences {
+  _CountingPreferences(this.inner);
+  final SharedPreferences inner;
+  int writes = 0;
+
+  @override
+  String? getString(String key) => inner.getString(key);
+  @override
+  Future<bool> setString(String key, String value) {
+    writes++;
+    return inner.setString(key, value);
+  }
+}
+
 void main() {
   final now = DateTime.utc(2026, 12, 1, 10);
 
@@ -76,6 +90,26 @@ void main() {
     final reloaded = queue();
     await reloaded.load();
     expect(reloaded.pendingCount, 0);
+  });
+
+  test('إرسال قائمة طويلة لا يعيد كتابتها بعد كل عنصر، ولا يبقى منها شيء',
+      () async {
+    final prefs = _CountingPreferences(await SharedPreferences.getInstance());
+    final q = PendingSubmissionQueue(
+        clock: () => now, preferencesLoader: () async => prefs);
+    // إضافات متتالية: كتابة واحدة تكفي ما انتظر منها.
+    await Future.wait([for (var i = 0; i < 40; i++) q.enqueue(item('t$i'))]);
+    expect(prefs.writes, lessThan(5));
+    final reloaded = queue();
+    await reloaded.load();
+    expect(reloaded.pendingCount, 40);
+
+    prefs.writes = 0;
+    expect(await q.flush((_) async {}), 40);
+    expect(prefs.writes, lessThan(5));
+    final after = queue();
+    await after.load();
+    expect(after.pendingCount, 0);
   });
 
   test('نقطة نهاية غير منشورة: يبقى العنصر مع تأجيل 24 ساعة', () async {

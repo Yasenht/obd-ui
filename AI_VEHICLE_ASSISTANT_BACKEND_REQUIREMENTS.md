@@ -13,6 +13,8 @@
 | Action allowlist and validation | `lib/screens/assistant_navigation.dart` |
 | Contract tests (simulated server) | `test/ai_assistant_api_test.dart`, `test/vehicle_assistant_controller_test.dart` |
 
+**Addition (2026-12-11):** the app now sends `responseMode` (`concise` or `detailed`) in the A7/A8 body, and accepts `likelyCause`, `suspectedComponent` and `nextAction` on `DtcCard`. The rules and the assistant prompts are in `AI_DIAGNOSTICS_AND_ASSISTANT_BACKEND_REQUIREMENTS.md` (sections 5 and 6).
+
 ---
 
 ## Table of contents

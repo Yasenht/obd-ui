@@ -40,12 +40,22 @@ abstract final class AppMotion {
   static const Curve exit = Curves.easeInCubic;
   static const Curve spring = Curves.easeOutBack;
 
+  /// حركة عنصر على الشاشة من موضع لآخر (طيّ بطاقة الترحيب وصعود بطاقة
+  /// المركبة): توزيع متماثل على كامل المدة، بخلاف [emphasized] الذي ينجز
+  /// معظم الحركة في أولها فتبدو الحركات القصيرة (~350ms) قفزة.
+  static const Curve move = Curves.easeInOutCubic;
+
   /// هل يجب تقليل الحركة الآن؟
   static bool reduced(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context);
 
   static Duration duration(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+
+  /// مدة [AnimatedSize]: لا تُمرَّر لها [duration] مباشرة لأنها ترمي خطأ
+  /// تخطيط بمدة صفرية. عند تقليل الحركة يتغيّر الحجم في الإطار التالي.
+  static Duration sizeDuration(BuildContext context, Duration duration) =>
+      reduced(context) ? const Duration(milliseconds: 1) : duration;
 
   /// نمط حركة الأوراق السفلية والحوارات (صفر عند تقليل الحركة).
   static AnimationStyle sheetStyle(BuildContext context) => reduced(context)
@@ -153,7 +163,8 @@ class MotionEntrance extends StatelessWidget {
       tween: Tween(begin: reduced ? 1 : 0, end: 1),
       duration: reduced ? Duration.zero : const Duration(milliseconds: 550),
       curve: Interval((index.clamp(0, 4)) * .10, 1, curve: Curves.easeOutCubic),
-      child: child,
+      // المحتوى يُرسم مرة ثم تُحرَّك طبقته، بدل رسمه في كل إطار.
+      child: RepaintBoundary(child: child),
       builder: (context, value, child) => Opacity(
         opacity: value,
         child: Transform.translate(
@@ -873,6 +884,7 @@ class MotionExpandable extends StatefulWidget {
     super.key,
     required this.title,
     required this.child,
+    this.expandedTitle,
     this.subtitle,
     this.icon,
     this.initiallyExpanded = false,
@@ -880,6 +892,9 @@ class MotionExpandable extends StatefulWidget {
   });
 
   final String title;
+
+  /// عنوان الحالة المفتوحة (مثل «إظهار أقل»)، أو null ليبقى [title].
+  final String? expandedTitle;
   final String? subtitle;
   final IconData? icon;
   final Widget child;
@@ -930,7 +945,9 @@ class _MotionExpandableState extends State<MotionExpandable> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.title,
+                            _expanded
+                                ? widget.expandedTitle ?? widget.title
+                                : widget.title,
                             style: TextStyle(
                               fontSize: AppFontSize.bodySmall,
                               fontWeight: FontWeight.w700,
@@ -963,7 +980,7 @@ class _MotionExpandableState extends State<MotionExpandable> {
         ),
         ClipRect(
           child: AnimatedSize(
-            duration: duration,
+            duration: AppMotion.sizeDuration(context, AppMotion.card),
             curve: AppMotion.emphasized,
             alignment: AlignmentDirectional.topStart,
             child: _expanded

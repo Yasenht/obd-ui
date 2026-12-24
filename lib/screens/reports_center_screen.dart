@@ -11,6 +11,7 @@ import '../services/report_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import 'ai_analysis_screen.dart';
 import 'diagnostic_common.dart';
 import 'report_preview.dart';
@@ -375,7 +376,7 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
                             DiagTag(
                               label: record.verification == null
                                   ? 'لم يُتحقق بعد'
-                                  : 'تحقق: ${record.verification!.outcome.label}',
+                                  : 'تحقق: ${record.verification!.label}',
                               color: record.verification == null
                                   ? AppColors.warning
                                   : palette.onPrimary,
@@ -402,17 +403,17 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
     final palette = Palette.of(context);
     final busy = controller.reportGenerating;
     return Scaffold(
-      appBar: AppBar(title: const Text('مركز التقارير')),
+      appBar: AppBar(
+        title: const Text('مركز التقارير'),
+        actions: const [
+          PageInformationButton(page: PageInfo.reports),
+          SizedBox(width: AppSpace.xs),
+        ],
+      ),
       body: ListView(
         padding: kScreenPadding,
         children: [
           const SizedBox(height: 4),
-          const DiagNotice(
-            icon: Icons.picture_as_pdf_outlined,
-            message: 'تُبنى التقارير من بيانات فعلية مسجّلة فقط. بعد الإنشاء '
-                'تظهر معاينة يمكن منها الطباعة أو المشاركة والحفظ.',
-          ),
-          const SizedBox(height: 10),
           if (busy) ...[
             const LinearProgressIndicator(minHeight: 2),
             const SizedBox(height: 6),
@@ -436,7 +437,7 @@ class _ReportsCenterScreenState extends State<ReportsCenterScreen> {
           if (controller.assistantCurrentReportAttachment('ar') != null) ...[
             AskAssistantButton(
               source: 'pdf_reports',
-              label: 'اسأل المساعد عن تقرير التشخيص',
+              hint: 'اسأل AI عن تقرير التشخيص',
               attachments: (c, language) =>
                   [c.assistantCurrentReportAttachment(language)],
               promptAr: 'اشرح لي تقرير التشخيص هذا: ماذا أخبر الميكانيكي؟',

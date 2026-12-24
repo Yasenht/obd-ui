@@ -16,6 +16,18 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// يفتح «عرض المزيد» في بطاقة المركبة (السنة والهيكل والمواصفات والسجلات).
+Future<void> _openCardDetails(WidgetTester tester) async {
+  final more = find.byKey(const ValueKey('vehicle-card-more'));
+  // وسط الشاشة: بعيداً عن شريط التطبيق العلوي.
+  await Scrollable.ensureVisible(tester.element(more), alignment: .5);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(
+      find.descendant(of: more, matching: find.byType(InkWell)).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ar');
@@ -74,14 +86,16 @@ void main() {
     );
   }
 
-  testWidgets('removed sections are gone; connection button is unchanged',
+  testWidgets('removed sections are gone; connect button reaches the device',
       (tester) async {
     final controller = AppController();
     await pumpHome(tester, controller);
 
-    // البطاقة الترحيبية وزر «إدارة الاتصال» باقيان.
-    expect(find.text('مرحباً بك في مركز تشخيص سيارتك'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'إدارة الاتصال'), findsOneWidget);
+    // بطاقة الترحيب المدمجة: عنوان + شرح + زر «الاتصال بالجهاز».
+    expect(find.text('مرحباً بك في DriveScope'), findsOneWidget);
+    expect(find.text('صِل جهاز التشخيص لقراءة بيانات مركبتك.'), findsOneWidget);
+    expect(
+        find.widgetWithText(FilledButton, 'الاتصال بالجهاز'), findsOneWidget);
 
     // قسم الاتصال بالبلوتوث.
     expect(find.text('الاتصال بجهاز التشخيص'), findsNothing);
@@ -98,8 +112,17 @@ void main() {
     expect(find.text('لم يتم اختيار مركبة'), findsOneWidget);
     expect(find.byTooltip('اختيار مركبة'), findsOneWidget);
 
-    // زر «إدارة الاتصال» ما زال يفتح إدارة الجهاز.
-    await tester.tap(find.widgetWithText(FilledButton, 'إدارة الاتصال'));
+    // بلا جهاز معروف: «الاتصال بالجهاز» يفتح إدارة الجهاز (سير الاقتران).
+    await tester.tap(find.widgetWithText(FilledButton, 'الاتصال بالجهاز'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(DeviceManagementScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(DeviceManagementScreen))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // ورابط «إدارة الأجهزة» يفتحها أيضاً.
+    await tester.tap(find.text('إدارة الأجهزة'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(DeviceManagementScreen), findsOneWidget);
@@ -115,12 +138,15 @@ void main() {
     controller.selectVehicle(camry());
     await pumpHome(tester, controller);
 
-    // الترويسة: الشركة المصنّعة + الموديل + الاسم المخصص.
-    expect(find.text('TOYOTA'), findsOneWidget);
-    expect(find.text('Camry'), findsOneWidget);
+    // الهوية فوق الصورة: الاسم المخصص بارز + الشركة والموديل تحته.
     expect(find.text('سيارة العائلة'), findsOneWidget);
+    expect(find.text('Toyota Camry'), findsOneWidget);
+    // زرّا الصورة: تبديل المركبة وتعديل الصورة.
     expect(find.byTooltip('تغيير المركبة'), findsOneWidget);
-    // المعلومات.
+    expect(find.byTooltip('تعديل صورة المركبة'), findsOneWidget);
+    // المعلومات: العداد ظاهر والباقي خلف «عرض المزيد».
+    expect(find.text('2019'), findsNothing);
+    await _openCardDetails(tester);
     expect(find.text('2019'), findsOneWidget);
     expect(find.text('4T1BF1FK5CU123456'), findsOneWidget);
     expect(find.byTooltip('نسخ رقم الهيكل'), findsOneWidget);
@@ -188,7 +214,9 @@ void main() {
     await pumpHome(tester, controller, mode: ThemeMode.dark);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Camry'), findsOneWidget);
+    expect(find.text('Toyota Camry'), findsOneWidget);
+    await _openCardDetails(tester);
+    expect(tester.takeException(), isNull);
     expect(find.text('4T1BF1FK5CU123456'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -201,7 +229,8 @@ void main() {
       (tester) async {
     final controller = AppController();
     await controller.setVehicle(make: 'Toyota');
-    await controller.setVehicle(model: 'Corolla', year: 2003);
+    // 1993: ما قبل OBD-II (قاعدة الدعم تبدأ من 1996 منذ إصلاح DS-02).
+    await controller.setVehicle(model: 'Corolla', year: 1993);
     expect(controller.vehicleUnsupported, isTrue);
     await pumpHome(tester, controller);
 

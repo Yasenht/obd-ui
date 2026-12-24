@@ -14,11 +14,15 @@ class VehicleApiException implements Exception {
     this.message, {
     this.statusCode,
     this.messages = const <String>[],
+    this.code,
   });
 
   final String message;
   final int? statusCode;
   final List<String> messages;
+
+  /// رمز الخطأ الأول إن أرسله الخادم.
+  final String? code;
 
   bool get isConflict => statusCode == 409;
   bool get isNotFound => statusCode == 404;
@@ -73,12 +77,25 @@ abstract interface class VehicleSpecsRemote {
       String vehicleId, Map<String, dynamic> specs);
 }
 
+/// حذف مركبة وعرض مركبات الحساب (TASK-009).
+///
+/// واجهة منفصلة للسبب نفسه: المساران غير منشورين على كل خادم بعد.
+abstract interface class VehicleDeletionRemote {
+  /// `DELETE /api/vehicles/:id/` — نهائي، لمالك المركبة وحده.
+  Future<void> deleteVehicle(String vehicleId);
+
+  /// `GET /api/vehicles/?owned=true` — مركبات الحساب نفسه بلا كلمة بحث.
+  Future<PagedResult<Vehicle>> ownedVehicles({int offset, int limit});
+}
+
 /// تنفيذ [VehicleManagementApi] فوق REST API الخاص بالباك إند.
 class HttpVehicleManagementApi
-    implements VehicleManagementApi, VehicleSpecsRemote {
+    implements VehicleManagementApi, VehicleSpecsRemote, VehicleDeletionRemote {
   HttpVehicleManagementApi({
     this.baseUrl = 'https://backend-obd.onrender.com/api',
-    this.timeout = const Duration(seconds: 30),
+    // أطول من استيقاظ الخادم النائم (نحو 37 ثانية): لا إعادة محاولة هنا، فمهلة
+    // أقصر تعني خطأً أمام المستخدم والخادم يكاد يجيب.
+    this.timeout = const Duration(seconds: 60),
     http.Client? client,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null;
@@ -221,6 +238,29 @@ class HttpVehicleManagementApi
     );
   }
 
+  @override
+  Future<void> deleteVehicle(String vehicleId) async {
+    _requireVehicleId(vehicleId);
+    await _request(
+      () => _client.delete(
+        _uri('vehicles/${Uri.encodeComponent(vehicleId)}/'),
+        headers: _headers,
+      ),
+    );
+  }
+
+  @override
+  Future<PagedResult<Vehicle>> ownedVehicles(
+      {int offset = 0, int limit = 50}) async {
+    final data = await _get(_uri('vehicles/', <String, String>{
+      'owned': 'true',
+      'offset': '$offset',
+      'limit': '$limit',
+      'includeTotalCount': 'true',
+    }));
+    return PagedResult<Vehicle>.fromJson(data, Vehicle.fromJson);
+  }
+
   void _requireVehicleId(String vehicleId) {
     if (vehicleId.trim().isEmpty) {
       throw const VehicleApiException(
@@ -258,6 +298,7 @@ class HttpVehicleManagementApi
   ) async {
     try {
       final response = await send().timeout(timeout);
+      if (response.statusCode == 204) return const <String, dynamic>{};
       final decoded = _decodeBody(response);
 
       if (response.statusCode < 200 ||
@@ -311,6 +352,7 @@ class HttpVehicleManagementApi
     int statusCode,
   ) {
     final messages = <String>[];
+    String? code;
 
     void addMessage(dynamic value) {
       final text = value?.toString().trim();
@@ -323,6 +365,7 @@ class HttpVehicleManagementApi
       for (final item in rawMessages) {
         if (item is Map) {
           addMessage(item['message'] ?? item['msg']);
+          code ??= item['code']?.toString();
         } else {
           addMessage(item);
         }
@@ -338,6 +381,7 @@ class HttpVehicleManagementApi
       message,
       statusCode: statusCode,
       messages: List<String>.unmodifiable(messages),
+      code: code,
     );
   }
 

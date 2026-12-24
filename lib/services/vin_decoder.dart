@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -582,9 +583,13 @@ class VinDecoder {
     }
   }
 
+  /// رقم الهيكل لا يظهر في اسم المفتاح.
+  static String _cacheKey(String vin) =>
+      '$_cachePrefix${sha256.convert(utf8.encode(vin)).toString().substring(0, 24)}';
+
   /// (النتيجة أو null للفشل المخزّن) — أو null إن لا شيء صالح في الذاكرة.
   (VinDecodeResult?,)? _readCache(SharedPreferences? prefs, String vin) {
-    final raw = prefs?.getString('$_cachePrefix$vin');
+    final raw = prefs?.getString(_cacheKey(vin));
     if (raw == null) return null;
     try {
       final decoded = jsonDecode(raw);
@@ -606,7 +611,7 @@ class VinDecoder {
       SharedPreferences? prefs, String vin, VinDecodeResult? result) async {
     if (prefs == null) return;
     try {
-      final key = '$_cachePrefix$vin';
+      final key = _cacheKey(vin);
       await prefs.setString(
           key,
           jsonEncode(<String, Object?>{

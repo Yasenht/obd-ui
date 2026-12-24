@@ -257,11 +257,12 @@ Future<void> _tearDown(WidgetTester tester, AppController controller) async {
 }
 
 /// يزرع جلسات محلية قبل إنشاء المتحكم ثم يختار المركبة ويحمّل السجل.
-Future<AppController> _seededController(WidgetTester tester) async {
+Future<AppController> _seededController(WidgetTester tester,
+    {List<DiagnosticScanSession>? sessions}) async {
   late AppController controller;
   await tester.runAsync(() async {
     final seed = LocalHealthRecordRepository();
-    for (final session in _sessions()) {
+    for (final session in sessions ?? _sessions()) {
       await seed.saveScan(session);
     }
     controller = _controller();
@@ -310,13 +311,11 @@ void main() {
       expect(find.byType(Checkbox), findsNWidgets(3));
       expect(find.textContaining('المختار: 0 جلسة'), findsOneWidget);
 
-      // البحث بالكود يقصر القائمة على الجلسة التي تحمله.
-      await tester.enterText(find.byType(TextField), 'U0100');
-      await tester.pumpAndSettle();
-      expect(find.byType(Checkbox), findsOneWidget);
-      await tester.tap(find.byTooltip('مسح البحث'));
-      await tester.pumpAndSettle();
-      expect(find.byType(Checkbox), findsNWidgets(3));
+      // لا رسالة في البداية، ولا بحث بالكود، ولا فلاتر ظاهرة خارج أيقونتها.
+      expect(find.textContaining('اختر جلستين'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('كل الأنظمة'), findsNothing);
+      expect(find.byKey(const ValueKey('sessions-next')), findsNothing);
 
       // اختيار جلستين.
       await tester.tap(find.byType(Checkbox).at(0));
@@ -356,6 +355,181 @@ void main() {
       expect(find.text('لا توجد تحليلات سابقة'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      await _tearDown(tester, controller);
+    });
+
+    testWidgets('بلا جلسات: أيقونة الفلاتر ظاهرة وغير مفعّلة', (tester) async {
+      _setPhoneSize(tester);
+      final controller = await _seededController(tester, sessions: const []);
+      await tester.pumpWidget(_app(controller, const AiAnalysisScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('لا توجد جلسات فحص محفوظة'), findsOneWidget);
+      expect(
+          tester
+              .widget<IconButton>(find.byKey(const ValueKey('session-filters')))
+              .onPressed,
+          isNull);
+      await _tearDown(tester, controller);
+    });
+
+    for (final size in const [Size(320, 568), Size(390, 844)]) {
+      testWidgets('الفلاتر كلها خلف أيقونة واحدة، ونتيجتها فورية ($size)',
+          (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final controller = await _seededController(tester);
+        await tester.pumpWidget(_app(controller, const AiAnalysisScreen()));
+        await tester.pumpAndSettle();
+        expect(find.text('3 جلسة'), findsOneWidget);
+
+        final button = find.byKey(const ValueKey('session-filters'));
+        Future<void> choose(String label) async {
+          final chip = find.widgetWithText(ChoiceChip, label);
+          await tester.ensureVisible(chip);
+          await tester.pumpAndSettle();
+          await tester.tap(chip);
+          await tester.pumpAndSettle();
+        }
+
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text('كل التواريخ'), findsOneWidget);
+        expect(find.text('عرض الجلسات (3)'), findsOneWidget);
+        await choose('شبكة الاتصال (U)');
+        expect(find.text('عرض الجلسات (1)'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const ValueKey('session-filters-show')));
+        await tester.pumpAndSettle();
+        expect(find.text('1 من 3 جلسة حسب الفلاتر'), findsOneWidget);
+        expect(find.descendant(of: button, matching: find.text('1')),
+            findsOneWidget);
+
+        // فلتران معاً بلا نتيجة، ثم مسحهما من الورقة.
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await choose('منخفضة');
+        expect(find.text('لا جلسات مطابقة'), findsOneWidget);
+        await tester.tap(find.text('مسح الفلاتر').last);
+        await tester.pumpAndSettle();
+        expect(find.text('عرض الجلسات (3)'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('session-filters-show')));
+        await tester.pumpAndSettle();
+        expect(find.text('3 جلسة'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _tearDown(tester, controller);
+      });
+    }
+
+    testWidgets('خمس جلسات في كل صفحة، الأحدث أولاً، والاختيار يبقى بينها',
+        (tester) async {
+      _setPhoneSize(tester, height: 1800);
+      final controller = await _seededController(tester, sessions: [
+        for (var i = 1; i <= 12; i++)
+          DiagnosticScanSession(
+            id: 's$i',
+            vehicleId: 'vehicle:veh-1',
+            mode: ScanMode.dtcScan,
+            startedAt: _base.add(Duration(days: i)),
+            completedAt: _base.add(Duration(days: i, minutes: 1)),
+            status: ScanStatus.completed,
+            readOnly: true,
+            dtcCodes: [if (i <= 6) 'U0100' else 'P0420'],
+          ),
+      ]);
+      await tester.pumpWidget(_app(controller, const AiAnalysisScreen()));
+      await tester.pumpAndSettle();
+      final next = find.byKey(const ValueKey('sessions-next'));
+      final previous = find.byKey(const ValueKey('sessions-previous'));
+      bool enabled(Finder f) => tester.widget<IconButton>(f).onPressed != null;
+      Future<void> go(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      expect(controller.healthScans.first.id, 's12');
+      expect(find.byType(Checkbox), findsNWidgets(5));
+      expect(find.text('صفحة 1 من 3'), findsOneWidget);
+      expect(enabled(previous), isFalse);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+
+      await go(next);
+      expect(find.text('صفحة 2 من 3'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNWidgets(5));
+      expect(
+          tester
+              .widgetList<Checkbox>(find.byType(Checkbox))
+              .where((box) => box.value == true),
+          isEmpty);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('المختار: 2 جلسة'), findsOneWidget);
+
+      await go(next);
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(enabled(next), isFalse);
+      await go(previous);
+      await go(previous);
+      expect(
+          tester.widget<Checkbox>(find.byType(Checkbox).first).value, isTrue);
+
+      // الفلتر يعيد إلى الصفحة الأولى: 6 جلسات في صفحتين.
+      await go(next);
+      await tester.ensureVisible(find.byKey(const ValueKey('session-filters')));
+      await tester.tap(find.byKey(const ValueKey('session-filters')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'شبكة الاتصال (U)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('session-filters-show')));
+      await tester.pumpAndSettle();
+      expect(find.text('صفحة 1 من 2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tearDown(tester, controller);
+    });
+
+    testWidgets('الخط الزمني في المعاينة: ثلاثة أكواد، والباقي خلف الزر',
+        (tester) async {
+      _setPhoneSize(tester, height: 1600);
+      const codes = ['P0301', 'P0302', 'P0303', 'P0304', 'P0420'];
+      final controller = await _seededController(tester, sessions: [
+        for (var i = 1; i <= 2; i++)
+          DiagnosticScanSession(
+            id: 's$i',
+            vehicleId: 'vehicle:veh-1',
+            mode: ScanMode.dtcScan,
+            startedAt: _base.add(Duration(days: i)),
+            completedAt: _base.add(Duration(days: i, minutes: 1)),
+            status: ScanStatus.completed,
+            readOnly: true,
+            dtcCodes: codes,
+          ),
+      ]);
+      await tester.pumpWidget(_app(
+          controller, const AiAnalysisScreen(initialSelection: ['s1', 's2'])));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('معاينة ما سيُرسل'), 300,
+          scrollable: _verticalList());
+      await tester.tap(find.text('معاينة ما سيُرسل'));
+      await tester.pumpAndSettle();
+      final lines =
+          find.textContaining('جلسة قُرئت أكوادها', skipOffstage: false);
+      await tester.scrollUntilVisible(
+          find.text('إرسال للتحليل على الخادم'), 300,
+          scrollable: _verticalList());
+      expect(find.text('الخط الزمني للأكواد (5)', skipOffstage: false),
+          findsOneWidget);
+      expect(lines, findsNWidgets(3));
+      final more = find.text('عرض المزيد (2)', skipOffstage: false);
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(lines, findsNWidgets(5));
+      expect(tester.takeException(), isNull);
       await _tearDown(tester, controller);
     });
 
@@ -401,9 +575,31 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(details);
       await tester.pumpAndSettle();
+      // المهم فقط أولاً: الحالة والأكواد والملاحظات.
       expect(find.text('أكواد مخزّنة (Mode 03)'), findsOneWidget);
-      expect(find.text('دورة حياة الأكواد (سجل التطبيق)'), findsOneWidget);
+      expect(find.text('لمبة MIL'), findsOneWidget);
+      for (final hidden in const [
+        'الفيرموير',
+        'أكواد معلّقة (Mode 07)',
+        'تحليل الخادم المحفوظ مع الجلسة',
+        'دورة حياة الأكواد (سجل التطبيق)',
+      ]) {
+        expect(find.text(hidden, skipOffstage: false), findsNothing,
+            reason: hidden);
+      }
+      await tester.tap(find.text('عرض المزيد'));
+      await tester.pumpAndSettle();
+      expect(find.text('الفيرموير', skipOffstage: false), findsOneWidget);
+      expect(find.text('أكواد معلّقة (Mode 07)', skipOffstage: false),
+          findsOneWidget);
+      expect(find.text('دورة حياة الأكواد (سجل التطبيق)', skipOffstage: false),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('عرض أقل'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('عرض أقل'));
+      await tester.pumpAndSettle();
+      expect(find.text('الفيرموير', skipOffstage: false), findsNothing);
 
       final notes = find.byWidgetPredicate(
           (widget) => widget is TextField && widget.maxLines == 5);
@@ -438,28 +634,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      expect(find.text('نتيجة جزئية'), findsOneWidget);
+      Finder all(String text) => find.text(text, skipOffstage: false);
+      Future<void> toggle(String key) async {
+        final button = find.descendant(
+            of: find.byKey(ValueKey(key)), matching: find.byType(InkWell));
+        await tester.ensureVisible(button.first);
+        await tester.pumpAndSettle();
+        await tester.tap(button.first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      // إخلاء المسؤولية أعلى الصفحة خلف زره، وليس في آخرها.
+      expect(all('إخلاء مسؤولية الخادم'), findsNothing);
+      expect(all('ملاحظة التطبيق'), findsNothing);
+      expect(tester.getTopLeft(all('إخلاء المسؤولية وملاحظة التطبيق')).dy,
+          lessThan(tester.getTopLeft(all('نتيجة جزئية')).dy));
+      await toggle('result-disclaimer');
+      expect(all('نتيجة استرشادية من الخادم.'), findsOneWidget);
+      expect(all('ملاحظة التطبيق'), findsOneWidget);
+      await toggle('result-disclaimer');
+
       expect(find.textContaining('المخاطر المستقبلية، القيود'), findsOneWidget);
-      expect(find.text('تكرر كود المحفز عبر الجلستين.'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('علاقة محتملة'), 300,
-          scrollable: _verticalList());
-      expect(find.text('علاقة سببية مؤكدة من الخادم'), findsNothing);
+      // كل بطاقة عنوانها فقط حتى يُطلب محتواها.
+      for (final title in const [
+        'ملخص التحليل',
+        'الأعطال المترابطة',
+        'الأسباب الجذرية',
+        'أولويات الإصلاح',
+      ]) {
+        expect(all(title), findsOneWidget, reason: title);
+      }
+      for (final hidden in const [
+        'تكرر كود المحفز عبر الجلستين.',
+        'علاقة محتملة',
+        'سبب مرجّح (1)',
+        'متعلق بالسلامة',
+      ]) {
+        expect(all(hidden), findsNothing, reason: hidden);
+      }
+      // ما يمسّ السلامة مذكور على البطاقة المطوية نفسها.
+      expect(all('يتضمن ما يتعلق بالسلامة'), findsOneWidget);
+      // القسم الغائب يقول ذلك بلا زر.
+      expect(all('لم يُرسل الخادم هذا القسم.'), findsNWidgets(2));
 
-      await tester.scrollUntilVisible(
-          find.text('سبب محتمل — يحتاج تحقّقاً (1)'), 300,
-          scrollable: _verticalList());
-      expect(find.text('سبب مرجّح (1)'), findsOneWidget);
+      await toggle('result-more:summary');
+      expect(all('تكرر كود المحفز عبر الجلستين.'), findsOneWidget);
+      await toggle('result-more:relatedFaults');
+      expect(all('علاقة محتملة'), findsOneWidget);
+      expect(all('علاقة سببية مؤكدة من الخادم'), findsNothing);
+      await toggle('result-more:rootCauses');
+      expect(all('سبب محتمل — يحتاج تحقّقاً (1)'), findsOneWidget);
+      expect(all('سبب مرجّح (1)'), findsOneWidget);
+      await toggle('result-more:repairPriorities');
+      expect(all('متعلق بالسلامة'), findsOneWidget);
+      expect(all('أثر السلامة غير معروف'), findsOneWidget);
+      expect(all('أولوية غير محددة'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('متعلق بالسلامة'), 300,
-          scrollable: _verticalList());
-      expect(find.text('أثر السلامة غير معروف'), findsOneWidget);
-      expect(find.text('أولوية غير محددة'), findsOneWidget);
-
-      await tester.scrollUntilVisible(find.text('ملاحظة التطبيق'), 300,
-          scrollable: _verticalList());
-      expect(find.text('نتيجة استرشادية من الخادم.'), findsOneWidget);
-      expect(find.text('لم يُرسل الخادم هذا القسم.'), findsNWidgets(2));
       await tester.scrollUntilVisible(find.text('تقرير PDF للتحليل'), 300,
           scrollable: _verticalList());
       await _scrollThrough(tester);
@@ -620,6 +852,8 @@ void main() {
       expect(find.text('حالة المزامنة'), findsOneWidget);
       expect(find.text('لا توجد بيانات بانتظار الإرسال'), findsOneWidget);
       expect(find.text('مزامنة الآن'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('page-info:sync')));
+      await tester.pumpAndSettle();
       expect(find.text('البيانات تبقى على جهازك حتى يقبلها الخادم'),
           findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -289,18 +289,17 @@ class _VehicleConnectionCardState extends State<VehicleConnectionCard> {
 
 Color _phaseColor(VehicleConnectionPhase phase, Palette palette) =>
     switch (phase) {
-      VehicleConnectionPhase.ecuConnected =>
-        palette.isDark ? AppColors.oliveLight : AppColors.success,
+      VehicleConnectionPhase.ecuConnected => palette.healthy,
       VehicleConnectionPhase.detecting ||
       VehicleConnectionPhase.protocolDetected ||
       VehicleConnectionPhase.bluetoothConnected ||
       VehicleConnectionPhase.interfaceAvailable =>
         palette.onPrimary,
-      VehicleConnectionPhase.unsupportedProtocol => AppColors.error,
+      VehicleConnectionPhase.unsupportedProtocol => palette.error,
       VehicleConnectionPhase.noEcuResponse ||
       VehicleConnectionPhase.initializationFailed ||
       VehicleConnectionPhase.interrupted =>
-        AppColors.warning,
+        palette.warning,
       VehicleConnectionPhase.bluetoothDisconnected => palette.textMuted,
     };
 
@@ -479,8 +478,8 @@ class _DetectionProgress extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'المحاولة السابقة: ${status.lastAttemptResult!.label}',
-                style: const TextStyle(
-                    fontSize: AppFontSize.micro, color: AppColors.warning),
+                style: TextStyle(
+                    fontSize: AppFontSize.micro, color: palette.warning),
               ),
             ],
             const SizedBox(height: 8),
@@ -516,7 +515,7 @@ class _DetectedProtocol extends StatelessWidget {
     final palette = Palette.of(context);
     final id = status.activeProtocol;
     final option = c.protocolCatalog?.byId(id);
-    final color = palette.isDark ? AppColors.oliveLight : AppColors.success;
+    final color = palette.healthy;
     final pids = status.supportedPidsInFirstRange;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -763,7 +762,6 @@ class _ToolButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       onPressed: onPressed,

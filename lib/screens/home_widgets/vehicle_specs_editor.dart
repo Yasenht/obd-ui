@@ -123,19 +123,16 @@ class _VehicleSpecsEditorSheetState extends State<_VehicleSpecsEditorSheet> {
               const SizedBox(height: 12),
               VehicleSpecForm(draft: _draft, identityLocked: true),
               const SizedBox(height: 8),
-              SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  key: const ValueKey('vehicle-specs-save'),
-                  onPressed: _saving ? null : _save,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.save_rounded, size: 20),
-                  label: Text(_en ? 'Save specs' : 'حفظ المواصفات'),
-                ),
+              FilledButton.icon(
+                key: const ValueKey('vehicle-specs-save'),
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.save_rounded, size: 20),
+                label: Text(_en ? 'Save specs' : 'حفظ المواصفات'),
               ),
             ],
           ),

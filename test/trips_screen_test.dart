@@ -48,11 +48,17 @@ void main() {
 
     expect(find.text('سجل الرحلات'), findsOneWidget);
     expect(find.text('لم تُختر مركبة'), findsOneWidget);
-    expect(find.text('حدود تسجيل الرحلات'), findsOneWidget);
+    // شرح التسجيل انتقل من أسفل الصفحة إلى زر المعلومات في الشريط.
+    expect(find.textContaining('يبدأ التسجيل تلقائياً'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('page-info:trips')));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الرحلات'), findsOneWidget);
+    expect(find.textContaining('يبدأ التسجيل تلقائياً عند اتصال الهاتف'),
+        findsOneWidget);
     controller.dispose();
   });
 
-  testWidgets('قائمة فارغة ثم رحلة جزئية مع تفاصيل "غير متاح"', (tester) async {
+  testWidgets('رحلة انقطع اتصالها تظهر مكتملة بلا شرح فوق القراءات', (tester) async {
     final store = TripStore();
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1.0;
@@ -82,12 +88,19 @@ void main() {
     await tester.pumpWidget(host(controller));
     await tester.pump();
 
-    expect(find.text('رحلة جزئية'), findsOneWidget);
+    expect(find.text('رحلة مكتملة'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.text('رحلة جزئية'), findsNothing);
+    expect(find.textContaining('انتهى التسجيل'), findsNothing);
     expect(find.text('لا توجد رحلة جارية'), findsOneWidget);
-    expect(find.text('تسجيل تلقائي للرحلات'), findsOneWidget);
+    expect(find.text('تسجيل تلقائي للرحلات'), findsNothing);
+    expect(find.byType(Switch), findsNothing);
 
-    await tester.tap(find.text('رحلة جزئية'));
+    await tester.tap(find.text('رحلة مكتملة'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('انتهى التسجيل'), findsNothing);
+    expect(
+        find.text(TripCompleteness.complete.explanation), findsNothing);
     expect(find.text('الوقت'), findsOneWidget);
     expect(find.text('الوقود المستهلك'), findsOneWidget);
     expect(find.text('غير متاح'), findsWidgets);

@@ -225,10 +225,10 @@ Legend — **Status**: *Existing & Working* = implemented by the backend per han
 | N7 | POST | `/health/vehicles/{v}/baseline/collections` | **New** | `submitBaselineCollection` | Yes — user taps "submit collection" in the baseline screen | P1 |
 | N8 | GET | `/health/vehicles/{v}/baseline` | **New** | `getBaseline` | Yes — baseline screen refresh | P1 |
 | N9 | PUT | `/health/vehicles/{v}/maintenance-plan` | **New** | `putMaintenancePlan` | Yes — via outbox, 5 s after plan/odometer changes (id `maintenancePlan:<v>`, latest wins) | P2 |
-| N10 | GET | `/health/vehicles/{v}/maintenance-plan` | **New** | `getMaintenancePlan` | No | P2 |
-| N11 | POST | `/health/vehicles/{v}/odometer` | **New** | `submitOdometer` | Yes — via outbox when PID A6 is read (scan or live) | P2 |
+| N10 | GET | `/health/vehicles/{v}/maintenance-plan` | **New** | `getMaintenancePlan` | Yes — odometer readings from other devices (see `ODOMETER_SYNCHRONIZATION_BACKEND_REQUIREMENTS.md`) | P2 |
+| N11 | POST | `/health/vehicles/{v}/odometer` | **New** | `submitOdometer` | Yes — via outbox: PID A6 (scan or live), manual readings, and trip-accumulated estimates | P2 |
 | N12 | POST | `/health/vehicles/{v}/trips` | **New** | `submitTrip` | Yes — via outbox for complete and partial trips (insufficient trips are not sent) | P2 |
-| N13 | GET | `/health/vehicles/{v}/trips` | **New** | `listTrips` | No | P3 |
+| N13 | GET | `/health/vehicles/{v}/trips` | **New** | `listTrips` | Yes — trips from other devices, for the odometer | P2 |
 | N14 | POST | `/health/vehicles/{v}/live-recordings` | **New** | `submitLiveRecording` | Yes — via outbox when the user stops a live recording | P3 |
 | N15 | GET | `/health/vehicles/{v}/notifications` | **New** | `getNotifications` | Yes — on vehicle selection and after a comprehensive scan (`since` = last sync) | P1 |
 | N16 | PATCH | `/health/vehicles/{v}/notifications/{id}` | **New** | `markNotificationRead` | No | P2 |
@@ -279,7 +279,7 @@ Status codes: 200; std errors. Retry: none (app shows the error on the card).
 
 | Item | Value |
 | --- | --- |
-| Description | AI explanation for a list of decoded DTCs. Does not store anything and receives no vehicle context. |
+| Description | AI explanation for a list of decoded DTCs. Does not store anything. Since 2026-12-11 the app also sends **optional** vehicle evidence and accepts short structured fields: see `AI_DIAGNOSTICS_AND_ASSISTANT_BACKEND_REQUIREMENTS.md` (contract and Gemini prompts). |
 | Auth | None today; Bearer required for production |
 | Client | `lib/services/dtc_analysis_service.dart` (90 s timeout, no retry; `completeCodes` splits into batches of 100) |
 | Callers | `AppController` DTC/freeze-frame flows and report generation; `FaultDetailsScreen`; `VehicleDiagnosticHistoryScreen` (analysis is then attached with H4) |
@@ -718,6 +718,7 @@ Idempotency-Key: odo-3fa91c07
 
 * Body: §6.9 `TripSummary.toBackendPayload()` (`schema: "trip_summary_v1"`, snake_case).
 * Headers: `Idempotency-Key: <trip_id>`.
+* Newer optional fields (fuel level, route summary, end reasons): `TRIP_ROUTE_AND_TELEMETRY_BACKEND_REQUIREMENTS.md` §3.
 * Validation: `vehicle_id` equals `{v}`; `trip_id` unique per vehicle (upsert); `ended_at ≥ started_at` when present; ratios in 0..1; non-negative durations. Accept `completeness: partial|insufficient` — store them flagged, never upgrade to `complete`. Null physical values (distance, fuel) stay null.
 * Response `201`/`200`: `data` optional (e.g. `{ "tripId": "trip-…" }`).
 * Status codes: `201`/`200`; `409 VEHICLE_ID_MISMATCH | IDEMPOTENCY_KEY_REUSED`; `422`; std errors. Retry: yes (carries `Idempotency-Key`). Pagination: n/a.
@@ -1296,6 +1297,6 @@ Wired in `AppController` (see §3 "Called today"):
 
 * **Outbox** (`PendingSubmissionQueue`, flushed at start-up, every 5 min, and after each enqueue): trips (N12), odometer (N11), maintenance plan (N9), capabilities (N17), live recordings (N14), and scans whose manual save failed with a network/5xx error (H3).
 * **Direct calls:** baseline submit/fetch (N7/N8, from the baseline screen), notifications pull (N15), health score (N4–N6; shown separately from the app's local estimate), multi-session analysis with bounded polling (N1/N2; results cached locally per vehicle).
-* **Not wired yet:** N3 (`listAnalyses` — the app shows its local cache), N10, N13, N16 (read-state sync), O1.
+* **Not wired yet:** N3 (`listAnalyses` — the app shows its local cache), N16 (read-state sync), O1.
 
 When an endpoint is not deployed (`404/405/501`), the app shows an explicit "not available on the server yet" state and keeps outbox items with a 24 h back-off — it never shows simulated results.

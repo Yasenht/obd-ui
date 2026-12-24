@@ -2,6 +2,7 @@
 // كل ردود الخادم هنا محاكاة للاختبار فقط.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drive_scope/ble_obd_service.dart';
 import 'package:drive_scope/controllers/app_controller.dart';
@@ -13,7 +14,9 @@ import 'package:drive_scope/models/vehicle_management.dart';
 import 'package:drive_scope/screens/assistant_navigation.dart';
 import 'package:drive_scope/screens/vehicle_assistant_screen.dart';
 import 'package:drive_scope/services/health_backend_api.dart';
+import 'package:drive_scope/services/vehicle_assistant_controller.dart';
 import 'package:drive_scope/theme/app_theme.dart';
+import 'package:drive_scope/widgets/assistant_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -279,7 +282,7 @@ void main() {
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await _settle(tester);
-    expect(find.text('المساعد الذكي للمركبة'), findsOneWidget);
+    expect(find.text('اسأل AI'), findsOneWidget);
     expect(find.text('سيارة الاختبار'), findsWidgets);
     // لا درجة ولا أعطال مخترعة.
     expect(find.text('غير متاح'), findsWidgets);
@@ -324,7 +327,34 @@ void main() {
         'لماذا زاد استهلاك الوقود؟');
     Finder all(String text) => find.text(text, skipOffstage: false);
     Finder some(String text) => find.textContaining(text, skipOffstage: false);
+    // الافتراضي مختصر: الخلاصة وبطاقة العطل والتنبيه فقط.
     expect(all('الأسباب المحتملة'), findsOneWidget);
+    expect(all('P0171'), findsWidgets);
+    expect(all('البيانات غير كافية'), findsOneWidget);
+    expect(some('معرفة عامة'), findsNothing);
+    expect(some('اختبار دخان لكشف تسرب الهواء'), findsNothing);
+
+    // «التفاصيل والأدلة» وكل ما أسفلها مخفي حتى يطلبه المستخدم.
+    expect(all('التفاصيل والأدلة'), findsNothing);
+    expect(all('إجراءات مقترحة'), findsNothing);
+    expect(all('أي حساس أفحص أولاً؟'), findsNothing);
+    expect(all('الخطورة: متوسط'), findsNothing);
+    expect(find.byTooltip('نسخ', skipOffstage: false), findsNothing);
+    await tester.ensureVisible(find.text('إظهار المزيد'));
+    await tester.pump();
+    await tester.tap(find.text('إظهار المزيد'));
+    await _settle(tester);
+    expect(all('إظهار أقل'), findsOneWidget);
+    expect(all('إظهار المزيد'), findsNothing);
+    expect(all('إجراءات مقترحة'), findsOneWidget);
+    expect(all('أي حساس أفحص أولاً؟'), findsOneWidget);
+    expect(find.byTooltip('نسخ', skipOffstage: false), findsOneWidget);
+    expect(some('معرفة عامة'), findsNothing, reason: 'الأدلة لها زرها');
+
+    await tester.ensureVisible(find.text('التفاصيل والأدلة'));
+    await tester.pump();
+    await tester.tap(find.text('التفاصيل والأدلة'));
+    await _settle(tester);
     expect(find.byType(Table, skipOffstage: false), findsOneWidget);
     expect(some('سبب محتمل — غير مؤكد'), findsOneWidget);
     expect(some('معرفة عامة'), findsOneWidget);
@@ -375,6 +405,98 @@ void main() {
     expect(find.text('خط الأساس الصحي'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _tearDown(tester, controller);
+  });
+
+  testWidgets('زر الإرسال: أيقونة واضحة، ثم «جارٍ الإرسال» حتى يستلم الخادم',
+      (tester) async {
+    final accepted = Completer<void>();
+    final body = StreamController<List<int>>();
+    final (controller, server) = await _setup(tester, body: body);
+    final inner = server.handler;
+    server.handler = (request, sent) async {
+      if (_is(request, 'POST', '/messages/stream')) await accepted.future;
+      return inner(request, sent);
+    };
+    await tester
+        .pumpWidget(_app(controller, const AssistantConversationScreen()));
+    await _settle(tester);
+
+    final button = find.byKey(const ValueKey('assistant-send-button'));
+    final fill = tester.widget<Material>(button).color!;
+    final icon = tester.widget<Icon>(
+        find.descendant(of: button, matching: find.byType(Icon)));
+    expect(icon.icon, Icons.send_rounded);
+    final a = fill.computeLuminance(), b = icon.color!.computeLuminance();
+    expect((math.max(a, b) + .05) / (math.min(a, b) + .05), greaterThan(4.5));
+
+    await tester.enterText(find.byType(TextField), 'هل حرارة المحرك طبيعية؟');
+    await tester.tap(button);
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await _settle(tester);
+    final label =
+        find.descendant(of: button, matching: find.text('جارٍ الإرسال…'));
+    expect(label, findsOneWidget);
+    expect(
+        find.descendant(
+            of: button, matching: find.byType(CircularProgressIndicator)),
+        findsOneWidget);
+    expect(find.text('الاتصال بالخادم…'), findsNothing,
+        reason: 'لا يتكرر المعنى فوق الزر');
+    expect(find.byTooltip('إيقاف'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      accepted.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      body.add(
+          _event('ack', {'userMessageId': 'm-1', 'assistantMessageId': 'm-2'}));
+      body.add(_event('delta', {'seq': 1, 'text': 'الحرارة ضمن '}));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    });
+    await _settle(tester);
+    expect(label, findsNothing);
+    expect(find.text('كتابة الإجابة…'), findsWidgets);
+    await tester.tap(button);
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await _settle(tester);
+    expect(find.byTooltip('إرسال'), findsOneWidget);
+    unawaited(body.close());
+    await _tearDown(tester, controller);
+  });
+
+  testWidgets('زر «جارٍ الإرسال» لا يفيض على شاشة ضيقة وخط كبير',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final locale in const [Locale('ar'), Locale('en')]) {
+      await tester.pumpWidget(MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Row(children: [
+            const SizedBox(width: 48),
+            const Expanded(child: TextField()),
+            AssistantSendButton(
+              sending: true,
+              phase: AssistantRequestPhase.connecting,
+              onSend: () {},
+              onStop: () {},
+            ),
+          ]),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(TextField)).width, greaterThan(90));
+    }
   });
 
   testWidgets('streaming shows partial text and the stop button cancels',
@@ -473,6 +595,10 @@ void main() {
     final heading =
         tester.widget<Text>(find.text('Likely causes', skipOffstage: false));
     expect(heading.textDirection, TextDirection.ltr);
+    await tester.ensureVisible(find.text('Show more'));
+    await tester.pump();
+    await tester.tap(find.text('Show more'));
+    await _settle(tester);
     expect(find.textContaining('Unsupported action', skipOffstage: false),
         findsOneWidget);
     expect(tester.takeException(), isNull);

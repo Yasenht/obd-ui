@@ -25,6 +25,11 @@ class VehicleImageCard extends StatefulWidget {
     this.height = 180,
     this.onEdit,
     this.repository,
+    this.borderRadius,
+    this.defaultImageFit = BoxFit.contain,
+    this.foreground,
+    this.badgesOnTop = false,
+    this.compact = false,
   });
 
   /// معرّف المركبة (بصيغة الخادم `id` أو `vehicle:<id>`).
@@ -42,6 +47,24 @@ class VehicleImageCard extends StatefulWidget {
 
   /// مستودع الصور؛ null = من `AppScope` إن وُجد (وإلا الافتراضية فقط).
   final VehicleImageRepository? repository;
+
+  /// زوايا الإطار؛ null = [AppRadius.lg] من كل الجهات. البطاقة البطل في
+  /// الرئيسية تمرّر [BorderRadius.zero] لأن البطاقة نفسها تقص الزوايا.
+  final BorderRadius? borderRadius;
+
+  /// ملاءمة الصورة الافتراضية (Wikimedia). الافتراضي [BoxFit.contain] يُظهر
+  /// السيارة كاملة؛ الصورة البطل تستخدم [BoxFit.cover] (قص دون تمطيط).
+  final BoxFit defaultImageFit;
+
+  /// طبقة فوق الصورة (تدرّج، هوية المركبة، أزرار) — أسفل الشارات.
+  final Widget? foreground;
+
+  /// شارات «صورة مخصصة/توضيحية» في الأعلى بدل الأسفل (لترك الأسفل لهوية
+  /// المركبة في الصورة البطل).
+  final bool badgesOnTop;
+
+  /// صورة مصغّرة في قائمة: بلا شارات المصدر، فلا تتسع لها.
+  final bool compact;
 
   @override
   State<VehicleImageCard> createState() => _VehicleImageCardState();
@@ -70,8 +93,8 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
     final repository = widget.repository ??
         context
             .getInheritedWidgetOfExactType<AppScope>()
-            ?.notifier
-            ?.vehicleImages;
+            ?.controller
+            .vehicleImages;
     if (!identical(repository, _repository)) {
       _repository = repository;
       _load();
@@ -149,26 +172,30 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
     } else {
       content = _defaultImage(context, placeholder);
     }
+    final s = _ImageStrings.of(context);
     return Container(
       width: double.infinity,
       height: widget.height,
       decoration: BoxDecoration(
           color: palette.onPrimary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(AppRadius.lg)),
+          borderRadius:
+              widget.borderRadius ?? BorderRadius.circular(AppRadius.lg)),
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         MotionSwitcher(
             child: KeyedSubtree(
                 key: ValueKey(custom?.fileName ?? 'default'), child: content)),
-        if (custom != null)
+        if (widget.foreground != null) widget.foreground!,
+        if (custom != null && !widget.compact)
           PositionedDirectional(
             start: 8,
-            bottom: 8,
-            child: _Badge(
+            bottom: widget.badgesOnTop ? null : 8,
+            top: widget.badgesOnTop ? 8 : null,
+            child: VehicleImageBadge(
               icon: custom.syncState == VehicleImageSyncState.synced
                   ? Icons.cloud_done_outlined
                   : Icons.photo_outlined,
-              label: 'صورة مخصصة',
+              label: s.custom,
             ),
           ),
         if (widget.onEdit != null)
@@ -230,9 +257,10 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
         }
         final image = snapshot.data;
         if (image == null) return placeholder;
+        final s = _ImageStrings.of(context);
         return Stack(fit: StackFit.expand, children: [
           Image.network(image.thumbnail.toString(),
-              fit: BoxFit.contain,
+              fit: widget.defaultImageFit,
               width: double.infinity,
               height: widget.height,
               frameBuilder: (context, child, frame, synchronous) {
@@ -246,43 +274,63 @@ class _VehicleImageCardState extends State<VehicleImageCard> {
           // الصورة تطابق الشركة والموديل؛ بلا تأكيد للسنة/الجيل تُعلَّم
           // «توضيحية» حتى لا تُعرض كأنها صورة هذا الإصدار بالضبط.
           if (!image.exactMatch)
-            const PositionedDirectional(
-              start: 8,
-              bottom: 8,
-              child: _Badge(
-                icon: Icons.image_search_rounded,
-                label: 'صورة توضيحية للطراز',
+            if (!widget.compact)
+              PositionedDirectional(
+                start: 8,
+                bottom: widget.badgesOnTop ? null : 8,
+                top: widget.badgesOnTop ? 8 : null,
+                child: VehicleImageBadge(
+                  icon: Icons.image_search_rounded,
+                  label: s.illustrative,
+                ),
               ),
-            ),
-          PositionedDirectional(
-              end: 4,
-              bottom: 4,
-              child: IconButton.filledTonal(
-                tooltip: 'مصدر الصورة وترخيصها',
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                          title: const Text('مصدر الصورة وترخيصها'),
-                          content: SingleChildScrollView(
-                              child: SelectableText(
-                                  '${image.exactMatch ? '' : 'صورة توضيحية للطراز — قد تختلف عن سنة/جيل مركبتك.\n\n'}'
-                                  '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('إغلاق'))
-                          ],
-                        )),
-              )),
+          if (!widget.compact)
+            PositionedDirectional(
+                end: 4,
+                bottom: 4,
+                child: IconButton.filledTonal(
+                  tooltip: s.source,
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                            title: const Text('مصدر الصورة وترخيصها'),
+                            content: SingleChildScrollView(
+                                child: SelectableText(
+                                    '${image.exactMatch ? '' : 'صورة توضيحية للطراز — قد تختلف عن سنة/جيل مركبتك.\n\n'}'
+                                    '${image.title}\n${image.author}\n${image.license}\n${image.licenseUrl}\n${image.descriptionPage}')),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('إغلاق'))
+                            ],
+                          )),
+                )),
         ]);
       },
     );
   }
 }
 
-class _Badge extends StatelessWidget {
-  const _Badge({required this.icon, required this.label});
+/// نصوص الصورة بالعربية والإنجليزية (تتبع لغة التطبيق). نص حوار الترخيص
+/// باقٍ كما هو (بيانات المصدر نفسها).
+class _ImageStrings {
+  const _ImageStrings._(this.en);
+
+  final bool en;
+
+  static _ImageStrings of(BuildContext context) => _ImageStrings._(
+      Localizations.maybeLocaleOf(context)?.languageCode == 'en');
+
+  String get custom => en ? 'Custom photo' : 'صورة مخصصة';
+  String get illustrative =>
+      en ? 'Illustrative model photo' : 'صورة توضيحية للطراز';
+  String get source => en ? 'Photo source and license' : 'مصدر الصورة وترخيصها';
+}
+
+/// شارة صغيرة داكنة فوق صورة المركبة أو مجسّمها.
+class VehicleImageBadge extends StatelessWidget {
+  const VehicleImageBadge({super.key, required this.icon, required this.label});
 
   final IconData icon;
   final String label;

@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../../ble_obd_service.dart';
 import '../../controllers/app_controller.dart';
 import '../../controllers/app_controller_assistant.dart';
 import '../../controllers/app_scope.dart';
+import '../../models/fleet.dart' show FleetPermission;
 import '../../models/monitoring.dart';
 import '../../models/backend_analysis.dart' show AssistantAttachment;
-import '../../models/baseline.dart';
-import '../../models/diagnostic_scan.dart';
 import '../../models/vehicle_health.dart';
 import '../../models/vehicle_notification.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/fleet/fleet_strings.dart';
+import '../../widgets/fleet/fleet_widgets.dart' show PermissionGate;
+import '../fleet/fleet_home_screen.dart';
 import '../../widgets/assistant_components.dart';
 import '../../widgets/app_motion.dart';
 import '../../widgets/common.dart';
@@ -19,8 +20,11 @@ import '../baseline_screen.dart';
 import '../device_management_screen.dart';
 import '../diagnostic_scanner_screen.dart';
 import '../fault_details_screen.dart';
+import '../faults_screen.dart';
+import '../health_screen.dart';
 import '../live_data_screen.dart';
 import '../maintenance_center_screen.dart';
+import '../my_cars_viewer_screen.dart';
 import '../main_shell.dart';
 import '../monitoring_settings_screen.dart';
 import '../notifications_screen.dart';
@@ -29,11 +33,12 @@ import '../sync_status_screen.dart';
 import '../trips_screen.dart';
 import '../vehicle_assistant_screen.dart';
 import '../vehicle_systems_screen.dart';
-import '../../models/protocol_detection.dart';
 
-/// ملخص حالة المركبة في لوحة التحكم (§16.1): اتصال البلوتوث والتواصل مع
-/// المركبة، الأعطال الحالية، الصحة، الصيانة القادمة، التنبيهات، آخر فحص
-/// وحالة خط الأساس — كلها من بيانات فعلية، و"—" عند عدم توفرها.
+/// ملخص حالة المركبة (§16.1): الصحة، الأعطال الحالية، الصيانة القادمة،
+/// التنبيهات وحالة المراقبة — كلها من بيانات فعلية، و"—" عند عدم توفرها.
+///
+/// يظهر في الرئيسية كالصفحة الثانية من دوّار VehicleOverviewCarousel
+/// (VehicleHealthStatusPage) بتصميمه نفسه.
 class VehicleOverviewCard extends StatelessWidget {
   const VehicleOverviewCard({super.key});
 
@@ -43,7 +48,6 @@ class VehicleOverviewCard extends StatelessWidget {
     final monitoring = controller.monitoringStatus;
     final palette = Palette.of(context);
     final assessment = controller.healthAssessment;
-    final scan = controller.lastScanResult;
     final pending = controller.scannedDtcs
         .where((item) => item.state == DtcState.pending)
         .map((item) => item.code)
@@ -56,50 +60,6 @@ class VehicleOverviewCard extends StatelessWidget {
     final unread = vehicleId == null
         ? controller.notificationCenter.unreadCount
         : controller.notificationCenter.unreadFor(vehicleId);
-    final lastScan =
-        controller.lastScanCompletedAt ?? controller.lastDtcScanTime;
-    final baselineCompleteness = controller.baseline.completeness;
-    final baselineStatus = baselineCompleteness == null
-        ? null
-        : '${baselineCompleteness.localStatus.label} • ${(baselineCompleteness.overall * 100).round()}%';
-
-    Widget row(IconData icon, String label, String value, {Color? color}) {
-      final tone = color == null ? null : palette.readable(color);
-      return Semantics(
-        label: '$label: $value',
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs + 1),
-          child: Row(children: [
-            Icon(icon, size: 18, color: tone ?? palette.textMuted),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                      color: palette.textMuted,
-                      fontSize: AppFontSize.bodySmall)),
-            ),
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: TextStyle(
-                    color: tone ?? palette.text,
-                    fontWeight: FontWeight.w700,
-                    fontSize: AppFontSize.bodySmall),
-              ),
-            ),
-          ]),
-        ),
-      );
-    }
-
-    final linkColor = switch (controller.vehicleLink) {
-      VehicleLinkState.active => AppColors.success,
-      VehicleLinkState.noResponse => AppColors.warning,
-      VehicleLinkState.standby => AppColors.warning,
-      VehicleLinkState.unknown => palette.textMuted,
-    };
 
     // ---- الملخص البارز: أهم أربع معلومات أولاً (تسلسل بصري واضح) ----
     final score = assessment?.overallScore;
@@ -128,7 +88,7 @@ class VehicleOverviewCard extends StatelessWidget {
       children: [
         InkWell(
           borderRadius: AppRadius.lgAll,
-          onTap: () => openHealthTab(context),
+          onTap: () => openHealth(context),
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.xs),
             child: ScoreRing(
@@ -154,7 +114,7 @@ class VehicleOverviewCard extends StatelessWidget {
                         : '$confirmed مخزّنة${pending > 0 ? ' • $pending معلّقة' : ''}')
                     : 'لم تُقرأ بعد',
                 tone: faultsTone,
-                onTap: () => openFaultsTab(context),
+                onTap: () => openFaults(context),
               ),
               const SizedBox(height: AppSpace.xs + 2),
               _OverviewStat(
@@ -212,50 +172,9 @@ class VehicleOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
           summary,
-          const SizedBox(height: AppSpace.sm),
-          Divider(color: palette.border),
-          // الإفصاح التدريجي: التفاصيل التقنية متاحة عند الطلب.
-          MotionExpandable(
-            title: 'تفاصيل الاتصال والفحص',
-            subtitle: controller.connected
-                ? controller.connectionPhase.label
-                : controller.statusLabel,
-            icon: Icons.tune_rounded,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                row(Icons.bluetooth_rounded, 'اتصال البلوتوث بالجهاز',
-                    controller.statusLabel,
-                    color: StatusPill.colorOf(controller.status, context)),
-                row(
-                    Icons.settings_input_component_rounded,
-                    'التواصل مع المركبة',
-                    controller.connected
-                        ? controller.connectionPhase.label
-                        : '—',
-                    color: controller.connected ? linkColor : null),
-                row(
-                    Icons.memory_rounded,
-                    'الفيرموير',
-                    controller.firmwareLabel ??
-                        (controller.connected ? 'جارٍ التعرف…' : '—')),
-                row(
-                  Icons.monitor_heart_outlined,
-                  'تقييم الصحة (محلي)',
-                  assessment?.overallScore == null
-                      ? 'بيانات غير كافية'
-                      : '${assessment!.overallScore!.round()}/100 • ثقة ${(assessment.overallConfidence * 100).round()}%',
-                ),
-                row(Icons.history_rounded, 'آخر فحص',
-                    lastScan == null ? 'لا يوجد' : formatRecordTime(lastScan)),
-                if (scan != null)
-                  row(Icons.fact_check_outlined, 'تغطية آخر فحص شامل',
-                      '${scan.scannedSystems.length}/${scan.systems.length} نظاماً • ${scan.completeness.label}'),
-                row(Icons.show_chart_rounded, 'خط الأساس',
-                    baselineStatus ?? '—'),
-              ],
-            ),
-          ),
+          // «تفاصيل الاتصال والفحص» أُزيلت من الرئيسية
+          // (HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md §6): الاتصال والبرنامج
+          // الثابت في إدارة الجهاز، وآخر فحص في السجل، وخط الأساس في شاشته.
         ]),
       ),
     );
@@ -305,11 +224,16 @@ class _OverviewStat extends StatelessWidget {
                   Icon(tone == StatusTone.neutral ? icon : tone.icon,
                       size: 18, color: color),
                   const SizedBox(width: AppSpace.sm),
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: AppFontSize.caption,
-                          color: palette.textMuted,
-                          fontWeight: FontWeight.w600)),
+                  // تتقلص التسمية عند الضيق (320 داخل الدوّار) بدل الفيض.
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: palette.textMuted,
+                            fontWeight: FontWeight.w600)),
+                  ),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: MotionSwitcher(
@@ -342,144 +266,295 @@ class _OverviewStat extends StatelessWidget {
   }
 }
 
-/// أدوات الوصول السريع إلى الميزات (§16.1 "Quick Access").
-///
-/// الأدوات الأكثر استخداماً تظهر أولاً، والبقية خلف «المزيد من الأدوات»
-/// حتى لا تزدحم الرئيسية. البلاطات بارتفاع يتبع المحتوى (لا قصّ للنص).
+/// أداة واحدة من أدوات التطبيق الخمس عشرة (المصدر الوحيد لقائمة الأدوات:
+/// شبكة كل الأدوات [ToolsHub] وأدوات الرئيسية المختارة HomeQuickToolsSection).
+class AppToolEntry {
+  const AppToolEntry({
+    required this.id,
+    required this.icon,
+    required this.titleAr,
+    required this.titleEn,
+    required this.subtitleAr,
+    required this.subtitleEn,
+    required this.builder,
+    this.badge,
+    this.permission,
+  });
+
+  /// الصلاحية المطلوبة على المركبة الحالية. null = متاحة دائماً.
+  final FleetPermission? permission;
+
+  bool allowed(BuildContext context) =>
+      permission == null || context.controller.can(permission!);
+
+  /// معرّف ثابت (للاختبارات واختيار أدوات الرئيسية).
+  final String id;
+  final IconData icon;
+  final String titleAr;
+  final String titleEn;
+  final String subtitleAr;
+  final String subtitleEn;
+  final Widget Function() builder;
+
+  /// شارة عددية (التنبيهات غير المقروءة).
+  final int? badge;
+
+  bool _en(BuildContext context) =>
+      Localizations.maybeLocaleOf(context)?.languageCode == 'en';
+  String title(BuildContext context) => _en(context) ? titleEn : titleAr;
+  String subtitle(BuildContext context) =>
+      _en(context) ? subtitleEn : subtitleAr;
+
+  /// يفتح الأداة بمسارها الموجود.
+  void open(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => permission == null
+              ? builder()
+              : PermissionGate(permission: permission!, child: builder())));
+}
+
+/// معرّفات الأدوات المستخدمة خارج الشبكة.
+abstract final class AppToolIds {
+  static const comprehensiveScan = 'comprehensive_scan';
+  static const maintenanceCenter = 'maintenance_center';
+  static const trips = 'trips';
+  static const faults = 'faults';
+  static const health = 'health';
+  static const fleet = 'fleet';
+  static const myCarsViewer = 'my_cars_viewer';
+}
+
+/// كل أدوات التطبيق (15، و«إدارة الأسطول» مع الحساب) بترتيب المالك
+/// (2026-12-17): من «اسأل AI» إلى «خط الأساس»، ثم الباقي.
+List<AppToolEntry> appTools(BuildContext context) {
+  final controller = context.controller;
+  final vehicleId = controller.healthVehicleId;
+  final unread = vehicleId == null
+      ? controller.notificationCenter.unreadCount
+      : controller.notificationCenter.unreadFor(vehicleId);
+  return <AppToolEntry>[
+    AppToolEntry(
+      id: 'ai_assistant',
+      permission: FleetPermission.useAssistant,
+      icon: Icons.forum_rounded,
+      titleAr: 'اسأل AI',
+      titleEn: 'Ask AI',
+      subtitleAr: 'اسأل عن حالة مركبتك',
+      subtitleEn: 'Ask about your vehicle',
+      builder: () => const VehicleAssistantScreen(source: 'vehicle_dashboard'),
+    ),
+    AppToolEntry(
+      id: AppToolIds.maintenanceCenter,
+      permission: FleetPermission.viewMaintenance,
+      icon: Icons.build_rounded,
+      titleAr: 'مركز الصيانة',
+      titleEn: 'Maintenance Center',
+      subtitleAr: 'المستحق والقادم',
+      subtitleEn: 'Due and upcoming',
+      builder: () => _MaintenanceRoute(controller: controller),
+    ),
+    AppToolEntry(
+      id: 'live_data',
+      permission: FleetPermission.viewLiveData,
+      icon: Icons.speed_rounded,
+      titleAr: 'البيانات الحية',
+      titleEn: 'Live Data',
+      subtitleAr: 'قراءات ومقاييس مباشرة',
+      subtitleEn: 'Real-time readings',
+      builder: () => const LiveDataScreen(),
+    ),
+    AppToolEntry(
+      id: 'vehicle_systems',
+      permission: FleetPermission.readDtc,
+      icon: Icons.account_tree_outlined,
+      titleAr: 'أنظمة المركبة',
+      titleEn: 'Vehicle Systems',
+      subtitleAr: 'حالة كل نظام',
+      subtitleEn: 'Status of each system',
+      builder: () => const VehicleSystemsScreen(),
+    ),
+    AppToolEntry(
+      id: AppToolIds.comprehensiveScan,
+      permission: FleetPermission.runDiagnostics,
+      icon: Icons.manage_search_rounded,
+      titleAr: 'الفحص الشامل',
+      titleEn: 'Comprehensive Scan',
+      subtitleAr: 'كل الأنظمة والأكواد',
+      subtitleEn: 'All systems and codes',
+      builder: () => const DiagnosticScannerScreen(),
+    ),
+    AppToolEntry(
+      id: 'reports',
+      permission: FleetPermission.generateReports,
+      icon: Icons.picture_as_pdf_rounded,
+      titleAr: 'مركز التقارير',
+      titleEn: 'Reports',
+      subtitleAr: 'PDF للمشاركة',
+      subtitleEn: 'PDF to share',
+      builder: () => const ReportsCenterScreen(),
+    ),
+    AppToolEntry(
+      id: AppToolIds.health,
+      permission: FleetPermission.viewHealthHistory,
+      icon: Icons.health_and_safety_rounded,
+      titleAr: 'الصحة',
+      titleEn: 'Health',
+      subtitleAr: 'تقييم حالة المركبة',
+      subtitleEn: 'Vehicle health score',
+      builder: () => const HealthScreen(),
+    ),
+    AppToolEntry(
+      id: AppToolIds.trips,
+      icon: Icons.route_rounded,
+      titleAr: 'الرحلات',
+      titleEn: 'Trips',
+      subtitleAr: 'سجل القيادة',
+      subtitleEn: 'Driving log',
+      builder: () => TripsScreen(
+          controller: controller.tripLog,
+          vehicleLabel: controller.vehicleDetails?.name),
+    ),
+    AppToolEntry(
+      id: 'baseline',
+      permission: FleetPermission.viewHealthHistory,
+      icon: Icons.timeline_rounded,
+      titleAr: 'خط الأساس',
+      titleEn: 'Baseline',
+      subtitleAr: 'المرجع الصحي',
+      subtitleEn: 'Health reference',
+      builder: () => BaselineScreen(
+          controller: controller.baseline,
+          vehicleLabel: controller.vehicleDetails?.name),
+    ),
+    AppToolEntry(
+      id: AppToolIds.faults,
+      permission: FleetPermission.readDtc,
+      icon: Icons.warning_amber_rounded,
+      titleAr: 'الأعطال',
+      titleEn: 'Faults',
+      subtitleAr: 'الأكواد الحالية وشرحها',
+      subtitleEn: 'Current codes explained',
+      badge: controller.dtcCodes.length,
+      builder: () => const FaultsScreen(),
+    ),
+    AppToolEntry(
+      id: 'notifications',
+      icon: Icons.notifications_rounded,
+      titleAr: 'التنبيهات',
+      titleEn: 'Notifications',
+      subtitleAr: unread == 0 ? 'لا جديد' : '$unread غير مقروءة',
+      subtitleEn: unread == 0 ? 'Nothing new' : '$unread unread',
+      badge: unread,
+      builder: () => buildNotificationsScreen(controller),
+    ),
+    AppToolEntry(
+      id: 'ai_analysis',
+      permission: FleetPermission.useAssistant,
+      icon: Icons.psychology_alt_rounded,
+      titleAr: 'التحليل الذكي للجلسات',
+      titleEn: 'AI Session Analysis',
+      subtitleAr: 'مقارنة وتحليل',
+      subtitleEn: 'Compare and analyze',
+      builder: () => const AiAnalysisScreen(),
+    ),
+    AppToolEntry(
+      id: 'device_management',
+      icon: Icons.developer_board_rounded,
+      titleAr: 'إدارة الجهاز',
+      titleEn: 'Device Management',
+      subtitleAr: 'Bluetooth والبروتوكول',
+      subtitleEn: 'Bluetooth and protocol',
+      builder: () => const DeviceManagementScreen(),
+    ),
+    AppToolEntry(
+      id: 'sync',
+      icon: Icons.cloud_sync_rounded,
+      titleAr: 'المزامنة مع الخادم',
+      titleEn: 'Server Sync',
+      subtitleAr: 'ما ينتظر الإرسال',
+      subtitleEn: 'Pending uploads',
+      builder: () => const SyncStatusScreen(),
+    ),
+    // طلب المالك 2026-12-21: نافذة اختبار مجسّمات الخادم (CarImagesAPI).
+    AppToolEntry(
+      id: AppToolIds.myCarsViewer,
+      permission: FleetPermission.useGarage,
+      icon: Icons.view_in_ar_rounded,
+      titleAr: 'عرض سياراتي',
+      titleEn: 'Show my cars',
+      subtitleAr: 'فحص مجسّم سيارتك من الخادم',
+      subtitleEn: 'Test your car model from the server',
+      builder: () => const MyCarsViewerScreen(),
+    ),
+    // الأسطول يحتاج حساباً؛ بلا جلسة حسابات (الاختبارات) لا مكان له.
+    if (controller.auth != null)
+      AppToolEntry(
+        id: AppToolIds.fleet,
+        icon: Icons.garage_rounded,
+        titleAr: 'إدارة الأسطول',
+        titleEn: 'Fleet Management',
+        subtitleAr: 'السيارات والسائقون',
+        subtitleEn: 'Vehicles and drivers',
+        builder: () => const FleetHomeScreen(),
+      ),
+  ];
+}
+
+/// ToolsHub (= AllToolsGrid) — شبكة كل أدوات التطبيق، متجاوبة
+/// (أعمدة حسب العرض)، كل أداة [ActionTile] (= ToolGridItem) بضغط متحرك.
+/// تُعرض في AllToolsScreen (تبويب «الأدوات»). البلاطات بارتفاع يتبع المحتوى.
 class ToolsHub extends StatelessWidget {
   const ToolsHub({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.controller;
-    final vehicleId = controller.healthVehicleId;
-    final unread = vehicleId == null
-        ? controller.notificationCenter.unreadCount
-        : controller.notificationCenter.unreadFor(vehicleId);
-    final primary = <(IconData, String, String, Widget Function())>[
-      (
-        Icons.manage_search_rounded,
-        'الفحص الشامل',
-        'كل الأنظمة والأكواد',
-        () => const DiagnosticScannerScreen()
-      ),
-      (
-        Icons.speed_rounded,
-        'البيانات الحية',
-        'قراءات ومقاييس مباشرة',
-        () => const LiveDataScreen()
-      ),
-      (
-        Icons.forum_rounded,
-        'المساعد الذكي للمركبة',
-        'اسأل عن حالة مركبتك',
-        () => const VehicleAssistantScreen(source: 'vehicle_dashboard')
-      ),
-      (
-        Icons.build_rounded,
-        'مركز الصيانة',
-        'المستحق والقادم',
-        () => _MaintenanceRoute(controller: controller)
-      ),
-      (
-        Icons.picture_as_pdf_rounded,
-        'مركز التقارير',
-        'PDF للمشاركة',
-        () => const ReportsCenterScreen()
-      ),
-      (
-        Icons.developer_board_rounded,
-        'إدارة الجهاز',
-        'Bluetooth والبروتوكول',
-        () => const DeviceManagementScreen()
-      ),
-    ];
-    final more = <(IconData, String, String, Widget Function())>[
-      (
-        Icons.account_tree_outlined,
-        'أنظمة المركبة',
-        'حالة كل نظام',
-        () => const VehicleSystemsScreen()
-      ),
-      (
-        Icons.route_rounded,
-        'الرحلات',
-        'سجل القيادة',
-        () => TripsScreen(
-            controller: controller.tripLog,
-            vehicleLabel: controller.vehicleDetails?.name)
-      ),
-      (
-        Icons.timeline_rounded,
-        'خط الأساس',
-        'المرجع الصحي',
-        () => BaselineScreen(
-            controller: controller.baseline,
-            vehicleLabel: controller.vehicleDetails?.name)
-      ),
-      (
-        Icons.notifications_rounded,
-        'التنبيهات',
-        unread == 0 ? 'لا جديد' : '$unread غير مقروءة',
-        () => buildNotificationsScreen(controller)
-      ),
-      (
-        Icons.psychology_alt_rounded,
-        'التحليل الذكي للجلسات',
-        'مقارنة وتحليل',
-        () => const AiAnalysisScreen()
-      ),
-      (
-        Icons.cloud_sync_rounded,
-        'المزامنة مع الخادم',
-        'ما ينتظر الإرسال',
-        () => const SyncStatusScreen()
-      ),
-    ];
-    Widget grid(List<(IconData, String, String, Widget Function())> tools) =>
-        AdaptiveTileGrid(
-          minTileWidth: 104,
-          maxColumns: 6,
-          children: [
-            for (final tool in tools)
-              ActionTile(
-                icon: tool.$1,
-                title: tool.$2,
-                subtitle: tool.$3,
+    final tools = appTools(context);
+    final direction = Directionality.of(context);
+    // قرار المالك: الترتيب يبدأ من اليسار في اللغتين. النص داخل كل بلاطة
+    // يبقى باتجاه لغته.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: AdaptiveTileGrid(
+        minTileWidth: 104,
+        maxColumns: 6,
+        children: [
+          for (final tool in tools)
+            Directionality(
+              key: ValueKey('tool-grid-item:${tool.id}'),
+              textDirection: direction,
+              child: ActionTile(
+                icon: tool.icon,
+                title: tool.title(context),
+                subtitle: tool.subtitle(context),
                 centered: true,
-                badge: tool.$2 == 'التنبيهات' ? unread : null,
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => tool.$4())),
+                badge: tool.badge,
+                enabled: tool.allowed(context),
+                disabledReason: FleetStrings.of(context).lockedShort,
+                onTap: () => tool.open(context),
               ),
-          ],
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        grid(primary),
-        const SizedBox(height: AppSpace.xs),
-        MotionExpandable(
-          title: 'المزيد من الأدوات',
-          subtitle: 'الأنظمة، الرحلات، خط الأساس، التنبيهات، التحليل، المزامنة',
-          icon: Icons.apps_rounded,
-          child: grid(more),
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// فتح مركز الصيانة للمركبة النشطة (ومنه تحديث عداد المسافة يدوياً).
-void openMaintenanceCenter(BuildContext context) {
+/// [updateOdometer] يفتح حوار تحديث العداد مباشرة.
+void openMaintenanceCenter(BuildContext context,
+    {bool updateOdometer = false}) {
   final controller = context.controller;
   Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _MaintenanceRoute(controller: controller)));
+      builder: (_) => _MaintenanceRoute(
+          controller: controller, updateOdometer: updateOdometer)));
 }
 
 /// شاشة الصيانة تعيد البناء مع AppController حتى يظهر السجل الجديد فوراً.
 class _MaintenanceRoute extends StatelessWidget {
-  const _MaintenanceRoute({required this.controller});
+  const _MaintenanceRoute(
+      {required this.controller, this.updateOdometer = false});
   final AppController controller;
+  final bool updateOdometer;
 
   @override
   Widget build(BuildContext context) {
@@ -489,6 +564,7 @@ class _MaintenanceRoute extends StatelessWidget {
         final vehicleId = controller.maintenanceCenter.vehicleId;
         return MaintenanceCenterScreen(
           controller: controller.maintenanceCenter,
+          updateOdometerOnOpen: updateOdometer,
           history: controller.healthMaintenance
               .where((record) => record.vehicleId == vehicleId)
               .toList(),
@@ -594,9 +670,8 @@ void openNotificationLink(BuildContext context, NotificationLink link) {
       target = const LiveDataScreen();
       break;
     case NotificationLinkKind.healthScore:
-      navigator.popUntil((route) => route.isFirst);
-      MainShell.maybeOf(context)?.selectTab(2);
-      return;
+      target = const HealthScreen();
+      break;
   }
   navigator.push(MaterialPageRoute<void>(builder: (_) => target!));
 }

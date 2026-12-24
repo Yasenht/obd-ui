@@ -21,7 +21,7 @@ Rule: **screens must not introduce literal colours, font sizes, radii or shadows
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `primary` / `Palette.onPrimary` | `#526D82` | `#9DB2BF` | Brand, primary actions, icons |
+| `primary` / `Palette.onPrimary` | `#526D82` | `#9DB2BF` | Brand, text links, inputs, secondary (outlined/text) buttons, icons |
 | `secondary` | `#9DB2BF` | — | Secondary accents |
 | `accent` / `Palette.accent` | `#3E8E9E` | `#7FCAD6` | Categorical accents (charts) |
 | `background` | `#F5F7FA` | `#172432` | Scaffold |
@@ -31,6 +31,73 @@ Rule: **screens must not introduce literal colours, font sizes, radii or shadows
 | `text` | `#27374D` | `#F5F7FA` | Primary text |
 | `textMuted` | `#526D82` | `#CCD9E1` | Secondary text |
 | `Palette.disabled` | `textMuted` at 55 % | same | Disabled icons and text |
+
+### 1.1a Action accent (`AppAccentColor`, `lib/theme/app_colors.dart`)
+
+One centralized, vibrant accent for **actions and selected states only**. It does not replace `primary`, the semantic colours, or the dark-mode surfaces. All of it comes from `AppAccentColor.light` / `.dark` (or `AppAccentColor.of(context)`); no hex values appear in components.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `accentColor` (`AppAccentColor.base`) | `#FFD369` | `#FFD369` | Filled/elevated buttons, FAB, primary card actions (welcome «الاتصال بالجهاز», quick AI send) |
+| `onAccentColor` | `#222831` | `#222831` | Text/icons on `accentColor` (dark, not white) |
+| `accentPressedColor` | `#F5C451` | `#F5C451` | Pressed fill (transient) |
+| `accentContainerColor` | `#FFF4D6` | `#3D3522` | Navigation indicator, selected segments/chips, quick-tool icon backgrounds |
+| `accentForegroundColor` | `#7A5A00` | `#FFD369` | Accent text/icons on page backgrounds: selected nav icon/label, «عرض المزيد» buttons, carousel active indicator, radio |
+| `accentControlColor` / `onAccentControlColor` | `#7A5A00` / white | `#FFD369` / `#222831` | Selected switch track, checkbox, slider |
+| `accentBorderColor` | `#7A5A00` at 60 % | `#FFD369` at 60 % | Borders of accent outlined buttons |
+| `accentDisabledColor` / `onAccentDisabledColor` | `#EEEEEE` / `#626975` | `#222831` / `#9CA3AF` | Disabled accent actions |
+
+**Current colours (2026-12-13): the owner's palette, with `#FFD369` as the accent.** These replace the yellow `#FFDE42` and black-and-white version of earlier the same day.
+
+| Element | Token | Light | Dark |
+|---|---|---|---|
+| Background | `lightBackground` / `darkBackground` | `#F5F5F5` | `#0D1117` |
+| Cards | `lightCard` / `darkCard` | `#FFFFFF` | `#161B22` |
+| Secondary elements | `lightSurface` / `darkSurface` | `#EEEEEE` | `#222831` |
+| Main colour | `AppAccentColor.base` | `#FFD369` | `#FFD369` |
+| Main text | `lightText` / `darkText` | `#222831` | `#EEEEEE` |
+| Secondary text | `lightTextMuted` / `darkTextMuted` | `#626975` | `#9CA3AF` |
+| Borders | `lightBorder` / `darkBorder` | `#E0E2E5` | `#30363D` |
+
+Derived from it:
+- `primary` `#222831` and `secondary` `#9CA3AF`, so neutral icons and text follow the palette;
+- `AppColors.accent` (AI assistant, favourites): `#7A5A00` in light mode and `#FFD369` in dark mode;
+- the accent shades in the table above.
+
+The semantic colours (critical, warning, healthy, info, maintenance) are **unchanged**.
+
+**Why `#FFD369` is the accent, not `colorScheme.primary`:** `primary` colours text and icons on white, and yellow on white reads at only 1.42:1. As the accent, it fills buttons, the welcome card and selected states, with dark `#222831` text on it.
+
+**Contrast (WCAG 2.x; asserted in `test/tools_navigation_accent_test.dart`):**
+- `#222831` on accent: 10.43:1 (white on it: 1.42:1);
+- `#7A5A00` on white / `#F5F5F5`: 6.38 / 5.85:1;
+- `#FFD369` on `#0D1117` / `#161B22`: 13.31 / 12.17:1;
+- selected icon on indicator: 5.82:1 (light) and 8.54:1 (dark);
+- pressed fill `#F5C451` with dark text: 9.11:1;
+- main text: 13.6:1 (light, on the background) and 14.91:1 (dark, on the card);
+- secondary text: `#626975` on white / `#F5F5F5` / `#EEEEEE` is 5.53 / 5.07 / 4.77:1, and `#9CA3AF` on the dark card / `#222831` is 6.81 / 5.84:1.
+
+**Watch:** semantic text sits at 4.24–4.89:1 on the light secondary-element colour `#EEEEEE`, just under 4.5:1 for some colours. On white cards and the page background it still passes.
+
+**Tool buttons:** the icon box of every enabled tool (`ActionTile` in All Tools and `QuickToolCard` on Home) is filled with `#FFD369`, with a `#222831` icon (10.43:1). Disabled tools stay grey. «عرض المزيد» (`ViewAllToolsButton`) is a filled `#FFD369` button with dark text.
+
+**Welcome card (`_DashboardHero`):**
+- Fill: `#EEEEEE` (light) and `#222831` (dark), with a 1.5 pt `#FFD369` border in both modes.
+- Text: the mode's text colour, `#222831` / `#EEEEEE` (12.78:1 in both modes).
+- «الاتصال بالجهاز» button: `#FFD369` with `#222831` text (10.43:1).
+- «إدارة الأجهزة»: text in the mode's text colour.
+- Failure message: an `error` tint.
+
+**Rules.**
+- Use the accent for actions and selected states, not for statuses, and use at most one accent action per card.
+- Secondary actions stay on `primary` (outlined/text buttons).
+- Never use the accent for a fault, warning or health value.
+
+### 1.1b User palettes (`lib/theme/app_theme_settings.dart`)
+
+The values above are the default theme. The user can replace primary, secondary and accent; `Palette.resolve` and `AppAccentColor.resolve` derive the rest with guaranteed contrast. Semantic colours are never affected.
+
+In a screen, always read `Palette.of(context)` and `AppAccentColor.of(context)`. `AppColors.primary`, `AppAccentColor.base`, `Palette.light` and similar constants ignore the user's choice. For «connected / healthy» badges use `Palette.healthy`. Details: `THEME_CUSTOMIZATION_IMPLEMENTATION.md`.
 
 ### 1.2 Semantic colours
 
@@ -169,6 +236,7 @@ Also:
 - Status changes use live regions: connection pill, scan progress, dashboard status line, error banners, completed assistant answers.
 - Painted widgets (gauges, rings, charts, step indicators) have semantic labels with the real value and its state.
 - Reduce motion is honoured: OS setting, in-app option, and automatic reduction while driving. See `ANIMATION_GUIDELINES.md`.
+- While the car moves (`controller.driveLocked`), text entry stops in every field (`DriveTypingGuard`), and long screens show `DriveLockPanel` or `DriveLiveView`. Critical alerts always stay. Driving numbers use `AppFontSize.driveSpeed` and `driveValue`.
 - Haptics are optional (Settings) and never the only feedback.
 
 ---

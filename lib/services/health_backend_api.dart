@@ -26,6 +26,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../data/remote_health_repository.dart';
+import '../models/ai_usage.dart';
+import '../models/garage_model.dart';
 import '../models/backend_analysis.dart';
 import '../models/baseline.dart';
 import '../models/odometer.dart';
@@ -63,6 +65,9 @@ class HealthApiException implements Exception {
     this.retryable = false,
     this.code,
     this.serverMessages = const <String>[],
+    this.fieldErrors = const <String, String>{},
+    this.retryAfter,
+    this.details = const <String, dynamic>{},
   });
 
   /// رسالة عربية جاهزة للعرض.
@@ -77,11 +82,32 @@ class HealthApiException implements Exception {
   final String? code;
   final List<String> serverMessages;
 
-  bool get isEndpointUnavailable =>
-      kind == HealthApiErrorKind.endpointUnavailable;
+  /// أخطاء الحقول من `messages[].field` (اسم الحقل → الرمز أو النص).
+  final Map<String, String> fieldErrors;
 
-  /// المسار موجود لكن المورد غير موجود (404 مع `code: NOT_FOUND`).
-  bool get isResourceNotFound => statusCode == 404 && code == 'NOT_FOUND';
+  /// مدة الانتظار من `Retry-After` (429/503).
+  final Duration? retryAfter;
+
+  /// `data` المرافقة للخطأ، مثل تحدي تأكيد البريد مع `EMAIL_NOT_VERIFIED`.
+  final Map<String, dynamic> details;
+
+  /// رفض قد يكون سببه حد الذكاء الاصطناعي. null = سبب آخر.
+  AiRefusal? get refusal => switch (statusCode) {
+        429 => AiRefusal.limit,
+        final status? when status >= 500 && status != 501 => AiRefusal.service,
+        _ => null,
+      };
+
+  /// المسار غير منشور على الخادم (404/405/501 بلا رمز مورد مفقود).
+  bool get isEndpointUnavailable =>
+      kind == HealthApiErrorKind.endpointUnavailable && !isResourceNotFound;
+
+  /// المسار موجود لكن المورد غير موجود أو ليس للحساب: 404 **برمز**. ما بلا رمز
+  /// يعني أن المسار غير منشور (AUTHENTICATION_AND_FLEET_FRONTEND_CHANGES.md §2).
+  bool get isResourceNotFound => statusCode == 404 && code != null;
+
+  /// `409 TRIP_DELETED`: الرحلة حُذفت (من أي جهاز) وتبقى محذوفة.
+  bool get isTripDeleted => statusCode == 409 && code == 'TRIP_DELETED';
 
   @override
   String toString() => message;
@@ -382,18 +408,33 @@ class HealthBackendApi {
     return _optionalMap(data);
   }
 
-  /// `GET health/vehicles/{v}/trips?limit=&offset=` — عناصر خام بصيغة
-  /// حمولة الإرسال (snake_case).
+  /// `GET health/vehicles/{v}/trips?limit=&offset=[&since=]` — عناصر خام
+  /// بصيغة حمولة الإرسال (snake_case).
+  ///
+  /// مع [since] (وقت خادم بمنطقة زمنية، عادةً أكبر `received_at` سابق): كل
+  /// رحلة أُنشئت أو عُدّلت أو حُذفت منذه، الأقدم أولاً؛ الحذف عنصر
+  /// `{trip_id, deleted: true, received_at}`.
   Future<HealthApiPage<Map<String, dynamic>>> listTrips(
     String vehicleId, {
     int limit = 20,
     int offset = 0,
+    String? since,
   }) async {
     _requirePaging(limit, offset);
+    if (since != null && !_hasZone(since)) {
+      throw const HealthApiException(
+        'وقت المزامنة يجب أن يتضمن المنطقة الزمنية.',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
     final data = await _send(
       'GET',
       _vehiclePath(vehicleId, 'trips'),
-      query: <String, String>{'limit': '$limit', 'offset': '$offset'},
+      query: <String, String>{
+        if (since != null) 'since': since,
+        'limit': '$limit',
+        'offset': '$offset',
+      },
     );
     return HealthApiPage<Map<String, dynamic>>(
       items: _listOf(data),
@@ -401,6 +442,39 @@ class HealthBackendApi {
       offset: offset,
       totalCount: _totalCount(data),
     );
+  }
+
+  static bool _hasZone(String time) =>
+      RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(time.trim()) &&
+      DateTime.tryParse(time.trim()) != null;
+
+  /// `DELETE health/vehicles/{v}/trips/{tripId}` — آمن للتكرار: رحلة لم
+  /// يستلمها الخادم أو حُذفت سابقاً تعيد 200 أيضاً.
+  Future<void> deleteTrip(String vehicleId, String tripId) async {
+    final id = tripId.trim();
+    if (id.isEmpty || id.length > 200) {
+      throw const HealthApiException(
+        'معرّف الرحلة غير صالح.',
+        kind: HealthApiErrorKind.validation,
+      );
+    }
+    await _send(
+        'DELETE', _vehiclePath(vehicleId, 'trips/${Uri.encodeComponent(id)}'));
+  }
+
+  /// `GET health/vehicles/{v}/odometer` — قيمة العداد كما يحسبها الخادم
+  /// (المرجع). null إن لم يُرسل الخادم بيانات.
+  Future<ServerOdometer?> getOdometer(String vehicleId) async {
+    final data = await _send('GET', _vehiclePath(vehicleId, 'odometer'));
+    if (data == null) return null;
+    final parsed = ServerOdometer.fromJson(data);
+    if (parsed == null) {
+      throw const HealthApiException(
+        'استجابة العداد من الخادم غير صالحة.',
+        kind: HealthApiErrorKind.invalidResponse,
+      );
+    }
+    return parsed;
   }
 
   /// `POST health/vehicles/{v}/live-recordings`. يُعاد الإرسال تلقائياً
@@ -1137,6 +1211,13 @@ class HealthBackendApi {
         code: 'HTTPS_REQUIRED',
       );
     }
+    // محادثات الأسطول بنفس العقد تحت `fleets/{id}`؛ الخادم يتحقق من العضوية
+    // ومن السيارات المسموحة قبل جمع أي سياق.
+    final scope = vehicleId.trim();
+    if (scope.startsWith('fleet:') && scope.length > 'fleet:'.length) {
+      return 'fleets/${Uri.encodeComponent(scope.substring(6))}'
+          '/assistant/$suffix';
+    }
     return _vehiclePath(vehicleId, 'assistant/$suffix');
   }
 
@@ -1462,6 +1543,81 @@ class HealthBackendApi {
     return 'health/vehicles/${Uri.encodeComponent(id)}/$suffix';
   }
 
+  // ---- المرآب الافتراضي (3D_VIRTUAL_GARAGE_BACKEND_REQUIREMENTS.md) ----
+  //
+  // النقطتان غير موجودتين على الخادم الحالي، ولا تُستدعيان إلا بعد تفعيل
+  // GARAGE_MODEL_API (انظر GarageModelRemote).
+
+  /// وصف المركبة للمطابقة فقط: بلا VIN ولا معرّف مركبة ولا مستخدم.
+  static Map<String, String> _garageQuery(GarageVehicleQuery query) => {
+        if (query.make != null) 'make': query.make!,
+        if (query.model != null) 'model': query.model!,
+        if (query.year != null) 'year': '${query.year}',
+        if (query.generationId != null) 'generationId': query.generationId!,
+        if (query.trim != null) 'trim': query.trim!,
+        if (query.bodyType != null) 'bodyType': query.bodyType!.code,
+        if (query.market != null) 'market': query.market!,
+      };
+
+  Future<List<Object?>> fetchGarageModels(GarageVehicleQuery query) async =>
+      garageModelsIn(await fetchGarageCatalog(query)) ?? const [];
+
+  /// رد الفهرس كما وصل (`data`)، لنافذة «عرض سياراتي» التي تشرح شكله.
+  Future<dynamic> fetchGarageCatalog(GarageVehicleQuery query) =>
+      _send('GET', 'garage/models/', query: _garageQuery(query));
+
+  /// قائمة السجلات في رد الفهرس، أو null إن لم يكن الرد بشكل مفهوم:
+  /// `data.models` كما في الوثيقة، أو قائمة مباشرة، أو `items`/`results`.
+  static List<Object?>? garageModelsIn(Object? data) {
+    final models = data is List
+        ? data
+        : data is Map
+            ? data['models'] ?? data['items'] ?? data['results']
+            : null;
+    return models is List ? models : null;
+  }
+
+  Future<void> requestGarageModel(GarageVehicleQuery query) async {
+    final body = _garageQuery(query);
+    await _send('POST', 'garage/model-requests/',
+        body: body, idempotencyKey: 'garage-${_fnv1a(jsonEncode(body))}');
+  }
+
+  // ---- الحسابات والأسطول ----
+
+  /// طلب عام على الغلاف والأخطاء وإعادة المحاولة نفسها. تستخدمه `AuthApi`
+  /// و`FleetApi` حتى لا يتكرر عميل HTTP. [path] نسبي إلى `/api`.
+  ///
+  /// كلمات المرور والرموز لا تُرسل إلا عبر HTTPS.
+  Future<dynamic> request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+    String? idempotencyKey,
+    Duration? timeout,
+    bool? idempotent,
+  }) {
+    if (!Uri.parse(baseUrl).isScheme('https')) {
+      throw const HealthApiException(
+        'الحسابات والأسطول تتطلب عنوان خادم HTTPS.',
+        kind: HealthApiErrorKind.validation,
+        code: 'HTTPS_REQUIRED',
+      );
+    }
+    return _send(method, path,
+        query: query,
+        body: body,
+        idempotencyKey: idempotencyKey,
+        timeout: timeout,
+        idempotent: idempotent);
+  }
+
+  /// مساعدات القراءة المتسامحة نفسها، لعملاء [request].
+  static List<Map<String, dynamic>> listOf(dynamic data) => _listOf(data);
+  static Map<String, dynamic> mapOf(dynamic data) => _requireMap(data);
+  static int? totalCount(dynamic data) => _totalCount(data);
+
   Uri _uri(String path, Map<String, String>? query) {
     final base = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
@@ -1545,6 +1701,10 @@ class HealthBackendApi {
         if (!canRetry || retries >= maxRetries) throw failure.exception;
         final backoff = Duration(seconds: 1 << retries);
         final hinted = failure.retryAfter;
+        // حد يومي مثلاً: الإعادة بعد ثوانٍ مرفوضة حتماً.
+        if (hinted != null && hinted > const Duration(minutes: 10)) {
+          throw failure.exception;
+        }
         final wait = hinted != null && hinted > backoff
             ? (hinted > maxRetryAfter ? maxRetryAfter : hinted)
             : backoff;
@@ -1634,10 +1794,15 @@ class HealthBackendApi {
     final messages = _serverMessages(decoded);
     final code = _serverCode(decoded);
     final serverText = messages.isEmpty ? null : messages.join('، ');
+    final fields = _fieldErrors(decoded);
+    final details = decoded is Map && decoded['data'] is Map
+        ? Map<String, dynamic>.from(decoded['data'] as Map)
+        : const <String, dynamic>{};
+    final retryAfter = _retryAfter(response.headers['retry-after']);
 
     if (status == 404 || status == 405 || status == 501) {
       throw HealthApiException(
-        status == 404 && code == 'NOT_FOUND' && serverText != null
+        status == 404 && code != null && serverText != null
             ? serverText
             : 'هذه الميزة غير متاحة على الخادم بعد (HTTP $status).',
         kind: HealthApiErrorKind.endpointUnavailable,
@@ -1654,6 +1819,8 @@ class HealthBackendApi {
         statusCode: status,
         code: code,
         serverMessages: messages,
+        fieldErrors: fields,
+        details: details,
       );
     }
     if (status == 408) {
@@ -1675,8 +1842,10 @@ class HealthBackendApi {
           retryable: true,
           code: code,
           serverMessages: messages,
+          retryAfter: retryAfter,
+          details: details,
         ),
-        retryAfter: _retryAfter(response.headers['retry-after']),
+        retryAfter: retryAfter,
       );
     }
     throw HealthApiException(
@@ -1685,7 +1854,21 @@ class HealthBackendApi {
       statusCode: status,
       code: code,
       serverMessages: messages,
+      fieldErrors: fields,
+      details: details,
     );
+  }
+
+  static Map<String, String> _fieldErrors(dynamic decoded) {
+    final messages = decoded is Map ? decoded['messages'] : null;
+    if (messages is! List) return const <String, String>{};
+    final result = <String, String>{};
+    for (final item in messages) {
+      if (item is! Map || item['field'] == null) continue;
+      final text = '${item['code'] ?? item['message'] ?? ''}'.trim();
+      if (text.isNotEmpty) result.putIfAbsent('${item['field']}', () => text);
+    }
+    return result;
   }
 
   static List<String> _serverMessages(dynamic decoded) {

@@ -6,9 +6,12 @@ import '../models/maintenance_plan.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_health.dart';
 import '../services/maintenance_center_controller.dart';
+import '../services/odometer_conflict_resolver.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/odometer_sync_widgets.dart';
+import '../widgets/page_information.dart';
 import 'diagnostic_common.dart';
 
 /// مركز الصيانة: العداد، البنود المستحقة/القريبة، الجدول الكامل،
@@ -23,9 +26,13 @@ class MaintenanceCenterScreen extends StatefulWidget {
     required this.history,
     this.vehicleLabel,
     this.onAskAssistant,
+    this.updateOdometerOnOpen = false,
   });
 
   final MaintenanceCenterController controller;
+
+  /// فتح حوار تحديث العداد فور ظهور الشاشة (من بطاقة العودة).
+  final bool updateOdometerOnOpen;
 
   /// فتح المساعد الذكي لهذه المركبة: `null` لسؤال عام عن الصيانة، أو معرّف
   /// بند لسؤال "لماذا هذه الصيانة مهمة لمركبتي؟" (§11). اختياري.
@@ -45,6 +52,15 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
   bool _showAllHistory = false;
 
   MaintenanceCenterController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.updateOdometerOnOpen) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _c.vehicleId != null) _openOdometerDialog();
+    });
+  }
 
   void _snack(String message) {
     if (!mounted) return;
@@ -83,7 +99,7 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
             actions: [
               if (hasVehicle && widget.onAskAssistant != null)
                 IconButton(
-                  tooltip: 'اسأل المساعد الذكي',
+                  tooltip: 'اسأل AI',
                   onPressed: () => widget.onAskAssistant!(null),
                   icon: const Icon(Icons.psychology_alt_rounded),
                 ),
@@ -100,7 +116,7 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
                     if (value == 'defaults') {
                       _confirmDefaults();
                     } else if (value == 'about') {
-                      _showAbout();
+                      showPageInformation(context, PageInfo.maintenance);
                     }
                   },
                   itemBuilder: (context) => const [
@@ -114,6 +130,7 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
                     ),
                   ],
                 ),
+              const PageInformationButton(page: PageInfo.maintenance),
               const SizedBox(width: 4),
             ],
           ),
@@ -311,7 +328,6 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
                 onToggle: () => _c.setItemEnabled(item.id, true),
                 onRemove: () => _confirmRemove(item),
               ),
-            const _DisclaimerNote(),
           ],
           const SizedBox(height: 20),
           _buildHistory(context),
@@ -413,13 +429,32 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
               },
       ),
     );
-    if (result == null) return;
-    final (km, source) = result;
+    if (result == null || !mounted) return;
+    final (km, picked) = result;
+    var note = picked == OdometerSource.ecu ? 'PID 01A6' : '';
+    final current = _c.currentOdometer;
+    var source = picked;
+    if (const OdometerConflictResolver()
+        .needsDownwardConfirmation(current?.km, km)) {
+      // أي نقص يحتاج سبباً: الخادم يعتمد القراءة الأقل فقط إن كانت يدوية
+      // ومعها سبب، فقراءة السيارة الأقل تُحفظ كتصحيح يدوي بسببه.
+      final reason = await showDialog<String>(
+        context: context,
+        builder: (_) => _OdometerDecreaseDialog(
+          current: current!.km,
+          next: km,
+          fromVehicle: picked == OdometerSource.ecu,
+        ),
+      );
+      if (reason == null || reason.trim().isEmpty) return;
+      source = OdometerSource.manual;
+      note = reason.trim();
+    }
     final ok = await _c.recordOdometer(OdometerReading(
       km: km,
       source: source,
       recordedAt: _c.now().toUtc(),
-      note: source == OdometerSource.ecu ? 'PID 01A6' : '',
+      note: note,
     ));
     if (ok) {
       _snack(source == OdometerSource.ecu
@@ -443,7 +478,9 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Palette.of(context).error,
+                foregroundColor: Palette.of(context).onError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
           ),
@@ -475,10 +512,10 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   kGenericIntervalsDisclaimer,
                   style: TextStyle(
-                    color: AppColors.warning,
+                    color: palette.warning,
                     fontWeight: FontWeight.w600,
                     height: 1.5,
                   ),
@@ -526,37 +563,6 @@ class _MaintenanceCenterScreenState extends State<MaintenanceCenterScreen> {
       _snack('أُضيف ${_itemsPhrase(added)} — عدّل الفترات حسب جدول الشركة '
           'المصنّعة.');
     }
-  }
-
-  void _showAbout() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('كيف يُحسب الاستحقاق؟'),
-        content: const SingleChildScrollView(
-          child: Text(
-            '• بالمسافة: عداد الاستحقاق = عداد آخر صيانة + الفترة، ويُقارن '
-            'بأحدث قراءة للعداد.\n'
-            '• بالزمن: تاريخ آخر صيانة + عدد الأشهر.\n'
-            '• عند توفر الاثنين تُعتمد الحالة الأقرب للاستحقاق.\n'
-            '• «يقترب موعده»: متبقٍ 500 كم أو 10٪ من الفترة (الأكبر)، أو '
-            '14 يوماً.\n'
-            '• التاريخ التقديري يُحسب فقط من متوسط قيادة فعلي (قراءتان على '
-            'الأقل خلال 7 أيام أو أكثر).\n'
-            '• إن نقصت البيانات يظهر البند بحالة «بيانات غير كافية» مع '
-            'السبب، ولا تُخترع أرقام.\n\n'
-            '$kGenericIntervalsDisclaimer',
-            style: TextStyle(height: 1.55),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('حسناً'),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -638,15 +644,58 @@ String _lastServiceText(MaintenancePlanItem item) {
   return 'آخر صيانة: ${parts.join(' • ')}';
 }
 
+// ---- واجهة عامة لملخص الرئيسية (MaintenanceOverviewPage) ----
+// تفوّض إلى دوال هذه الشاشة نفسها: نفس الألوان والأيقونات والنصوص دون تكرار.
+
+/// لون حالة الاستحقاق كما في مركز الصيانة.
+Color maintenanceStateColor(MaintenanceDueState state, Palette palette) =>
+    _stateColor(state, palette);
+
+/// أيقونة حالة الاستحقاق كما في مركز الصيانة.
+IconData maintenanceStateIcon(MaintenanceDueState state) => _stateIcon(state);
+
+/// أيقونة فئة البند كما في مركز الصيانة.
+IconData maintenanceCategoryIcon(MaintenanceCategory category) =>
+    _categoryIcon(category);
+
+/// المتبقي/المتأخر حسب الأساس الذي حدّد الحالة (مسافة أو زمن)، أو null إن
+/// لم يُحسب بموثوقية. [english] للواجهة الإنجليزية في الرئيسية.
+String? maintenanceRemainingText(MaintenanceDueStatus status,
+    {bool english = false}) {
+  final byTime = status.basis == MaintenanceDueBasis.time;
+  if (!english) {
+    return byTime
+        ? _remainingDaysText(status) ?? _remainingKmText(status)
+        : _remainingKmText(status) ?? _remainingDaysText(status);
+  }
+  String? km() {
+    final remaining = status.remainingKm;
+    if (remaining == null) return null;
+    if (remaining.round() == 0) return 'Due at current odometer';
+    final text = '${formatMaintenanceKm(remaining.abs())} km';
+    return remaining > 0 ? '$text left' : '$text overdue';
+  }
+
+  String? days() {
+    final d = status.remainingDays;
+    if (d == null) return null;
+    if (d == 0) return 'Due today';
+    final text = '${d.abs()} ${d.abs() == 1 ? 'day' : 'days'}';
+    return d > 0 ? '$text left' : '$text overdue';
+  }
+
+  return byTime ? days() ?? km() : km() ?? days();
+}
+
 Color _stateColor(MaintenanceDueState state, Palette palette) {
   switch (state) {
     case MaintenanceDueState.overdue:
     case MaintenanceDueState.dueNow:
-      return AppColors.error;
+      return palette.error;
     case MaintenanceDueState.upcoming:
-      return AppColors.warning;
+      return palette.warning;
     case MaintenanceDueState.ok:
-      return palette.isDark ? AppColors.oliveLight : AppColors.success;
+      return palette.healthy;
     case MaintenanceDueState.unknown:
       return palette.textMuted;
   }
@@ -814,19 +863,21 @@ class _WarningBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.08),
+        color: Palette.of(context).warning.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.30)),
+        border: Border.all(
+            color: Palette.of(context).warning.withValues(alpha: 0.30)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.speed_rounded, color: AppColors.warning, size: 20),
+          Icon(Icons.speed_rounded,
+              color: Palette.of(context).warning, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColors.warning,
+              style: TextStyle(
+                color: Palette.of(context).warning,
                 fontSize: AppFontSize.bodySmall,
                 fontWeight: FontWeight.w600,
                 height: 1.4,
@@ -835,10 +886,9 @@ class _WarningBanner extends StatelessWidget {
           ),
           if (onDismiss != null)
             IconButton(
-              visualDensity: VisualDensity.compact,
               tooltip: 'إخفاء',
-              icon: const Icon(Icons.close_rounded,
-                  size: 16, color: AppColors.warning),
+              icon: Icon(Icons.close_rounded,
+                  size: 16, color: Palette.of(context).warning),
               onPressed: onDismiss,
             ),
         ],
@@ -933,11 +983,11 @@ class _OdometerCard extends StatelessWidget {
   Color _sourceColor(OdometerSource source, Palette palette) {
     switch (source) {
       case OdometerSource.ecu:
-        return palette.isDark ? AppColors.oliveLight : AppColors.success;
+        return palette.healthy;
       case OdometerSource.manual:
         return palette.onPrimary;
       case OdometerSource.estimated:
-        return AppColors.warning;
+        return palette.warning;
     }
   }
 
@@ -1027,12 +1077,13 @@ class _OdometerCard extends StatelessWidget {
               ],
             ),
             if (reading.isEstimated)
-              const _InfoLine(
+              _InfoLine(
                 icon: Icons.info_outline_rounded,
                 text: 'قيمة تقديرية من التطبيق وليست قراءة مباشرة من العداد.',
-                color: AppColors.warning,
+                color: palette.warning,
               ),
           ],
+          _OdometerSyncRow(vehicleId: controller.vehicleId),
           const SizedBox(height: 6),
           _InfoLine(
             icon: Icons.timeline_rounded,
@@ -1045,6 +1096,62 @@ class _OdometerCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// حالة مزامنة العداد وسجل تحديثاته، ومسافة الرحلات المنتظرة أول قراءة.
+class _OdometerSyncRow extends StatelessWidget {
+  const _OdometerSyncRow({required this.vehicleId});
+
+  final String? vehicleId;
+
+  @override
+  Widget build(BuildContext context) {
+    // الشاشة تعمل أيضاً خارج شجرة التطبيق (بلا AppScope).
+    final app = AppScope.maybeOf(context);
+    final id = vehicleId;
+    if (app == null || id == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: app.odometerSync,
+      builder: (context, _) {
+        final pending = app.odometerSync.pendingTripKm(id);
+        final added = app.odometerSync.accumulatedKm(id);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pending >= 0.1)
+              _InfoLine(
+                icon: Icons.route_rounded,
+                text: 'سجّلنا ${pending.toStringAsFixed(1)} كم من رحلاتك. '
+                    'أدخل قراءة العداد الحالية لتُحسب الرحلات القادمة '
+                    'تلقائياً.',
+              ),
+            if (added >= 0.1)
+              _InfoLine(
+                icon: Icons.route_rounded,
+                text: 'تشمل ${added.toStringAsFixed(1)} كم من رحلات سُجّلت '
+                    'بعد آخر قراءة مؤكدة.',
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OdometerSyncStatusIndicator(vehicleId: id),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('odometer-history'),
+                  onPressed: () => showOdometerUpdateHistory(context, id),
+                  icon: const Icon(Icons.history_rounded, size: 18),
+                  label: const Text('سجل التحديثات'),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1227,7 +1334,7 @@ class _PlanItemCard extends StatelessWidget {
                     if (onAsk != null)
                       const PopupMenuItem(
                         value: 'ask',
-                        child: Text('اسأل المساعد عن أهميته'),
+                        child: Text('اسأل AI'),
                       ),
                     if (!disabled && onServiced != null)
                       const PopupMenuItem(
@@ -1311,7 +1418,7 @@ class _PlanItemCard extends StatelessWidget {
                         icon: Icons.info_outline_rounded,
                         text: reason,
                         color: state == MaintenanceDueState.unknown
-                            ? AppColors.warning
+                            ? palette.warning
                             : null,
                       ),
                   ],
@@ -1334,21 +1441,6 @@ class _PlanItemCard extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DisclaimerNote extends StatelessWidget {
-  const _DisclaimerNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: 4),
-      child: _InfoLine(
-        icon: Icons.info_outline_rounded,
-        text: kGenericIntervalsDisclaimer,
       ),
     );
   }
@@ -1459,7 +1551,6 @@ class _DateField extends StatelessWidget {
         if (value != null && onClear != null)
           IconButton(
             tooltip: 'مسح التاريخ',
-            visualDensity: VisualDensity.compact,
             onPressed: onClear,
             icon: const Icon(Icons.close_rounded, size: 18),
           ),
@@ -1701,7 +1792,7 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
               Text(
                 'المقترح العام: $suggestion — ليس جدول الشركة المصنّعة؛ '
                 'عدّله حسب دليل مركبتك.',
-                style: hint.copyWith(color: AppColors.warning),
+                style: hint.copyWith(color: palette.warning),
               ),
             ],
             const SizedBox(height: 10),
@@ -1779,8 +1870,8 @@ class _PlanItemDialogState extends State<_PlanItemDialog> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: palette.error,
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1948,8 +2039,8 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: palette.error,
                   fontSize: AppFontSize.caption,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1966,6 +2057,123 @@ class _MarkServicedDialogState extends State<_MarkServicedDialog> {
         FilledButton(
           onPressed: _saving ? null : _save,
           child: Text(_saving ? 'جارٍ الحفظ...' : 'تسجيل'),
+        ),
+      ],
+    );
+  }
+}
+
+/// تأكيد إنقاص العداد مع سببه (إلزامي). يعيد السبب، أو null عند الإلغاء.
+class _OdometerDecreaseDialog extends StatefulWidget {
+  const _OdometerDecreaseDialog({
+    required this.current,
+    required this.next,
+    this.fromVehicle = false,
+  });
+
+  final double current;
+  final double next;
+
+  /// القراءة من السيارة: تُحفظ كتصحيح يدوي حتى يعتمدها الخادم.
+  final bool fromVehicle;
+
+  @override
+  State<_OdometerDecreaseDialog> createState() =>
+      _OdometerDecreaseDialogState();
+}
+
+class _OdometerDecreaseDialogState extends State<_OdometerDecreaseDialog> {
+  static const String _other = 'سبب آخر';
+  static const List<String> _reasons = <String>[
+    'القراءة السابقة غير صحيحة',
+    'استبدال لوحة العدادات',
+    _other,
+  ];
+  String? _reason;
+  final TextEditingController _otherText = TextEditingController();
+
+  @override
+  void dispose() {
+    _otherText.dispose();
+    super.dispose();
+  }
+
+  String? get _result {
+    final reason = _reason;
+    if (reason == null) return null;
+    if (reason != _other) return reason;
+    final text = _otherText.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final result = _result;
+    return AlertDialog(
+      title: const Text('إنقاص قراءة العداد؟'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'القراءة الجديدة ${formatMaintenanceKm(widget.next)} كم أقل '
+              'من الحالية ${formatMaintenanceKm(widget.current)} كم. '
+              'ستصبح هي المرجع، وتبقى السابقة في السجل.'
+              '${widget.fromVehicle ? ' تُحفظ كتصحيح يدوي مع السبب.' : ''}',
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              'سبب التصحيح (مطلوب)',
+              style: TextStyle(
+                fontSize: AppFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: palette.textMuted,
+              ),
+            ),
+            RadioGroup<String>(
+              groupValue: _reason,
+              onChanged: (value) => setState(() => _reason = value),
+              child: Column(
+                children: [
+                  for (final reason in _reasons)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: reason,
+                      title: Text(reason),
+                    ),
+                ],
+              ),
+            ),
+            if (_reason == _other)
+              TextField(
+                key: const ValueKey('odometer-decrease-other'),
+                controller: _otherText,
+                autofocus: true,
+                maxLength: 200,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: 'اكتب السبب',
+                  errorText: _otherText.text.trim().isEmpty
+                      ? 'السبب مطلوب لتصحيح العداد إلى قيمة أقل.'
+                      : null,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          key: const ValueKey('odometer-decrease-confirm'),
+          onPressed:
+              result == null ? null : () => Navigator.pop(context, result),
+          child: const Text('تأكيد الإنقاص'),
         ),
       ],
     );
@@ -2023,6 +2231,10 @@ class _OdometerDialogState extends State<_OdometerDialog> {
     final value = _parseNumber(_km.text);
     if (value == null || value < 0) {
       setState(() => _error = 'أدخل قراءة عداد صحيحة غير سالبة.');
+      return;
+    }
+    if (value > kMaxOdometerKm) {
+      setState(() => _error = 'القراءة أكبر من الحد المعقول — تحقّق منها.');
       return;
     }
     final source = _vehicleText != null && _km.text == _vehicleText

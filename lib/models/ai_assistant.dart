@@ -616,6 +616,9 @@ class AssistantDtcCard {
     this.lastSeen,
     this.occurrences,
     this.recordId,
+    this.likelyCause,
+    this.suspectedComponent,
+    this.nextAction,
   });
 
   final String code;
@@ -629,6 +632,11 @@ class AssistantDtcCard {
   final DateTime? lastSeen;
   final int? occurrences;
   final String? recordId;
+
+  /// حقول مختصرة اختيارية لكل كود (سبب مرجّح، مكوّن مشتبه به، خطوة تالية).
+  final String? likelyCause;
+  final String? suspectedComponent;
+  final String? nextAction;
 
   static AssistantDtcCard? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -648,7 +656,27 @@ class AssistantDtcCard {
       occurrences:
           _nonNegativeInt(map['occurrences'] ?? _pick(map, 'occurrenceCount')),
       recordId: _str(_pick(map, 'recordId') ?? map['id']),
+      likelyCause: _capped(_pick(map, 'likelyCause'), maxLikelyCause),
+      suspectedComponent:
+          _capped(_pick(map, 'suspectedComponent'), maxSuspectedComponent),
+      nextAction: _capped(_pick(map, 'nextAction'), maxNextAction),
     );
+  }
+
+  /// حدود الخادم لحقول البطاقة (AI_DIAGNOSTICS_FRONTEND_CHANGES §7).
+  static const int maxLikelyCause = 90;
+  static const int maxSuspectedComponent = 60;
+  static const int maxNextAction = 130;
+
+  /// نص أو `{text}`، مقصوصاً عند حدّه إن تجاوزه (الحقول اختيارية دائماً).
+  static String? _capped(Object? raw, int max) {
+    final text = raw is Map ? _str(raw['text']) : _str(raw);
+    if (text == null) return null;
+    final value = text.replaceAll(RegExp(r'\s+'), ' ');
+    if (value.length <= max) return value;
+    final cut = value.substring(0, max - 1);
+    final space = cut.lastIndexOf(' ');
+    return '${(space > max * 0.6 ? cut.substring(0, space) : cut).trimRight()}…';
   }
 }
 
@@ -1158,6 +1186,11 @@ class AssistantRequestStatus {
   }
 }
 
+/// موضوع المحادثة: مركبة (`vehicle:<id>`) أو أسطول كامل (`fleet:<id>`).
+bool isAssistantScope(String id) =>
+    (id.startsWith('vehicle:') && id.length > 'vehicle:'.length) ||
+    (id.startsWith('fleet:') && id.length > 'fleet:'.length);
+
 /// سؤال مقترح.
 class AssistantSuggestion {
   const AssistantSuggestion({
@@ -1446,6 +1479,25 @@ class AssistantAttachment {
       AssistantAttachmentRef(type: type, id: id, label: label);
 }
 
+/// مستوى تفصيل رد المساعد: مختصر افتراضياً، ومفصّل حين يطلب المستخدم ذلك.
+enum AIResponseDetailMode {
+  concise,
+  detailed;
+
+  static final RegExp _wantsDetail = RegExp(
+    r'بالتفصيل|بتفصيل|تفصيلي|مفصّل|مفصل|تفاصيل\s+أكثر|مزيد(?:اً|ا)?\s+من\s+(?:ال)?(?:تفاصيل|شرح)'
+    r'|اشرح\s+(?:لي\s+)?أكثر|وضّح\s+أكثر|وضح\s+أكثر|خطوة\s+بخطوة|توسّع|توسع'
+    r'|\bin\s+(?:more\s+)?detail\b|\bmore\s+details?\b|\bdetailed\b|\belaborate\b'
+    r'|\bexplain\s+(?:it\s+|this\s+)?(?:more|further|fully)\b|\bstep[\s-]by[\s-]step\b'
+    r'|\bfull\s+explanation\b',
+    caseSensitive: false,
+  );
+
+  /// من نص السؤال نفسه («اشرح بالتفصيل»، "in detail"…).
+  static AIResponseDetailMode forQuestion(String? question) =>
+      question != null && _wantsDetail.hasMatch(question) ? detailed : concise;
+}
+
 /// طلب رسالة جديدة (الحمولة المرسلة إلى الخادم — §16، §19.4).
 class AssistantMessageRequest {
   AssistantMessageRequest({
@@ -1457,8 +1509,10 @@ class AssistantMessageRequest {
     this.source,
     this.attachments = const <AssistantAttachment>[],
     this.liveDataUnavailableReason,
-  }) : message = message.trim() {
-    if (!vehicleId.startsWith('vehicle:') || vehicleId.length <= 8) {
+    AIResponseDetailMode? detailMode,
+  })  : message = message.trim(),
+        detailMode = detailMode ?? AIResponseDetailMode.forQuestion(message) {
+    if (!isAssistantScope(vehicleId)) {
       throw ArgumentError('vehicleId must be a registered vehicle id');
     }
     if (conversationId.trim().isEmpty || requestId.trim().isEmpty) {
@@ -1496,7 +1550,17 @@ class AssistantMessageRequest {
   /// سبب عدم توفر البيانات الحية (لا اتصال بالمركبة…)، إن لم تُرفق لقطة.
   final String? liveDataUnavailableReason;
 
-  Map<String, dynamic> toJson() {
+  /// مستوى التفصيل المطلوب من الخادم (يُستنتج من السؤال).
+  final AIResponseDetailMode detailMode;
+
+  /// الجسم يُبنى مرة واحدة: إعادة المحاولة بالمفتاح نفسه (`Idempotency-Key`)
+  /// ترسل الجسم نفسه حرفياً، وإلا أجاب الخادم `409 IDEMPOTENCY_KEY_REUSED`.
+  /// `responseMode` يُرسل دائماً صراحةً (غيابه و`concise` جسمان مختلفان).
+  late final Map<String, dynamic> _body = Map.unmodifiable(_buildBody());
+
+  Map<String, dynamic> toJson() => _body;
+
+  Map<String, dynamic> _buildBody() {
     List<String> idsOf(AssistantAttachmentType type) => <String>[
           for (final item in attachments)
             if (item.type == type) item.id,
@@ -1520,12 +1584,29 @@ class AssistantMessageRequest {
             'data': item.inline,
           },
     ];
+    if (vehicleId.startsWith('fleet:')) {
+      // الخادم يقرأ سيارات الأسطول بنفسه، ولا يستعمل سياق الهاتف.
+      return <String, dynamic>{
+        'vehicleId': vehicleId,
+        'conversationId': conversationId,
+        'requestId': requestId,
+        'message': message,
+        'language': language,
+        'responseMode': detailMode.name,
+        'context': const <String, dynamic>{},
+        'liveData': const <String, dynamic>{
+          'available': false,
+          'reason': 'fleet',
+        },
+      };
+    }
     return <String, dynamic>{
       'vehicleId': vehicleId,
       'conversationId': conversationId,
       'requestId': requestId,
       'message': message,
       'language': language,
+      'responseMode': detailMode.name,
       'context': <String, dynamic>{
         if (source != null) 'source': source,
         'diagnosticSessionIds':

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../controllers/app_controller.dart';
 import '../controllers/app_controller_assistant.dart';
 import '../controllers/app_scope.dart';
+import '../models/ai_usage.dart';
 import '../models/backend_analysis.dart';
 import '../models/diagnostic_scan.dart';
 import '../models/odometer.dart';
@@ -13,6 +14,7 @@ import '../models/vehicle_health.dart';
 import '../services/multi_session_aggregator.dart';
 import '../services/report_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/ai_usage.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
 import 'diagnostic_common.dart';
@@ -70,11 +72,11 @@ extension on _Severity {
   Color color(Palette palette) {
     switch (this) {
       case _Severity.critical:
-        return AppColors.error;
+        return palette.error;
       case _Severity.high:
-        return Color.lerp(AppColors.warning, AppColors.error, 0.55)!;
+        return Color.lerp(palette.warning, palette.error, 0.55)!;
       case _Severity.medium:
-        return AppColors.warning;
+        return palette.warning;
       case _Severity.low:
         return palette.onPrimary;
       case _Severity.unknown:
@@ -316,12 +318,11 @@ class _PreviewState {
 class _AiAnalysisScreenState extends State<AiAnalysisScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
-  final TextEditingController _search = TextEditingController();
   late final Set<String> _selected = <String>{...widget.initialSelection};
-  DateTimeRange? _range;
-  String _systemFilter = '';
-  String _severityFilter = '';
-  String _query = '';
+  _SessionFilters _filters = const _SessionFilters();
+
+  /// صفحة الجلسات المعروضة (من 0)، الأحدث أولاً.
+  int _page = 0;
   bool _showCompare = false;
   _PreviewState? _preview;
   bool _initialized = false;
@@ -354,7 +355,6 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
   @override
   void dispose() {
     _tabs.dispose();
-    _search.dispose();
     super.dispose();
   }
 
@@ -369,32 +369,6 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
     return controller.healthScans
         .where((scan) => scan.vehicleId.trim() == key)
         .toList(growable: false);
-  }
-
-  bool _matches(DiagnosticScanSession s) {
-    final range = _range;
-    if (range != null) {
-      final local = s.startedAt.toLocal();
-      final day = DateTime(local.year, local.month, local.day);
-      if (day.isBefore(range.start) || day.isAfter(range.end)) return false;
-    }
-    if (_systemFilter.isNotEmpty &&
-        !_sessionSystemKeys(s).contains(_systemFilter)) {
-      return false;
-    }
-    if (_severityFilter.isNotEmpty &&
-        !_sessionSeverities(s).any((item) => item.name == _severityFilter)) {
-      return false;
-    }
-    final query = _query.trim().toUpperCase();
-    if (query.isNotEmpty) {
-      final codes = <String>[
-        ..._sessionCodes(s),
-        ..._normCodes(s.freezeFrameCodes),
-      ];
-      if (!codes.any((code) => code.contains(query))) return false;
-    }
-    return true;
   }
 
   /// الاختيار الحالي مرتباً زمنياً (الأقدم أولاً) ومقصوراً على الجلسات الموجودة.
@@ -426,33 +400,24 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
     });
   }
 
-  void _clearFilters() {
-    setState(() {
-      _range = null;
-      _systemFilter = '';
-      _severityFilter = '';
-      _query = '';
-      _search.clear();
-    });
-  }
+  void _setFilters(_SessionFilters value) => setState(() {
+        _filters = value;
+        _page = 0;
+      });
 
-  Future<void> _pickRange(List<DiagnosticScanSession> sessions) async {
-    final now = DateTime.now();
-    var first = DateTime(now.year - 5);
-    for (final s in sessions) {
-      final local = s.startedAt.toLocal();
-      if (local.isBefore(first)) first = DateTime(local.year);
-    }
-    final picked = await showDateRangePicker(
+  Future<void> _openFilters(List<DiagnosticScanSession> sessions) {
+    AppHaptics.selection(context);
+    return showModalBottomSheet<void>(
       context: context,
-      firstDate: first,
-      lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: _range,
-      helpText: 'نطاق تاريخ الجلسات',
-      saveText: 'تطبيق',
+      showDragHandle: true,
+      isScrollControlled: true,
+      sheetAnimationStyle: AppMotion.sheetStyle(context),
+      builder: (_) => _FilterSheet(
+        initial: _filters,
+        sessions: sessions,
+        onChanged: _setFilters,
+      ),
     );
-    if (!mounted || picked == null) return;
-    setState(() => _range = picked);
   }
 
   void _runPreview(
@@ -597,32 +562,24 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
 
   Widget _buildSelectionTab(
       AppController controller, List<DiagnosticScanSession> sessions) {
-    final palette = Palette.of(context);
-    final filtered = sessions.where(_matches).toList(growable: false);
+    final filtered = sessions.where(_filters.matches).toList(growable: false);
+    final pages = (filtered.length / _sessionsPerPage).ceil();
+    // حذف جلسة أو تبديل المركبة قد يقصّر القائمة تحت الصفحة الحالية.
+    final page = _page.clamp(0, pages > 0 ? pages - 1 : 0);
+    final shown = filtered
+        .skip(page * _sessionsPerPage)
+        .take(_sessionsPerPage)
+        .toList(growable: false);
     final selected = _selectedSessions(sessions);
     final selectionKey = _selectionKey(selected);
     final preview = _preview?.key == selectionKey ? _preview : null;
     final enoughSelected = selected.length >= kMultiSessionMinSessions;
-    final systemKeys = <String>{
-      for (final letter in _familyLetters) 'family:$letter',
-      for (final s in sessions) ..._sessionSystemKeys(s),
-    }.toList();
-    final filtersActive = _range != null ||
-        _systemFilter.isNotEmpty ||
-        _severityFilter.isNotEmpty ||
-        _query.trim().isNotEmpty;
 
     return ListView(
       padding: kScreenPadding,
       children: [
         const SizedBox(height: 4),
-        const DiagNotice(
-          icon: Icons.cloud_outlined,
-          message: 'اختر جلستين على الأقل. يُرسل التطبيق بيانات الجلسات '
-              'المسجّلة إلى الخادم، والخادم وحده يجري التحليل الذكي — التطبيق '
-              'لا يستدعي أي نموذج ذكاء اصطناعي مباشرة.',
-        ),
-        const SizedBox(height: 12),
+        AiUsageLine(controller: controller.aiUsage, use: AiUse.analyses),
         if (controller.healthLoading) ...[
           const LinearProgressIndicator(minHeight: 2),
           const SizedBox(height: 8),
@@ -638,87 +595,18 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
         ],
         SectionHeader(
           title: 'جلسات الفحص المحفوظة',
-          subtitle: '${sessions.length} جلسة • المعروضة ${filtered.length}',
+          subtitle: _filters.count == 0
+              ? '${sessions.length} جلسة'
+              : '${filtered.length} من ${sessions.length} جلسة حسب الفلاتر',
           icon: Icons.history_rounded,
+          action: _FilterButton(
+            count: _filters.count,
+            onPressed: sessions.isEmpty
+                ? null
+                : () => unawaited(_openFilters(sessions)),
+          ),
         ),
         const SizedBox(height: 10),
-        TextField(
-          controller: _search,
-          onChanged: (value) => setState(() => _query = value),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-            hintText: 'بحث بكود عطل (مثل P0420)',
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'مسح البحث',
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () => setState(() {
-                      _query = '';
-                      _search.clear();
-                    }),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            InputChip(
-              avatar: const Icon(Icons.date_range_rounded, size: 16),
-              label: Text(_range == null
-                  ? 'كل التواريخ'
-                  : '${_shortDate(_range!.start)} – ${_shortDate(_range!.end)}'),
-              onPressed: () => unawaited(_pickRange(sessions)),
-              onDeleted:
-                  _range == null ? null : () => setState(() => _range = null),
-            ),
-            _MenuChip(
-              icon: Icons.account_tree_rounded,
-              label: _systemFilter.isEmpty
-                  ? 'كل الأنظمة'
-                  : _systemKeyLabel(_systemFilter),
-              active: _systemFilter.isNotEmpty,
-              options: <String, String>{
-                '': 'كل الأنظمة',
-                for (final key in systemKeys) key: _systemKeyLabel(key),
-              },
-              onSelected: (value) => setState(() => _systemFilter = value),
-            ),
-            _MenuChip(
-              icon: Icons.warning_amber_rounded,
-              label: _severityFilter.isEmpty
-                  ? 'كل درجات الخطورة'
-                  : 'الخطورة: ${_Severity.values.byName(_severityFilter).label}',
-              active: _severityFilter.isNotEmpty,
-              options: <String, String>{
-                '': 'كل درجات الخطورة',
-                for (final severity in _Severity.values)
-                  severity.name: 'خطورة ${severity.label}',
-              },
-              onSelected: (value) => setState(() => _severityFilter = value),
-            ),
-            if (filtersActive)
-              TextButton(
-                onPressed: _clearFilters,
-                child: const Text('مسح الفلاتر'),
-              ),
-          ],
-        ),
-        if (_severityFilter.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            'الخطورة من تحليل الخادم المحفوظ مع كل جلسة؛ الكود بلا تحليل '
-            'محفوظ يُعدّ «غير معروفة».',
-            style: TextStyle(
-                fontSize: AppFontSize.micro, color: palette.textMuted),
-          ),
-        ],
-        const SizedBox(height: 12),
         _SelectionBar(
           selectedCount: selected.length,
           onClear: selected.isEmpty
@@ -747,25 +635,32 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
             child: EmptyState(
               icon: Icons.filter_alt_off_rounded,
               title: 'لا جلسات تطابق الفلاتر',
-              message: 'غيّر نطاق التاريخ أو النظام أو الخطورة أو كود البحث.',
+              message: 'غيّر التاريخ أو النظام أو الخطورة من زر الفلاتر.',
               compact: true,
               action: TextButton(
-                onPressed: _clearFilters,
+                onPressed: () => _setFilters(const _SessionFilters()),
                 child: const Text('مسح الفلاتر'),
               ),
             ),
           )
-        else
-          for (var i = 0; i < filtered.length; i++)
+        else ...[
+          for (var i = 0; i < shown.length; i++)
             MotionEntrance(
               index: i,
               child: _SessionTile(
-                session: filtered[i],
-                selected: _selected.contains(filtered[i].id),
-                onToggle: () => _toggle(filtered[i]),
-                onDetails: () => unawaited(_openDetails(filtered[i])),
+                session: shown[i],
+                selected: _selected.contains(shown[i].id),
+                onToggle: () => _toggle(shown[i]),
+                onDetails: () => unawaited(_openDetails(shown[i])),
               ),
             ),
+          if (pages > 1)
+            _Pager(
+              page: page,
+              pages: pages,
+              onPage: (value) => setState(() => _page = value),
+            ),
+        ],
         const SizedBox(height: 12),
         if (selected.isNotEmpty) ...[
           SectionHeader(
@@ -779,15 +674,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           ),
           const SizedBox(height: 8),
           if (_showCompare) _CompareTable(sessions: selected),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: enoughSelected && !controller.reportGenerating
-                  ? () => unawaited(_comparisonReport(controller, selected))
-                  : null,
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-              label: const Text('تقرير مقارنة الجلسات'),
-            ),
+          OutlinedButton.icon(
+            onPressed: enoughSelected && !controller.reportGenerating
+                ? () => unawaited(_comparisonReport(controller, selected))
+                : null,
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            label: const Text('تقرير مقارنة الجلسات'),
           ),
           const SizedBox(height: 14),
         ],
@@ -799,15 +691,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           icon: Icons.outbox_rounded,
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 46,
-          child: ElevatedButton.icon(
-            onPressed: selected.isEmpty
-                ? null
-                : () => _runPreview(controller, selected),
-            icon: const Icon(Icons.visibility_rounded, size: 19),
-            label: const Text('معاينة ما سيُرسل'),
-          ),
+        ElevatedButton.icon(
+          onPressed:
+              selected.isEmpty ? null : () => _runPreview(controller, selected),
+          icon: const Icon(Icons.visibility_rounded, size: 19),
+          label: const Text('معاينة ما سيُرسل'),
         ),
         const SizedBox(height: 10),
         if (preview != null)
@@ -856,7 +744,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
           ),
           const SizedBox(height: 12),
         ] else if (!running && error != null) ...[
-          ErrorBanner(message: error),
+          AiLimitGate(
+            controller: controller.aiUsage,
+            use: AiUse.analyses,
+            refusal: controller.multiAnalysisRefusal,
+            child: ErrorBanner(message: error),
+          ),
           const SizedBox(height: 12),
         ],
         if (!running && status != null) ...[
@@ -891,7 +784,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
             const SizedBox(height: 10),
             AskAssistantButton(
               source: 'ai_analysis',
-              label: 'اسأل المساعد عن هذا التحليل',
+              hint: 'اسأل AI عن هذا التحليل',
               attachments: (c, language) {
                 final vehicleId = c.assistantVehicleId;
                 if (vehicleId == null) return const <AssistantAttachment?>[];
@@ -1023,61 +916,278 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen>
 // عناصر واجهة الاختيار
 // ============================================================
 
-class _MenuChip extends StatelessWidget {
-  const _MenuChip({
-    required this.icon,
-    required this.label,
-    required this.options,
-    required this.onSelected,
-    this.active = false,
-  });
+/// الجلسات في كل صفحة من القائمة.
+const int _sessionsPerPage = 5;
 
-  final IconData icon;
-  final String label;
-  final Map<String, String> options;
-  final ValueChanged<String> onSelected;
-  final bool active;
+/// فلاتر قائمة الجلسات. القيمة الفارغة = بلا قيد.
+@immutable
+class _SessionFilters {
+  const _SessionFilters({this.range, this.system = '', this.severity = ''});
+
+  final DateTimeRange? range;
+  final String system;
+  final String severity;
+
+  int get count =>
+      (range == null ? 0 : 1) +
+      (system.isEmpty ? 0 : 1) +
+      (severity.isEmpty ? 0 : 1);
+
+  bool matches(DiagnosticScanSession s) {
+    if (range case final range?) {
+      final local = s.startedAt.toLocal();
+      final day = DateTime(local.year, local.month, local.day);
+      if (day.isBefore(range.start) || day.isAfter(range.end)) return false;
+    }
+    if (system.isNotEmpty && !_sessionSystemKeys(s).contains(system)) {
+      return false;
+    }
+    return severity.isEmpty ||
+        _sessionSeverities(s).any((item) => item.name == severity);
+  }
+}
+
+/// أيقونة الفلاتر، وعليها عدد المفعّل منها حتى لا تُنسى قائمة مقصوصة.
+class _FilterButton extends StatelessWidget {
+  const _FilterButton({required this.count, required this.onPressed});
+
+  final int count;
+
+  /// null = لا جلسات بعد.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final color = active ? palette.onPrimary : palette.textMuted;
-    return PopupMenuButton<String>(
-      tooltip: label,
-      onSelected: onSelected,
-      itemBuilder: (context) => [
-        for (final entry in options.entries)
-          PopupMenuItem<String>(value: entry.key, child: Text(entry.value)),
-      ],
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? color.withValues(alpha: 0.10) : null,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: active ? color : palette.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  fontWeight: FontWeight.w600,
-                  color: palette.text,
-                ),
+    return IconButton(
+      key: const ValueKey('session-filters'),
+      tooltip: count == 0 ? 'فلاتر الجلسات' : 'فلاتر الجلسات، $count مفعّلة',
+      onPressed: onPressed,
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        child: Icon(Icons.filter_list_rounded,
+            color: onPressed == null
+                ? null
+                : count > 0
+                    ? palette.onPrimary
+                    : palette.text),
+      ),
+    );
+  }
+}
+
+/// ورقة الفلاتر: كل تغيير يظهر في القائمة فوراً، والزر يذكر عدد النتائج.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({
+    required this.initial,
+    required this.sessions,
+    required this.onChanged,
+  });
+
+  final _SessionFilters initial;
+  final List<DiagnosticScanSession> sessions;
+  final ValueChanged<_SessionFilters> onChanged;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late _SessionFilters _filters = widget.initial;
+
+  void _set({DateTimeRange? range, String? system, String? severity}) {
+    _apply(_SessionFilters(
+      range: range ?? _filters.range,
+      system: system ?? _filters.system,
+      severity: severity ?? _filters.severity,
+    ));
+  }
+
+  void _apply(_SessionFilters value) {
+    AppHaptics.selection(context);
+    setState(() => _filters = value);
+    widget.onChanged(value);
+  }
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    var first = DateTime(now.year - 5);
+    for (final s in widget.sessions) {
+      final local = s.startedAt.toLocal();
+      if (local.isBefore(first)) first = DateTime(local.year);
+    }
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: first,
+      lastDate: DateTime(now.year, now.month, now.day),
+      initialDateRange: _filters.range,
+      helpText: 'نطاق تاريخ الجلسات',
+      saveText: 'تطبيق',
+    );
+    if (!mounted || picked == null) return;
+    _set(range: picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final range = _filters.range;
+    final systemKeys = <String>{
+      for (final letter in _familyLetters) 'family:$letter',
+      for (final s in widget.sessions) ..._sessionSystemKeys(s),
+    };
+    final found = widget.sessions.where(_filters.matches).length;
+
+    Widget group(String title, List<Widget> chips) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: AppFontSize.bodySmall,
+                      fontWeight: FontWeight.w800,
+                      color: palette.text)),
+              const SizedBox(height: AppSpace.sm),
+              Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.xs,
+                  children: chips),
+            ],
+          ),
+        );
+    Widget chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          onSelected: (_) => onTap(),
+        );
+
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+            child: SectionHeader(
+              title: 'فلاتر الجلسات',
+              icon: Icons.filter_list_rounded,
+              action: _filters.count == 0
+                  ? null
+                  : TextButton(
+                      onPressed: () => _apply(const _SessionFilters()),
+                      child: const Text('مسح الفلاتر'),
+                    ),
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  group('التاريخ', [
+                    chip('كل التواريخ', range == null, () {
+                      _apply(_SessionFilters(
+                          system: _filters.system,
+                          severity: _filters.severity));
+                    }),
+                    chip(
+                        range == null
+                            ? 'اختيار فترة'
+                            : '${_shortDate(range.start)} – '
+                                '${_shortDate(range.end)}',
+                        range != null,
+                        () => unawaited(_pickRange())),
+                  ]),
+                  group('النظام', [
+                    chip('كل الأنظمة', _filters.system.isEmpty,
+                        () => _set(system: '')),
+                    for (final key in systemKeys)
+                      chip(_systemKeyLabel(key), _filters.system == key,
+                          () => _set(system: key)),
+                  ]),
+                  group('الخطورة', [
+                    chip('كل الدرجات', _filters.severity.isEmpty,
+                        () => _set(severity: '')),
+                    for (final severity in _Severity.values)
+                      chip(severity.label, _filters.severity == severity.name,
+                          () => _set(severity: severity.name)),
+                  ]),
+                  Text(
+                    'الخطورة من تحليل الخادم المحفوظ مع كل جلسة؛ الكود بلا '
+                    'تحليل محفوظ يُعدّ «غير معروفة».',
+                    style: TextStyle(
+                        fontSize: AppFontSize.caption,
+                        height: 1.45,
+                        color: palette.textMuted),
+                  ),
+                ],
               ),
             ),
-            Icon(Icons.arrow_drop_down_rounded, size: 18, color: color),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: FilledButton(
+              key: const ValueKey('session-filters-show'),
+              onPressed: () => Navigator.pop(context),
+              child:
+                  Text(found == 0 ? 'لا جلسات مطابقة' : 'عرض الجلسات ($found)'),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// «السابق | صفحة 1 من 4 | التالي».
+class _Pager extends StatelessWidget {
+  const _Pager({required this.page, required this.pages, required this.onPage});
+
+  /// من 0.
+  final int page;
+  final int pages;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    Widget step(String key, String tooltip, bool forward, int target) =>
+        IconButton.outlined(
+          key: ValueKey(key),
+          tooltip: tooltip,
+          onPressed: target < 0 || target >= pages
+              ? null
+              : () {
+                  AppHaptics.selection(context);
+                  onPage(target);
+                },
+          icon: Icon(forward == rtl
+              ? Icons.chevron_left_rounded
+              : Icons.chevron_right_rounded),
+        );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        step('sessions-previous', 'الصفحة السابقة', false, page - 1),
+        const SizedBox(width: AppSpace.lg),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'صفحة ${page + 1} من $pages',
+            style: TextStyle(
+                fontSize: AppFontSize.bodySmall,
+                fontWeight: FontWeight.w700,
+                color: palette.text),
+          ),
+        ),
+        const SizedBox(width: AppSpace.lg),
+        step('sessions-next', 'الصفحة التالية', true, page + 1),
+      ],
     );
   }
 }
@@ -1148,8 +1258,8 @@ class _SessionTile extends StatelessWidget {
       ..sort((a, b) => a.index.compareTo(b.index));
     final statusColor = switch (s.status) {
       ScanStatus.completed => palette.onPrimary,
-      ScanStatus.partial => AppColors.warning,
-      ScanStatus.failed => AppColors.error,
+      ScanStatus.partial => palette.warning,
+      ScanStatus.failed => palette.error,
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1429,27 +1539,32 @@ class _PreviewCard extends StatelessWidget {
                   fontSize: AppFontSize.caption, color: palette.textMuted),
             )
           else
-            for (final entry in timeline)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _CodeLink('${entry['code']}'),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _timelineText(entry),
-                        style: TextStyle(
-                          fontSize: AppFontSize.caption,
-                          color: palette.text,
-                          height: 1.45,
+            _Truncated(
+              key: ValueKey('timeline:${preview.key}'),
+              children: [
+                for (final entry in timeline)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _CodeLink('${entry['code']}'),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _timelineText(entry),
+                            style: TextStyle(
+                              fontSize: AppFontSize.caption,
+                              color: palette.text,
+                              height: 1.45,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
+            ),
           const SizedBox(height: 6),
           Text(
             'يُرسل أيضاً: بيانات المركبة (مع رقم الهيكل)، حالة الأنظمة '
@@ -1461,15 +1576,12 @@ class _PreviewCard extends StatelessWidget {
                 height: 1.45),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 46,
-            child: ElevatedButton.icon(
-              onPressed: running ? null : onSubmit,
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: Text(running
-                  ? 'جارٍ التحليل على الخادم…'
-                  : 'إرسال للتحليل على الخادم'),
-            ),
+          ElevatedButton.icon(
+            onPressed: running ? null : onSubmit,
+            icon: const Icon(Icons.send_rounded, size: 18),
+            label: Text(running
+                ? 'جارٍ التحليل على الخادم…'
+                : 'إرسال للتحليل على الخادم'),
           ),
         ],
       ),
@@ -1498,6 +1610,32 @@ class _PreviewCard extends StatelessWidget {
     if (title != null && '$title'.trim().isNotEmpty) parts.insert(0, '$title');
     return parts.join(' • ');
   }
+}
+
+/// أول [_shown] عناصر من قائمة طويلة، والباقي خلف «عرض المزيد».
+class _Truncated extends StatelessWidget {
+  const _Truncated({super.key, required this.children});
+
+  static const int _shown = 3;
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...children.take(_shown),
+          if (children.length > _shown)
+            MotionExpandable(
+              title: 'عرض المزيد (${children.length - _shown})',
+              expandedTitle: 'عرض أقل',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children.sublist(_shown),
+              ),
+            ),
+        ],
+      );
 }
 
 class _RunningCard extends StatelessWidget {
@@ -1661,9 +1799,20 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
       );
     }
 
+    final groups = <(String, List<String>, bool)>[
+      ('أكواد مخزّنة (Mode 03)', session.dtcCodes, _storedRead(session)),
+      ('أكواد معلّقة (Mode 07)', session.pendingCodes, _pendingRead(session)),
+      (
+        'أكواد دائمة (Mode 0A)',
+        session.permanentCodes,
+        _permanentRead(session)
+      ),
+      ('أكواد إطار التجميد', session.freezeFrameCodes, true),
+    ];
+
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.85,
+      initialChildSize: 0.7,
       minChildSize: 0.4,
       maxChildSize: 0.95,
       builder: (context, scrollController) => ListView(
@@ -1685,116 +1834,126 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
                 fontSize: AppFontSize.caption, color: palette.textMuted),
           ),
           const SizedBox(height: 12),
+          // المهم أولاً؛ وما عداه خلف «عرض المزيد».
           DiagInfoRow(label: 'الحالة', value: session.status.label),
-          if (session.completedAt != null)
-            DiagInfoRow(
-              label: 'انتهت',
-              value: formatRecordTime(session.completedAt!.toLocal()),
-            ),
           DiagInfoRow(
             label: 'لمبة MIL',
             value: formatDiagFlag(session.milOn, yes: 'مضاءة', no: 'مطفأة'),
           ),
           DiagInfoRow(label: 'العدّاد', value: _odometerText(session)),
-          DiagInfoRow(
-            label: 'الفيرموير',
-            value: session.firmwareVersion ?? 'غير مسجّل',
-            ltr: session.firmwareVersion != null,
-          ),
-          if (session.protocol.isNotEmpty)
-            DiagInfoRow(
-                label: 'البروتوكول', value: session.protocol, ltr: true),
-          DiagInfoRow(
-            label: 'تغطية البيانات',
-            value: '${(session.dataCoverage * 100).round()}%',
-          ),
-          const Divider(height: 22),
-          codeGroup(
-              'أكواد مخزّنة (Mode 03)', session.dtcCodes, _storedRead(session)),
-          codeGroup('أكواد معلّقة (Mode 07)', session.pendingCodes,
-              _pendingRead(session)),
-          codeGroup('أكواد دائمة (Mode 0A)', session.permanentCodes,
-              _permanentRead(session)),
-          if (session.freezeFrameCodes.isNotEmpty)
-            codeGroup('أكواد إطار التجميد', session.freezeFrameCodes, true),
-          if (faults.isNotEmpty) ...[
-            const Divider(height: 22),
-            Text(
-              'تحليل الخادم المحفوظ مع الجلسة',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: AppFontSize.bodySmall,
-                color: palette.text,
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final entry in faults.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _CodeLink(entry.key),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        [
-                          if (entry.value['title'] != null)
-                            '${entry.value['title']}',
-                          'الخطورة: ${_severityOf(entry.value['severity']).label}',
-                        ].join(' • '),
-                        style: TextStyle(
-                            fontSize: AppFontSize.caption,
-                            color: palette.text,
-                            height: 1.45),
+          const SizedBox(height: 10),
+          // المخزّنة دائماً (ولو لم تُقرأ)، وغيرها حين تحمل أكواداً فعلاً.
+          for (final (index, (title, list, read)) in groups.indexed)
+            if (index == 0 || list.isNotEmpty) codeGroup(title, list, read),
+          MotionExpandable(
+            key: const ValueKey('session-more'),
+            title: 'عرض المزيد',
+            expandedTitle: 'عرض أقل',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (session.completedAt != null)
+                  DiagInfoRow(
+                    label: 'انتهت',
+                    value: formatRecordTime(session.completedAt!.toLocal()),
+                  ),
+                DiagInfoRow(
+                  label: 'الفيرموير',
+                  value: session.firmwareVersion ?? 'غير مسجّل',
+                  ltr: session.firmwareVersion != null,
+                ),
+                if (session.protocol.isNotEmpty)
+                  DiagInfoRow(
+                      label: 'البروتوكول', value: session.protocol, ltr: true),
+                DiagInfoRow(
+                  label: 'تغطية البيانات',
+                  value: '${(session.dataCoverage * 100).round()}%',
+                ),
+                const SizedBox(height: 10),
+                for (final (index, (title, list, read)) in groups.indexed)
+                  if (list.isEmpty && (index == 1 || index == 2))
+                    codeGroup(title, list, read),
+                if (faults.isNotEmpty) ...[
+                  const Divider(height: 22),
+                  Text(
+                    'تحليل الخادم المحفوظ مع الجلسة',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.bodySmall,
+                      color: palette.text,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final entry in faults.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _CodeLink(entry.key),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              [
+                                if (entry.value['title'] != null)
+                                  '${entry.value['title']}',
+                                'الخطورة: ${_severityOf(entry.value['severity']).label}',
+                              ].join(' • '),
+                              style: TextStyle(
+                                  fontSize: AppFontSize.caption,
+                                  color: palette.text,
+                                  height: 1.45),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-          ],
-          if (systems.isNotEmpty) ...[
-            const Divider(height: 22),
-            Text(
-              'حالة الأنظمة في هذه الجلسة',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: AppFontSize.bodySmall,
-                color: palette.text,
-              ),
+                ],
+                if (systems.isNotEmpty) ...[
+                  const Divider(height: 22),
+                  Text(
+                    'حالة الأنظمة في هذه الجلسة',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.bodySmall,
+                      color: palette.text,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final status in systems)
+                    DiagInfoRow(
+                      label: status.system.label,
+                      value: status.state.label,
+                      note: [
+                        if (status.codes.isNotEmpty) status.codes.join('، '),
+                        if (status.reason.isNotEmpty) status.reason,
+                      ].join(' — '),
+                    ),
+                ],
+                if (codes.isNotEmpty) ...[
+                  const Divider(height: 22),
+                  Text(
+                    'دورة حياة الأكواد (سجل التطبيق)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppFontSize.bodySmall,
+                      color: palette.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'أول مشاهدة هي ما سجّله التطبيق، وليست بالضرورة تاريخ العطل '
+                    'الحقيقي في وحدة التحكم.',
+                    style: TextStyle(
+                        fontSize: AppFontSize.micro, color: palette.textMuted),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final code in codes)
+                    _LifecycleRow(code: code, record: records[code]),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
-            for (final status in systems)
-              DiagInfoRow(
-                label: status.system.label,
-                value: status.state.label,
-                note: [
-                  if (status.codes.isNotEmpty) status.codes.join('، '),
-                  if (status.reason.isNotEmpty) status.reason,
-                ].join(' — '),
-              ),
-          ],
-          if (codes.isNotEmpty) ...[
-            const Divider(height: 22),
-            Text(
-              'دورة حياة الأكواد (سجل التطبيق)',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: AppFontSize.bodySmall,
-                color: palette.text,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'أول مشاهدة هي ما سجّله التطبيق، وليست بالضرورة تاريخ العطل '
-              'الحقيقي في وحدة التحكم.',
-              style: TextStyle(
-                  fontSize: AppFontSize.micro, color: palette.textMuted),
-            ),
-            const SizedBox(height: 8),
-            for (final code in codes)
-              _LifecycleRow(code: code, record: records[code]),
-          ],
+          ),
           const Divider(height: 22),
           Text(
             'ملاحظاتك على الجلسة',
@@ -1815,19 +1974,16 @@ class _SessionDetailsSheetState extends State<_SessionDetailsSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: _saving ? null : () => unawaited(_save(controller)),
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_rounded, size: 18),
-              label: const Text('حفظ الملاحظات'),
-            ),
+          ElevatedButton.icon(
+            onPressed: _saving ? null : () => unawaited(_save(controller)),
+            icon: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_rounded, size: 18),
+            label: const Text('حفظ الملاحظات'),
           ),
         ],
       ),
@@ -1907,12 +2063,45 @@ class _AnalysisResultView extends StatelessWidget {
         ),
       );
 
-  /// جسم قسم: غائب عن الاستجابة / فارغ / محتوى.
-  Widget _body(
-      BuildContext context, String key, bool empty, Widget Function() content) {
-    if (_missing(key)) return _muted(context, 'لم يُرسل الخادم هذا القسم.');
-    if (empty) return _muted(context, 'لا عناصر في هذا القسم من الخادم.');
-    return content();
+  /// بطاقة قسم: عنوانها فقط، ومحتواها خلف «عرض المزيد». القسم الغائب عن
+  /// الاستجابة أو الفارغ يقول ذلك مباشرة بدل زر يفتح على لا شيء.
+  Widget _section(
+    BuildContext context,
+    String key, {
+    required String title,
+    required IconData icon,
+    required bool empty,
+    required Widget Function() content,
+    int? count,
+    String? note,
+    String? alert,
+  }) {
+    final Widget child;
+    if (_missing(key)) {
+      child = _muted(context, 'لم يُرسل الخادم هذا القسم.');
+    } else if (empty) {
+      child = _muted(context, 'لا عناصر في هذا القسم من الخادم.');
+    } else {
+      child = MotionExpandable(
+        key: ValueKey('result-more:$key'),
+        title: count == null ? 'عرض المزيد' : 'عرض المزيد ($count)',
+        expandedTitle: 'عرض أقل',
+        // ما يمسّ السلامة لا يختفي مع البطاقة المطوية.
+        icon: alert == null ? null : Icons.warning_rounded,
+        subtitle: alert,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (note != null) ...[
+              _muted(context, note),
+              const SizedBox(height: 10),
+            ],
+            content(),
+          ],
+        ),
+      );
+    }
+    return DiagCard(title: title, icon: icon, child: child);
   }
 
   @override
@@ -1951,6 +2140,38 @@ class _AnalysisResultView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            child: MotionExpandable(
+              key: const ValueKey('result-disclaimer'),
+              title: 'إخلاء المسؤولية وملاحظة التطبيق',
+              icon: Icons.gavel_rounded,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DiagNotice(
+                      icon: Icons.gavel_rounded,
+                      title: 'إخلاء مسؤولية الخادم',
+                      message: r.disclaimer ??
+                          'لم يُرسل الخادم نص إخلاء مسؤولية مع هذه النتيجة.',
+                    ),
+                    const SizedBox(height: 8),
+                    const DiagNotice(
+                      color: AppColors.warning,
+                      icon: Icons.health_and_safety_outlined,
+                      title: 'ملاحظة التطبيق',
+                      message: _appSafetyNote,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
         if (r.isPartial) ...[
           DiagNotice(
             color: AppColors.warning,
@@ -1963,26 +2184,27 @@ class _AnalysisResultView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        DiagCard(
+        _section(
+          context,
+          'summary',
           title: 'ملخص التحليل',
-          subtitle: [
+          icon: Icons.psychology_rounded,
+          empty: r.summary == null,
+          note: [
             'من الخادم',
             if (r.generatedAt != null)
               formatRecordTime(r.generatedAt!.toLocal()),
           ].join(' • '),
-          icon: Icons.psychology_rounded,
-          child: Column(
+          content: () => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _body(context, 'summary', r.summary == null, () {
-                return Text(
-                  r.summary!,
-                  style: TextStyle(
-                      fontSize: AppFontSize.bodySmall,
-                      color: palette.text,
-                      height: 1.6),
-                );
-              }),
+              Text(
+                r.summary!,
+                style: TextStyle(
+                    fontSize: AppFontSize.bodySmall,
+                    color: palette.text,
+                    height: 1.6),
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
@@ -2003,32 +2225,43 @@ class _AnalysisResultView extends StatelessWidget {
             ],
           ),
         ),
-        DiagCard(
+        _section(
+          context,
+          'relatedFaults',
           title: 'الأعطال المترابطة',
-          subtitle: 'ظهورها معاً لا يعني أن أحدها سبب الآخر',
           icon: Icons.hub_rounded,
-          child: _body(context, 'relatedFaults', r.relatedFaults.isEmpty, () {
+          empty: r.relatedFaults.isEmpty,
+          count: r.relatedFaults.length,
+          note: 'ظهورها معاً لا يعني أن أحدها سبب الآخر',
+          content: () {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final group in r.relatedFaults) _RelatedGroup(group),
               ],
             );
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'rootCauses',
           title: 'الأسباب الجذرية',
-          subtitle: 'مرتبة حسب درجة الترجيح المعلنة من الخادم',
           icon: Icons.account_tree_rounded,
-          child: _body(context, 'rootCauses', r.rootCauses.isEmpty, () {
+          empty: r.rootCauses.isEmpty,
+          count: r.rootCauses.length,
+          note: 'مرتبة حسب درجة الترجيح المعلنة من الخادم',
+          content: () {
             return _RootCauses(r.rootCauses);
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'recurringFaults',
           title: 'الأعطال المتكررة',
           icon: Icons.repeat_rounded,
-          child:
-              _body(context, 'recurringFaults', r.recurringFaults.isEmpty, () {
+          empty: r.recurringFaults.isEmpty,
+          count: r.recurringFaults.length,
+          content: () {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2059,13 +2292,16 @@ class _AnalysisResultView extends StatelessWidget {
                   ),
               ],
             );
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'sensorDegradation',
           title: 'تدهور الحساسات',
           icon: Icons.trending_down_rounded,
-          child: _body(
-              context, 'sensorDegradation', r.sensorDegradation.isEmpty, () {
+          empty: r.sensorDegradation.isEmpty,
+          count: r.sensorDegradation.length,
+          content: () {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2086,35 +2322,48 @@ class _AnalysisResultView extends StatelessWidget {
                   ),
               ],
             );
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'repairPriorities',
           title: 'أولويات الإصلاح',
-          subtitle: '1 = الأعلى أولوية',
           icon: Icons.format_list_numbered_rounded,
-          child: _body(context, 'repairPriorities', r.repairPriorities.isEmpty,
-              () {
+          empty: r.repairPriorities.isEmpty,
+          count: r.repairPriorities.length,
+          note: '1 = الأعلى أولوية',
+          alert: r.repairPriorities.any((item) => item.safetyCritical == true)
+              ? 'يتضمن ما يتعلق بالسلامة'
+              : null,
+          content: () {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final item in r.repairPriorities) _PriorityRow(item),
               ],
             );
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'recommendedTests',
           title: 'الفحوص الموصى بها',
           icon: Icons.checklist_rounded,
-          child: _body(context, 'recommendedTests', r.recommendedTests.isEmpty,
-              () {
+          empty: r.recommendedTests.isEmpty,
+          count: r.recommendedTests.length,
+          content: () {
             return _Bullets(items: r.recommendedTests);
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'futureRisks',
           title: 'المخاطر المستقبلية',
-          subtitle: 'توقعات من الخادم وليست أعطالاً قائمة',
           icon: Icons.upcoming_rounded,
-          child: _body(context, 'futureRisks', r.futureRisks.isEmpty, () {
+          empty: r.futureRisks.isEmpty,
+          count: r.futureRisks.length,
+          note: 'توقعات من الخادم وليست أعطالاً قائمة',
+          content: () {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2131,36 +2380,24 @@ class _AnalysisResultView extends StatelessWidget {
                   ),
               ],
             );
-          }),
+          },
         ),
-        DiagCard(
+        _section(
+          context,
+          'limitations',
           title: 'القيود',
           icon: Icons.report_gmailerrorred_rounded,
-          child: _body(context, 'limitations', r.limitations.isEmpty, () {
+          empty: r.limitations.isEmpty,
+          count: r.limitations.length,
+          content: () {
             return _Bullets(items: r.limitations);
-          }),
-        ),
-        DiagNotice(
-          icon: Icons.gavel_rounded,
-          title: 'إخلاء مسؤولية الخادم',
-          message: r.disclaimer ??
-              'لم يُرسل الخادم نص إخلاء مسؤولية مع هذه النتيجة.',
-        ),
-        const SizedBox(height: 8),
-        const DiagNotice(
-          color: AppColors.warning,
-          icon: Icons.health_and_safety_outlined,
-          title: 'ملاحظة التطبيق',
-          message: _appSafetyNote,
+          },
         ),
         const SizedBox(height: 14),
-        SizedBox(
-          height: 46,
-          child: ElevatedButton.icon(
-            onPressed: reportEnabled ? onReport : null,
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
-            label: const Text('تقرير PDF للتحليل'),
-          ),
+        ElevatedButton.icon(
+          onPressed: reportEnabled ? onReport : null,
+          icon: const Icon(Icons.picture_as_pdf_rounded, size: 19),
+          label: const Text('تقرير PDF للتحليل'),
         ),
       ],
     );
@@ -2233,12 +2470,12 @@ class _RootCauses extends StatelessWidget {
       if (items == null || items.isEmpty) continue;
       final (color, icon, label) = switch (likelihood) {
         CauseLikelihood.confirmed => (
-            AppColors.error,
+            palette.error,
             Icons.verified_rounded,
             'سبب مؤكد (أعلنه الخادم)'
           ),
         CauseLikelihood.likely => (
-            AppColors.warning,
+            palette.warning,
             Icons.priority_high_rounded,
             'سبب مرجّح'
           ),
@@ -2315,19 +2552,19 @@ class _PriorityRow extends StatelessWidget {
     final palette = Palette.of(context);
     final critical = item.safetyCritical == true;
     return _ItemBox(
-      accent: critical ? AppColors.error : palette.onPrimary,
+      accent: critical ? palette.error : palette.onPrimary,
       leading: Row(
         children: [
           CircleAvatar(
             radius: 13,
-            backgroundColor: (critical ? AppColors.error : palette.onPrimary)
+            backgroundColor: (critical ? palette.error : palette.onPrimary)
                 .withValues(alpha: 0.12),
             child: Text(
               item.priority?.toString() ?? '—',
               style: TextStyle(
                 fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w800,
-                color: critical ? AppColors.error : palette.onPrimary,
+                color: critical ? palette.error : palette.onPrimary,
               ),
             ),
           ),

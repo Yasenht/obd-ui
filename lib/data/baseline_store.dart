@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/baseline.dart';
 import '../services/baseline_collector.dart';
+import 'account_storage.dart';
 
 /// نتيجة تحميل حالة جامع خط الأساس لمركبة.
 class BaselineStoreLoadResult {
@@ -104,7 +105,7 @@ class BaselineStore {
     return _serialize(() async {
       final prefs = await _preferences;
       final key = collectorKey(vehicleId);
-      final raw = prefs.getString(key);
+      final raw = await prefs.loadString(key);
       BaselineCollector fresh() => BaselineCollector(
             vehicleId: vehicleId,
             config: config,
@@ -155,7 +156,7 @@ class BaselineStore {
     return _serialize(() async {
       final prefs = await _preferences;
       final key = remoteKey(vehicleId);
-      final raw = prefs.getString(key);
+      final raw = await prefs.loadString(key);
       if (raw == null || raw.isEmpty) return null;
       try {
         final decoded = jsonDecode(raw);

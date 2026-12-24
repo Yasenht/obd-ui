@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/trip.dart';
+import 'account_storage.dart';
 
 /// نتيجة تحميل سجل الرحلات لمركبة.
 class TripLoadResult {
@@ -50,7 +51,7 @@ class TripSnapshotLoad {
 class TripStore {
   TripStore({
     Future<SharedPreferences> Function()? preferencesLoader,
-    this.maxTripsPerVehicle = 200,
+    this.maxTripsPerVehicle = defaultMaxTrips,
     this.maxBackupItems = 20,
   }) : _preferencesLoader = preferencesLoader ?? SharedPreferences.getInstance;
 
@@ -58,6 +59,7 @@ class TripStore {
   Future<SharedPreferences>? _prefs;
   Future<SharedPreferences> get _preferences => _prefs ??= _preferencesLoader();
 
+  static const int defaultMaxTrips = 200;
   final int maxTripsPerVehicle;
   final int maxBackupItems;
 
@@ -124,7 +126,7 @@ class TripStore {
   Future<TripLoadResult> _readTrips(String vehicleId) async {
     final prefs = await _preferences;
     final key = tripsKey(vehicleId);
-    final raw = prefs.getString(key);
+    final raw = await prefs.loadString(key);
     if (raw == null || raw.isEmpty) {
       return const TripLoadResult(trips: <TripSummary>[]);
     }
@@ -208,7 +210,7 @@ class TripStore {
   Future<TripSnapshotLoad> loadInProgress(String vehicleId) =>
       _serialize(() async {
         final prefs = await _preferences;
-        final raw = prefs.getString(inProgressKey(vehicleId));
+        final raw = await prefs.loadString(inProgressKey(vehicleId));
         if (raw == null || raw.isEmpty) return const TripSnapshotLoad();
         Object? decoded;
         try {

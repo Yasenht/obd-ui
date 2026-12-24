@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/fault_insight.dart';
 import '../obd_protocol.dart';
 
 import '../theme/app_colors.dart';
@@ -354,7 +355,6 @@ class DiagNotice extends StatelessWidget {
             if (onDismiss != null)
               IconButton(
                 tooltip: 'إخفاء',
-                visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close_rounded,
                     size: 18, color: palette.textMuted),
                 onPressed: onDismiss,
@@ -392,22 +392,18 @@ class LegacyFirmwareNotice extends StatelessWidget {
 
 /// يحوّل خطورة العطل كما وردت من خدمة التحليل (نص و/أو نسبة) إلى نبرة
 /// دلالية موحدة. لا يخترع خطورة: بلا بيانات تُرجع [StatusTone.neutral].
-StatusTone severityToneOf(String? severity, [double? percentage]) {
-  final text = (severity ?? '').toLowerCase();
-  if (RegExp(r'critical|severe|high|حرج|خطير|عال').hasMatch(text)) {
-    return StatusTone.critical;
-  }
-  if (RegExp(r'medium|moderate|متوسط').hasMatch(text)) {
-    return StatusTone.warning;
-  }
-  if (RegExp(r'low|minor|منخفض|بسيط').hasMatch(text)) return StatusTone.info;
-  if (percentage != null) {
-    if (percentage >= 70) return StatusTone.critical;
-    if (percentage >= 40) return StatusTone.warning;
-    return StatusTone.info;
-  }
-  return StatusTone.neutral;
-}
+StatusTone severityToneOf(String? severity, [double? percentage]) =>
+    faultSeverityTone(faultSeverityOf(severity, percentage));
+
+/// لون الرتبة: الحرج والمرتفع أحمر، والتحذير كهرماني، والباقي معلومة/محايد.
+StatusTone faultSeverityTone(FaultSeverityLevel level) => switch (level) {
+      FaultSeverityLevel.critical ||
+      FaultSeverityLevel.high =>
+        StatusTone.critical,
+      FaultSeverityLevel.warning => StatusTone.warning,
+      FaultSeverityLevel.info => StatusTone.info,
+      FaultSeverityLevel.unknown => StatusTone.neutral,
+    };
 
 /// شارة خطورة بأيقونة ونص (لا تعتمد على اللون وحده).
 class SeverityTag extends StatelessWidget {

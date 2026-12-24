@@ -892,3 +892,699 @@ No other existing test was changed. The existing registration widget tests (`wid
 - Catalog parse time and memory on low-end phones. The parse runs in an isolate above 256 KB; it has not been profiled on a device.
 - English-locale rendering of the new screens (strings exist; no widget test).
 - **Native build:** not built in this session. No native, plugin or dependency changes were made; only an asset folder was added to `pubspec.yaml`.
+
+
+# Part 9 — Home screen hero card and connection transition (2026-12-10)
+
+Scope: `HOME_SCREEN_HERO_CARD_REDESIGN.md`. Changes: `CHANGELOG.md`. Motion spec: `ANIMATION_GUIDELINES.md` → Home connection transition.
+
+## 49. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues**. A whole-project analyze still reports the 8 pre-existing findings in the untracked `video_production/` folder; not touched. |
+| `dart format` (changed files) | Clean |
+| `flutter test` (full suite, final code) | **772 passed, 0 failed** (764 + 8 new) |
+| iOS Simulator build | `flutter run` is blocked: CocoaPods is not installed, and the iOS project still has CocoaPods integration. The app was therefore built with `xcodebuild` on `ios/Runner.xcodeproj`, using the Flutter-generated config, plus a **command-line-only** `IPHONEOS_DEPLOYMENT_TARGET=15.0`, because Xcode 27 rejects the project's 13.0. **BUILD SUCCEEDED.** No project or system file was changed. `ios/Flutter/Generated.xcconfig` was regenerated back to `lib/main.dart` afterwards. |
+| Android emulator | Not run. No AVD exists on this machine, and Gradle builds are left to the owner's terminal. |
+
+**New test file:** `test/home_hero_card_test.dart`, 8 widget tests. It uses a scripted `BleObdService` fake that emits the same status stream as the real service.
+
+| Test | Covers |
+|---|---|
+| connect → connecting → failed + Retry → connected | Real "connecting" state; duplicate taps send no second request; localized failure message and Retry; no false "connected"; a WelcomeFlightLayer appears; the image size is identical at mid-transition and at the end while the card rises; the card is removed at ~350 ms; repeated `connected` events do not replay; a drop restores the card with vehicle data intact |
+| interrupted transition | A drop mid-flight removes the layer and reverses safely; a reconnect collapses again |
+| sheet covers home | Connecting while a modal covers Home draws no flight over it; the final state is applied |
+| reduced motion | Fade only, no flight layer |
+| already connected at mount | No welcome card and no animation |
+| English LTR vs Arabic RTL | Placement mirrors (identity, action buttons, year/odometer order); the VIN stays LTR |
+| VIN copy | Clipboard text; message; check icon that reverts |
+| 320 pt phone | No overflow (this found a real 5 px overflow, fixed in §52) |
+
+## 50. iOS Simulator verification (simulated connection)
+
+Development preview `tool/dev_preview/home_hero_preview.dart` on the iPhone 17 Pro and iPad mini (A17 Pro) simulators, iOS 26.5, debug build. The **Bluetooth service and backend are simulated**; this is not a physical-device test.
+
+| Checked | Result |
+|---|---|
+| Arabic light: disconnected, connecting, failed + Retry, connected | Pass |
+| English light: disconnected, connected (mirrored layout) | Pass |
+| Arabic and English dark mode | Pass |
+| Connected but ECU silent → "الجهاز متصل" (warning tone) | Pass |
+| Drop connection → welcome card returns, data kept | Pass. The existing "unexpected disconnect" alert also raised the bell count. |
+| ~350 ms collapse toward the badge, vehicle card rising, image unchanged | Pass. Checked frame by frame at ×5 slow motion: about 1.9 s at ×5, so ~375 ms including capture granularity. |
+| VIN copy | Pass. Simulator clipboard = `KMHEC41BBBA229520`. |
+| Switch vehicle, Edit photo, Health History, Diagnostic History | Pass. Each opens its existing sheet or screen. |
+| iPad mini layout | Pass. Image capped at 300 pt; no clipping. |
+| Runtime log | No Flutter exceptions, overflows or assertions. Only `BLE scan failed (CBManagerStateUnsupported)` from existing scan code, which is expected on a simulator. |
+
+Captures are in `docs/screenshots/home_hero_card/` (01–12 plus two transition videos and a frame sheet). Capturing stopped at the owner's request. Reduced motion was verified by widget test only, not on the simulator.
+
+## 51. Existing tests adjusted
+
+| File | Change |
+|---|---|
+| `test/home_screen_test.dart` | New copy ("مرحباً بك في DriveScope", "الاتصال بالجهاز"). Still checks that Device Management opens, now from both the button and "إدارة الأجهزة". The identity is now nickname + "Toyota Camry" instead of the uppercase make line; added the edit-photo tooltip. |
+| `test/ui_design_system_test.dart` | New welcome copy. The "اختر مركبتك" line moved to the vehicle card's empty state ("حدّد مركبة مسجّلة"). |
+| `test/widget_test.dart` | New welcome title |
+
+No assertion was removed without an equivalent check.
+
+## 52. Defects found and fixed during this part
+
+| Found by | Problem | Fix |
+|---|---|---|
+| 320 pt test | The welcome actions row overflowed by 5 px | Below 300 pt the link moves under the button |
+| Simulator | "4 cyl" rendered as "cyl 4" inside Arabic text | Latin spec parts are rendered LTR |
+| Simulator | The welcome card's shadow was clipped into a hard rectangle | Clip only while animating, and only at the bottom edge |
+| Simulator | Year and odometer labels were not aligned | Tile content is top-aligned |
+| Slow-motion frames | `emphasized` made the 350 ms collapse look like a jump | New `AppMotion.move` (easeInOutCubic) |
+| Slow-motion frames | The flight layer could draw over a sheet or a pushed screen | No flight when Home is not the current route |
+
+## 53. Not verified / requires hardware
+
+- A real Freematics dongle connecting from the welcome card (`reconnectLastDevice()` path), and real ECU-silent detection.
+- Android rendering and frame timing (no emulator; no Gradle build from this session).
+- Frame rate on a physical device (`flutter run --profile`); the simulator ran a debug build.
+- An English UI beyond this card. The app has no language switch, and other sections remain Arabic.
+
+
+# Part 10 — Home vehicle overview carousel (2026-12-10)
+
+Scope: `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`. Changes: `CHANGELOG.md`. Component names: `UI_COMPONENT_REGISTRY.md`.
+
+## 54. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues** |
+| `dart format` (changed files) | Clean |
+| `flutter test` (full suite) | **779 passed, 0 failed** (772 + 7 new) |
+| iOS Simulator (iPhone 17 Pro, development preview, simulated BLE, built with `xcodebuild` as in §49) | Launched; scrolled and swiped the home screen several times. Flutter inspector (DTD) `get_runtime_errors`: **none**. System log: no exceptions, overflows or assertions. The widget tree contained `VehicleOverviewCarousel`, all three pages, `VehicleOverviewPageIndicator` and `ViewMoreMaintenanceButton`. The «تفاصيل الاتصال والفحص» expandable was absent. |
+| Screenshots / video / annotated screenshot | **Not captured.** The owner chose "No captures" for this task. `UI_COMPONENT_REGISTRY.md` has a numbered text diagram instead. Which page the blind swipes landed on could not be confirmed on the device. |
+
+**New test file:** `test/vehicle_overview_carousel_test.dart`, 7 widget tests. It uses a v1-firmware fake device for live RPM and the in-memory Maintenance Center store.
+
+| Test | Covers |
+|---|---|
+| structure | Carousel below the vehicle card; page order; health card unchanged without «تفاصيل الاتصال والفحص»; indicator navigation; fling swipe lands on the expected page index |
+| empty favorites | `FavoriteGaugesEmptyState`; `OpenLiveDataButton` opens Live Data |
+| favorite gauges | Live RPM 1726 with «تحديث مباشر»; after disconnect it shows «آخر قراءة» plus "not collecting" and is never live; removing a favorite with the star returns the empty state |
+| maintenance | Counts 1 / 1 / 1; the unknown item has its own note and is not counted as healthy; priority order overdue → upcoming; «متأخر 3,500 كم»; View More opens `MaintenanceCenterScreen` |
+| vehicle switch | Maintenance items from the previous vehicle are not shown |
+| English + dark + 320 pt | English labels and remaining text; no overflow on any page (this found the stat-row overflow fixed in §56) |
+| reduced motion | Indicator tap jumps straight to the page |
+
+## 55. Requirements status
+
+| Requirement | Status |
+|---|---|
+| Three pages in order, swipe and snap, animated indicator, no auto-rotation | Verified (widget tests) |
+| Favorites from the existing system; Live Data's gauge reused; real-time updates; add and remove; empty state; Live Data button | Verified (widget tests, simulated device) |
+| No duplicate polling, timers or subscriptions | By design: reads `AppController` only. The 5 s UI clock refreshes labels and sends no requests. |
+| Unavailable vs stale vs historical, never stale-as-live | Verified for live, last reading and unavailable. Stale («قديمة») reuses the existing Live Data rule. |
+| Health page preserved | Reused `VehicleOverviewCard`; only the requested removal and a label-overflow fix |
+| Maintenance categories, counts, priority, progress, sync, no fabricated or unknown-as-healthy items, View More | Verified |
+| Remove "Connection Details" (and "Scan") | The expandable was removed. The «الفحص الشامل» Tools tile was kept by the owner's choice. |
+| RTL/LTR, light/dark, screen sizes, no overflow | Verified in widget tests (Arabic light, English dark, 320 pt and 390 pt) |
+| Component naming plus registry | `UI_COMPONENT_REGISTRY.md` |
+| Screenshots, annotated screenshot, video | Not produced, at the owner's request |
+
+## 56. Defects found and fixed
+
+| Found by | Problem | Fix |
+|---|---|---|
+| 320 pt English dark test | `VehicleOverviewCard` stat rows overflowed by 12–36 px (labels could not shrink). It was hidden before because the card sat below the fold in the old narrow test. | Labels are `Flexible` with an ellipsis |
+| Carousel tests | Seeding maintenance inside `runAsync` deadlocked against the controller's own load in the fake-async zone | The test awaits the in-memory store directly |
+
+Two test-only timing issues were also handled. The carousel height animates one frame after a page settles, so the tests pump frame by frame. This is not an app defect.
+
+## 57. Not verified / requires hardware
+
+- How the carousel looks on a device (no captures by request), and its frame rate (`flutter run --profile` on a phone).
+- Favorite gauges with a real Freematics device and ECU (firmware v2 PIDs); only the v1 fake was used.
+- Android.
+- English rendering of the sensor labels and maintenance item titles. They come from Arabic-only catalogs, as elsewhere in the app.
+
+
+# Part 11 — Vehicle hero image, quick AI bar, History in header, AI tab (2026-12-10)
+
+Scope: `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`. Changes: `CHANGELOG.md`. Components: `UI_COMPONENT_REGISTRY.md`.
+
+## 58. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues** |
+| `dart format` (changed files) | Clean |
+| `flutter test` (full suite) | **786 passed, 0 failed** (779 + 7 new) |
+| iOS Simulator (iPhone 17 Pro, development preview, simulated BLE, `xcodebuild` as in §49) | Interactions confirmed through the Flutter widget inspector (DTD); details in §60. `get_runtime_errors`: **none**. System log: no exceptions, overflows or assertions. |
+| Screenshots / video / annotated screenshot | **Not produced** (owner's instruction). `UI_COMPONENT_REGISTRY.md` has the numbered text diagram. |
+
+**New test file:** `test/quick_ai_navigation_test.dart`, 7 widget tests.
+
+| Test | Covers |
+|---|---|
+| bar position | The bar sits directly above `NavigationBar` (gap < 16 pt); the home list ends above it; scrolling Home does not move it |
+| bar → assistant | Opens the existing `AssistantConversationScreen` (no second assistant screen); the composer has focus after the transition; selected vehicle context |
+| no vehicle | The bar opens the AI tab (select-a-vehicle state) instead |
+| AI tab | «المساعد الذكي» replaces «السجل»; the assistant is not built before its first visit; selected index 3; system back returns to Home |
+| header History | Opens `HistoryScreen`; back pops |
+| hero image | Height = `VehicleHeroImageContainer.heightFor` (3:2), larger than the old 16:9; tablet cap of 380 and the minimum of 200; switch and edit buttons kept |
+| English + dark + 320 pt | English placeholder, tab label and History tooltip; no overflow in the header or bar |
+
+**Existing test updated:** `test/widget_test.dart` now expects the «المساعد الذكي» tab and the header History button instead of a «السجل» tab.
+
+## 59. Requirements status
+
+| Requirement | Status |
+|---|---|
+| Larger, responsive hero image; no distortion; overlays, buttons, custom and API images kept | Verified in widget tests. How the crop looks on real photos was not checked visually (no captures). |
+| Fixed AI bar above navigation; no overlap; safe area; carousel unaffected | Verified (widget tests; mounted on device) |
+| Opens the existing assistant with the vehicle context, focus, and history kept | Verified (widget tests and device) |
+| Direct text entry on Home | Not implemented by design: the brief allows it but doesn't require it, and typing in the assistant's own composer avoids lost or duplicated messages and keyboard conflicts on Home |
+| Keyboard behavior | No keyboard on Home. The conversation screen focuses after its transition (tested). |
+| History moved to the header; History screen and data preserved | Verified (widget tests and device) |
+| AI tab replaces History; same assistant; back behavior | Verified (widget tests and device) |
+| RTL/LTR, light/dark, sizes, no overflow | Widget tests (Arabic 390 pt, English dark 320 pt) |
+| Animations (bar press, route transition, tab icon pop, History press, image size) | Implemented with `AppMotion` tokens; Reduced Motion respected. Smoothness on device not measured. |
+
+## 60. Simulator interaction log (no captures)
+
+Each step was confirmed by the widgets present in the live tree. The inspector returns the tree one request late, so every step was read twice.
+
+1. At launch: `QuickAIConversationBar`, `HeaderHistoryButton`, `HomeNotificationBell`, `VehicleHeroImage` / `VehicleHeroImageContainer` and `VehicleOverviewCarousel` mounted; `VehicleAssistantScreen` **not** built (lazy).
+2. Tapped the bar → `AssistantConversationScreen` present.
+3. AppBar back → it is gone.
+4. Tapped the AI tab → `VehicleAssistantScreen` built.
+5. Tapped Home, then the header History button → `HistoryScreen` present.
+
+## 61. Not verified / requires hardware
+
+- How the larger crop looks on real custom and API photos; frame rate on a phone; Android.
+- The assistant conversation against the real backend (the preview mocks the backend).
+- English bottom-navigation labels other than "AI Assistant": the app's other tab labels are Arabic-only, as before.
+
+
+# Part 12 — Home tools, All Tools screen, Tools tab and accent color (2026-12-10)
+
+Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Color documentation: `DESIGN_SYSTEM.md` §1.1a.
+
+## 62. Executed tests
+
+| Run | Result |
+|---|---|
+| `flutter analyze lib test tool/dev_preview` | **No issues** |
+| `dart format` (the 12 changed files) | Clean. A whole-tree check still flags older files outside this task, which were left untouched. |
+| `flutter test` (full suite) | **795 passed, 0 failed** (786 + 9 new) |
+| Color research | Color Hunt read as text in the built-in browser (palette codes taken from page links). No images captured. |
+| iOS Simulator (iPhone 17 Pro, development preview, `xcodebuild` as in §49) | Widget inspector: `AllToolsScreen` contains `ToolsHub` with **12** distinct `tool-grid-item` keys. After scrolling Home, `HomeQuickToolsSection` shows **3** `QuickToolCard`s (scan, maintenance, trips) and `ViewAllToolsButton`. `get_runtime_errors`: **none**. System log: no exceptions or overflows. |
+| Images / screenshots / video | **None** (brief §11). Colors and layout on device were not visually inspected. |
+
+**New test file:** `test/tools_navigation_accent_test.dart`, 9 tests.
+
+| Test | Covers |
+|---|---|
+| home tools | Exactly 3 `QuickToolCard`s in order (scan → maintenance → trips, right to left in RTL); no other tool in the section; the scan card opens `DiagnosticScannerScreen` |
+| View More and Tools tab | Both select `kToolsTabIndex` and show the single `AllToolsScreen` with 12 grid items; Trips opens `TripsScreen` |
+| tab order | Home, Faults, Tools, Health, AI Assistant, Settings; Tools directly after Faults; header History and the quick AI bar kept |
+| 12 tools | 12 unique ids, each building a distinct existing screen type |
+| 320 pt dark | `onlyShowSelected` labels; no overflow |
+| English | "Tools", "View More", "Comprehensive Scan"; all labels shown at 390 pt |
+| accent wiring | Filled/elevated (rest, pressed, disabled), nav indicator, switch, FAB use `AppAccentColor` in both themes; `colorScheme.primary` unchanged |
+| semantic colors | error/warning/success light and dark values unchanged |
+| contrast | All accent pairs meet AA (text 4.5:1, non-text 3:1); values in §63 |
+
+**Existing tests updated:**
+- `ui_design_system_test.dart`: Settings is now tab 5.
+- `vehicle_overview_carousel_test.dart`: Home has two "View More" buttons, so the check targets the maintenance one.
+
+## 63. Contrast verification (WCAG 2.x)
+
+| Pair | Ratio | Requirement |
+|---|---|---|
+| navy `#27374D` on accent `#FE7743` | 4.56 | AA text ✓ |
+| white on accent (not used) | 2.65 | fails, which is why white is not used |
+| `#B8461A` on white / `#F5F7FA` | 5.34 / 4.98 | AA text ✓ |
+| `#FE7743` on `#172432` / `#27374D` | 5.94 / 4.56 | AA text ✓ |
+| selected icon on indicator (light / dark) | 4.68 / 3.28 | non-text 3:1 ✓ |
+| control `#B8461A` on card + white glyph | 5.34 / 5.34 | non-text 3:1 / text ✓ |
+| dark control `#FE7743` on card + navy glyph | 4.56 / 4.56 | ✓ |
+| pressed `#F06A38` + navy | 3.92 | transient pressed state only |
+
+## 64. Requirements status
+
+| Requirement | Status |
+|---|---|
+| Home shows only Comprehensive Scan, Maintenance Center and Trips, in order | Verified (tests and device tree) |
+| View More → All Tools (12), with a smooth transition and press feedback | Verified; the tab transition and `MotionPress` reuse existing motion |
+| All 12 existing tools listed and functional | 12 ids and distinct screens verified; Scan and Trips opened in tests; other tools use the same unchanged routes |
+| Tools tab next to Faults; same screen as View More; AI tab, History and quick bar kept | Verified |
+| Six-tab spacing and accessibility | `onlyShowSelected` below 64 pt per tab; 48 pt targets |
+| Vibrant accent from Color Hunt, centralized tokens, selective use, semantic colors kept | Verified (tokens and theme tests; documented) |
+| RTL/LTR, light/dark, sizes | Widget tests: Arabic 390, English 390, dark 320 |
+| Visual inspection inside the emulator | Not possible without captures; functional checks were done through the inspector instead |
+
+## 65. Not verified / limitations
+
+- How the orange looks next to real vehicle photos and dark surfaces on a device (no captures by instruction).
+- Frame rate on a phone; Android.
+- Other screens' explicit button colors (styles set per screen) were not changed by design. Theme defaults now give their filled and elevated buttons the accent.
+
+---
+
+# Part 13 — Smart Welcome Back and odometer synchronization (2026-12-11)
+
+Scope: `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`. All trips, absences and ECU readings below are **simulated**.
+
+## 66. Executed tests
+
+| Command | Result |
+|---|---|
+| `flutter analyze --no-pub lib test tool/dev_preview` | No issues |
+| `flutter test --no-pub` | **878 passed, 0 failed** (795 existing + 83 new; none of the existing ones changed) |
+
+| New file | Tests | Covers |
+|---|---|---|
+| `test/odometer_synchronization_test.dart` | 41 | Adding, duplicates, crashes, corrections, ECU, several devices, history, maintenance |
+| `test/odometer_sync_integration_test.dart` | 18 | Real `AppController`: trip → odometer → outbox → mock server; automatic recording default and saved choice; dialogs and history UI |
+| `test/smart_welcome_back_test.dart` | 24 | Activity tracking, messages, card, layouts |
+
+**Do the tests catch mistakes?** Four deliberate errors were introduced and reverted. Three were caught at once; the fourth (a deleted trip returning) showed a weak test, which was strengthened and now catches it. One error also made the app loop, so a guard was added in `setTripEstimate`.
+
+## 67. Required scenarios
+
+| Scenario | Result |
+|---|---|
+| Return before / after 48 h; no repeat; dismissal | Passed (tests + simulator) |
+| Manual odometer update; vehicle details action | Passed |
+| One trip, several trips, duplicate completion | Passed (tests + simulator) |
+| Repeated API requests (503 then retry) | Passed: one idempotency key, value unchanged |
+| Restart during processing; interrupted trip | Passed |
+| Offline trip, then reconnect | Passed |
+| Late and out-of-order trips | Passed |
+| Manual reference corrections | Passed |
+| Direct ECU readings | Passed with simulated readings |
+| No initial reading | Passed |
+| Editing / deleting a processed trip | Passed (service level; the app has no trip editor) |
+| Several devices | Passed against a mock server only |
+| Switching vehicles | Passed |
+| Maintenance recalculation; no duplicate alert | Passed |
+| RTL / LTR, light / dark, 320–1024 pt, text ×1.6 | Passed, no overflow |
+| Kilometers / miles | **Not applicable:** the app has no miles setting |
+| Regression | All 795 existing tests pass |
+
+## 68. Simulator run (iPhone 17 Pro, no captures)
+
+Development preview with `PREVIEW_SCENARIO=odometer`, read from the device log:
+
+| Step | Observed |
+|---|---|
+| Away 47 h / 49 h | Card absent / shown (370×206 pt) |
+| Arabic and English, light and dark | Card and texts correct; "Later" mirrors; 48 pt high |
+| Later | Card gone |
+| Update odometer | Maintenance Center with the dialog open |
+| 3 km simulated trip | 129,204 → 129,207 km, estimated |
+| Same trip completed 3 more times | Still 129,207 km |
+| Relaunch | 129,207 km; card not repeated |
+| Exceptions or overflows | 0 |
+
+## 69. Defects found and fixed during the work
+
+- At launch the welcome message could be written before the vehicle was restored. It now waits for the data.
+- Live ECU readings queued one upload per sample and could push trips out of the 300-item queue. Now every 1 km or 10 min.
+- An automatic reading arriving while the history was loading could overwrite it. It is now skipped.
+
+## 70. Not verified
+
+- A real Freematics device, vehicle or drive; Android; a physical phone.
+- The production server: no request was sent to it.
+- How the card looks: no captures by instruction, so position, size and text were checked from the log instead.
+
+---
+
+# Part 14 — Trip routes, telemetry, automatic finish, page information (2026-12-11)
+
+Scope: `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`. All device replies, positions, fuel and trips are **simulated**.
+
+## 71. Executed tests
+
+| Command | Result |
+|---|---|
+| `flutter analyze --no-pub lib test tool/dev_preview` | No issues |
+| `flutter test --no-pub` | **981 passed, 0 failed** (878 existing + 103 new) |
+
+| New file | Tests | Covers |
+|---|---|---|
+| `test/trip_route_telemetry_test.dart` | 49 | Filter, storage, GNSS, consent, odometer, fuel, finish rules, full trips through `AppController` |
+| `test/street_map_test.dart` | 22 | Tile positions, consent, cache, limits, offline, layout |
+| `test/trip_route_ui_test.dart` | 32 | Map, markers, details, consent, information button on 10 pages |
+
+Three existing tests were updated for required behaviour: two notes that moved into the information button, and the end odometer, which is now calculated.
+
+Six deliberate errors (ignoring consent, battery keeping a trip open, accepting jumps, diesel estimate, logging coordinates, ending on a blip) were each caught, then reverted.
+
+## 72. Required scenarios
+
+| Area | Result |
+|---|---|
+| Route: record, save in steps, show, markers, no signal, lost signal, invalid, duplicate, long (6,000 points) | Passed |
+| Odometer: start, end, manual, missing, ECU, applied once | Passed |
+| Fuel: levels, consumption, unsupported, missing, refuelling, estimate | Passed |
+| Finish: normal, disconnect, short dropout, confirmed loss, ECU silence, repeated events, app closed, offline | Passed |
+| Interface: details, map, information buttons, RTL/LTR, light/dark, 320–1024 pt, text ×1.6 | Passed |
+| Phone location | **Not applicable:** not added |
+| Upload after reconnect | Covered by Part 13; unchanged |
+
+## 73. Simulator run (iPhone 17 Pro, no captures)
+
+Development preview with `PREVIEW_SCENARIO=trip`, read from the device log:
+
+| Step | Observed |
+|---|---|
+| 45 s trip | 0.74 km, 9 route points, 0 gaps, odometer 129,210.61 → 129,211.35, fuel 65 → 60% |
+| Map in Arabic light, Arabic dark, English dark | 402×643 pt; information button left in Arabic, right in English; 48 pt |
+| Trip details | Odometer and fuel cards shown, route button active |
+| 20 s dropout, then readings return | Same trip continues, one gap |
+| No readings for 130 s | Saved as partial, `connectionLost` |
+| Relaunch | Trips and route (10 points) still there |
+| Exceptions or overflows | 0 |
+| Coordinates in the log | None |
+
+**Street map** (`PREVIEW_SCENARIO=map`, real OpenStreetMap service, one ordinary view): nothing requested before consent; then 12 tiles drawn in light and dark, credit visible, no failures.
+
+## 74. Defects found and fixed during the work
+
+- The map credit overlapped the buttons on a 320 pt screen.
+- Closing the map without using "fit" caused an error.
+- The start marker could sit under the fit button, and round-trip labels could overlap or leave the screen.
+- Existing: battery-only readings kept a trip open with the key off.
+
+## 75. Not verified
+
+- Real location reception from the Freematics device, a real drive, Android, a physical phone.
+- The production server: no request was sent to it.
+- How the screens look: no captures by instruction, so positions, sizes and text were checked from the log.
+
+---
+
+# Part 15 — Concise fault cards and AI answers (2026-12-11)
+
+Scope: `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`. All faults, readings and AI answers are **simulated**.
+
+## 76. Executed tests
+
+| Command | Result |
+|---|---|
+| `flutter analyze --no-pub lib test tool/dev_preview` | No issues |
+| `flutter test --no-pub` | **1,042 passed, 0 failed** (981 existing + 61 new) |
+
+| New file | Covers |
+|---|---|
+| `test/dtc_fault_insight_test.dart` | Grouping, association, severity, components, repair rules, related faults, saved results, request, fallback |
+| `test/ai_response_condenser_test.dart` | Short answer, safety, multiple codes, request for detail |
+| `test/diagnostic_fault_card_test.dart` | Cards, details, layout, offline, duplicate requests, critical alerts |
+
+One existing test was updated: assistant evidence is now behind «التفاصيل والأدلة», so the test opens it first. All its checks remain.
+
+Twelve deliberate errors (lowering a critical fault, merging ECUs, repeating requests, hiding a safety warning, unconditional replacement, and others) were each caught, then reverted.
+
+## 77. Required scenarios
+
+| Area | Result |
+|---|---|
+| Single and multiple codes; stored, pending, permanent, confirmed, intermittent | Passed |
+| Manufacturer-specific and unknown codes | Passed |
+| Same code in two ECUs; correct association | Passed |
+| Severity, inspection, cleaning, repair, conditional replacement | Passed |
+| Related faults, and no invented relation | Passed |
+| Missing context, server errors, offline | Passed |
+| Duplicate requests and late answers | Passed |
+| Old saved results | Passed |
+| Critical alert while the AI service is down | Passed |
+| Short assistant answers, several codes, "more detail" | Passed |
+| Maintenance answers | Layout only; the answer text comes from the server |
+| RTL/LTR, light/dark, 320 pt, text ×1.6 | Passed |
+
+## 78. Simulator run (iPhone 17 Pro, no captures)
+
+`PREVIEW_SCENARIO=faults`, read from the device log:
+
+| Step | Observed |
+|---|---|
+| Scan: P0171 (two ECUs), P0174, P0217, P1234 | All read; critical alert for P0217 |
+| AI service down | Cards shown with initial guidance |
+| AI service back | Cards updated; P0217 stays critical although the server said "low" |
+| Same faults again | 0 new requests |
+| Arabic and English, light and dark | Cards 370 pt wide, 356–374 pt tall |
+| Details of P0171 from ECU 7E9 | Correct ECU shown |
+| Long assistant answer | Folded; evidence hidden until opened |
+| Exceptions or overflows | 0 |
+
+## 79. Defects found and fixed during the work
+
+- A refresh during a slow analysis could wait for an answer that was then discarded. Found in review, before testing.
+- Existing: a slow, older analysis could replace a newer one.
+
+## 80. Not verified
+
+- The production server: no analysis request was sent to it.
+- Real Gemini answers with the new prompts.
+- A real car, the Freematics device, Android, a physical phone.
+- How the cards look: no captures by instruction.
+
+# Part 16 — Server reply for AI diagnostics and the assistant (2026-12-12)
+
+Scope: `AI_DIAGNOSTICS_FRONTEND_CHANGES.md`. All server replies are **simulated** (`MockClient`); the backend is not deployed.
+
+| §10 case | Test | Result |
+|---|---|---|
+| 1. v2 request, every `observationId` back to its ECU | `ai_diagnostics_frontend_changes_test.dart` | Passed |
+| 2. 503 → "temporarily unavailable", codes stay (also 504, empty 503, 429-style texts, legacy `200 analysis_failed`) | same file, `dtc_fault_insight_test.dart` | Passed |
+| 3. `severityPercentage`/`confidence`/`nextAction` null, no `safetyNote`, component without reason — model, mapper, card | same file | Passed |
+| 4. `P4000` → invalid-code row, no request; mixed with a valid code | same file | Passed |
+| 400: codes only once, validator text hidden; 413: lighter, then codes only | same file | Passed |
+| 5. "اشرح بالتفصيل" sends `detailed`; regenerate sends no mode | `vehicle_assistant_controller_test.dart` | Passed |
+| 6. Retry after a network error sends the identical body (simulated 409 on any difference) | same file | Passed |
+| 7. Assistant fault card with and without `likelyCause`; length limits | `ai_diagnostics_frontend_changes_test.dart` | Passed |
+
+Full suite: 1084 passed. `flutter analyze`: only the 9 existing issues under `video_production/`.
+
+Not verified: the real server, real Gemini answers, a device or phone, how the cards look (no captures by instruction).
+
+# Part 17 — Accent colour changed to #22D3EE (2026-12-13)
+
+`AppAccentColor` now uses cyan `#22D3EE` instead of orange `#FE7743`. Only `lib/theme/app_colors.dart` and the base-colour assertion in `test/tools_navigation_accent_test.dart` changed. Components read the tokens, so no screen code changed.
+
+| Pair | Ratio | Requirement |
+|---|---|---|
+| navy `#27374D` on accent `#22D3EE` | 6.68 | AA text ✓ |
+| white on accent (not used) | 1.81 | fails |
+| `#0E7490` on white / `#F5F7FA` | 5.36 / 4.99 | AA text ✓ |
+| `#22D3EE` on `#172432` / `#27374D` | 8.71 / 6.68 | AA text ✓ |
+| selected icon on indicator (light `#CFFAFE` / dark `#164E63`) | 4.79 / 5.04 | non-text 3:1 ✓ |
+| control `#0E7490` on card + white glyph | 5.36 / 5.36 | ✓ |
+| dark control `#22D3EE` on card + navy glyph | 6.68 / 6.68 | ✓ |
+| pressed `#06B6D4` + navy | 4.97 | ✓ |
+
+Full suite: 1084 passed. `flutter analyze lib test`: no issues. Not checked on a device.
+
+# Part 18 — Yellow accent #FFDE42 and black-and-white interface (2026-12-13)
+
+`AppAccentColor` now uses `#FFDE42`, and the neutral palette (`primary`, backgrounds, cards, text, borders, shadows) moved from slate blue to black, white and greys. The semantic status colours are unchanged. Only `lib/theme/app_colors.dart`, `lib/theme/app_tokens.dart`, comments in `home_screen.dart` and two colour assertions in tests changed. Contrast values are in `DESIGN_SYSTEM.md`.
+
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 4`: **1085 passed**.
+- With the default concurrency, one `street_map_test.dart` test failed once, a different one each time. Both pass alone (22/22). That file waits a fixed 80 ms in real time, so it is load-sensitive and unrelated to colours.
+- Not checked visually on a device.
+
+# Part 19 — Owner palette with the #FFD369 accent (2026-12-13)
+
+The owner's table was applied to the background, cards, secondary elements, main colour (as `AppAccentColor.base`), main and secondary text, and borders, in both modes. Only `lib/theme/app_colors.dart`, comments in `home_screen.dart` and two colour assertions in tests changed. Contrast values are in `DESIGN_SYSTEM.md`.
+
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 4`: **1085 passed**.
+- Watch: semantic text on `#EEEEEE` is 4.24–4.89:1.
+- Not checked visually on a device.
+
+Tool buttons now use `#FFD369` (a new test in `tools_navigation_accent_test.dart` covers the Home quick tools, «عرض المزيد» and all 12 tools in the grid). `flutter test -j 4`: **1086 passed**.
+
+Welcome card: fill `#EEEEEE` / `#222831`, `#FFD369` border and button. `home_hero_card_test.dart` checks both modes. `flutter test -j 4`: **1087 passed**.
+
+# Part 20 — Bluetooth auto-reconnect (2026-12-15)
+
+`test/ble_auto_reconnect_test.dart` (10 tests) runs the real `BleObdService` and `flutter_blue_plus` over a fake platform. Against the previous logic 7 of the 10 failed.
+
+| Case | Before | Now |
+|---|---|---|
+| Sudden drop | Reconnected | Reconnects |
+| Bluetooth off then on (Android sequence `turningOff → off → turningOn → on`) | Never reconnected | Reconnects |
+| Bluetooth off during a reconnect attempt | Failed | Reconnects |
+| Device away longer than the quick attempts | Gave up | Keeps trying |
+| Drop during setup of a user connection | Error, no retry | Reconnects |
+| Device silent to the first `VER?` after a restart | Treated as v1 | Asked again |
+| Manual attempt fails while the device is away | No retry | Keeps trying |
+| Return to the app | Waited for the timer | Immediate attempt |
+| User disconnect, idle or during a reconnect | Stayed disconnected | Stays disconnected |
+
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1097 passed**.
+- **Not tested with a real Freematics device, car or phone.**
+- Firmware observation (read from the source, not changed): after 180 s below 2 km/h the device enters standby, and `RESET_AFTER_WAKEUP 1` restarts it on the next movement, which drops Bluetooth.
+
+# Part 21 — Ended trips count as complete (2026-12-16)
+
+- 12 existing tests asserted the old rule (a dropout makes a trip partial) and were updated to the owner's new rule. One new test covers trips saved earlier as partial. `trips_screen_test.dart` also checks that the explanation above the readings is gone.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1098 passed**.
+- Not tested with a real device, car or the production server.
+
+# Part 22 — Trips and routes always recorded (2026-12-16)
+
+- New or changed tests: a saved «off» from an older version is ignored; a new connection resumes recording after a manual stop; the Trips page has no switches; route positions are read during a trip without asking; «حذف كل المسارات» still asks for confirmation.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1099 passed**.
+- Not tested with a real device, car or GPS signal.
+
+# Part 23 — Deleting a trip keeps the odometer (2026-12-16)
+
+- Nine existing tests asserted the subtraction and were updated: deletion in the app, from another phone, by the server (`409 TRIP_DELETED`), before upload, after the server subtracts it, and overlapping trips.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1099 passed**.
+- Not tested against the production server.
+
+# Part 24 — Send button in the assistant chat (2026-12-16)
+
+- `vehicle_assistant_screen_test.dart` (2 new tests): icon contrast above 4.5:1 in light mode; «جارٍ الإرسال…» until the server accepts the message, then the answer phases, then stop; no overflow at 320 px with 2× text in Arabic and English.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1101 passed**.
+- Not tested with the production server. No captures, by instruction.
+
+# Part 25 — Assistant answers: «إظهار المزيد» (2026-12-16)
+
+- New test: one button hides and shows everything after the answer, the choice survives scrolling, and critical answers start open. The conversation tests (Arabic and English) now open «إظهار المزيد» first.
+- `flutter analyze lib test`: no issues.
+- `flutter test`: **1102 passed**.
+- Not tested with the production server. No captures, by instruction.
+
+# Part 26 — Maintenance cards in assistant answers (2026-12-16)
+
+- 6 new tests with the data from the owner's phone screenshot: overdue by distance, due now, overdue by date, custom items, English, and the card itself. They also pass in a time zone west of UTC (the day does not shift).
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1108 passed**.
+- Not tested with the production server.
+
+# Part 27 — Appearance and colours, and «اسأل AI» everywhere (2026-12-16)
+
+- `test/theme_customization_test.dart` (33 new tests):
+  - Contrast of every palette, and of 128 arbitrary user colours, in light and dark mode: text 4.5:1, controls 3:1.
+  - Interface colours stay distinguishable from the critical red; status colours are the same in every palette.
+  - Saving, restoring after a restart, reset, and damaged or wrong-type saved values.
+  - The page: every palette, preview before applying, cancel, back with unsaved changes, colour code, dragging the picker, light mode, Arabic RTL and English LTR, no overflow at 320, 390 and 1024 px with text up to 1.4×.
+  - The full app changes colour without a restart.
+- Default theme compared with the previous version: 2,482 lines of theme properties, identical.
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1141 passed**.
+- iOS simulator (iPhone 17 Pro): in the running app, the page opened, all nine choices were selected, Electric Blue was applied and survived a restart, then the original was restored. No errors in the log. Checked through the app's state, without captures, by instruction.
+- Clipping measured with a real Arabic font: none in Arabic. In English at 320 px with 1.4× text, the page title and "System" are cut.
+- Not tested on Android or a real phone, and the colours have not been reviewed by eye.
+
+# Part 28 — 3D car view (2026-12-16)
+
+- `test/vehicle_3d_test.dart` (34 new tests): every body type gives a sound, symmetric model with realistic size, standing on the ground; the body type follows the user's specifications, then the catalogue; swiping in Arabic and English, also from over the car's name; the last page and the colour survive a restart; damaged saved values; rotating, zooming, resetting, reduced motion; no overflow at 320 px with 1.6× text, in landscape and on a tablet; nothing is redrawn while the car is still.
+- Three existing test files now look for `VehicleHeroImage` instead of `VehicleImageCard`, because the photo is the second page.
+- Found and fixed while testing: wheel wells reached below the ground, a wrong accessibility annotation, and an error when closing the 3D page without touching it.
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1175 passed**.
+- iOS simulator: the app restarted, switched 3D → photo → 3D, opened the 3D page, spun the car and closed it. No errors in the log.
+- The bare models were reviewed in temporary images outside the project. No app captures were made.
+- Not tested on Android or a real phone; drawing speed on weak phones is not measured.
+
+# Part 29 — 3D Virtual Garage (2026-12-16)
+
+- `test/garage_logic_test.dart` (27 new tests): bundled models match their checksums and contain the required parts; the engine page allows no network; matching in every category; 5,000 models; damaged or dangerous files refused; download progress, offline use, one download for two requests, cancelling, size limit; saved settings; health map never calls an unscanned system healthy.
+- `test/virtual_garage_screen_test.dart` (33 new tests): approval and refusal, colour without reloading, undo, compare, restore, save, unsupported controls hidden, vehicle switching, moving car, phones without WebGL, failures and retry, health details, full screen, repeated opening, and no overflow in Arabic and English, light and dark, at 320 px, landscape and tablet.
+- `flutter analyze lib test tool/virtual_garage`: no issues.
+- `flutter test -j 2`: **1235 passed**.
+- iOS simulator and performance: `3D_VIRTUAL_GARAGE_IMPLEMENTATION_REPORT.md` §7 and §8.
+- Not tested on Android, a real phone, with a connected car, or with a screen reader.
+
+# Part 30 — Earlier 3D page removed (2026-12-16)
+
+- `Vehicle3DScreen` and its text were deleted with the owner's approval. The Virtual Garage replaced it and nothing opened it.
+- Its rotation, zoom and reduced-motion tests now run on `Vehicle3DStage`, which the garage uses. The custom colour test moved to the garage screen.
+- `flutter analyze lib test`: no issues.
+- `flutter test -j 2`: **1235 passed**.
+
+# Part 31 — Live motion in the garage (2026-12-16)
+
+- `test/vehicle_motion_tracker_test.dart` (12 new), 14 new in `virtual_garage_screen_test.dart`, 1 in `garage_logic_test.dart`, and 7 engine tests (`npm test` in `tool/virtual_garage/engine`).
+- `flutter analyze lib test tool/virtual_garage`: no issues.
+- `flutter test -j 2`: **1262 passed**.
+- iOS simulator with the demo drive: 59 frames a second in every scene, no errors.
+- Not tested with a real car, device or phone. What needs them: `REALTIME_3D_VEHICLE_MOTION_IMPLEMENTATION_REPORT.md` §8.
+
+# Part 32 — Driving mode tab, modern cars, trips (2026-12-17)
+
+- `flutter analyze lib test tool/virtual_garage`: no issues. `flutter test -j 2`: **1275 passed**. Engine tests: 7 passed.
+- New tests: the five tabs, Faults and Health from Tools, driving mode built on first visit only, back button, engine released and reloaded, trip ending on three kinds of disconnect, late readings after a disconnect, every place's files, credits of every licensed model.
+- iOS simulator: 59 frames a second in all garage places and all five roads, no errors in the log.
+- Not tested: a phone, Android, a real car, or a real disconnect.
+
+# Part 33 — Simpler session analysis (2026-12-17)
+
+- New in `test/ai_reports_sync_screens_test.dart`: filters behind one icon at two screen sizes, five sessions a page, selection kept across pages, page reset by a filter. Folded session details, timeline and result cards, safety cue on a closed card, disclaimer at the top.
+- `test/virtual_garage_screen_test.dart`: one test now waits for its message instead of a fixed time; it failed once under load.
+
+# Part 34 — Switch above the Home cards (2026-12-17)
+
+- New in `test/vehicle_overview_carousel_test.dart`: the switch is above the cards, names them, follows a drag and opens a page on tap, in Arabic and English, down to 320 points.
+
+# Part 35 — Tools order and faults screen (2026-12-17)
+
+- New in `test/tools_navigation_accent_test.dart`: the tools start from the left in the requested order, in both languages. `test/widget_test.dart` and `test/diagnostic_fault_card_test.dart` check that the faults screen has no other cards.
+
+# Part 36 — Real doors and lights in Driving Mode (2026-12-17)
+
+- **Firmware 5.3.0, host simulation:** library 38 tests / 219 checks, engine 34 tests / 454 checks, 0 failures. 14 new `monitor_*` tests: line forms, ambiguous lines rejected, nothing but `ATH1/ATM1/ATM0/ATH0` sent, idle without a client, refused on K-Line, refused while moving, paged scan, longest reply fits, silent bus, unreadable lines, co-processor stuck in listening mode, OBD errors have priority, BLE answered during a scan.
+- **Firmware build:** PlatformIO, `espressif32@5.2.0`: success, RAM 54,120 B (16.5 %), Flash 1,528,629 B (48.6 %).
+- **App:** new `test/body_signals_test.dart`, `test/body_signals_screen_test.dart`, 3 tests in `test/virtual_garage_screen_test.dart`, 2 in `test/automatic_live_data_test.dart` (device to Driving Mode through the real controller; older firmware never receives a `MON` command).
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1324 passed**.
+- iOS simulator: the app restarts without errors in the log. The demo drive (development build) now includes a door, the trunk and lights.
+- **Device (2026-12-17):** 5.3.0 flashed to the ONE+ after a full, verified backup. It boots, keeps its settings, finds GNSS and runs the detection rounds: 75 s over serial, one boot, no crash. With no car attached it reports no ECU, as before. Its stored protocol is CAN 11-bit 500k, so the last car it connected to uses CAN.
+- **Not tested: the `MON` commands over Bluetooth, and any real car.** The text form of received frames is an assumption until then.
+
+**Vehicle test (after flashing 5.3.0, car parked, ignition on, CAN car):**
+
+| # | Step | Pass |
+|---|---|---|
+| B1 | Connect. Live data, DTC and VIN as before | Same as 5.2.1 |
+| B2 | Open «أبواب سيارتي وأضواؤها» | No reason shown, or a clear one (`NOT_CAN`, `SILENT`, `FORMAT`) |
+| B3 | Set up the driver door, then every other door | «تم التعريف» |
+| B4 | Open and close each door, watch the list and Driving Mode | Right door within about 4 s |
+| B5 | Repeat with headlights and both turn signals | Same |
+| B6 | Keep Driving Mode open for 10 minutes with the engine running | Live data does not stop; `MON?` shows `ERR=NONE` |
+| B7 | If `FORMAT`: copy the messages | Send them, to adapt the parser |
+
+# Part 37 — Accounts and fleet management (2026-12-17)
+
+- New: `test/auth_test.dart` (31), `test/fleet_test.dart` (28), `test/account_fleet_screens_test.dart` (36), on an isolated fake server (`test/support/fake_account_server.dart`). No production data and no real server.
+- Covered: registration, code limits and expiry, sign-in, recovery, token renewal and reuse, offline limits, account switching, tokens never leaving for another address, data separation, roles and ceilings, lost access, view-only cars, telemetry rate and consent, paging, search races, every screen in both languages, themes and three sizes.
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1419 passed**, twice.
+- One earlier run failed in `test/vin_registration_test.dart`: the fleet telemetry service did not tolerate broken phone storage. Fixed there and in the fleet controller, with a test.
+- iOS simulator: build succeeded. 16 new screens in 3 combinations with isolated data: 0 errors. Keychain write, read and clear work. The real app starts with its existing data and 0 errors.
+- **Not tested:** the real server (it has no accounts or fleets), email delivery, Android, a real phone, a screen reader, the OBD device, a real car.
+
+# Part 38 — Matched to the new server (2026-12-17)
+
+- New: `test/server_reply_test.dart` (10), 7 tests in `test/account_fleet_screens_test.dart`. They cover the server team's suggested app tests: expired token (one refresh, one repeat), a car saved before the account (same id, waiting trips uploaded), sign-out without an old token, first password, fleet assistant ids, sleeping server.
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1436 passed**.
+- iOS simulator: both builds (optional and `AUTH_REQUIRED=true`) start with 0 errors. The mandatory build opens no car before sign-in.
+- **Live server, read only:** `auth/username-availability` 200. `auth/me`, `auth/sessions`, `fleets/{id}`, `vehicles/search/`, `vehicles/{id}/`, `health/…/odometer` and `health/…/trips` answer `401 UNAUTHENTICATED` without a token.
+- **Not tested:** registration, emailed codes and sign-in on the live server (no account was created), two real accounts side by side, a real phone, Android.
+
+# Part 39 — Mandatory sign-in (2026-12-17)
+
+- `flutter analyze lib test`: no issues. `flutter test -j 2`: **1437 passed**.
+- iOS simulator, default build with existing data and no account: sign-in only, no car opened, no refused requests, 0 errors, the phone's data unchanged.
+- **Not tested:** registration with an emailed code on the live server.

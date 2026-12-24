@@ -11,6 +11,7 @@ import '../services/operating_condition.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import '../widgets/health_chart.dart';
 import 'vehicle_assistant_screen.dart';
 
@@ -64,6 +65,7 @@ class BaselineScreen extends StatelessWidget {
               icon: const Icon(Icons.refresh_rounded),
             ),
           ),
+          const PageInformationButton(page: PageInfo.baseline),
           const SizedBox(width: 4),
         ],
       ),
@@ -160,8 +162,6 @@ class BaselineScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         MotionEntrance(index: 3, child: _ActionsCard(controller: controller)),
-        const SizedBox(height: 12),
-        const MotionEntrance(index: 4, child: _NotesCard()),
       ],
     );
     // سحب للتحديث من الخادم (نفس إجراء زر التحديث أعلى الشاشة).
@@ -548,8 +548,8 @@ class _LocalCollectionCard extends StatelessWidget {
     final statusColor = switch (status) {
       BaselineLocalStatus.notStarted => palette.textMuted,
       BaselineLocalStatus.collecting => palette.onPrimary,
-      BaselineLocalStatus.provisional => AppColors.warning,
-      BaselineLocalStatus.sufficientForSubmission => AppColors.success,
+      BaselineLocalStatus.provisional => palette.warning,
+      BaselineLocalStatus.sufficientForSubmission => palette.success,
     };
     final aggregates = controller.aggregates;
     final faultAggregates = controller.faultContextAggregates;
@@ -638,7 +638,7 @@ class _LocalCollectionCard extends StatelessWidget {
             const SizedBox(height: 10),
             _Notice(
               icon: Icons.warning_amber_rounded,
-              color: AppColors.warning,
+              color: palette.warning,
               text: 'توجد أكواد أعطال نشطة (${codes.join('، ')}): القراءات '
                   'الحالية لا تُضاف إلى المرجع السليم، وتُحفظ منفصلة ليقيّمها '
                   'الخادم.',
@@ -679,7 +679,7 @@ class _LocalCollectionCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.warning,
+                    color: palette.warning,
                   ),
                 ),
                 children: faultAggregates
@@ -977,7 +977,8 @@ class _ActionsCard extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(
+                foregroundColor: Palette.of(context).error),
             child: const Text('إعادة الضبط'),
           ),
         ],
@@ -1012,21 +1013,18 @@ class _ActionsCard extends StatelessWidget {
             title: 'الإجراءات',
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: canSubmit ? () => _submit(context) : null,
-              icon: controller.submitting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.cloud_upload_rounded, size: 19),
-              label: Text(controller.submitting
-                  ? 'جارٍ الإرسال...'
-                  : 'إرسال بيانات الجمع إلى الخادم'),
-            ),
+          ElevatedButton.icon(
+            onPressed: canSubmit ? () => _submit(context) : null,
+            icon: controller.submitting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.cloud_upload_rounded, size: 19),
+            label: Text(controller.submitting
+                ? 'جارٍ الإرسال...'
+                : 'إرسال بيانات الجمع إلى الخادم'),
           ),
           if (submitNote != null) ...[
             const SizedBox(height: 4),
@@ -1037,13 +1035,10 @@ class _ActionsCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 10),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: canRefresh ? () => controller.refreshRemote() : null,
-              icon: const Icon(Icons.cloud_sync_rounded, size: 19),
-              label: const Text('تحديث نتيجة الخادم'),
-            ),
+          OutlinedButton.icon(
+            onPressed: canRefresh ? () => controller.refreshRemote() : null,
+            icon: const Icon(Icons.cloud_sync_rounded, size: 19),
+            label: const Text('تحديث نتيجة الخادم'),
           ),
           if (!controller.remoteConfigured) ...[
             const SizedBox(height: 4),
@@ -1061,7 +1056,7 @@ class _ActionsCard extends StatelessWidget {
                         0
                 ? null
                 : () => _confirmReset(context),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(foregroundColor: palette.error),
             icon: const Icon(Icons.restart_alt_rounded, size: 19),
             label: const Text('إعادة ضبط نافذة الجمع الحالية'),
           ),
@@ -1074,64 +1069,6 @@ class _ActionsCard extends StatelessWidget {
 // ============================================================
 // (هـ) ملاحظات
 // ============================================================
-
-class _NotesCard extends StatelessWidget {
-  const _NotesCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: palette.onPrimary),
-              const SizedBox(width: 6),
-              Text(
-                'ملاحظات مهمة',
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  fontWeight: FontWeight.w700,
-                  color: palette.text,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const _Bullet(
-            text: 'الانحراف عن خط الأساس ليس عطلاً مؤكداً؛ يلزم فحص فني '
-                'للتأكيد.',
-          ),
-          const _Bullet(
-            text: 'خط الأساس معلوماتي: يُنشئه الخادم ويحفظ نسخه السابقة، '
-                'والتطبيق يجمع القراءات ويرسلها ويعرض النتائج فقط.',
-          ),
-          const _Bullet(
-            text: 'لا تُقارن قراءات من ظروف تشغيل مختلفة (تشغيل بارد مقابل '
-                'سير ثابت مثلاً).',
-          ),
-          const _Bullet(
-            text: 'تُستبعد القيم غير المعقولة فيزيائياً، ولا تُعتمد قراءات '
-                'وقت وجود أكواد أعطال مرجعاً سليماً دون تقييم.',
-          ),
-          const _Bullet(
-            text: 'الإرسال يبدأ نافذة جمع جديدة ولا يستبدل خط الأساس تلقائياً، '
-                'حتى لا يُطبَّع التدهور التدريجي.',
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 // ============================================================
 // عناصر مساعدة
@@ -1453,9 +1390,9 @@ class _Bullet extends StatelessWidget {
 Color _remoteStatusColor(BaselineComparison remote, Palette palette) {
   switch (remote.status) {
     case BaselineComparison.statusEstablished:
-      return AppColors.success;
+      return palette.success;
     case BaselineComparison.statusEstablishing:
-      return AppColors.warning;
+      return palette.warning;
     case BaselineComparison.statusInsufficientData:
       return palette.textMuted;
     default:
@@ -1466,13 +1403,13 @@ Color _remoteStatusColor(BaselineComparison remote, Palette palette) {
 Color _severityColor(String? severity, Palette palette) {
   switch (severity) {
     case 'critical':
-      return AppColors.error;
+      return palette.error;
     case 'high':
     case 'medium':
-      return AppColors.warning;
+      return palette.warning;
     case 'low':
     case 'info':
-      return AppColors.oliveLight;
+      return palette.textMuted;
     default:
       return palette.textMuted;
   }

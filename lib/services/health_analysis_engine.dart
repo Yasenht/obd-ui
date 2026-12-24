@@ -1252,6 +1252,7 @@ class HealthAnalysisEngine {
       if (reading.key.isEmpty || !reading.value.isFinite) continue;
       groups.putIfAbsent(reading.key, () => <SensorReading>[]).add(reading);
     }
+    // بعدها كل سلسلة مرتبة زمنياً، وعلى ذلك تعتمد [_stats] و[_trend].
     for (final points in groups.values) {
       points.sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
     }
@@ -1303,8 +1304,6 @@ class HealthAnalysisEngine {
     if (points.isEmpty) return null;
     final values = points.map((point) => point.value.toDouble()).toList()
       ..sort();
-    final sorted = points.toList()
-      ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
     final mean = values.reduce((a, b) => a + b) / values.length;
     final variance = values.length == 1
         ? 0.0
@@ -1323,21 +1322,19 @@ class HealthAnalysisEngine {
       std: math.sqrt(variance),
       median: median,
       mad: mad,
-      firstAt: sorted.first.recordedAt,
-      lastAt: sorted.last.recordedAt,
+      firstAt: points.first.recordedAt,
+      lastAt: points.last.recordedAt,
     );
   }
 
   _Trend? _trend(List<SensorReading>? points) {
     if (points == null || points.length < 3) return null;
-    final sorted = points.toList()
-      ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-    final start = sorted.first.recordedAt;
-    final xs = sorted
+    final start = points.first.recordedAt;
+    final xs = points
         .map(
             (point) => point.recordedAt.difference(start).inMinutes / (60 * 24))
         .toList();
-    final ys = sorted.map((point) => point.value.toDouble()).toList();
+    final ys = points.map((point) => point.value.toDouble()).toList();
     final spanDays = xs.last - xs.first;
     if (spanDays <= 0) return null;
 
@@ -1364,7 +1361,7 @@ class HealthAnalysisEngine {
       slopePerDay: slope,
       r2: r2,
       spanDays: spanDays,
-      points: sorted.length,
+      points: points.length,
     );
   }
 

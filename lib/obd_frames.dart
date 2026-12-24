@@ -37,17 +37,34 @@ class ObdFrameParser {
   static final RegExp _hex3 = RegExp(r'^[0-9A-Fa-f]{3}$');
 
   /// فك رد خام إلى رسائل لكل ECU.
-  static List<EcuPayload> parse(String response, {required bool headers}) {
-    final lines = ObdParser.mergedLines(response);
+  static List<EcuPayload> parse(String response, {required bool headers}) =>
+      parseReply(response, headers: headers).messages;
+
+  /// مثل [parse] مع علامة: هل وصل الرد كاملاً؟ إطار مفقود أو سطر مبتور أو
+  /// خطأ ناقل وسط الرد يعني أن وحدة أرسلت شيئاً لم نقرأه.
+  static ({List<EcuPayload> messages, bool complete}) parseReply(
+    String response, {
+    required bool headers,
+  }) {
+    var complete = true;
     if (!headers) {
       final out = <EcuPayload>[];
-      for (final line in lines) {
-        if (ObdParser.isError(line)) continue;
-        final bytes = ObdParser.hexBytes(line);
+      for (final (:text, :framed) in ObdParser.mergedFrameLines(response)) {
+        if (_isLineError(text)) {
+          complete = false;
+          continue;
+        }
+        final bytes = ObdParser.hexBytes(text);
         if (bytes.isEmpty) continue;
-        out.add(EcuPayload(ecuId: '', data: bytes, canFormat: null));
+        // الإطارات المرقّمة لا تظهر إلا في CAN متعدد الإطارات، فالصيغة
+        // معروفة (بايت عدد الأكواد موجود). غير ذلك: لا يمكن الجزم.
+        out.add(EcuPayload(
+          ecuId: '',
+          data: bytes,
+          canFormat: framed ? true : null,
+        ));
       }
-      return out;
+      return (messages: out, complete: complete);
     }
 
     final messages = <EcuPayload>[];
@@ -57,25 +74,37 @@ class ObdFrameParser {
     final rawLines = response
         .split(RegExp(r'[\r\n]+'))
         .map((line) => line.replaceAll('>', '').trim())
-        .where((line) => line.isNotEmpty);
-    for (final line in rawLines) {
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
+    for (final (index, line) in rawLines.indexed) {
+      if (ObdParser.isBannerLine(line)) continue;
+      if (_isLineError(line)) {
+        complete = false;
+        continue;
+      }
       final tokens = line.split(RegExp(r'\s+'));
-      if (tokens.isEmpty || ObdParser.isError(line)) continue;
 
       if (_hex3.hasMatch(tokens.first)) {
         // CAN 11-bit: "7E8 06 41 00 BE 3F A8 13"
         final bytes = _bytes(tokens.skip(1));
-        if (bytes == null || bytes.isEmpty) continue;
-        _feedIsoTp(tokens.first.toUpperCase(), bytes, pending, messages);
+        if (bytes == null ||
+            bytes.isEmpty ||
+            !_feedIsoTp(tokens.first.toUpperCase(), bytes, pending, messages)) {
+          complete = false;
+        }
       } else if (tokens.length >= 6 &&
           tokens.every(_hex2.hasMatch) &&
           tokens[0].toUpperCase() == '18' &&
-          (tokens[1].toUpperCase() == 'DA' || tokens[1].toUpperCase() == 'DB')) {
+          (tokens[1].toUpperCase() == 'DA' ||
+              tokens[1].toUpperCase() == 'DB')) {
         // CAN 29-bit: "18 DA F1 10 06 41 00 ..."
         final id = tokens.take(4).join().toUpperCase();
         final bytes = _bytes(tokens.skip(4));
-        if (bytes == null || bytes.isEmpty) continue;
-        _feedIsoTp(id, bytes, pending, messages);
+        if (bytes == null ||
+            bytes.isEmpty ||
+            !_feedIsoTp(id, bytes, pending, messages)) {
+          complete = false;
+        }
       } else if (tokens.length >= 5 && tokens.every(_hex2.hasMatch)) {
         // K-Line/J1850: 3 بايتات رأس + بيانات + بايت تدقيق.
         final bytes = _bytes(tokens)!;
@@ -84,10 +113,19 @@ class ObdFrameParser {
           data: bytes.sublist(3, bytes.length - 1),
           canFormat: false,
         ));
+      } else if (index > 0 &&
+          index == rawLines.length - 1 &&
+          tokens.every(_hex2.hasMatch)) {
+        // ذاكرة الجهاز امتلأت فانقطع آخر سطر.
+        complete = false;
       }
     }
-    return messages;
+    return (messages: messages, complete: complete && pending.isEmpty);
   }
+
+  /// "BUFFER FULL" ليس من أخطاء [ObdParser.isError] لكنه يعني رداً مبتوراً.
+  static bool _isLineError(String line) =>
+      ObdParser.isError(line) || line.toUpperCase().contains('BUFFER FULL');
 
   static List<int>? _bytes(Iterable<String> tokens) {
     final out = <int>[];
@@ -98,7 +136,8 @@ class ObdFrameParser {
     return out;
   }
 
-  static void _feedIsoTp(
+  /// يعيد false عندما يكشف الإطار أن جزءاً من الرسالة لم يصل.
+  static bool _feedIsoTp(
     String id,
     List<int> frame,
     Map<String, _IsoTpBuffer> pending,
@@ -108,21 +147,23 @@ class ObdFrameParser {
     switch (pci >> 4) {
       case 0x0:
         final length = pci & 0x0F;
-        if (length == 0 || frame.length < 1 + length) return;
+        if (length == 0) return true;
+        if (frame.length < 1 + length) return false;
         messages.add(EcuPayload(
           ecuId: id,
           data: frame.sublist(1, 1 + length),
           canFormat: true,
         ));
-        break;
+        return true;
       case 0x1:
-        if (frame.length < 2) return;
+        if (frame.length < 2) return false;
         final total = ((pci & 0x0F) << 8) | frame[1];
+        final unfinished = pending.containsKey(id);
         pending[id] = _IsoTpBuffer(total)..data.addAll(frame.sublist(2));
-        break;
+        return !unfinished;
       case 0x2:
         final buffer = pending[id];
-        if (buffer == null) return;
+        if (buffer == null) return false;
         buffer.data.addAll(frame.sublist(1));
         if (buffer.data.length >= buffer.total) {
           messages.add(EcuPayload(
@@ -132,10 +173,10 @@ class ObdFrameParser {
           ));
           pending.remove(id);
         }
-        break;
+        return true;
       default:
         // 0x3 = Flow Control (يرسله المحوّل نفسه) — يُتجاهل.
-        break;
+        return true;
     }
   }
 
@@ -168,8 +209,71 @@ class _IsoTpBuffer {
   final List<int> data = <int>[];
 }
 
+/// ماذا يعني رد المركبة على طلب أكواد (03/07/0A)؟
+enum DtcReadOutcome {
+  /// كل وحدة ردّت أرسلت جواباً إيجابياً كاملاً، ولو كان «لا أكواد».
+  read,
+
+  /// لا وحدة تدعم هذا الوضع: جواب، وليس قراءة فاشلة.
+  unsupported,
+  busy,
+  refused,
+  incomplete,
+
+  /// لا رد، أو رد لا يخص هذا الطلب.
+  noAnswer,
+}
+
 /// ترميز/فك أكواد DTC القياسية (بايتان → "P0301").
 class DtcCodec {
+  /// الحكم على رسائل رد الوضع [mode]. لا يُقال «لا أعطال» إلا بعد
+  /// [DtcReadOutcome.read]: رفض وحدة واحدة أو انشغالها قد يخفي أعطالها.
+  static DtcReadOutcome outcome(
+    List<EcuPayload> messages, {
+    required int mode,
+    required bool complete,
+  }) {
+    final answers =
+        messages.where((m) => m.service == mode + 0x40).toList(growable: false);
+    if (!complete || !answers.every(_isWhole)) {
+      return DtcReadOutcome.incomplete;
+    }
+    var unsupported = false;
+    var busy = false;
+    var refused = false;
+    for (final message in messages) {
+      final data = message.data;
+      if (data.length < 2 || data[0] != 0x7F || data[1] != mode) continue;
+      switch (data.length > 2 ? data[2] : null) {
+        case 0x78:
+          // «انتظر»: لا قيمة له إن وصل الجواب بعده من الوحدة نفسها.
+          if (!answers.any((m) => m.ecuId == message.ecuId)) busy = true;
+        case 0x21:
+          busy = true;
+        case 0x11 || 0x12:
+          unsupported = true;
+        default:
+          refused = true;
+      }
+    }
+    if (refused) return DtcReadOutcome.refused;
+    if (busy) return DtcReadOutcome.busy;
+    if (answers.isNotEmpty) return DtcReadOutcome.read;
+    return unsupported ? DtcReadOutcome.unsupported : DtcReadOutcome.noAnswer;
+  }
+
+  /// هل تحمل الرسالة كل الأكواد التي أعلنت عددها؟
+  static bool _isWhole(EcuPayload message) {
+    final rest = message.data.sublist(1);
+    if (rest.isEmpty) return false;
+    return switch (message.canFormat) {
+      true => rest.length >= 1 + rest[0] * 2,
+      false => rest.length.isEven,
+      // بلا رؤوس: العدد الفردي يعني وجود بايت العدد.
+      null => rest.length.isEven || rest.length >= 1 + rest[0] * 2,
+    };
+  }
+
   static String decode(int high, int low) {
     final first = const ['P', 'C', 'B', 'U'][(high >> 6) & 0x03];
     final second = ((high >> 4) & 0x03).toRadixString(16).toUpperCase();
@@ -254,8 +358,13 @@ class UdsResponse {
   final List<UdsDtc> dtcs;
   final List<int> data;
 
+  /// قالت الوحدة «انتظر» ولم يصل جوابها بعد.
+  bool get waiting => negativeCode == 0x78;
+
   String get negativeMeaning {
     switch (negativeCode) {
+      case 0x78:
+        return 'طلبت الوحدة الانتظار ولم يصل الجواب';
       case 0x11:
         return 'الخدمة غير مدعومة';
       case 0x12:
@@ -280,9 +389,17 @@ class UdsResponse {
 class UdsParser {
   /// فك رد 0x19 0x02 (DTCs حسب قناع الحالة) أو أي رد UDS عام.
   static UdsResponse parse(String raw) {
-    final bytes = ObdFrameParser.parse(raw, headers: false)
-        .expand((message) => message.data)
+    final messages = ObdFrameParser.parse(raw, headers: false);
+    // «انتظر» (7F xx 78) يسبق الجواب الفعلي ولا يحل محله.
+    final answers = messages
+        .where((m) =>
+            !(m.data.length >= 3 && m.data[0] == 0x7F && m.data[2] == 0x78))
         .toList(growable: false);
+    if (messages.isNotEmpty && answers.isEmpty) {
+      return const UdsResponse(positive: false, negativeCode: 0x78);
+    }
+    final bytes =
+        answers.expand((message) => message.data).toList(growable: false);
     if (bytes.isEmpty) return const UdsResponse(positive: false);
     if (bytes.first == 0x7F) {
       return UdsResponse(
@@ -334,21 +451,33 @@ class MonitorTestResult {
   String get midLabel => monitorName(mid);
 
   static String monitorName(int mid) {
-    if (mid >= 0x01 && mid <= 0x10) return 'حساس الأكسجين (MID ${_h(mid)})';
-    if (mid >= 0x21 && mid <= 0x24) return 'المحفّز (MID ${_h(mid)})';
-    if (mid >= 0x31 && mid <= 0x38) return 'نظام EGR/VVT (MID ${_h(mid)})';
-    if (mid >= 0x39 && mid <= 0x3D) return 'نظام التبخير EVAP (MID ${_h(mid)})';
-    if (mid >= 0x41 && mid <= 0x50) return 'مسخّن حساس الأكسجين (MID ${_h(mid)})';
-    if (mid >= 0x61 && mid <= 0x66) return 'مسخّن المحفّز (MID ${_h(mid)})';
-    if (mid >= 0x71 && mid <= 0x72) return 'نظام الهواء الثانوي (MID ${_h(mid)})';
-    if (mid >= 0x81 && mid <= 0x85) return 'نظام الوقود (MID ${_h(mid)})';
-    if (mid >= 0xA1 && mid <= 0xAD) {
-      return mid == 0xA1
-          ? 'أخطاء الاشتعال — عام (MID A1)'
-          : 'أخطاء الاشتعال — الأسطوانة ${mid - 0xA1} (MID ${_h(mid)})';
-    }
-    if (mid >= 0xB0 && mid <= 0xB4) return 'مرشّح الجسيمات PM (MID ${_h(mid)})';
-    return 'مراقب MID ${_h(mid)}';
+    // أربعة حساسات لكل بنك.
+    String sensor(int first) =>
+        'البنك ${(mid - first) ~/ 4 + 1}، الحساس ${(mid - first) % 4 + 1}';
+    String bank(int first) => 'البنك ${mid - first + 1}';
+    final name = switch (mid) {
+      >= 0x01 && <= 0x10 => 'حساس الأكسجين — ${sensor(0x01)}',
+      >= 0x21 && <= 0x24 => 'المحفّز — ${bank(0x21)}',
+      >= 0x31 && <= 0x34 => 'نظام EGR — ${bank(0x31)}',
+      >= 0x35 && <= 0x38 => 'توقيت الصمامات VVT — ${bank(0x35)}',
+      0x39 => 'نظام التبخير EVAP — غطاء الوقود أو تسريب كبير',
+      0x3A => 'نظام التبخير EVAP — تسريب 0.090 بوصة',
+      0x3B => 'نظام التبخير EVAP — تسريب 0.040 بوصة',
+      0x3C => 'نظام التبخير EVAP — تسريب 0.020 بوصة',
+      0x3D => 'نظام التبخير EVAP — تدفق التصريف',
+      >= 0x41 && <= 0x50 => 'مسخّن حساس الأكسجين — ${sensor(0x41)}',
+      >= 0x61 && <= 0x64 => 'مسخّن المحفّز — ${bank(0x61)}',
+      >= 0x71 && <= 0x74 => 'نظام الهواء الثانوي ${mid - 0x70}',
+      >= 0x81 && <= 0x84 => 'نظام الوقود — ${bank(0x81)}',
+      0x85 || 0x86 => 'ضغط الشاحن التوربيني — ${bank(0x85)}',
+      0x90 || 0x91 => 'مخزن أكاسيد النيتروجين NOx — ${bank(0x90)}',
+      0x98 || 0x99 => 'محفّز أكاسيد النيتروجين NOx — ${bank(0x98)}',
+      0xA1 => 'أخطاء الاشتعال — عام',
+      >= 0xA2 && <= 0xAD => 'أخطاء الاشتعال — الأسطوانة ${mid - 0xA1}',
+      0xB0 || 0xB1 => 'مرشّح الجسيمات PM — ${bank(0xB0)}',
+      _ => 'مراقب',
+    };
+    return '$name (MID ${_h(mid)})';
   }
 
   static String _h(int v) => v.toRadixString(16).padLeft(2, '0').toUpperCase();
@@ -388,5 +517,32 @@ class MonitorTestResult {
       ));
     }
     return out;
+  }
+}
+
+/// معلومات برنامج وحدة التحكم (Mode 09، صيغة CAN).
+abstract final class EcuCalibration {
+  /// أرقام المعايرة CAL-ID: ‏`49 04` ثم العدد، ثم 16 حرفاً لكل رقم.
+  static List<String> decodeIds(EcuPayload message) => <String>[
+        for (final block in _blocks(message, 0x04, 16))
+          String.fromCharCodes(block.where((b) => b > 0x20 && b < 0x7F)),
+      ].where((id) => id.isNotEmpty).toList();
+
+  /// أرقام التحقق CVN: ‏`49 06` ثم العدد، ثم 4 بايتات لكل رقم.
+  static List<String> decodeCvns(EcuPayload message) => <String>[
+        for (final block in _blocks(message, 0x06, 4))
+          block
+              .map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase())
+              .join(),
+      ];
+
+  /// الكتل الكاملة فقط: رقم مبتور يُترك ولا يُعرض ناقصاً.
+  static Iterable<List<int>> _blocks(
+      EcuPayload message, int infoType, int size) sync* {
+    final d = message.data;
+    if (d.length < 3 || d[0] != 0x49 || d[1] != infoType) return;
+    for (var n = 0; n < d[2] && 3 + (n + 1) * size <= d.length; n++) {
+      yield d.sublist(3 + n * size, 3 + (n + 1) * size);
+    }
   }
 }

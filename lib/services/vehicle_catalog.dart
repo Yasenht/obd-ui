@@ -26,10 +26,11 @@ class VehicleCatalogOnlineException implements Exception {
 ///    الكتالوج حتى لا تُفقد أي ماركة أو موديل كان متاحاً سابقاً.
 /// 3. NHTSA vPIC عند الطلب فقط ([onlineModels]) مع تخزين مؤقت.
 ///
-/// ويحمل القاعدة الحالية لقرار الدعم: سيارات سنة 2005 وما قبلها لا تدعم
-/// بروتوكول OBD-II (الأوامر والفحوصات ممنوعة لاختيار الماركة/السنة
-/// المحلي القديم)، وما فوق 2005 مدعوم. وجود المركبة في الكتالوج لا يعني
-/// أن أنظمتها التشخيصية مدعومة: ذلك يُكتشف من السيارة عند الاتصال.
+/// ويحمل القاعدة الحالية لقرار الدعم: سيارات ما قبل 1996 تستخدم أنظمة
+/// تشخيص أقدم (OBD-I) لا يقرؤها الجهاز، فتُمنع عنها الأوامر والفحوصات؛
+/// ومن 1996 فأحدث يُسمح بالمحاولة (OBD-II إلزامي في أمريكا منذ 1996، وفي
+/// أوروبا للبنزين منذ 2001 وللديزل منذ 2004). وجود المركبة في الكتالوج
+/// لا يعني أن أنظمتها التشخيصية مدعومة: ذلك يُكتشف من السيارة عند الاتصال.
 class VehicleCatalog extends ChangeNotifier {
   VehicleCatalog({
     Future<String> Function()? assetLoader,
@@ -62,8 +63,11 @@ class VehicleCatalog extends ChangeNotifier {
   // الواجهة القديمة (ثابتة) — محفوظة للتوافق مع البيانات والاستدعاءات السابقة.
   // ===========================================================================
 
-  /// أصغر سنة مدعومة للفحص — أقدم منها (≤ 2005) غير مدعوم.
-  static const int minSupportedYear = 2006;
+  /// أصغر سنة يُسمح فيها بالفحص: 1996، أول سنة صار فيها OBD-II إلزامياً
+  /// (أمريكا). ما قبلها OBD-I. بين 1996 و2005 قد لا تدعم بعض سيارات
+  /// الأسواق الأخرى OBD-II كاملاً؛ الجهاز يكتشف ذلك عند الاتصال ويخبر
+  /// المستخدم، فلا تُمنع المحاولة مسبقاً.
+  static const int minSupportedYear = 1996;
 
   /// هل سنة الصنع مدعومة للفحص عبر OBD-II؟
   static bool isYearSupported(int year) => year >= minSupportedYear;
@@ -538,6 +542,23 @@ class VehicleCatalog extends ChangeNotifier {
       return generation.engines;
     }
     return model.engines;
+  }
+
+  /// نوع هيكل الموديل من الكتالوج (الجيل المطابق أولاً، ثم الموديل)، null إن
+  /// لم يُعرف. أول نوع مذكور هو الأساسي للموديل.
+  VehicleBodyType? bodyTypeFor({
+    String? make,
+    String? model,
+    int? year,
+    String? generationId,
+  }) {
+    final match = resolveModel(resolveManufacturer(make), model);
+    if (match == null) return null;
+    final generations = match.generationsFor(year);
+    final generation =
+        generations.where((item) => item.id == generationId).firstOrNull ??
+            generations.firstOrNull;
+    return generation?.bodies.firstOrNull ?? match.bodies.firstOrNull;
   }
 
   /// معرّف شعار الشركة في car-logos-dataset (أو شعار الشركة الأم)، null إن

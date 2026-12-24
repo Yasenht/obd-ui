@@ -220,6 +220,18 @@ class MonitoringSettings extends ChangeNotifier {
     await _write(knownVehiclesKey, _knownVehicles);
   }
 
+  /// حُذفت المركبة نهائياً.
+  Future<void> forgetVehicle(String vehicleKey) async {
+    await load();
+    if (_disposed) return;
+    final named = _knownVehicles.remove(vehicleKey) != null;
+    final limited = _serverThresholds.remove(vehicleKey) != null;
+    if (!named && !limited) return;
+    _notify();
+    await _write(knownVehiclesKey, _knownVehicles);
+    await _write(serverThresholdsKey, _serverThresholds);
+  }
+
   // ------------------------------------------------------------ snapshots
 
   /// آخر لقطة أعطال محفوظة لمركبة (تمنع تكرار السجل بعد إعادة التشغيل).

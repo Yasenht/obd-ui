@@ -77,6 +77,13 @@
 /**************************************
 * Networking configurations
 **************************************/
+// Upload to SERVER_HOST over Wi-Fi or cellular. Off (5.4.0): the upstream
+// protocol sends the VIN and the location as plain text over UDP, and the app
+// does not use it.
+#ifndef ENABLE_TELEMETRY
+#define ENABLE_TELEMETRY 0
+#endif
+
 #ifndef ENABLE_WIFI
 #define ENABLE_WIFI 1
 // WiFi settings

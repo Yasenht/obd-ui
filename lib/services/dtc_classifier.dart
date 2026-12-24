@@ -51,6 +51,17 @@ HealthSystem dtcSystemFor(String code) {
 
 bool isCoolingDtc(String code) => _coolingCodes.contains(code.toUpperCase());
 
+final RegExp _genericDtc = RegExp(r'^[PCBU][0-3][0-9A-F]{3}$');
+
+/// كود خاص بالشركة الصانعة (SAE J2012): معناه يختلف بين الشركات، فلا يُعرض له
+/// وصف عام. P1xxx وP30xx–P33xx، وC/B/U من 1xxx و2xxx.
+bool isManufacturerSpecificDtc(String code) {
+  final value = code.trim().toUpperCase();
+  if (!_genericDtc.hasMatch(value)) return false;
+  if (value.startsWith('P')) return RegExp(r'^P(1|3[0-3])').hasMatch(value);
+  return value[1] == '1' || value[1] == '2';
+}
+
 /// P03xx: أكواد الاشتعال الخاطئ (Misfire).
 bool isMisfireDtc(String code) => _misfirePattern.hasMatch(code.toUpperCase());
 
@@ -125,6 +136,21 @@ class LocalDtcAssessment {
   final String recommendation;
 
   bool get isCritical => severity == NotificationSeverity.critical;
+
+  /// العطل نفسه بدرجة أشد عرفناها من تحليل الخادم.
+  LocalDtcAssessment raisedTo(
+    NotificationSeverity severity, {
+    String? description,
+    String? recommendation,
+  }) =>
+      LocalDtcAssessment(
+        code: code,
+        severity: severity,
+        system: system,
+        systemLabel: systemLabel,
+        description: this.description ?? description,
+        recommendation: recommendation ?? this.recommendation,
+      );
 }
 
 class _Rule {
@@ -138,6 +164,9 @@ class _Rule {
 
 const String _stopSafely = 'أوقف المركبة في مكان آمن وأطفئ المحرك في أقرب '
     'فرصة، ولا تواصل القيادة قبل الفحص.';
+
+const String _notConfirmed = 'لم يتأكد العطل بعد. افحصه قريباً، وإن ظهر ضوء '
+    'أحمر أو ارتفعت الحرارة، فأوقف المركبة في مكان آمن وأطفئ المحرك.';
 
 /// أكواد عامة معروفة بإلحاح محدد. كل ما عداها يأخذ قاعدة الحرف الأول.
 const Map<String, _Rule> _known = <String, _Rule>{
@@ -334,14 +363,19 @@ class DtcAlertClassifier {
 
   static String _normalize(String code) => code.trim().toUpperCase();
 
-  /// تقييم كود بحالته (المعلّق أقل إلحاحاً بدرجة لأنه لم يتأكد بعد —
-  /// عدا الحرج الذي يصبح "مرتفعاً" ولا يُهمل).
+  /// تقييم كود بحالته. المعلّق أقل إلحاحاً بدرجة لأنه لم يتأكد بعد، والحرج
+  /// الذي لم يتأكد (معلّق أو تاريخي…) يصبح «مرتفعاً» ولا يُهمل.
   static LocalDtcAssessment assess(String code, {DtcState? state}) {
     final value = _normalize(code);
     final system = dtcSystemFor(value);
     final rule = _known[value] ?? _familyRule(value, system);
     var severity = rule.severity;
-    if (state == DtcState.pending) severity = _downgrade(severity);
+    final unconfirmedCritical = severity == NotificationSeverity.critical &&
+        state != null &&
+        !state.isConfirmed;
+    if (state == DtcState.pending || unconfirmedCritical) {
+      severity = _downgrade(severity);
+    }
     return LocalDtcAssessment(
       code: value,
       severity: severity,
@@ -350,7 +384,7 @@ class DtcAlertClassifier {
       description: _known.containsKey(value) || _isFamilyDescribed(value)
           ? rule.description
           : null,
-      recommendation: rule.recommendation,
+      recommendation: unconfirmedCritical ? _notConfirmed : rule.recommendation,
     );
   }
 

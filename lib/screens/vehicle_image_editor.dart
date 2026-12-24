@@ -343,8 +343,7 @@ class _VehicleImageCropScreenState extends State<VehicleImageCropScreen> {
                                   padding: const EdgeInsets.all(16),
                                   child: Text(_error!,
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                          color: AppColors.error)),
+                                      style: TextStyle(color: palette.error)),
                                 ),
                               )
                             : image == null
@@ -380,7 +379,7 @@ class _VehicleImageCropScreenState extends State<VehicleImageCropScreen> {
               ),
               if (_error != null && image != null) ...[
                 const SizedBox(height: AppSpace.sm),
-                Text(_error!, style: const TextStyle(color: AppColors.error)),
+                Text(_error!, style: TextStyle(color: palette.error)),
               ],
               if (preview != null) ...[
                 const SizedBox(height: AppSpace.sm),

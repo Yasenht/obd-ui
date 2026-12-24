@@ -15,7 +15,9 @@ import '../models/vehicle_management.dart';
 import '../obd_pid_catalog.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
+import '../widgets/drive_lock.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import '../widgets/health_chart.dart';
 import '../widgets/live_gauge.dart';
 import 'home_widgets/vehicle_overview.dart'
@@ -44,6 +46,19 @@ class LiveDataScreen extends StatefulWidget {
   /// أقل عدد قراءات محفوظة لعرض مقارنة "المتوسط التاريخي مقابل الحالي".
   static const int minHistorySamples = 5;
 
+  /// مفاتيح المفضلة بترتيب ثابت: حسب ترتيب القراءات الحالية ثم المفاتيح
+  /// غير المقروءة أبجدياً، حتى [maxFavorites]. مشترك بين صف المفضلة هنا
+  /// وصفحة المقاييس المفضلة في الرئيسية (نفس الترتيب في المكانين).
+  static List<String> orderedFavorites(AppController controller) {
+    final favorites = controller.favoriteLiveKeys;
+    final values = controller.liveValues;
+    final read = {for (final v in values) v.key};
+    return <String>[
+      ...values.map((v) => v.key).where(favorites.contains),
+      ...(favorites.where((k) => !read.contains(k)).toList()..sort()),
+    ].take(maxFavorites).toList();
+  }
+
   @override
   State<LiveDataScreen> createState() => _LiveDataScreenState();
 }
@@ -65,6 +80,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   String? _recordingsVehicleId;
   bool _recordingsRequested = false;
   bool _stopping = false;
+
+  /// شاشة أخرى فوقها: لا بناء كل ثانية لما لا يُرى. العودة تعيد البناء.
+  bool _visible = true;
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
@@ -91,7 +109,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   void _syncTicker(bool active) {
     if (active && _ticker == null) {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (mounted && _visible) setState(() {});
       });
     } else if (!active && _ticker != null) {
       _ticker!.cancel();
@@ -118,6 +136,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
+    _visible = TickerMode.valuesOf(context).enabled;
     _syncTicker(controller.liveEnabled ||
         controller.liveRecording ||
         controller.liveValues.isNotEmpty);
@@ -151,6 +170,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
                   : null,
             ),
           ),
+          const PageInformationButton(page: PageInfo.liveData),
           const SizedBox(width: 6),
         ],
         bottom: PreferredSize(
@@ -177,7 +197,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
           ),
         ),
       ),
-      body: _buildBody(context, controller, now),
+      body: controller.driveLocked
+          ? DriveLiveView(now: now)
+          : _buildBody(context, controller, now),
     );
   }
 
@@ -206,9 +228,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     if (controller.connected &&
         controller.liveEnabled &&
         controller.ecuCommunicating == false) {
-      add(const _NoteCard(
+      add(_NoteCard(
         icon: Icons.portable_wifi_off_rounded,
-        color: AppColors.warning,
+        color: Palette.of(context).warning,
         text: 'جهاز OBD متصل بالبلوتوث لكن وحدة التحكم (ECU) لا ترد على طلبات '
             'البيانات الحية — غالباً المفتاح أو المحرك متوقف. تُعاد المحاولة '
             'تلقائياً، والقيم المعروضة تُعلَّم "قديمة" حتى يعود التواصل.',
@@ -226,14 +248,14 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
             controller.vehicleLink == VehicleLinkState.standby)) {
       add(_NoteCard(
         icon: Icons.link_off_rounded,
-        color: AppColors.warning,
+        color: Palette.of(context).warning,
         text: 'الجهاز متصل عبر Bluetooth لكن ${controller.vehicleLink.label}؛ '
             'ستتوقف القيم عن التحديث وتُعلَّم "قديمة" حتى يعود التواصل.',
       ));
     }
 
     if (values.isNotEmpty) {
-      final history = _HistoryIndex(controller.healthReadings);
+      final history = _HistoryIndex(controller.healthReadingsByKey);
       add(_StatusStrip(controller: controller, values: values, now: now));
       add(_FavoritesSection(
         controller: controller,
@@ -259,16 +281,15 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         controller.liveSupportedPids.isNotEmpty) {
       add(_SupportedPidsSection(controller: controller, values: values));
     }
-    if (controller.connected && controller.firmwareV2) {
+    if (controller.connected &&
+        controller.firmwareV2 &&
+        controller.livePausedPids.isNotEmpty) {
       final paused = controller.livePausedPids.toList()..sort();
       add(_NoteCard(
         icon: Icons.info_outline_rounded,
         color: Palette.of(context).textMuted,
-        text: 'تُقرأ فقط القيم التي تعلن المركبة دعمها. ضغط زيت المحرك وحرارة '
-            'ناقل الحركة وضغط الإطارات ليست ضمن قراءات OBD-II القياسية، '
-            'فتُغطّى بأكواد الأعطال المرتبطة بها.'
-            '${paused.isEmpty ? '' : '\nمؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
-                '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.'}',
+        text: 'قيم مؤجلة مؤقتاً لعدم الرد رغم إعلان دعمها: '
+            '${paused.map((p) => '0x${p.toRadixString(16).padLeft(2, '0').toUpperCase()}').join('، ')}.',
       ));
     }
 
@@ -311,13 +332,10 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
         title: 'الجمع التلقائي متوقف بطلبك',
         message: 'أوقفت جمع البيانات الحية التلقائي؛ تنبيهات الحساسات لا تعمل '
             'حتى تعيد تشغيله.$previous',
-        action: SizedBox(
-          height: 44,
-          child: ElevatedButton.icon(
-            onPressed: () => unawaited(controller.setAutoLiveCollection(true)),
-            icon: const Icon(Icons.play_arrow_rounded, size: 20),
-            label: const Text('تشغيل الجمع التلقائي'),
-          ),
+        action: ElevatedButton.icon(
+          onPressed: () => unawaited(controller.setAutoLiveCollection(true)),
+          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+          label: const Text('تشغيل الجمع التلقائي'),
         ),
       );
     }
@@ -605,18 +623,19 @@ class _SourceBadge extends StatelessWidget {
   }
 }
 
-List<Widget> _conditionBadges(LiveValue value, DateTime now) => [
+List<Widget> _conditionBadges(LiveValue value, DateTime now, Palette palette) =>
+    [
       if (_isInvalid(value))
-        const _Badge(
+        _Badge(
           label: 'خارج المجال الفيزيائي',
           icon: Icons.error_outline_rounded,
-          color: AppColors.error,
+          color: palette.error,
         ),
       if (_isStale(value, now))
-        const _Badge(
+        _Badge(
           label: 'قديمة',
           icon: Icons.history_toggle_off_rounded,
-          color: AppColors.warning,
+          color: palette.warning,
         ),
     ];
 
@@ -663,16 +682,11 @@ class _HistoricalStats {
   bool get sufficient => count >= LiveDataScreen.minHistorySamples;
 }
 
-/// فهرسة القراءات المحفوظة حسب المفتاح مرة واحدة لكل بناء.
+/// القراءات المحفوظة حسب المفتاح.
 class _HistoryIndex {
-  _HistoryIndex(List<SensorReading> readings) {
-    for (final reading in readings) {
-      _byKey.putIfAbsent(reading.key, () => <SensorReading>[]).add(reading);
-    }
-  }
+  const _HistoryIndex(this._byKey);
 
-  final Map<String, List<SensorReading>> _byKey =
-      <String, List<SensorReading>>{};
+  final Map<String, List<SensorReading>> _byKey;
 
   /// قراءات محفوظة قبل أقدم نقطة معروفة من الجلسة الحالية، حتى لا تُقارَن
   /// القيمة الحالية بنفسها.
@@ -725,14 +739,11 @@ class _CommunicationChip extends StatelessWidget {
     final link = controller.vehicleLink;
     final (color, icon) = switch (link) {
       VehicleLinkState.active => (
-          palette.isDark ? AppColors.oliveLight : AppColors.success,
+          palette.healthy,
           Icons.link_rounded,
         ),
-      VehicleLinkState.noResponse => (
-          AppColors.warning,
-          Icons.link_off_rounded
-        ),
-      VehicleLinkState.standby => (AppColors.warning, Icons.bedtime_outlined),
+      VehicleLinkState.noResponse => (palette.warning, Icons.link_off_rounded),
+      VehicleLinkState.standby => (palette.warning, Icons.bedtime_outlined),
       VehicleLinkState.unknown => (
           palette.textMuted,
           Icons.help_outline_rounded,
@@ -788,14 +799,14 @@ class _RecordButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!controller.liveRecording) {
       return OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+        style: OutlinedButton.styleFrom(),
         onPressed: controller.canDiagnose && !stopping
             ? controller.startLiveRecording
             : null,
         icon: Icon(
           Icons.fiber_manual_record_rounded,
           size: 14,
-          color: controller.canDiagnose ? AppColors.error : null,
+          color: controller.canDiagnose ? Palette.of(context).error : null,
         ),
         label: const Text('تسجيل'),
       );
@@ -808,9 +819,8 @@ class _RecordButton extends StatelessWidget {
           '${controller.liveRecordedSampleCount} عينة',
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: AppColors.error,
-          foregroundColor: Colors.white,
+          backgroundColor: Palette.of(context).error,
+          foregroundColor: Palette.of(context).onError,
         ),
         onPressed: stopping ? null : onStop,
         icon: const Icon(Icons.stop_rounded, size: 16),
@@ -954,7 +964,7 @@ class _StatusStrip extends StatelessWidget {
               label: 'قيم قديمة',
               value: '$stale',
               icon: Icons.history_toggle_off_rounded,
-              color: stale > 0 ? AppColors.warning : null,
+              color: stale > 0 ? palette.warning : null,
             ),
           ],
         ),
@@ -964,9 +974,8 @@ class _StatusStrip extends StatelessWidget {
             Icon(
               Icons.update_rounded,
               size: 13,
-              color: controller.liveFetching
-                  ? AppColors.warning
-                  : palette.textMuted,
+              color:
+                  controller.liveFetching ? palette.warning : palette.textMuted,
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -1061,12 +1070,8 @@ class _FavoritesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final byKey = {for (final v in values) v.key: v};
-    // ترتيب ثابت: حسب ترتيب القراءات ثم المفاتيح غير المقروءة.
-    final favorites = controller.favoriteLiveKeys;
-    final ordered = <String>[
-      ...values.map((v) => v.key).where(favorites.contains),
-      ...(favorites.where((k) => !byKey.containsKey(k)).toList()..sort()),
-    ].take(LiveDataScreen.maxFavorites).toList();
+    // ترتيب ثابت مشترك مع الرئيسية: حسب ترتيب القراءات ثم غير المقروءة.
+    final ordered = LiveDataScreen.orderedFavorites(controller);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1131,6 +1136,8 @@ class _GaugeTile extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onToggleFavorite,
+    this.compact = false,
+    this.historical = false,
   });
 
   final LiveValue value;
@@ -1138,10 +1145,17 @@ class _GaugeTile extends StatelessWidget {
   final ValueChanged<String> onOpen;
   final ValueChanged<String> onToggleFavorite;
 
+  /// نسخة مدمجة (دوّار الرئيسية): مقياس أصغر بلا سطر الإحصاءات.
+  final bool compact;
+
+  /// قراءة من جلسة سابقة أو بعد توقف الجمع: تُعلَّم «آخر قراءة» ولا تُعرض
+  /// كقراءة حية أبداً.
+  final bool historical;
+
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final stale = _isStale(value, now);
+    final stale = historical || _isStale(value, now);
     final invalid = _isInvalid(value);
     final physical = _physicalRange(_definitionOf(value));
     final range = physical ?? _autoRange(value);
@@ -1159,7 +1173,7 @@ class _GaugeTile extends StatelessWidget {
             decoration: _cardDecoration(
               palette,
               borderColor:
-                  stale ? AppColors.warning.withValues(alpha: 0.5) : null,
+                  stale ? palette.warning.withValues(alpha: 0.5) : null,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1197,25 +1211,27 @@ class _GaugeTile extends StatelessWidget {
                     sessionMax: value.max,
                     stale: stale,
                     invalid: invalid,
-                    height: 92,
+                    height: compact ? 78 : 92,
                     semanticsLabel: value.label,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'أدنى ${value.format(value.min)} • متوسط '
-                  '${value.format(value.average)} • أعلى ${value.format(value.max)}',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: statStyle,
-                ),
-                if (physical == null)
+                if (!compact) ...[
+                  const SizedBox(height: 4),
                   Text(
-                    'مقياس تلقائي (لا مجال فيزيائي معرّف)',
+                    'أدنى ${value.format(value.min)} • متوسط '
+                    '${value.format(value.average)} • أعلى ${value.format(value.max)}',
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     style: statStyle,
                   ),
+                  if (physical == null)
+                    Text(
+                      'مقياس تلقائي (لا مجال فيزيائي معرّف)',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: statStyle,
+                    ),
+                ],
                 const SizedBox(height: 4),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -1224,8 +1240,15 @@ class _GaugeTile extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     Text(_ago(value.updatedAt, now), style: statStyle),
-                    _SourceBadge(source: value.source),
-                    ..._conditionBadges(value, now),
+                    if (!compact) _SourceBadge(source: value.source),
+                    if (historical)
+                      _Badge(
+                        label: 'آخر قراءة',
+                        icon: Icons.history_rounded,
+                        color: palette.textMuted,
+                      )
+                    else
+                      ..._conditionBadges(value, now, Palette.of(context)),
                   ],
                 ),
               ],
@@ -1253,11 +1276,13 @@ class _MissingGaugeTile extends StatelessWidget {
     required this.controller,
     required this.valueKey,
     required this.onToggleFavorite,
+    this.compact = false,
   });
 
   final AppController controller;
   final String valueKey;
   final ValueChanged<String> onToggleFavorite;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1274,6 +1299,9 @@ class _MissingGaugeTile extends StatelessWidget {
         supported.isNotEmpty &&
         !supported.contains(definition.pid)) {
       reason = 'غير مدعوم في هذه المركبة';
+    } else if (!controller.liveEnabled) {
+      // لا جمع الآن (غير متصل/لا تواصل مع ECU): القراءة غير متاحة، لا «قديمة».
+      reason = 'غير متاحة — لا جمع حي الآن';
     } else {
       reason = 'لم يُقرأ بعد';
     }
@@ -1312,7 +1340,7 @@ class _MissingGaugeTile extends StatelessWidget {
               max: range?.max ?? 1,
               valueText: '—',
               unit: definition?.unit ?? HealthSensorKeys.unit(valueKey),
-              height: 92,
+              height: compact ? 78 : 92,
             ),
           ),
           const SizedBox(height: 4),
@@ -1327,6 +1355,55 @@ class _MissingGaugeTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// FavoriteSensorGaugeCard — مقياس مفضّل واحد بتصميم صف «المفضلة» في هذه
+/// الشاشة نفسه ([_GaugeTile]/[_MissingGaugeTile])، ويُستخدم في الصفحة الأولى
+/// من دوّار الرئيسية (FavoriteLiveGaugesPage). يقرأ من [AppController] فقط —
+/// لا استطلاع ولا اشتراك إضافي.
+///
+/// الحالات: حية (ضمن [AppController.liveStaleAfter])، «قديمة» (الجمع يعمل
+/// لكن القراءة لم تتحدث)، «آخر قراءة» (من جلسة سابقة أو بعد توقف الجمع)،
+/// و«غير متاحة» (لا قراءة). لا تُعرض قراءة قديمة كأنها حية.
+class FavoriteSensorGaugeCard extends StatelessWidget {
+  const FavoriteSensorGaugeCard({
+    super.key,
+    required this.valueKey,
+    required this.now,
+    required this.onOpen,
+    this.compact = true,
+  });
+
+  final String valueKey;
+  final DateTime now;
+  final VoidCallback onOpen;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.controller;
+    final value = controller.liveValue(valueKey);
+    void toggle(String key) => unawaited(controller.toggleFavoriteLive(key));
+    if (value == null) {
+      return _MissingGaugeTile(
+        controller: controller,
+        valueKey: valueKey,
+        onToggleFavorite: toggle,
+        compact: compact,
+      );
+    }
+    final sessionStart = controller.liveSessionStartedAt;
+    final historical = !controller.liveEnabled ||
+        (sessionStart != null && value.updatedAt.isBefore(sessionStart));
+    return _GaugeTile(
+      value: value,
+      now: now,
+      onOpen: (_) => onOpen(),
+      onToggleFavorite: toggle,
+      compact: compact,
+      historical: historical,
     );
   }
 }
@@ -1438,7 +1515,6 @@ class _SensorsSection extends StatelessWidget {
                     ),
                     selected: item == active,
                     onSelected: (_) => onFilter(item),
-                    visualDensity: VisualDensity.compact,
                   ),
                 ),
             ],
@@ -1487,7 +1563,6 @@ class _SensorTile extends StatelessWidget {
     final statStyle =
         TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted);
     final note = _voltageNote(value.key);
-    final points = value.history.map((p) => p.value.toDouble()).toList();
     final status = context.controller.sensorStatus(value.key, now);
     final statusColor = sensorStatusColor(status, palette);
 
@@ -1501,9 +1576,9 @@ class _SensorTile extends StatelessWidget {
           decoration: _cardDecoration(
             palette,
             borderColor: invalid
-                ? AppColors.error.withValues(alpha: 0.5)
+                ? palette.error.withValues(alpha: 0.5)
                 : stale
-                    ? AppColors.warning.withValues(alpha: 0.5)
+                    ? palette.warning.withValues(alpha: 0.5)
                     : status.abnormal
                         ? statusColor.withValues(alpha: 0.6)
                         : null,
@@ -1542,13 +1617,13 @@ class _SensorTile extends StatelessWidget {
                       value: value.formatted,
                       unit: value.unit,
                       color: invalid
-                          ? AppColors.error
+                          ? palette.error
                           : stale
                               ? palette.textMuted
                               : null,
                     ),
                     _SourceBadge(source: value.source),
-                    ..._conditionBadges(value, now),
+                    ..._conditionBadges(value, now, Palette.of(context)),
                     if (status != SensorStatus.stale)
                       SensorStatusChip(status: status),
                   ],
@@ -1558,7 +1633,7 @@ class _SensorTile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
                 child: SensorSparkline(
-                  values: points,
+                  values: value.chartValues,
                   height: 40,
                   color: stale ? palette.textMuted : null,
                 ),
@@ -1645,7 +1720,7 @@ class _LiveValueSheet extends StatelessWidget {
         final stale = _isStale(value, now);
         final invalid = _isInvalid(value);
         final history =
-            _HistoryIndex(controller.healthReadings).statsFor(value);
+            _HistoryIndex(controller.healthReadingsByKey).statsFor(value);
         final points = value.history;
         final span = points.length < 2
             ? null
@@ -1705,7 +1780,7 @@ class _LiveValueSheet extends StatelessWidget {
                   unit: value.unit,
                   size: 26,
                   color: invalid
-                      ? AppColors.error
+                      ? palette.error
                       : stale
                           ? palette.textMuted
                           : null,
@@ -1714,7 +1789,7 @@ class _LiveValueSheet extends StatelessWidget {
                 if (value.category != null)
                   _Badge(
                       label: value.category!.label, color: palette.textMuted),
-                ..._conditionBadges(value, now),
+                ..._conditionBadges(value, now, Palette.of(context)),
                 if (controller.sensorStatus(value.key, now) !=
                     SensorStatus.stale)
                   SensorStatusChip(
@@ -2192,14 +2267,14 @@ class _RecordingsSection extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
             decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.06),
+              color: palette.error.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(kRadiusSmall),
-              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+              border: Border.all(color: palette.error.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.fiber_manual_record_rounded,
-                    size: 14, color: AppColors.error),
+                Icon(Icons.fiber_manual_record_rounded,
+                    size: 14, color: palette.error),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2374,14 +2449,14 @@ class _RecordingCard extends StatelessWidget {
 Color sensorStatusColor(SensorStatus status, Palette palette) =>
     switch (status) {
       SensorStatus.normal =>
-        palette.isDark ? AppColors.successOnDark : AppColors.success,
-      SensorStatus.monitoring => AppColors.info,
+        palette.isDark ? AppColors.successOnDark : palette.success,
+      SensorStatus.monitoring => palette.info,
       SensorStatus.abnormalFluctuation ||
       SensorStatus.belowExpected ||
       SensorStatus.aboveExpected ||
       SensorStatus.warning =>
-        AppColors.warning,
-      SensorStatus.critical => AppColors.error,
+        palette.warning,
+      SensorStatus.critical => palette.error,
       SensorStatus.insufficientData ||
       SensorStatus.unavailable ||
       SensorStatus.stale =>
@@ -2462,8 +2537,8 @@ class _SensorAnomalySection extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline_rounded,
-                      size: 14, color: AppColors.success),
+                  Icon(Icons.check_circle_outline_rounded,
+                      size: 14, color: palette.success),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(

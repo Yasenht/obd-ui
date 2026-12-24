@@ -1,5 +1,424 @@
 # Changelog
 
+## [Unreleased] — Smoother driving and faster start (2026-12-24)
+
+- Saving sensor readings no longer freezes the screen while driving. Large data is encrypted and read in the background.
+- The first screen appears sooner, and the health record loads once at start instead of twice.
+- A scan saved while the health page was loading now appears at once. Changing cars during a score request no longer leaves the new car without a score.
+- Measured on a Mac with a simulated car; not tried on a phone yet. See `PERFORMANCE_REPORT_2026-12-24.md`.
+
+## [Unreleased] — Firmware 5.4.0: sleep, watchdog and verified clearing (2026-12-22)
+
+- The device restarts by itself if it hangs, uses less power in standby, and goes into deep sleep when the car battery is low.
+- Clearing fault codes now happens at once, after a new speed reading, and the device reports whether the car accepted it. The app explains a refusal.
+- The device no longer contains the code that uploads data to the manufacturer's server.
+- Slower values are read in turn without leaving the table.
+- Built and tested on the host only; not flashed yet. See `FIRMWARE_MODIFICATIONS.md` §57.
+
+## [Unreleased] — Firmware 5.3.1: no standby while the engine runs (2026-12-19)
+
+- The device used to go into standby 3 minutes after the car stopped, even with the engine running. An engine at 400 rpm or more now keeps it awake.
+- Engine off or ignition off: standby as before. No command changes; the app needs no update.
+- Built and tested on the host only; not flashed yet. See `FIRMWARE_MODIFICATIONS.md` §56.
+
+## [Unreleased] — Sign-in is mandatory (2026-12-17)
+
+- The app opens only with an account (owner's decision). `--dart-define=AUTH_REQUIRED=false` builds the earlier optional version.
+- People who used the app before accounts see on the sign-in screen that their car and records are safe on the phone, and that they should not delete the app.
+- With a saved session the app still opens offline.
+
+## [Unreleased] — Matched to the new server (2026-12-17)
+
+- Follows `AUTHENTICATION_AND_FLEET_FRONTEND_CHANGES.md` and `LOGIN_FRONTEND_GUIDE.md` from the server team.
+- **The live server now requires an account for every car and health request.** Without one the app keeps working with the data on the phone, and Home explains why nothing syncs, with a sign-in button.
+- Cars saved before the account: the user picks their own by name, the app adds them to the account, then uploads the records that were waiting. Records refused before that are sent again. Nothing on the phone is deleted.
+- Accounts managed by a fleet are not asked about the phone's cars, because the car would become the fleet owner's.
+- Sleeping server: «جارٍ الاتصال بالخادم…» after 3 seconds and up to 90 seconds of waiting, instead of an error.
+- Too many attempts: the button shows the time left. A wrong current password shows at its field. After a second code, the app suggests trying the next day.
+- `404` with a code means "not available to this account"; without one, "not deployed".
+- Fleet cars: maintenance and lost-connection alerts come from the server only. Leaving a fleet removes its chats from the phone.
+
+## [Unreleased] — Accounts and fleet management (2026-12-17)
+
+- Accounts: registration with an email code, sign-in, forgotten password, signed-in devices, sign out from all devices. Open from Settings.
+- Fleet: create a fleet, add cars, create users and drivers, choose permissions, assign cars for a period, dashboard, map, alerts, reports with PDF, administrative log, and questions to the assistant about the whole fleet. Open from Tools → «الأسطول».
+- **The server does not offer accounts or fleets yet**, so these screens say that the service is not available. No sample data is shown.
+- Sign-in is optional. Without an account the app works as before. `--dart-define=AUTH_REQUIRED=true` will make it mandatory.
+- Each account has its own data on the phone. Existing data moves into an account only if the user agrees.
+- A car opened from a fleet is view only until the user confirms that the connected device is in it.
+- The driver's phone can send the car's main values to the fleet, and its location only if the driver agrees.
+- New package: `flutter_secure_storage`, for the session.
+- The vehicle and fault-analysis clients now follow `HEALTH_API_BASE_URL` (`BE-2`, `AI-5`).
+- Documents: `AUTHENTICATION_AND_FLEET_MANAGEMENT_IMPLEMENTATION_REPORT.md`, `AUTHENTICATION_AND_FLEET_MANAGEMENT_BACKEND_REQUIREMENTS.md`, `FLEET_ROLES_AND_PERMISSIONS.md`.
+
+## [Unreleased] — Real doors and lights in Driving Mode (2026-12-17)
+
+- When a door, the trunk or the hood of the real car is open, Driving Mode names it and opens it on the 3D car if the model has that part. Headlights, high beam, turn signals and brake light work the same way; parking brake and driver belt show as badges.
+- Moving with a door open shows a warning.
+- The app learns each signal from the car itself, once: close, open, close («أبواب سيارتي وأضواؤها», from the driving mode settings or the Interact panel). A signal that cannot be told apart from another is not shown.
+- **Receive only.** Nothing is sent to the car.
+- Needs firmware **5.3.0** (flashed to the owner's device on 2026-12-17) and a car that shares these states on the CAN pins of the OBD port. A car without CAN there, such as the Golf Mk4, cannot use it, and the app says so.
+- Not tested with a real car.
+
+## [Unreleased] — Tools order and a simpler faults screen (2026-12-17)
+
+- Tools start from the left: Ask AI, Maintenance Center, Live Data, Vehicle Systems, Comprehensive Scan, Reports, Health, Trips, Baseline, then the rest.
+- The faults screen shows faults only. Freeze frame, clearing codes and the PDF report were removed from it; they remain in the Comprehensive Scan.
+
+## [Unreleased] — Switch above the Home cards (2026-12-17)
+
+- A switch with «المقاييس», «حالة المركبة» and «الصيانة» sits above the three cards. Its highlight follows the swipe, and a tap opens the card. It replaces the three dots below the cards.
+
+## [Unreleased] — Simpler session analysis (2026-12-17)
+
+- Sessions tab: the notice at the top and the search by code are gone.
+- Date, system and severity filters open from one icon. It shows how many are active, and results update at once.
+- Sessions come five to a page, newest first. Selected sessions stay selected across pages.
+- Session details show the status, warning lamp, odometer, codes and notes. Everything else is behind «عرض المزيد».
+- The codes timeline before sending shows three codes, and the rest behind a button.
+- Result cards show their title only until opened. A repair list with a safety item says so on the closed card.
+- The server disclaimer and the app note moved to the top of the result, behind one button. PDF reports still include both.
+
+## [Unreleased] — Driving mode tab and modern cars (2026-12-17)
+
+- New bottom bar: Home, Tools, «وضع القيادة», Ask AI, Settings. The 3D car and the garage moved there from the Home card, which now shows the picture only.
+- «الأعطال» and «الصحة» are tools in the Tools screen. The number of fault codes shows on the Tools icon.
+- Modern cars: sedan, wagon and liftback; coupe; convertible; hatchback; SUV and crossover. The vehicle's type chooses the model. Pickup, minivan, van, bus and truck keep their own bodies, with new lights and wheels.
+- Eleven real places from 360° photos, which also light the car and reflect in its paint. Roads have photographed asphalt and ground.
+- **A trip ends as soon as the device disconnects.** If it reconnects with the engine running, a new trip starts.
+- The 3D engine is released 90 seconds after leaving the tab, and comes back with the same look.
+- Cars and places are free to use commercially. Their authors are credited in the app: driving mode settings, «مصادر السيارات والأماكن».
+- Fixed: the road markings jumped once every 320 metres.
+- Removed the unused 3D page, its «3D | الصورة» switch and its saved setting from the Home card.
+
+## [Unreleased] — Shorter vehicle card (2026-12-16)
+
+- The vehicle card on Home shows the picture and the odometer only. Year, VIN, specifications and the two record buttons are behind «عرض المزيد», folded by default.
+- If the VIN does not match the connected car, the warning stays visible on that button.
+- Fixed: parts that change size raised a layout error when motion is reduced, which the app does by itself while driving: foldable sections, the connection failure message, the VIN result and vehicle details when adding a vehicle, technical details of errors, and the assistant's send button.
+
+## [Unreleased] — Live motion in the garage (2026-12-16)
+
+- The 3D car drives when the real car drives: wheels, road and surroundings follow its speed, and stop when it stops. If data is lost, motion stops with a notice and resumes by itself.
+- Five driving scenes, six cameras, speed and RPM gauges, and settings for all of it.
+- Uses the readings the app already collects: no extra requests, no firmware or server change.
+- Steering, gear, brake and lights do not reach the app; they are listed as not available and not imitated.
+- While moving, the cameras are for passengers only and customizing stays locked.
+- Tested with isolated data, not with a real car. Details: `REALTIME_3D_VEHICLE_MOTION_IMPLEMENTATION_REPORT.md`.
+
+## [Unreleased] — 3D Virtual Garage (2026-12-16)
+
+- Tapping the 3D car on Home opens «المرآب الافتراضي»: rotate, zoom, sit inside, open doors, hood and trunk, use the lights, and change paint, wheels, glass and interior. Nine scenes.
+- Looks are previewed, then saved for each vehicle on this phone. They never change the vehicle's details.
+- A health map shows faults and due maintenance on seven systems, from existing scans. Systems that were not scanned say so.
+- Models show the body type, not the exact car. The app explains this and asks before the first display.
+- Controls stop while the car is moving. Nothing is sent to the car.
+- New dependency: `webview_flutter`. Adds about 2.5 MB (compressed).
+- Not tested on Android or a real phone. Details: `3D_VIRTUAL_GARAGE_IMPLEMENTATION_REPORT.md`.
+
+## [Unreleased] — 3D car view (2026-12-16)
+
+- The vehicle card on Home now has two pages: a 3D model and the car's photo. Swipe between them, or tap «3D» / «الصورة». The last choice is remembered.
+- The model shows the **body type** of the registered car (14 types, from the user's specifications or the catalogue), not the exact model, and the card says so. The photo page is unchanged.
+- New page: drag to rotate, pinch to zoom, and pick the car's colour (12 paints or any colour). The colour is saved per vehicle on this phone only and is not sent to the server.
+- Everything is drawn by the app itself: no subscription, no internet, no model files, no new package.
+- Components: `UI_COMPONENT_REGISTRY.md`. Tests: `TEST_REPORT.md` Part 28.
+
+## [Unreleased] — Appearance and colour customization (2026-12-16)
+
+- New page «المظهر والتخصيص» in Settings: eight palettes, custom colours with a colour picker, light/dark/system mode, and a live preview before applying.
+- The whole app follows the applied colours without a restart, and the choice is kept after closing the app.
+- Fault, warning and healthy colours never change. A chosen colour that looks like the critical red is moved away from it, and colours are adjusted when needed to keep text readable.
+- The original DriveScope look is still the default and is unchanged, except the freeze-frame icon on the Faults page, which was almost invisible in dark mode.
+- Details: `THEME_CUSTOMIZATION_IMPLEMENTATION.md`, `TEST_REPORT.md` Part 27.
+
+## [Unreleased] — One name for the assistant: «اسأل AI» (2026-12-16)
+
+- The bottom tab, the tool card, the page title and every assistant button now say «اسأل AI» (English: "Ask AI").
+- Buttons that ask about something specific (a scan, a freeze frame, a report, an analysis) keep that description for screen readers and on long press.
+
+## [Unreleased] — Readable maintenance cards in assistant answers (2026-12-16)
+
+- Cards show Maintenance Center names and phrases instead of server keys: «زيت الفرامل — متأخر 9,006 كم», «مستحق الآن • متبقٍ 390 كم», «آخر صيانة: 10 ديسمبر 2026». English follows the app language.
+- Each date says what it is and has no time. A far due date is hidden when the item is already due by distance.
+- Custom item names and unknown states are shown as received.
+
+## [Unreleased] — Assistant answers: «إظهار المزيد» (2026-12-16)
+
+- An answer now shows only its text, its fault and maintenance cards, and any data or error warning. «التفاصيل والأدلة», suggested actions, follow-up questions, severity and confidence, and the copy, share, regenerate and rating buttons wait behind «إظهار المزيد» («إظهار أقل» folds them).
+- Critical answers, and answers to an explicit request for detail, open by themselves as before.
+- The choice is kept while scrolling the conversation.
+
+## [Unreleased] — Clear send button in the assistant chat (2026-12-16)
+
+- Fixed: in light mode the send icon had the same colour as its button (`#222831` on `#222831`), so the button looked like an empty dark circle. It now uses the accent fill with a dark icon, like the Home assistant bar.
+- While the message is on its way, the button widens and shows «جارٍ الإرسال…» with a progress ring. Once the assistant is working, only the ring stays. Tapping it still stops the request.
+- New component `AssistantSendButton`. Details: `UI_COMPONENT_REGISTRY.md`, `TEST_REPORT.md` Part 24.
+
+## [Unreleased] — Deleting a trip keeps the odometer (2026-12-16)
+
+- Deleting a trip removes it and its route from the log only. The vehicle odometer does not change, whether the trip is deleted here, on another phone or by the server.
+- Distances subtracted by earlier deletions come back, unless a confirmed odometer reading was entered after the trip.
+- The delete dialog says the odometer does not change.
+- The server still subtracts deleted trips; see `ODOMETER_SYNCHRONIZATION_BACKEND_REQUIREMENTS.md` §10.
+
+## [Unreleased] — Trips and routes always recorded (2026-12-16)
+
+- Trips: the «تسجيل تلقائي للرحلات» and «تسجيل مسار الرحلات» switches were removed. Both are always on, and a saved «off» from an older version is ignored.
+- Recording starts when the device is connected and the engine is running.
+- Fixed: after ending a trip by hand, the next drive could be missed if the connection dropped before the engine-off reading. A new connection now resumes automatic recording.
+- «حذف كل المسارات» moved to the bottom of Trips. Routes still stay on the phone only.
+- Details: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md` §2 and §5, `TEST_REPORT.md` Part 22.
+
+## [Unreleased] — Ended trips count as complete (2026-12-16)
+
+- Every trip that ends with enough data is «رحلة مكتملة» with the green check, even after a lost connection, a disconnect or a closed app. Trips saved earlier as partial show the same way.
+- Trips under 30 seconds or with fewer than 3 readings are still «بيانات غير كافية».
+- Trip details: the explanation and reasons between «اسأل المساعد الذكي» and the readings were removed. Gaps, coverage and the end reason remain in the sections below.
+- The odometer still marks distances with missing readings as less reliable.
+- Details: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md` §5, `TEST_REPORT.md` Part 21.
+
+## [Unreleased] — Bluetooth auto-reconnect fixes (2026-12-15)
+
+- Reconnects after the phone's Bluetooth is switched off and on (on Android it never did), and no longer gets stuck on «جارٍ إعادة الاتصال».
+- Keeps trying after the 8 quick attempts: every 60 s with the status «غير متصل», so search and connect stay available. A user disconnect still stops everything.
+- Reconnects when the link drops while the device is being set up.
+- Retries at once when the user returns to the app.
+- A device that is still booting is asked `VER?` up to 5 times instead of being treated as old v1 firmware.
+- A link lost while a command is being written no longer raises an unhandled error.
+- The disconnect notification now says the app reconnects by itself.
+- No firmware change. Details: `TEST_REPORT.md` Part 20.
+
+## [Unreleased] — Owner palette, accent #FFD369 (2026-12-13)
+
+- Applied the owner's palette:
+  - Background `#F5F5F5` / `#0D1117`.
+  - Cards `#FFFFFF` / `#161B22`.
+  - Secondary elements `#EEEEEE` / `#222831`.
+  - Accent `#FFD369`.
+  - Text `#222831` / `#EEEEEE`.
+  - Secondary text `#626975` / `#9CA3AF`.
+  - Borders `#E0E2E5` / `#30363D`.
+- Welcome card: fill `#EEEEEE` (light) / `#222831` (dark), a `#FFD369` border, and a `#FFD369` connect button with dark text.
+- Tool buttons: tool icon boxes (All Tools and Home quick tools) and «عرض المزيد» use `#FFD369` with a dark icon or text.
+- Status colours are unchanged. Details: `DESIGN_SYSTEM.md`, `TEST_REPORT.md` Part 19.
+
+## [Unreleased] — Yellow accent #FFDE42 and black-and-white interface (2026-12-13)
+
+- `AppAccentColor` is now `#FFDE42`, with black text on it. The slate-blue neutrals became black, white and greys; status colours are unchanged. The welcome card is yellow with a black button. Details: `DESIGN_SYSTEM.md`, `TEST_REPORT.md` Part 18.
+
+## [Unreleased] — Accent colour #22D3EE (2026-12-13)
+
+- `AppAccentColor` changed from orange `#FE7743` to cyan `#22D3EE`. The pressed, container, foreground, control and border shades come from the same cyan family. All WCAG pairs pass (`TEST_REPORT.md` Part 17). No screen code changed.
+
+## [Unreleased] — Concise fault cards and shorter AI answers (2026-12-11)
+
+Scope: `AI_DIAGNOSTICS_AND_ASSISTANT_ENHANCEMENTS.md`. Design: `AI_DIAGNOSTICS_AND_ASSISTANT_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md`. Tests: `TEST_REPORT.md` Part 15 (§76–§80). Server work and Gemini prompts: `AI_DIAGNOSTICS_AND_ASSISTANT_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **1,042 passed, 0 failed** (981 + 61 new; 1 existing test updated for the required behaviour).
+- iOS Simulator: scripted faults with simulated data, read from the log, no runtime errors.
+- **No images, screenshots or recordings.** **Not tested with a real car, an Android phone or the production server.**
+
+### Added
+- `DiagnosticFaultCard`: one short card per fault and ECU, with the likely cause, suspected component, next step, repair, and when to replace.
+- Built-in guidance for about 30 families of standard codes, so cards stay useful when the AI service is down.
+- A short summary when faults may share one cause.
+- Vehicle evidence (status, ECU, freeze frame, history) in the analysis request, without the VIN.
+- «التفاصيل والأدلة» and «اشرح أكثر» in assistant answers.
+
+### Changed
+- The same code in two ECUs is now two cards.
+- Fault status badges are neutral; colour shows severity only.
+- Assistant answers show a short answer first. Safety warnings and fault codes are never folded away.
+- Fault details open with a summary; the full explanation and lists are folded.
+- Analysis is not requested again while the evidence is unchanged.
+
+### Fixed
+- A slow, older analysis could replace a newer one.
+
+## [Unreleased] — Trip routes, trip telemetry, automatic finish and page information (2026-12-11)
+
+Scope: `TRIP_ROUTE_AND_TELEMETRY_ENHANCEMENTS.md`. Design: `TRIP_ROUTE_AND_TELEMETRY_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md` (㊸–㊿). Tests: `TEST_REPORT.md` Part 14 (§71–§75). Server work: `TRIP_ROUTE_AND_TELEMETRY_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **981 passed, 0 failed** (878 + 103 new; 3 existing tests updated for required behaviour).
+- iOS Simulator: scripted trip with simulated device replies, read from the log, no runtime errors.
+- **Firmware unchanged and not flashed.** **No images, screenshots or recordings.** **Not tested with a real device, car or Android phone.**
+
+### Added
+- Trip route recording from the Freematics device's own location (existing Bluetooth commands), with the user's consent; off until turned on in Trips.
+- «عرض المسار» / "View Route": the recorded route with start and end, zoom, pan and fit. Gaps are left empty.
+- Optional OpenStreetMap street map behind the route, with separate consent and no new dependency.
+- Start and end odometer, tank level before and after, fuel used and L/100 km in trip details, plus a data-completeness panel.
+- `PageInformationButton`: explanations moved from the bottom of 10 pages into one button in the app bar.
+
+### Changed
+- A short Bluetooth dropout no longer ends a trip; 2 minutes without readings does. Disconnecting on purpose ends it at once.
+- A trip now ends when the car stops answering (key off). Before, battery-only readings kept it open.
+- The end odometer is now start + distance when the car does not report its own.
+- The air-flow fuel estimate is no longer shown for diesel, electric or gas vehicles.
+- Replies with coordinates are masked in the Bluetooth log.
+
+## [Unreleased] — Smart Welcome Back and automatic odometer synchronization (2026-12-11)
+
+Scope: `SMART_WELCOME_AND_ODOMETER_SYNCHRONIZATION.md`. Design: `ODOMETER_SYNCHRONIZATION_IMPLEMENTATION.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉟–㊷). Tests: `TEST_REPORT.md` Part 13 (§66–§70). Server work: `ODOMETER_SYNCHRONIZATION_BACKEND_REQUIREMENTS.md`.
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **878 passed, 0 failed** (795 + 83 new; no existing test changed).
+- iOS Simulator: scripted scenario with simulated data, read from the log, no runtime errors.
+- **No images, screenshots or recordings.** **Not tested on a phone, Android, a real Freematics device or the production server.**
+
+### Added
+- Every completed, valid trip adds its distance to the vehicle's odometer exactly once (`OdometerSynchronizationService`), including after restarts, repeated events, late trips and offline use.
+- Odometer update history and sync status in the Maintenance Center; a sync icon next to the Home odometer when something is waiting, failed or conflicting.
+- Conflict handling: an automatic or server reading below a confirmed one is not applied without the user.
+- Readings and trips from other devices are read from the existing endpoints.
+- `SmartWelcomeBackCard` on Home after 48 hours away, with context-aware Arabic and English messages.
+
+### Changed
+- **Automatic trip recording is now on by default.** A choice already saved in Trips is kept.
+- Lowering the odometer by more than 10 km in the existing dialog now asks for confirmation and a reason; values above 2,000,000 km are rejected.
+- Deleting a trip subtracts its distance while it still counts, and the dialog says so. Trip details show what was added.
+- Maintenance alerts say when the distance comes from an estimated odometer.
+- Live ECU odometer readings are sent every 1 km or 10 min instead of every sample, so they cannot crowd trips out of the offline queue.
+- The first launch also adds saved trips that ended after the last confirmed reading.
+
+## [Unreleased] — Home tools, All Tools screen, Tools tab and accent color (2026-12-10)
+
+Scope: `TOOLS_NAVIGATION_AND_ACCENT_COLOR_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉚–㉞, `AppAccentColor`). Color: `DESIGN_SYSTEM.md` §1.1a. Tests: `TEST_REPORT.md` Part 12 (§62–§65).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **795 passed, 0 failed** (786 + 9 new; 2 existing tests updated for the new tab order and the second "View More").
+- iOS Simulator: confirmed through the widget inspector (Home section with three tools, All Tools with 12) with no runtime errors.
+- **No images, screenshots or recordings** (brief §11). **Not tested on a phone or Android.**
+
+### Added
+- `HomeQuickToolsSection` on Home: `ComprehensiveScanToolCard`, `MaintenanceCenterToolCard` and `TripsToolCard` (`QuickToolCard`), plus `ViewAllToolsButton` («عرض المزيد»), which switches to the Tools tab.
+- `AllToolsScreen` showing all 12 existing tools (`ToolsHub` grid), and `ToolsNavigationTab` («الأدوات», grid icon) directly after Faults. One screen serves both entry points.
+- `appTools()` / `AppToolEntry`: a single bilingual list of the 12 tools used by Home and the grid, so nothing is duplicated.
+- `AppAccentColor`: the centralized vibrant accent **#FE7743**, researched on Color Hunt, with tokens (`accentColor`, `accentPressedColor`, `accentContainerColor`, `onAccentColor`, `accentForegroundColor`, `accentControlColor`/`onAccentControlColor`, `accentDisabledColor`/`onAccentDisabledColor`, `accentBorderColor`) and contrast verified in tests.
+- Named tab indexes (`kFaultsTabIndex`, `kToolsTabIndex`, `kHealthTabIndex`, `kAssistantTabIndex`) and `openToolsTab()`; English labels for every tab.
+
+### Changed
+- The theme's action and selection components (filled/elevated buttons, FAB, switch, checkbox, radio, slider, navigation indicators and selected labels, tab indicator, selected segments and chips) use the accent instead of the slate `primary`.
+  - The welcome «الاتصال بالجهاز» button, the quick AI send button, both "View More" buttons and the carousel's active indicator also use it.
+  - `primary`, the semantic status colors and the dark surfaces are unchanged.
+- Home no longer shows the full tools grid, and the «المزيد من الأدوات» expandable is gone; all 12 tools are in the Tools tab.
+- Bottom navigation has six tabs. Below 64 pt per tab (e.g. 320 pt phones) only the selected label is shown.
+- The health-score notification link now uses `openHealthTab` instead of index 2.
+
+## [Unreleased] — Vehicle hero image, quick AI bar, History in header, AI tab (2026-12-10)
+
+Scope: `HOME_SCREEN_AI_AND_NAVIGATION_ENHANCEMENTS.md`. Components: `UI_COMPONENT_REGISTRY.md` (㉑–㉙). Tests: `TEST_REPORT.md` Part 11 (§58–§61).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **786 passed, 0 failed** (779 + 7 new; 1 existing test updated to the new navigation).
+- iOS Simulator (development preview, simulated BLE). Each interaction was confirmed through the Flutter widget inspector, with no runtime errors:
+  - the quick bar opens the existing conversation screen;
+  - back returns to Home;
+  - the AI tab builds on its first tap;
+  - the header History button opens History.
+- **No screenshots or video** (owner's instruction). **Not tested on a phone or on Android.**
+
+### Added
+- `QuickAIConversationBar`: a fixed «اسأل عن سيارتك...» / "Ask about your vehicle..." bar directly above the bottom navigation on Home, with sparkles icon, placeholder and arrow-up button (`QuickAIConversationIcon`, `QuickAIConversationInput`, `QuickAIConversationButton`) and a press scale.
+  - A tap starts a new conversation for the selected vehicle (`assistant.prepare`) and opens the **existing** `AssistantConversationScreen` with a rise-and-fade transition, focusing the composer once the transition ends.
+  - With no vehicle selected, it opens the AI tab.
+  - There is no typing on Home itself, so nothing can be lost or duplicated, and Home needs no keyboard handling.
+  - No new AI service; the backend-based AI architecture is unchanged.
+- `AINavigationTab`: «المساعد الذكي» / "AI Assistant" with a sparkles icon replaces «السجل» at tab 3. It shows the existing `VehicleAssistantScreen`, built **on first visit only**, so no backend requests are made at startup. `openAssistantTab()` selects it from anywhere.
+- `HeaderHistoryButton`: History moved to the Home app bar next to the bell. It opens the existing `HistoryScreen`; the screen, its data and services are unchanged.
+- `VehicleHeroImage` and `VehicleHeroImageContainer`: the hero photo is taller.
+  - It is sized responsively at 3:2 (was 16:9), clamped between 200 pt and 40 % of the screen height (380 pt max), and size changes animate.
+  - Custom and API images, overlays and buttons are unchanged.
+- `AssistantConversationScreen(autofocus:)`: an optional parameter, off by default.
+- Selected bottom-navigation icons pop gently (0.82 → 1) with the existing indicator animation; not under Reduced Motion.
+
+## [Unreleased] — Home vehicle overview carousel (2026-12-10)
+
+Scope: `HOME_SCREEN_VEHICLE_OVERVIEW_CAROUSEL.md`. Component names: `UI_COMPONENT_REGISTRY.md` (new). Tests: `TEST_REPORT.md` Part 10 (§54–§57).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean.
+- `flutter test` **779 passed, 0 failed** (772 + 7 new).
+- iOS Simulator: a smoke run with scrolling and swipes, and **no runtime errors** in the Flutter inspector or the system log. At the owner's request **no screenshots or video** were captured, so visual checks were not done on device; layout and behavior are covered by widget tests. **Not tested with a real dongle or Android.**
+
+### Added
+- `VehicleOverviewCarousel` below the vehicle card. It has three swipeable pages: favorite gauges, vehicle status, and maintenance.
+  - Pages snap. Neighboring pages scale to 94 % and fade while moving. The height follows the swipe between pages.
+  - The `VehicleOverviewPageIndicator` is animated and tappable.
+  - There is no auto-rotation. Reduced Motion is respected.
+- `FavoriteLiveGaugesPage` shows the Live Data favorites with Live Data's own gauge, using the centralized live collection only (no new polling, timers or subscriptions).
+  - States: live, «قديمة» (stale), «آخر قراءة» (last reading: previous session or collection stopped), and «غير متاحة» (unavailable).
+  - Includes `FavoriteGaugesEmptyState` and `OpenLiveDataButton`.
+- `MaintenanceOverviewPage` uses the Maintenance Center's own classification.
+  - `OverdueMaintenanceSummary` covers overdue and due-now; `UpcomingMaintenanceSummary` and `HealthyMaintenanceSummary` follow.
+  - Items with "not enough data" are never counted as healthy.
+  - `MaintenanceItemCard` shows up to 3 items, overdue first, with progress only when it was calculated.
+  - `ViewMoreMaintenanceButton` («عرض المزيد») opens the existing center.
+  - Data from another vehicle is never shown.
+- Shared helpers, instead of duplicated logic:
+  - `FavoriteSensorGaugeCard` and `LiveDataScreen.orderedFavorites` in `live_data_screen.dart`;
+  - `maintenanceStateColor`, `maintenanceStateIcon`, `maintenanceCategoryIcon` and `maintenanceRemainingText` (Arabic and English) in `maintenance_center_screen.dart`.
+- `UI_COMPONENT_REGISTRY.md` documents the home components by technical name.
+
+### Changed
+- `VehicleHealthStatusPage` reuses `VehicleOverviewCard` unchanged, except:
+  - The «تفاصيل الاتصال والفحص» expandable is removed from Home (§6; the owner chose to remove only this one). Its data stays in Device Management, History and Baseline.
+  - Stat labels shrink with an ellipsis, fixing an overflow on 320 pt phones found by the new tests.
+- «الفحص الشامل» stays in Tools, by the owner's choice.
+- The Live Data screen shares the favorites ordering helper.
+- A favorite with no value now says «غير متاحة — لا جمع حي الآن» when live collection is off, instead of «لم يُقرأ بعد».
+
+## [Unreleased] — Home screen hero card and connection transition (2026-12-10)
+
+Scope: `HOME_SCREEN_HERO_CARD_REDESIGN.md`. Tests: `TEST_REPORT.md` Part 9 (§49–§53).
+
+Validation level:
+- `flutter analyze lib test tool/dev_preview` clean. The 8 whole-project findings are still the pre-existing ones in the untracked `video_production/` folder.
+- `flutter test` **772 passed, 0 failed** (764 before plus 8 new; 5 existing tests updated to the new copy and layout, see TEST_REPORT §51).
+- Ran on the **iOS Simulator** (iPhone 17 Pro and iPad mini, iOS 26.5) through a development-only preview with a **simulated** Bluetooth service. **Not tested with a real dongle, car or Android device.**
+
+### Changed
+- **Home header**: the connection badge shows the real lifecycle, localized: disconnected, searching/connecting/reconnecting, connection failed, connected. When Bluetooth is connected but the ECU does not answer (`VehicleLinkState.noResponse`/`standby`), it says "الجهاز متصل" / "Device connected" in the warning tone instead of claiming the vehicle is ready.
+- **Welcome card** (only while not connected): compact title, one-line explanation and a "الاتصال بالجهاز" / "Connect to Device" button.
+  - The button uses the existing flow: `reconnectLastDevice()` when a device is known, otherwise the Device Management pairing screen.
+  - While a request runs it shows the real connecting state and is disabled, so duplicate requests are impossible.
+  - On failure it shows a localized message and changes to "إعادة المحاولة" / "Retry".
+  - "إدارة الأجهزة" / "Manage devices" keeps the old entry point to Device Management.
+- **Vehicle card is now a full-bleed hero card**:
+  - edge-to-edge photo (existing custom/default/fallback image pipeline);
+  - bottom gradient for readability;
+  - nickname and make/model over the image (bottom-start: right in Arabic, left in English);
+  - square translucent "switch vehicle" and "edit photo" buttons (top-end; 40 pt visual, 48 pt touch target, press scale).
+- Below the image:
+  - year and odometer as two equal tiles, with values emphasized;
+  - full-width VIN (always LTR) with a copy button that turns into a check mark;
+  - a wrapping spec line `4 cyl · 2.0L · fuel · transmission · drive` (engine code included when recorded), with Latin parts kept LTR inside Arabic;
+  - the Health History and Diagnostic History buttons, unchanged.
+- **Connection transition** (~350 ms): see `ANIMATION_GUIDELINES.md` → Home connection transition.
+
+### Added
+- `lib/screens/home_widgets/home_connection.dart`: phase derivation, Arabic/English strings, header badge, collapse slot, overlay flight layer, badge pulse.
+- `AppMotion.move` curve token.
+- Optional, backward-compatible parameters:
+  - `StatusPill`: `label`, `color`, `semanticsLabel`;
+  - `VehicleImageCard`: `borderRadius`, `defaultImageFit`, `foreground`, `badgesOnTop`, plus English badge labels.
+- `tool/dev_preview/home_hero_preview.dart`: a **development-only** entrypoint, never imported by `lib/`. It provides a simulated BLE service, a mocked backend client (no data reaches the production API) and a DEV panel for connection states, language, theme, reduced motion and ×5 slow motion.
+- `test/home_hero_card_test.dart` (8 tests).
+- Simulator captures in `docs/screenshots/home_hero_card/`.
+
+### Notes
+- English: the app has no app-wide language switch (locale fixed to Arabic in `main.dart`). The new home strings follow the existing per-file `_Strings` pattern and render in English whenever the locale is `en`. Adding a user-facing language switch is a separate decision.
+- When the device is connected, the old contextual hero actions ("عرض الأعطال", "فحص شامل") no longer appear on Home, because the brief removes the card once connected. Both stay reachable from the Faults tab and the Tools hub.
+- The brand-logo tile is no longer part of the home vehicle card (the brief's layout has none). `VehicleBrandLogo` is unchanged and still used elsewhere.
+
 ## [Unreleased] — Vehicle catalog expansion, VIN decoding and new Add Vehicle flow (2026-12-07)
 
 Scope: `VEHICLE_CATALOG_EXPANSION_REQUIREMENTS.md`. Details:

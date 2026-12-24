@@ -11,6 +11,7 @@ import '../models/vehicle_notification.dart';
 import '../services/local_alert_rules.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 import 'notifications_screen.dart';
 
 /// إعدادات المراقبة التلقائية والتنبيهات الذكية.
@@ -31,7 +32,13 @@ class MonitoringSettingsScreen extends StatelessWidget {
         controller.updateMonitoringPreferences(next);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('المراقبة والتنبيهات')),
+      appBar: AppBar(
+        title: const Text('المراقبة والتنبيهات'),
+        actions: const [
+          PageInformationButton(page: PageInfo.monitoring),
+          SizedBox(width: AppSpace.xs),
+        ],
+      ),
       body: ListView(
         padding: kScreenPadding,
         children: [
@@ -185,8 +192,6 @@ class MonitoringSettingsScreen extends StatelessWidget {
                   key: ValueKey(controller.activeVehicleKey),
                   controller: controller,
                 ),
-          const SizedBox(height: AppSpace.lg),
-          const _UnsupportedNote(),
           if (monitor.lastScanError != null) ...[
             const SizedBox(height: AppSpace.md),
             ErrorBanner(message: 'آخر فحص تلقائي: ${monitor.lastScanError}'),
@@ -267,7 +272,8 @@ class _BackgroundTile extends StatelessWidget {
     final subtitle = host.supported
         ? (host.running
             ? 'تعمل الآن مع إشعار دائم. تتوقف إن أُغلق التطبيق من قائمة '
-                'التطبيقات الأخيرة أو انقطع الجهاز أكثر من 10 دقائق.'
+                'التطبيقات الأخيرة أو انقطع الجهاز أكثر من 10 دقائق. تهدأ '
+                'تلقائياً والمحرك متوقف لتوفير بطارية الهاتف.'
             : 'خدمة أمامية بإشعار دائم تُبقي المراقبة أثناء قفل الشاشة '
                 'أو استخدام تطبيقات أخرى.')
         : isIos
@@ -362,7 +368,7 @@ class _SystemNotificationsTileState extends State<_SystemNotificationsTile> {
             if (prefs.systemNotifications && denied)
               ListTile(
                 leading:
-                    const Icon(Icons.block_rounded, color: AppColors.error),
+                    Icon(Icons.block_rounded, color: Palette.of(context).error),
                 title: const Text('إذن الإشعارات غير ممنوح'),
                 subtitle: const Text(
                     'لن تظهر إشعارات الجهاز حتى تمنح الإذن؛ التنبيهات تبقى '
@@ -503,8 +509,8 @@ class _ThresholdsEditorState extends State<_ThresholdsEditor> {
             if (_error != null) ...[
               const SizedBox(height: AppSpace.sm),
               Text(_error!,
-                  style: const TextStyle(
-                      color: AppColors.error, fontSize: AppFontSize.caption)),
+                  style: TextStyle(
+                      color: palette.error, fontSize: AppFontSize.caption)),
             ],
             const SizedBox(height: AppSpace.sm),
             Row(
@@ -582,34 +588,6 @@ class _StepperRow extends StatelessWidget {
             icon: const Icon(Icons.add_circle_outline_rounded),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _UnsupportedNote extends StatelessWidget {
-  const _UnsupportedNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Text(
-        'ضغط زيت المحرك وحرارة ناقل الحركة وضغط الإطارات ليست ضمن قراءات '
-        'OBD-II القياسية، لذا لا تُراقَب كقراءات مباشرة. تُغطّى بأكواد '
-        'الأعطال المرتبطة بها (مثل P0524 ضغط الزيت وP0218 حرارة ناقل '
-        'الحركة) حين تبلغ عنها المركبة. كل قراءة أخرى تُراقب فقط إن '
-        'أعلنت مركبتك دعمها.',
-        style: TextStyle(
-            fontSize: AppFontSize.caption,
-            height: 1.55,
-            color: palette.textMuted),
       ),
     );
   }

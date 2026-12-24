@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/health_backend_api.dart';
+import 'account_storage.dart';
 import 'health_record_repository.dart';
 
 /// أنواع العناصر المعروفة (النوع نص حر حتى لا يكسر إضافة نوع جديد التخزين).
@@ -28,6 +29,9 @@ class PendingSubmissionKind {
   PendingSubmissionKind._();
 
   static const String trip = 'trip';
+
+  /// `DELETE .../trips/{tripId}` — الحمولة `{trip_id}`.
+  static const String tripDelete = 'tripDelete';
   static const String baseline = 'baseline';
   static const String odometer = 'odometer';
   static const String liveRecording = 'liveRecording';
@@ -46,6 +50,8 @@ class PendingSubmissionKind {
     switch (kind) {
       case trip:
         return 'ملخص رحلة';
+      case tripDelete:
+        return 'حذف رحلة';
       case baseline:
         return 'دفعة خط الأساس';
       case odometer:
@@ -302,7 +308,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
     try {
       final prefs = await _preferencesLoader();
       _prefs = prefs;
-      final raw = prefs.getString(storageKey);
+      final raw = await prefs.loadString(storageKey);
       if (raw != null && raw.isNotEmpty) await _decode(prefs, raw);
       _storageReady = true;
     } catch (error) {
@@ -358,23 +364,28 @@ class PendingSubmissionQueue extends ChangeNotifier {
     }
   }
 
+  /// كتابة تنتظر دورها: تحفظ القائمة كما تكون لحظة بدئها، فتكفي عن كل ما طُلب
+  /// قبلها.
+  Future<void>? _nextWrite;
+
   Future<void> _persist() {
     final prefs = _prefs;
     if (!_storageReady || prefs == null) return Future<void>.value();
-    final encoded = jsonEncode(<String, dynamic>{
-      'v': schemaVersion,
-      'pending': _pending.map((item) => item.toJson()).toList(),
-      'failed': _failed.map((item) => item.toJson()).toList(),
-    });
-    _writeQueue = _writeQueue.then((_) async {
+    return _nextWrite ??= _writeQueue = _writeQueue.then((_) async {
+      _nextWrite = null;
       try {
-        await prefs.setString(storageKey, encoded);
+        await prefs.setString(
+            storageKey,
+            jsonEncode(<String, dynamic>{
+              'v': schemaVersion,
+              'pending': _pending.map((item) => item.toJson()).toList(),
+              'failed': _failed.map((item) => item.toJson()).toList(),
+            }));
       } catch (error) {
         _loadIssue = 'تعذّر حفظ قائمة الإرسال المؤجل: $error';
         _notify();
       }
     });
-    return _writeQueue;
   }
 
   // ============================================================
@@ -428,17 +439,41 @@ class PendingSubmissionQueue extends ChangeNotifier {
     final index = _failed.indexWhere((item) => item.id == id);
     if (index < 0 || _disposed) return false;
     final item = _failed.removeAt(index);
-    _insertByCreatedAt(item.copyWith(
-      attempts: 0,
-      lastError: null,
-      lastErrorKind: null,
-      nextAttemptAt: null,
-      failedAt: null,
-    ));
+    _insertByCreatedAt(_due(item));
     _notify();
     await _persist();
     return true;
   }
+
+  /// صارت السيارات [vehicleIds] متاحة للحساب: ما رُفض لأنها غير معروفة أو
+  /// أُجّل يعود مستحقاً الآن.
+  Future<void> release(Set<String> vehicleIds) async {
+    await _ensureLoaded();
+    if (_disposed) return;
+    for (final item in List.of(_failed)) {
+      if (vehicleIds.contains(item.vehicleId) &&
+          item.lastErrorKind == 'notFound') {
+        _failed.remove(item);
+        _insertByCreatedAt(_due(item));
+      }
+    }
+    for (var i = 0; i < _pending.length; i++) {
+      if (vehicleIds.contains(_pending[i].vehicleId) &&
+          _pending[i].nextAttemptAt != null) {
+        _pending[i] = _due(_pending[i]);
+      }
+    }
+    _notify();
+    await _persist();
+  }
+
+  static PendingSubmission _due(PendingSubmission item) => item.copyWith(
+        attempts: 0,
+        lastError: null,
+        lastErrorKind: null,
+        nextAttemptAt: null,
+        failedAt: null,
+      );
 
   /// يحذف عنصراً نهائياً (معلّقاً أو فاشلاً). الواجهة مسؤولة عن التأكيد.
   Future<bool> discard(String id) async {
@@ -451,6 +486,18 @@ class PendingSubmissionQueue extends ChangeNotifier {
     _notify();
     await _persist();
     return true;
+  }
+
+  /// حُذفت المركبة نهائياً: لا يُرسل شيء باسمها بعد الآن.
+  Future<void> discardVehicle(String vehicleId) async {
+    await _ensureLoaded();
+    if (_disposed) return;
+    final before = _pending.length + _failed.length;
+    _pending.removeWhere((item) => item.vehicleId == vehicleId);
+    _failed.removeWhere((item) => item.vehicleId == vehicleId);
+    if (_pending.length + _failed.length == before) return;
+    _notify();
+    await _persist();
   }
 
   void _insertByCreatedAt(PendingSubmission item) {
@@ -478,7 +525,8 @@ class PendingSubmissionQueue extends ChangeNotifier {
           'راجع العناصر الفاشلة واحذف ما لا يلزم.';
       return;
     }
-    final kinds = trimmed.map((item) => PendingSubmissionKind.label(item.kind))
+    final kinds = trimmed
+        .map((item) => PendingSubmissionKind.label(item.kind))
         .toSet()
         .join('، ');
     _warning = 'تجاوزت قائمة الإرسال المؤجل $maxItems عنصراً: حُذف أقدم '
@@ -492,21 +540,26 @@ class PendingSubmissionQueue extends ChangeNotifier {
   /// يرسل العناصر المستحقة بترتيب FIFO عبر [sender] ويعيد عدد الناجح.
   ///
   /// - النجاح: يُحذف العنصر (ما لم تُستبدل حمولته أثناء الإرسال).
-  /// - [HealthApiErrorKind.endpointUnavailable]: يبقى مع تأجيل 24 ساعة.
+  /// - [HealthApiErrorKind.endpointUnavailable]: يبقى مع تأجيل 24 ساعة،
+  ///   إلا 404 برمز `NOT_FOUND`/`VEHICLE_NOT_FOUND` (مورد غير موجود، لا مسار
+  ///   غير منشور) فينتقل إلى [failed].
   /// - [HealthApiErrorKind.validation] (أو HTTP 400/409/413/422): ينتقل إلى
   ///   [failed] مع الخطأ.
   /// - غير ذلك (شبكة، مهلة، 5xx، 401/403، استجابة غير صالحة، أي خطأ آخر):
   ///   تأجيل أُسّي حتى 6 ساعات؛ أخطاء الشبكة/المهلة توقف الدورة الحالية
   ///   لأن البقية ستفشل غالباً للسبب نفسه.
   ///
+  /// [hold]: سيارة لم تُربط بالحساب بعد. عناصرها تنتظر بلا محاولة تفشل.
+  ///
   /// استدعاء متزامن أثناء دورة جارية يعيد نتيجة الدورة الجارية نفسها.
   Future<int> flush(
     Future<void> Function(PendingSubmission submission) sender, {
     DateTime? now,
+    bool Function(String vehicleId)? hold,
   }) async {
     final running = _flushFuture;
     if (running != null) return running;
-    final future = _flush(sender, now);
+    final future = _flush(sender, now, hold);
     _flushFuture = future;
     _notify();
     try {
@@ -517,16 +570,22 @@ class PendingSubmissionQueue extends ChangeNotifier {
     }
   }
 
+  /// أقل مدة بين حفظين أثناء إرسال قائمة طويلة.
+  static const Duration _flushSaveInterval = Duration(seconds: 1);
+
   Future<int> _flush(
     Future<void> Function(PendingSubmission submission) sender,
     DateTime? now,
+    bool Function(String vehicleId)? hold,
   ) async {
     await _ensureLoaded();
     final at = (now ?? _now()).toUtc();
     var sent = 0;
+    Timer? save;
     for (final item in List<PendingSubmission>.of(_pending)) {
       if (_disposed) break;
       if (!item.isDueAt(at)) continue;
+      if (hold?.call(item.vehicleId) ?? false) continue;
       if (!_pending.any((current) => identical(current, item))) continue;
       try {
         await sender(item);
@@ -574,11 +633,19 @@ class PendingSubmissionQueue extends ChangeNotifier {
         }
         if (action == _FailureAction.backoffAndStop) {
           _notify();
-          await _persist();
+          save ??= Timer(Duration.zero, () {});
           break;
         }
       }
       _notify();
+      // القائمة كلها تُكتب في كل مرة، فتُجمع عناصر الثانية الواحدة. انقطاع
+      // خلالها يعيد إرسال العنصر بمعرّفه نفسه فقط.
+      if (!(save?.isActive ?? false)) {
+        save = Timer(_flushSaveInterval, () => unawaited(_persist()));
+      }
+    }
+    if (save != null) {
+      save.cancel();
       await _persist();
     }
     return sent;
@@ -586,6 +653,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
 
   static _FailureAction _classify(Object error) {
     if (error is HealthApiException) {
+      if (error.isResourceNotFound) return _FailureAction.moveToFailed;
       switch (error.kind) {
         case HealthApiErrorKind.validation:
           return _FailureAction.moveToFailed;
@@ -602,6 +670,10 @@ class PendingSubmissionQueue extends ChangeNotifier {
     }
     if (error is HealthRepositoryException) {
       final status = error.statusCode;
+      // 404 برمز: السيارة غير متاحة للحساب. بلا رمز: المسار غير منشور.
+      if (status == 404 && error.code != null) {
+        return _FailureAction.moveToFailed;
+      }
       if (status == 404 || status == 405 || status == 501) {
         return _FailureAction.deferUnavailable;
       }
@@ -614,9 +686,13 @@ class PendingSubmissionQueue extends ChangeNotifier {
   }
 
   static String? _kindName(Object error) {
-    if (error is HealthApiException) return error.kind.name;
+    if (error is HealthApiException) {
+      return error.isResourceNotFound ? 'notFound' : error.kind.name;
+    }
     if (error is HealthRepositoryException && error.statusCode != null) {
-      return 'http${error.statusCode}';
+      return error.statusCode == 404 && error.code != null
+          ? 'notFound'
+          : 'http${error.statusCode}';
     }
     return null;
   }

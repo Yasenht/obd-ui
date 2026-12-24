@@ -5,36 +5,261 @@ import 'package:flutter/services.dart';
 
 import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
+import '../models/account.dart';
 import '../models/odometer.dart';
 import '../models/vehicle_management.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common.dart';
+import '../widgets/fleet/fleet_vehicle_switcher.dart';
+import '../widgets/auth/vehicle_claim_notice.dart';
+import '../widgets/fleet/fleet_widgets.dart' show ViewOnlyNotice;
 import '../widgets/app_motion.dart';
 import 'device_management_screen.dart';
 import 'diagnostic_common.dart';
-import 'diagnostic_scanner_screen.dart';
+import '../ble_obd_service.dart';
+import 'home_widgets/home_connection.dart';
+import 'home_widgets/home_quick_tools.dart';
+import 'home_widgets/quick_ai_bar.dart';
+import 'home_widgets/smart_welcome_back_card.dart';
 import 'home_widgets/vehicle_card.dart';
 import 'home_widgets/vehicle_overview.dart';
-import 'main_shell.dart';
+import 'home_widgets/vehicle_overview_carousel.dart';
 import '../models/vehicle_catalog_data.dart';
 import '../models/vehicle_specs.dart';
 import '../services/vehicle_catalog.dart';
+import '../services/vehicle_management_api.dart';
 import '../services/vin_decoder.dart';
 import '../widgets/vehicle_brand_logo.dart';
+import '../widgets/vehicle_deletion.dart';
 import '../widgets/vehicle_picker.dart';
 import '../widgets/vehicle_spec_form.dart';
 
-/// الشاشة الرئيسية: ترحيب مختصر، بطاقة المركبة، ملخص حالتها، والأدوات.
+/// الشاشة الرئيسية: بطاقة ترحيب للاتصال (عند عدم الاتصال)، بطاقة المركبة،
+/// ملخص حالتها، والأدوات.
 ///
 /// أقسام الاتصال والبيانات الحية والفحص السريع لم تعد في الرئيسية، لكن
-/// وظائفها باقية في شاشاتها: «إدارة الجهاز» (زر «إدارة الاتصال» في بطاقة
-/// الترحيب ومؤشر الحالة في الشريط وأداة «إدارة الجهاز»)، و«البيانات الحية»
+/// وظائفها باقية في شاشاتها: «إدارة الجهاز» (زر «إدارة الأجهزة» في بطاقة
+/// الترحيب وشارة الحالة في الشريط وأداة «إدارة الجهاز»)، و«البيانات الحية»
 /// و«الفحص الشامل» في الأدوات، وقراءة الأكواد في تبويب «الأعطال».
-class HomeScreen extends StatelessWidget {
+///
+/// عند نجاح الاتصال الفعلي تنطوي بطاقة الترحيب نحو شارة الحالة في الشريط
+/// (~350 مللي ثانية) وتصعد بطاقة المركبة تحت الشريط مباشرة، في حركة واحدة
+/// يقودها متحكم واحد هنا. الانقطاع يعيد البطاقة بحركة دخول عكسية.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  void _openVehicleSelection(BuildContext context) {
-    showModalBottomSheet<void>(
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
+  /// 0 = بطاقة الترحيب ظاهرة، 1 = مطويّة.
+  late final AnimationController _welcome =
+      AnimationController(vsync: this, duration: kWelcomeCollapseDuration)
+        ..addStatusListener(_onWelcomeStatus);
+  late final BadgeReceivePulse _badgePulse =
+      BadgeReceivePulse(_welcome, active: () => _flight != null);
+
+  final GlobalKey _badgeKey = GlobalKey(debugLabel: 'home-connection-badge');
+  final GlobalKey _welcomeCardKey = GlobalKey(debugLabel: 'home-welcome-card');
+
+  AppController? _controller;
+
+  /// الهدف الحالي للبطاقة (null قبل أول مزامنة: تُعرض الحالة دون حركة).
+  bool? _collapsedTarget;
+  bool _reducedRun = false;
+  OverlayEntry? _flight;
+
+  /// محاولة اتصال أطلقها زر البطاقة (تمنع الطلبات المكررة).
+  bool _attempting = false;
+  bool _attemptFailed = false;
+
+  /// آخر مرحلة غير «متصل» — ما تعرضه البطاقة أثناء انطوائها.
+  HomeConnectionPhase _cardPhase = HomeConnectionPhase.disconnected;
+  ObdConnectionStatus _cardStatus = ObdConnectionStatus.disconnected;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = context.controller;
+    if (!identical(controller, _controller)) {
+      _controller?.removeListener(_onControllerChanged);
+      _controller = controller..addListener(_onControllerChanged);
+      _syncWelcome(animate: false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_onControllerChanged);
+    _removeFlight();
+    _welcome.dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    _syncWelcome(animate: true);
+  }
+
+  /// يقارن الهدف بالحالة الفعلية؛ إشعارات المتحكم المتكررة (بيانات حية،
+  /// أحداث اتصال مكررة) لا تعيد تشغيل الحركة لأن الهدف لم يتغير.
+  void _syncWelcome({required bool animate}) {
+    final controller = _controller;
+    if (controller == null) return;
+    final collapse = controller.connected;
+    if (collapse && _attemptFailed) _attemptFailed = false;
+    if (_collapsedTarget == collapse) return;
+    final first = _collapsedTarget == null;
+    _collapsedTarget = collapse;
+    if (first || !animate) {
+      _removeFlight();
+      _welcome.value = collapse ? 1 : 0;
+      return;
+    }
+    _runWelcome(collapse);
+  }
+
+  void _runWelcome(bool collapse) {
+    final target = collapse ? 1.0 : 0.0;
+    // الرئيسية غير معروضة (تبويب آخر، أو شاشة/ورقة فوقها مثل إدارة الجهاز):
+    // لا حركة لا يراها أحد، ولا طبقة طيران فوق شاشة أخرى — الحالة النهائية
+    // مباشرة.
+    final onScreen = TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    if (!onScreen) {
+      _removeFlight();
+      _welcome.value = target;
+      return;
+    }
+    final reduced = AppMotion.reduced(context);
+    _reducedRun = reduced;
+    _welcome.duration =
+        reduced ? kWelcomeReducedDuration : kWelcomeCollapseDuration;
+    if (collapse && !reduced && _welcome.value == 0) {
+      _startFlight();
+    } else if (!collapse) {
+      // انقطاع أثناء الطيران: تعود البطاقة من موضعها في القائمة.
+      _removeFlight();
+    }
+    // من القيمة الحالية (قابلة للمقاطعة؛ المدة تتناسب مع المتبقي).
+    _welcome.animateTo(target, curve: Curves.linear);
+  }
+
+  void _onWelcomeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _removeFlight();
+    }
+  }
+
+  /// يضع طبقة البطاقة المرئية في الـ Overlay من مستطيلها الحالي إلى شارة
+  /// الحالة الفعلية. إن تعذّر القياس (البطاقة خارج الشاشة مثلاً) تُطوى
+  /// البطاقة في مكانها دون طيران.
+  void _startFlight() {
+    _removeFlight();
+    final overlay = Overlay.maybeOf(context);
+    final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
+    final cardBox =
+        _welcomeCardKey.currentContext?.findRenderObject() as RenderBox?;
+    final badgeBox = _badgeKey.currentContext?.findRenderObject() as RenderBox?;
+    if (overlay == null ||
+        overlayBox == null ||
+        cardBox == null ||
+        badgeBox == null ||
+        !cardBox.attached ||
+        !badgeBox.attached ||
+        !cardBox.hasSize ||
+        !badgeBox.hasSize) {
+      return;
+    }
+    Rect rectOf(RenderBox box) =>
+        overlayBox.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
+    final from = rectOf(cardBox);
+    final to = rectOf(badgeBox);
+    final visible = Offset.zero & overlayBox.size;
+    if (from.isEmpty || !visible.overlaps(from)) return;
+    final phase = _cardPhase;
+    final status = _cardStatus;
+    final entry = OverlayEntry(
+      builder: (context) => WelcomeFlightLayer(
+        progress: _welcome,
+        from: from,
+        to: to,
+        child: Material(
+          type: MaterialType.transparency,
+          child: _DashboardHero(
+            phase: phase,
+            status: status,
+            onConnect: null,
+            onManageDevices: null,
+          ),
+        ),
+      ),
+    );
+    _flight = entry;
+    overlay.insert(entry);
+  }
+
+  void _removeFlight() {
+    final entry = _flight;
+    if (entry == null) return;
+    _flight = null;
+    entry.remove();
+    entry.dispose();
+  }
+
+  void _openDeviceManagement() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const DeviceManagementScreen()));
+  }
+
+  /// زر «الاتصال بالجهاز»: سير الاتصال الحالي نفسه — إعادة الاتصال بآخر
+  /// جهاز معروف، أو شاشة إدارة الجهاز للاقتران إن لم يُعرف جهاز بعد.
+  Future<void> _connect() async {
+    final controller = context.controller;
+    final phase = homeConnectionPhase(controller.status,
+        attempting: _attempting, attemptFailed: _attemptFailed);
+    if (_attempting ||
+        controller.busy ||
+        phase == HomeConnectionPhase.connecting ||
+        phase == HomeConnectionPhase.connected) {
+      return;
+    }
+    if (controller.lastDeviceId == null) {
+      _openDeviceManagement();
+      return;
+    }
+    setState(() {
+      _attempting = true;
+      _attemptFailed = false;
+    });
+    var ok = false;
+    try {
+      ok = await controller.reconnectLastDevice();
+    } catch (error) {
+      controller.log('HOME: تعذر الاتصال من بطاقة الترحيب: $error');
+    }
+    if (!mounted) return;
+    setState(() {
+      _attempting = false;
+      _attemptFailed = !ok && !controller.connected;
+    });
+    if (_attemptFailed) AppHaptics.warning(context);
+  }
+
+  /// عضو في أسطول يختار من سياراته المسموحة. البحث العام في المركبات المسجّلة
+  /// للحساب الشخصي فقط.
+  Future<void> _openVehicleSelection(BuildContext context) async {
+    final app = context.controller;
+    final fleet = app.fleet;
+    if (fleet?.membership != null &&
+        !await showFleetVehicleSwitcher(context, app, fleet!)) {
+      return;
+    }
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
@@ -45,27 +270,59 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
+    final phase = homeConnectionPhase(controller.status,
+        attempting: _attempting, attemptFailed: _attemptFailed);
+    if (phase != HomeConnectionPhase.connected) {
+      _cardPhase = phase;
+      _cardStatus = controller.status;
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('DriveScope'),
-        actions: const [
-          _HomeStatusIndicator(),
-          HomeNotificationBell(),
-          SizedBox(width: AppSpace.xs),
+        actions: [
+          _HomeStatusIndicator(
+            badgeKey: _badgeKey,
+            phase: phase,
+            pulse: _badgePulse,
+          ),
+          // HeaderHistoryButton بجوار الجرس (HeaderNotificationsButton =
+          // HomeNotificationBell): مساحتا لمس مستقلتان 48.
+          const HeaderHistoryButton(),
+          const HomeNotificationBell(),
+          const SizedBox(width: AppSpace.xs),
         ],
       ),
+      // QuickAIConversationBar ثابت فوق شريط التنقل: جسم الصفحة يتقلص بقدره
+      // فلا يغطي المحتوى ولا يتعارض مع سحب الدوّار. لا حقل كتابة هنا، فلا
+      // حاجة لإعادة التحجيم مع لوحة المفاتيح (الأوراق فوقها تديرها بنفسها).
+      resizeToAvoidBottomInset: false,
+      bottomNavigationBar: const QuickAIConversationBar(),
       body: RefreshIndicator(
-        onRefresh: controller.scan,
+        onRefresh: controller.refreshHome,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: kScreenPadding,
           children: [
             MotionEntrance(
-                index: 0, child: _DashboardHero(controller: controller)),
+              index: 0,
+              child: WelcomeCollapseSlot(
+                progress: _welcome,
+                flying: _flight != null,
+                reduced: _reducedRun,
+                collapsed: _collapsedTarget ?? false,
+                cardKey: _welcomeCardKey,
+                gap: AppSpace.md,
+                child: _DashboardHero(
+                  phase: _cardPhase,
+                  status: _cardStatus,
+                  onConnect: _connect,
+                  onManageDevices: _openDeviceManagement,
+                ),
+              ),
+            ),
             if (controller.vehicleUnsupported) ...[
-              const SizedBox(height: AppSpace.md),
               // اختيار الماركة/السنة المحلي المحفوظ يحجب الفحص إن كانت
-              // السنة قبل 2006؛ يبقى مسحه متاحاً من هنا.
+              // السنة قبل 1996 (OBD-I)؛ يبقى مسحه متاحاً من هنا.
               DiagNotice(
                 title: 'المركبة المختارة غير مدعومة للفحص',
                 icon: Icons.block_rounded,
@@ -79,8 +336,16 @@ class HomeScreen extends StatelessWidget {
                   label: const Text('مسح الاختيار'),
                 ),
               ),
+              const SizedBox(height: AppSpace.md),
             ],
-            const SizedBox(height: AppSpace.md),
+            if (controller.viewOnly) ...[
+              const ViewOnlyNotice(),
+              const VehicleClaimNotice(),
+              const SignInNotice(),
+              const SizedBox(height: AppSpace.md),
+            ],
+            // SmartWelcomeBackCard: بعد غياب 48 ساعة فقط؛ وإلا بلا مساحة.
+            const SmartWelcomeBackCard(),
             MotionEntrance(
               index: 1,
               child: HomeVehicleCard(
@@ -88,14 +353,12 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            const MotionEntrance(index: 2, child: VehicleOverviewCard()),
+            // VehicleOverviewCarousel: المفضلة • حالة المركبة • الصيانة.
+            const MotionEntrance(index: 2, child: VehicleOverviewCarousel()),
             const SizedBox(height: AppSpace.xl),
-            const SectionHeader(
-                title: 'الأدوات',
-                subtitle: 'الأكثر استخداماً أولاً — والبقية في «المزيد»',
-                icon: Icons.apps_rounded),
-            const SizedBox(height: AppSpace.sm + 2),
-            const MotionEntrance(index: 3, child: ToolsHub()),
+            // HomeQuickToolsSection: الفحص الشامل • الصيانة • الرحلات + «عرض
+            // المزيد» (كل الأدوات في تبويب «الأدوات»).
+            const MotionEntrance(index: 3, child: HomeQuickToolsSection()),
             const SizedBox(height: AppSpace.lg),
           ],
         ),
@@ -109,8 +372,21 @@ class HomeScreen extends StatelessWidget {
 /// أو إضافة مركبة جديدة عبر [_VehicleRegistrationForm].
 // ============================================================
 
+/// يختار مركبة مسجّلة (أو يسجّل جديدة) ويعيدها دون أن يجعلها المركبة الحالية.
+/// لإضافة مركبة إلى الأسطول بلا نموذج ثانٍ.
+Future<Vehicle?> pickRegisteredVehicle(BuildContext context) =>
+    showModalBottomSheet<Vehicle>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      sheetAnimationStyle: AppMotion.sheetStyle(context),
+      builder: (_) => const _VehicleSelectionSheet(pickOnly: true),
+    );
+
 class _VehicleSelectionSheet extends StatefulWidget {
-  const _VehicleSelectionSheet();
+  const _VehicleSelectionSheet({this.pickOnly = false});
+
+  final bool pickOnly;
 
   @override
   State<_VehicleSelectionSheet> createState() => _VehicleSelectionSheetState();
@@ -124,6 +400,122 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
   bool _loading = false;
   String? _error;
   List<Vehicle> _results = [];
+
+  /// سيارات الحساب نفسه. null = لم تُحمّل، أو خادم أقدم لا يعرضها.
+  List<Vehicle>? _owned;
+  int _ownedTotal = 0;
+  bool _ownedLoading = false;
+  bool _ownedFailed = false;
+  String? _deletedName;
+
+  /// ترك النموذج ليحذف سيارة: يبقى ما كتبه حتى يعود.
+  bool _formKept = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadOwned());
+    });
+  }
+
+  Future<void> _loadOwned({bool more = false}) async {
+    if (_ownedLoading) return;
+    setState(() {
+      _ownedLoading = true;
+      _ownedFailed = false;
+    });
+    try {
+      final previous = more ? _owned ?? const <Vehicle>[] : const <Vehicle>[];
+      final page = await context.controller.vehicleDetailsRepository
+          .owned(offset: previous.length);
+      if (!mounted) return;
+      final known = {for (final vehicle in previous) vehicle.id};
+      setState(() {
+        _owned = [
+          ...previous,
+          ...page.results.where((vehicle) => !known.contains(vehicle.id)),
+        ];
+        _ownedTotal = page.results.isEmpty
+            ? _owned!.length
+            : page.totalCount ?? _owned!.length;
+      });
+    } on VehicleApiException catch (error) {
+      if (!mounted) return;
+      // خادم أقدم لا يعرف هذه القائمة: يبقى البحث وحده كما كان.
+      final unsupported = const {400, 404, 405, 501}.contains(error.statusCode);
+      setState(() => _ownedFailed = !unsupported);
+    } finally {
+      if (mounted) setState(() => _ownedLoading = false);
+    }
+  }
+
+  Future<void> _delete(Vehicle vehicle) async {
+    setState(() => _deletedName = null);
+    final deleted =
+        await confirmVehicleDeletion(context, context.controller, vehicle);
+    if (!deleted || !mounted) return;
+    setState(() {
+      _owned = _owned?.where((item) => item.id != vehicle.id).toList();
+      _results = _results.where((item) => item.id != vehicle.id).toList();
+      if (_ownedTotal > 0) _ownedTotal--;
+      _deletedName = vehicle.vehicleName;
+    });
+  }
+
+  Widget _row(Vehicle vehicle) {
+    final controller = context.controller;
+    return MotionEntrance(
+      key: ValueKey(vehicle.id),
+      child: VehicleRow(
+        vehicle: vehicle,
+        current: controller.vehicleDetails?.id == vehicle.id,
+        onDelete: (_owned?.any((item) => item.id == vehicle.id) ?? false)
+            ? () => unawaited(_delete(vehicle))
+            : null,
+        onTap: () {
+          if (widget.pickOnly) {
+            Navigator.pop(context, vehicle);
+            return;
+          }
+          controller.selectVehicle(vehicle);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  /// ما يظهر قبل كتابة أي بحث.
+  List<Widget> _ownedSection() {
+    final owned = _owned;
+    if (owned == null || owned.isEmpty) {
+      return [
+        if (_ownedLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (_ownedFailed) ...[
+          const Text('تعذر تحميل سياراتك. تحقق من الإنترنت، أو ابحث بالاسم.'),
+          TextButton(
+              onPressed: () => unawaited(_loadOwned()),
+              child: const Text('إعادة المحاولة')),
+        ] else
+          Text(owned == null
+              ? 'أدخل اسماً أو رقم هيكل للبحث عن المركبات.'
+              : 'لا توجد سيارات في حسابك.'),
+      ];
+    }
+    return [
+      Text('سياراتي', style: Theme.of(context).textTheme.titleMedium),
+      ...owned.map(_row),
+      if (owned.length < _ownedTotal)
+        TextButton(
+            onPressed:
+                _ownedLoading ? null : () => unawaited(_loadOwned(more: true)),
+            child: Text(_ownedLoading ? 'جارٍ التحميل...' : 'عرض المزيد')),
+      if (_ownedFailed)
+        Text('تعذر تحميل البقية. أعد المحاولة.',
+            style: TextStyle(color: Palette.of(context).error)),
+    ];
+  }
 
   @override
   void dispose() {
@@ -192,7 +584,10 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                         tooltip: 'العودة',
                         onPressed: controller.vehicleDetailsSaving
                             ? null
-                            : () => setState(() => _registering = false),
+                            : () => setState(() {
+                                  _registering = false;
+                                  _formKept = false;
+                                }),
                         icon: const Icon(Icons.arrow_back)),
                   Expanded(
                       child: Text(_registering ? 'إضافة مركبة' : 'اختيار مركبة',
@@ -204,17 +599,30 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                           : () => Navigator.pop(context),
                       icon: const Icon(Icons.close)),
                 ]),
-                if (_registering)
-                  MotionEntrance(
+                if (_registering || _formKept)
+                  Visibility(
                       key: const ValueKey('registration'),
-                      child: _VehicleRegistrationForm(onSaved: (vin) {
+                      visible: _registering,
+                      maintainState: true,
+                      child: MotionEntrance(
+                          child: _VehicleRegistrationForm(onShowMine: () {
+                        _search.clear();
+                        _searchChanged('');
                         setState(() {
                           _registering = false;
+                          _formKept = true;
+                        });
+                        if (_owned == null) unawaited(_loadOwned());
+                      }, onSaved: (vin) {
+                        setState(() {
+                          _registering = false;
+                          _formKept = false;
                           _search.text = vin;
                         });
                         _searchChanged(vin);
-                      }))
-                else ...[
+                        unawaited(_loadOwned());
+                      }))),
+                if (!_registering) ...[
                   TextField(
                       controller: _search,
                       onChanged: _searchChanged,
@@ -222,31 +630,25 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                           hintText: 'ابحث برقم الهيكل أو اسم المركبة',
                           prefixIcon: Icon(Icons.search))),
                   const SizedBox(height: 12),
-                  if (_loading)
+                  if (_deletedName case final name?) ...[
+                    Semantics(
+                        liveRegion: true,
+                        child: Text('حُذفت $name.',
+                            style:
+                                TextStyle(color: Palette.of(context).success))),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_search.text.trim().isEmpty)
+                    ..._ownedSection()
+                  else if (_loading)
                     const Center(child: CircularProgressIndicator())
                   else if (_error != null)
                     Text(_error!,
-                        style: const TextStyle(color: AppColors.error))
+                        style: TextStyle(color: Palette.of(context).error))
                   else if (_results.isEmpty)
-                    Text(_search.text.trim().isEmpty
-                        ? 'أدخل اسماً أو رقم هيكل للبحث عن المركبات.'
-                        : 'لا توجد مركبات مطابقة.')
+                    const Text('لا توجد مركبات مطابقة.')
                   else
-                    ..._results.map((vehicle) => MotionEntrance(
-                        key: ValueKey(vehicle.id),
-                        child: ListTile(
-                          title: Text(vehicle.vehicleName),
-                          subtitle: Text([
-                            vehicle.make,
-                            vehicle.model,
-                            vehicle.year?.toString(),
-                            vehicle.vin
-                          ].whereType<String>().join(' • ')),
-                          onTap: () {
-                            controller.selectVehicle(vehicle);
-                            Navigator.pop(context);
-                          },
-                        ))),
+                    ..._results.map(_row),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                       onPressed: () {
@@ -258,7 +660,9 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
                         });
                       },
                       icon: const Icon(Icons.add),
-                      label: const Text('إضافة مركبة جديدة')),
+                      label: Text(_formKept
+                          ? 'متابعة إضافة المركبة'
+                          : 'إضافة مركبة جديدة')),
                 ],
               ],
             )),
@@ -274,8 +678,11 @@ class _VehicleSelectionSheetState extends State<_VehicleSelectionSheet> {
 /// قاعدة بيانات الباك إند. كل خطوة تقبل الإدخال اليدوي، وفشل فك الترميز أو
 /// غياب المركبة عن الكتالوج لا يمنع التسجيل.
 class _VehicleRegistrationForm extends StatefulWidget {
-  const _VehicleRegistrationForm({this.onSaved});
+  const _VehicleRegistrationForm({this.onSaved, this.onShowMine});
   final void Function(String vin)? onSaved;
+
+  /// بلغ الحساب حد السيارات ويريد حذف واحدة.
+  final VoidCallback? onShowMine;
 
   @override
   State<_VehicleRegistrationForm> createState() =>
@@ -313,8 +720,9 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // الكتالوج من المتحكم (المشترك في التطبيق، بديل وهمي في الاختبارات).
-    _draftOrNull ??= VehicleSpecDraft(catalog: context.controller.vehicleCatalog)
-      ..addListener(_changed);
+    _draftOrNull ??=
+        VehicleSpecDraft(catalog: context.controller.vehicleCatalog)
+          ..addListener(_changed);
   }
 
   @override
@@ -618,26 +1026,23 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
                   const SizedBox(height: 8),
 
                   // زر القراءة التلقائية من الجهاز — لا يتطلب حفظاً.
-                  SizedBox(
-                    height: 40,
-                    child: OutlinedButton.icon(
-                      onPressed:
-                          !_vinReading && !_odometerReading && !controller.busy
-                              ? _readVinFromDevice
-                              : null,
-                      icon: _vinReading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.travel_explore_rounded, size: 18),
-                      label: Text(_vinReading
-                          ? 'جارٍ قراءة VIN...'
-                          : 'قراءة VIN من الجهاز'),
-                    ),
+                  OutlinedButton.icon(
+                    onPressed:
+                        !_vinReading && !_odometerReading && !controller.busy
+                            ? _readVinFromDevice
+                            : null,
+                    icon: _vinReading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.travel_explore_rounded, size: 18),
+                    label: Text(_vinReading
+                        ? 'جارٍ قراءة VIN...'
+                        : 'قراءة VIN من الجهاز'),
                   ),
                   AnimatedSize(
-                    duration: AppMotion.duration(context, AppMotion.card),
+                    duration: AppMotion.sizeDuration(context, AppMotion.card),
                     curve: AppMotion.standard,
                     alignment: AlignmentDirectional.topStart,
                     child: _decode == null
@@ -710,24 +1115,21 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    height: 40,
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('registration-read-odometer'),
-                      onPressed:
-                          !_odometerReading && !_vinReading && !controller.busy
-                              ? _readOdometerFromVehicle
-                              : null,
-                      icon: _odometerReading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.speed_rounded, size: 18),
-                      label: Text(_odometerReading
-                          ? 'جارٍ قراءة العداد...'
-                          : 'قراءة العداد من السيارة'),
-                    ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('registration-read-odometer'),
+                    onPressed:
+                        !_odometerReading && !_vinReading && !controller.busy
+                            ? _readOdometerFromVehicle
+                            : null,
+                    icon: _odometerReading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.speed_rounded, size: 18),
+                    label: Text(_odometerReading
+                        ? 'جارٍ قراءة العداد...'
+                        : 'قراءة العداد من السيارة'),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -754,32 +1156,49 @@ class _VehicleRegistrationFormState extends State<_VehicleRegistrationForm> {
             ),
 
             // التسجيل — يرسل التفاصيل إلى قاعدة بيانات الباك إند.
-            SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: controller.vehicleDetailsSaving ? null : _save,
-                icon: controller.vehicleDetailsSaving
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Icon(Icons.cloud_upload_rounded, size: 20),
-                label: Text(controller.vehicleDetailsSaving
-                    ? 'جارٍ التسجيل...'
-                    : 'حفظ المركبة'),
-              ),
+            ElevatedButton.icon(
+              onPressed: controller.vehicleDetailsSaving ? null : _save,
+              icon: controller.vehicleDetailsSaving
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.cloud_upload_rounded, size: 20),
+              label: Text(controller.vehicleDetailsSaving
+                  ? 'جارٍ التسجيل...'
+                  : 'حفظ المركبة'),
             ),
 
-            if (controller.vehicleDetailsError != null) ...[
+            if (controller.vehicleLimitReached) ...[
+              const SizedBox(height: 8),
+              // سيارات حساب الأسطول يملكها مالكه، فلا يحذفها غيره.
+              if (controller.auth?.account?.type == AccountType.fleetManaged)
+                DiagNotice(
+                  icon: Icons.warning_amber_rounded,
+                  color: palette.warning,
+                  message: 'بلغ الأسطول الحد الأقصى لعدد السيارات. '
+                      'تواصل مع مالك الأسطول.',
+                )
+              else
+                DiagNotice(
+                  icon: Icons.warning_amber_rounded,
+                  color: palette.warning,
+                  message: 'بلغت الحد الأقصى لعدد السيارات. احذف سيارة لا '
+                      'تحتاجها، ثم أضف الجديدة. ما كتبته هنا يبقى كما هو.',
+                  action: OutlinedButton(
+                      onPressed: widget.onShowMine,
+                      child: const Text('عرض سياراتي')),
+                ),
+            ] else if (controller.vehicleDetailsError != null) ...[
               const SizedBox(height: 8),
               Text(
                 controller.vehicleDetailsError!,
-                style: const TextStyle(
-                    fontSize: AppFontSize.caption, color: AppColors.error),
+                style: TextStyle(
+                    fontSize: AppFontSize.caption, color: palette.error),
               ),
             ],
           ],
@@ -1097,8 +1516,18 @@ class _RegistrationSummary extends StatelessWidget {
 }
 
 /// مؤشر حالة مصغّر في شريط التطبيق — يفتح إدارة الجهاز عند الضغط.
+///
+/// [badgeKey] على الشارة نفسها: وجهة طيران بطاقة الترحيب عند الاتصال.
 class _HomeStatusIndicator extends StatelessWidget {
-  const _HomeStatusIndicator();
+  const _HomeStatusIndicator({
+    required this.badgeKey,
+    required this.phase,
+    required this.pulse,
+  });
+
+  final GlobalKey badgeKey;
+  final HomeConnectionPhase phase;
+  final Animation<double> pulse;
 
   @override
   Widget build(BuildContext context) {
@@ -1106,7 +1535,7 @@ class _HomeStatusIndicator extends StatelessWidget {
     // شريحة الحالة تفتح إدارة الجهاز (مساحة لمس ≥ 48، وتسمية مقروءة).
     return Semantics(
       button: true,
-      hint: 'فتح إدارة الجهاز والاتصال',
+      hint: HomeConnectionStrings.of(context).badgeHint,
       child: InkWell(
         borderRadius: AppRadius.pillAll,
         onTap: () {
@@ -1117,7 +1546,15 @@ class _HomeStatusIndicator extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSizes.minTouchTarget),
           child: Center(
-            child: StatusPill(status: controller.status, compact: true),
+            child: KeyedSubtree(
+              key: badgeKey,
+              child: HomeConnectionBadge(
+                phase: phase,
+                status: controller.status,
+                vehicleLink: controller.vehicleLink,
+                pulse: pulse,
+              ),
+            ),
           ),
         ),
       ),
@@ -1125,76 +1562,59 @@ class _HomeStatusIndicator extends StatelessWidget {
   }
 }
 
-/// بطاقة الحالة البارزة أعلى الرئيسية: تحية + جملة حالة صادقة من البيانات
-/// الفعلية + إجراء أساسي واحد مناسب للحالة الحالية.
+/// بطاقة الترحيب المدمجة أعلى الرئيسية عند عدم الاتصال بجهاز التشخيص:
+/// عنوان + شرح قصير + زر «الاتصال بالجهاز» يتحول إلى «جارٍ الاتصال…» ثم
+/// «إعادة المحاولة» مع رسالة واضحة عند الفشل. تبقى ظاهرة حتى ينجح الاتصال
+/// فعلاً، ثم تنطوي نحو شارة الحالة ([HomeScreen]).
+///
+/// [onConnect] = null: نسخة عرض فقط (طبقة الطيران في الـ Overlay).
 class _DashboardHero extends StatelessWidget {
-  const _DashboardHero({required this.controller});
+  const _DashboardHero({
+    required this.phase,
+    required this.status,
+    required this.onConnect,
+    required this.onManageDevices,
+  });
 
-  final AppController controller;
+  final HomeConnectionPhase phase;
+  final ObdConnectionStatus status;
+  final VoidCallback? onConnect;
+  final VoidCallback? onManageDevices;
 
   @override
   Widget build(BuildContext context) {
-    final codes = controller.dtcCodes.length;
-    final (String status, IconData statusIcon) =
-        controller.vehicleDetails == null
-            ? (
-                'اختر مركبتك ثم اتصل بجهاز التشخيص للبدء.',
-                Icons.directions_car_outlined
-              )
-            : !controller.connected
-                ? (
-                    'جهاز التشخيص غير متصل — اتصل لقراءة حالة المركبة.',
-                    Icons.bluetooth_disabled_rounded
-                  )
-                : !controller.hasReadDtc
-                    ? (
-                        'متصل. اقرأ الأكواد أو ابدأ فحصاً شاملاً.',
-                        Icons.bluetooth_connected_rounded
-                      )
-                    : codes == 0
-                        ? (
-                            'لا أكواد أعطال في آخر قراءة.',
-                            Icons.check_circle_outline_rounded
-                          )
-                        : (
-                            '$codes ${codes == 1 ? 'كود عطل يحتاج' : 'أكواد أعطال تحتاج'} مراجعة.',
-                            Icons.warning_amber_rounded
-                          );
+    final s = HomeConnectionStrings.of(context);
+    final busy = phase == HomeConnectionPhase.connecting;
+    final failed = phase == HomeConnectionPhase.failed;
+    // البطاقة: #EEEEEE في الفاتح و#222831 في الداكن، بحافة #FFD369 في
+    // الوضعين. النص بلون نص الوضع (#222831 على الفاتح 12.78:1، و#EEEEEE على
+    // الداكن 12.78:1). زر الاتصال بلون الإبراز #FFD369 ونصه داكن (10.43:1).
+    final palette = Palette.of(context);
+    final accent = AppAccentColor.of(context);
+    final heroFill = palette.surface;
+    final onHero = palette.text;
+    final heroButton = accent.accentColor;
+    final onHeroButton = accent.onAccentColor;
+    final heroError = palette.error;
+    final leadIcon = failed
+        ? Icons.bluetooth_disabled_rounded
+        : busy
+            ? Icons.bluetooth_searching_rounded
+            : Icons.bluetooth_rounded;
+    final actionLabel = busy
+        ? s.busyAction(status)
+        : failed
+            ? s.retry
+            : s.connect;
 
-    final (String label, IconData icon, VoidCallback onPressed) cta =
-        !controller.connected
-            ? (
-                'إدارة الاتصال',
-                Icons.bluetooth_searching_rounded,
-                () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const DeviceManagementScreen()))
-              )
-            : codes > 0
-                ? (
-                    'عرض الأعطال',
-                    Icons.error_outline_rounded,
-                    () => openFaultsTab(context)
-                  )
-                : (
-                    'فحص شامل',
-                    Icons.manage_search_rounded,
-                    () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const DiagnosticScannerScreen()))
-                  );
-
-    const onHero = Colors.white;
-    // نسخة مدمجة: التحية والحالة في عمود واحد بجوار الأيقونة، وزر
-    // الإجراء (ومنه «إدارة الاتصال») بنفس تصميمه وموضعه أسفل البطاقة.
     return Container(
-      padding: const EdgeInsets.all(AppSpace.md + 2),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [AppColors.primary, AppColors.oliveDark],
-        ),
+        color: heroFill,
         borderRadius: AppRadius.lgAll,
-        boxShadow: AppElevation.level2(Palette.of(context).isDark),
+        border: Border.all(color: accent.accentColor, width: 1.5),
+        boxShadow: AppElevation.level2(palette.isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1206,54 +1626,37 @@ class _DashboardHero extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: onHero.withValues(alpha: 0.14),
+                  color: onHero.withValues(alpha: 0.10),
                   borderRadius: AppRadius.mdAll,
+                  border: Border.all(color: onHero.withValues(alpha: 0.14)),
                 ),
-                child: const Icon(Icons.engineering_rounded,
-                    color: onHero, size: 22),
+                child: MotionSwitcher(
+                  alignment: Alignment.center,
+                  child: Icon(leadIcon,
+                      key: ValueKey(leadIcon), color: onHero, size: 22),
+                ),
               ),
               const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'مرحباً بك في مركز تشخيص سيارتك',
+                    Text(
+                      s.welcomeTitle,
                       style: TextStyle(
                         color: onHero,
                         fontWeight: FontWeight.w800,
-                        fontSize: AppFontSize.body,
+                        fontSize: AppFontSize.title,
                         height: 1.3,
                       ),
                     ),
-                    const SizedBox(height: AppSpace.xxs + 1),
-                    Semantics(
-                      liveRegion: true,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Icon(statusIcon,
-                                color: onHero.withValues(alpha: 0.9),
-                                size: AppSizes.iconXs + 1),
-                          ),
-                          const SizedBox(width: AppSpace.xs + 2),
-                          Expanded(
-                            child: MotionSwitcher(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Text(
-                                status,
-                                key: ValueKey(status),
-                                style: TextStyle(
-                                  color: onHero.withValues(alpha: 0.92),
-                                  fontSize: AppFontSize.caption,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(
+                      s.welcomeBody,
+                      style: TextStyle(
+                        color: onHero.withValues(alpha: 0.86),
+                        fontSize: AppFontSize.bodySmall,
+                        height: 1.45,
                       ),
                     ),
                   ],
@@ -1261,22 +1664,130 @@ class _DashboardHero extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: onHero,
-                foregroundColor: AppColors.oliveDark,
-              ),
-              onPressed: () {
-                AppHaptics.selection(context);
-                cta.$3();
-              },
-              icon: Icon(cta.$2, size: 20),
-              label: Text(cta.$1),
-            ),
+          // رسالة الفشل تظهر وتختفي بحجم متحرك (صفر عند تقليل الحركة).
+          AnimatedSize(
+            duration: AppMotion.sizeDuration(context, AppMotion.card),
+            curve: AppMotion.emphasized,
+            alignment: AlignmentDirectional.topStart,
+            child: failed
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.md, vertical: AppSpace.sm),
+                        decoration: BoxDecoration(
+                          color: heroError.withValues(alpha: 0.12),
+                          borderRadius: AppRadius.mdAll,
+                          border: Border.all(
+                              color: heroError.withValues(alpha: 0.5)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(Icons.error_outline_rounded,
+                                  color: onHero, size: AppSizes.iconSm),
+                            ),
+                            const SizedBox(width: AppSpace.sm),
+                            Expanded(
+                              child: Text(
+                                s.failedMessage,
+                                style: TextStyle(
+                                  color: onHero,
+                                  fontSize: AppFontSize.caption,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
+          const SizedBox(height: AppSpace.md),
+          // عرض ضيق جداً (≈320): الرابط الثانوي تحت الزر بدل جانبه.
+          LayoutBuilder(builder: (context, constraints) {
+            final connectButton = MotionPress(
+              child: FilledButton.icon(
+                key: const ValueKey('home-connect-button'),
+                // الإجراء الأساسي للبطاقة بلون الإبراز #FFD369 لتوضيحه؛ أثناء
+                // الاتصال يبقى بلونه (عملية جارية، لا «معطّل»).
+                style: FilledButton.styleFrom(
+                  backgroundColor: heroButton,
+                  foregroundColor: onHeroButton,
+                  disabledBackgroundColor: heroButton.withValues(alpha: 0.88),
+                  disabledForegroundColor: onHeroButton,
+                  minimumSize: const Size.fromHeight(AppSizes.minTouchTarget),
+                  shape: const RoundedRectangleBorder(
+                      borderRadius: AppRadius.mdAll),
+                  textStyle: const TextStyle(
+                      fontSize: AppFontSize.body, fontWeight: FontWeight.w800),
+                ),
+                // أثناء الاتصال: معطّل (يمنع الطلبات المكررة). نسخة
+                // الطيران بلا مستمع لكنها بنفس المظهر (IgnorePointer).
+                onPressed: busy
+                    ? null
+                    : () {
+                        AppHaptics.selection(context);
+                        onConnect?.call();
+                      },
+                icon: busy
+                    ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.2, color: onHeroButton),
+                      )
+                    : Icon(
+                        failed
+                            ? Icons.refresh_rounded
+                            : Icons.bluetooth_searching_rounded,
+                        size: AppSizes.iconMd),
+                label: MotionSwitcher(
+                  duration: AppMotion.short,
+                  alignment: Alignment.center,
+                  child: Text(actionLabel,
+                      key: ValueKey(actionLabel),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            );
+            final manageButton = TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: onHero,
+                minimumSize: const Size(0, AppSizes.minTouchTarget),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                textStyle: const TextStyle(
+                    fontSize: AppFontSize.bodySmall,
+                    fontWeight: FontWeight.w700),
+              ),
+              onPressed: onManageDevices == null
+                  ? null
+                  : () {
+                      AppHaptics.selection(context);
+                      onManageDevices!();
+                    },
+              child: Text(s.manageDevices),
+            );
+            if (constraints.maxWidth < 300) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [connectButton, manageButton],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: connectButton),
+                const SizedBox(width: AppSpace.xs),
+                manageButton,
+              ],
+            );
+          }),
         ],
       ),
     );

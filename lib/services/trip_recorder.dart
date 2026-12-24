@@ -2,8 +2,10 @@
 ///
 /// القواعد (المواصفة §14):
 /// - المسافة = تكامل شبه منحرف للسرعة (كم/س) بين قراءتين متتاليتين فقط
-///   عندما لا تتجاوز الفجوة [TripRecorder.maxGap]؛ الفجوات الأكبر تزيد
-///   `gapCount` ولا تُكامَل — لا تُخترع قيم للفترات غير المرصودة.
+///   عندما لا تتجاوز الفجوة [TripRecorder.maxGap]، أو الحد الأكبر الذي
+///   يمرّره المستدعي حين تكون القراءة نفسها أبطأ. الفجوات الأكبر تزيد
+///   `gapCount` ولا تُكامَل: قصيرها يُقدَّر من السرعتين حوله منفصلاً عن
+///   المقاس، والباقي يُحفظ في `distanceGaps` (انظر [TripGapEstimator]).
 /// - الوقود المستهلك من تكامل معدل الوقود (PID 015E) فقط. إن لم يُبلِّغ
 ///   ECU عن معدل الوقود إطلاقاً، يُحسب تقدير منخفض الثقة من MAF بافتراض
 ///   بنزين متكافئ (14.7:1، كثافة 0.745 كغ/ل) ويُعلَّم كتقدير.
@@ -19,6 +21,7 @@ import '../models/odometer.dart';
 import '../models/trip.dart';
 import '../models/vehicle_health.dart';
 import 'operating_condition.dart';
+import 'trip_gap_estimator.dart';
 
 class TripRecorder {
   TripRecorder({
@@ -39,6 +42,7 @@ class TripRecorder {
   static const double movingSpeedKph = 0.5;
   static const int maxDtcCodes = 100;
   static const int maxAbnormalReadings = 50;
+  static const int maxDistanceGaps = 100;
   static const int snapshotVersion = 1;
 
   _TripState? _state;
@@ -76,6 +80,7 @@ class TripRecorder {
     String vehicleId,
     DateTime at, {
     OdometerReading? odometer,
+    String? fuelType,
     String? id,
   }) {
     if (isActive) {
@@ -88,7 +93,8 @@ class TripRecorder {
       startedAtMs: startMs,
     )
       ..odoStartKm = odometer?.km
-      ..odoStartSource = odometer?.source.name;
+      ..odoStartSource = odometer?.source.name
+      ..fuelType = fuelType;
     _offCheckpoint = null;
     _engineOffSinceMs = null;
     _finished = false;
@@ -96,7 +102,10 @@ class TripRecorder {
 
   /// يضيف لقطة حية. يعيد `false` إن تُجوهلت (لا رحلة نشطة، أو قبل بداية
   /// الرحلة، أو خارج الترتيب الزمني/مكررة).
-  bool addSample(LiveSample sample) {
+  ///
+  /// [allowedGap]: الفجوة المقبولة لهذه اللقطة إن زادت على [maxGap].
+  bool addSample(LiveSample sample, {Duration? allowedGap}) {
+    final gapMs = math.max(_maxGapMs, allowedGap?.inMilliseconds ?? 0);
     final state = _state;
     if (state == null || _finished) return false;
     final atMs = sample.at.millisecondsSinceEpoch;
@@ -107,7 +116,7 @@ class TripRecorder {
     state.sampleCount++;
     if (prev != null) {
       final dt = atMs - prev.at.millisecondsSinceEpoch;
-      if (dt <= _maxGapMs) {
+      if (dt <= gapMs) {
         state.coveredMs += dt;
         final pRpm = _rpm(prev);
         final pSpeed = _speed(prev);
@@ -129,14 +138,17 @@ class TripRecorder {
 
     final speed = _speed(sample);
     if (speed != null) {
-      state.speed.add(atMs, speed, _maxGapMs);
+      state.bridge(atMs, speed, gapMs);
+      state.speed.add(atMs, speed, gapMs);
       state.maxSpeed =
           state.maxSpeed == null ? speed : math.max(state.maxSpeed!, speed);
     }
     final fuelRate = _bounded(sample[HealthSensorKeys.fuelRate], 0, 3300);
-    if (fuelRate != null) state.fuelRate.add(atMs, fuelRate, _maxGapMs);
+    if (fuelRate != null) state.fuelRate.add(atMs, fuelRate, gapMs);
     final maf = _bounded(sample[HealthSensorKeys.maf], 0, 700);
-    if (maf != null) state.maf.add(atMs, maf, _maxGapMs);
+    if (maf != null) state.maf.add(atMs, maf, gapMs);
+    final fuelLevel = _bounded(sample[HealthSensorKeys.fuelLevel], 0, 100);
+    if (fuelLevel != null) state.addFuelLevel(fuelLevel);
     final coolant = _bounded(sample[HealthSensorKeys.coolant], -60, 250);
     if (coolant != null) {
       state.coolantMax = state.coolantMax == null
@@ -275,8 +287,8 @@ class TripRecorder {
         durationMs <= 0 ? 0 : (covered / durationMs).clamp(0.0, 1.0);
 
     final speed = state.speed;
-    final distanceKm = speed.coveredMs > 0
-        ? speed.integral / Duration.millisecondsPerHour
+    final distanceKm = speed.coveredMs > 0 || state.estimatedKm > 0
+        ? speed.integral / Duration.millisecondsPerHour + state.estimatedKm
         : null;
     final averageSpeed =
         speed.coveredMs > 0 ? speed.integral / speed.coveredMs : null;
@@ -304,7 +316,8 @@ class TripRecorder {
     // البداية/النهاية (ضمن الفجوة القصوى) — وإلا تبقى null.
     var odoStartKm = state.odoStartKm;
     var odoStartSource = state.odoStartSource;
-    if (odoStartKm == null &&
+    // قراءة ECU عند البداية أوثق من قيمة محفوظة يدوية أو تقديرية.
+    if (odoStartSource != OdometerSource.ecu.name &&
         state.odoSampleFirstKm != null &&
         state.odoSampleFirstAtMs! - state.startedAtMs <= _maxGapMs) {
       odoStartKm = state.odoSampleFirstKm;
@@ -320,6 +333,10 @@ class TripRecorder {
           (endMs - state.odoSampleLastAtMs!).abs() <= _maxGapMs) {
         odoEndKm = state.odoSampleLastKm;
         odoEndSource = OdometerSource.ecu.name;
+      } else if (odoStartKm != null && distanceKm != null) {
+        // عداد البداية + مسافة الرحلة.
+        odoEndKm = odoStartKm + distanceKm;
+        odoEndSource = OdometerSource.estimated.name;
       }
     }
 
@@ -333,6 +350,9 @@ class TripRecorder {
       speedReadings: speed.readings,
       distanceCoverageRatio: distanceCoverage,
       endReason: reason,
+      estimatedKm: state.estimatedKm,
+      openGaps: state.gaps.length,
+      stoppedBeforeEnd: (speed.lastValue ?? double.infinity) <= movingSpeedKph,
     );
 
     return TripSummary(
@@ -347,6 +367,8 @@ class TripRecorder {
       durationSeconds: (durationMs / 1000).round(),
       distanceKm: distanceKm,
       distanceMethod: TripMethods.speedIntegration,
+      estimatedDistanceKm: state.estimatedKm,
+      distanceGaps: List<TripGap>.unmodifiable(state.gaps),
       distanceCoverageRatio: distanceCoverage,
       averageSpeedKph: averageSpeed,
       maxSpeedKph: state.maxSpeed,
@@ -361,6 +383,10 @@ class TripRecorder {
       fuelEstimateL: fuelEstimate,
       fuelEstimateMethod: fuelEstimateMethod,
       fuelCoverageRatio: fuelCoverage,
+      fuelType: state.fuelType,
+      fuelStartPct: _TripState.median(state.fuelFirst),
+      fuelEndPct: _TripState.median(state.fuelLast),
+      refuelDetected: state.refuel,
       sampleCount: state.sampleCount,
       gapCount: state.gapCount,
       coverageRatio: coverage,
@@ -378,15 +404,15 @@ class TripRecorder {
       completeness: assessment.completeness,
       completenessReasons: List<String>.unmodifiable(assessment.reasons),
       gpsAvailable: false,
-      gpsNote: TripMethods.gpsUnavailableNote,
+      gpsNote: TripMethods.gpsNotRecordedNote,
     );
   }
 
   /// قواعد الاكتمال:
   /// - غير كافية: أقل من [minSamples] لقطات أو مدة أقل من [minDuration].
-  /// - جزئية: فجوات، أو تغطية < [minCoverage]، أو تغطية السرعة (المسافة)
-  ///   < [minCoverage]، أو انتهاء بانقطاع/إغلاق/سبب مجهول.
-  /// - مكتملة: غير ذلك. [endReason] == null يعني رحلة جارية (معاينة).
+  /// - مكتملة: غير ذلك، حتى لو انتهت بانقطاع الاتصال أو إغلاق التطبيق.
+  ///   الفجوات، والتغطية < [minCoverage]، والانتهاء بانقطاع تبقى ملاحظات
+  ///   في الأسباب. [endReason] == null يعني رحلة جارية (معاينة).
   TripCompletenessAssessment assessCompleteness({
     required int sampleCount,
     required int durationMs,
@@ -395,6 +421,9 @@ class TripRecorder {
     required int speedReadings,
     required double distanceCoverageRatio,
     required TripEndReason? endReason,
+    bool stoppedBeforeEnd = false,
+    double estimatedKm = 0,
+    int openGaps = 0,
   }) {
     final insufficient = <String>[
       if (sampleCount < minSamples)
@@ -407,10 +436,10 @@ class TripRecorder {
           TripCompleteness.insufficient, insufficient);
     }
     String pct(double value) => '${(value * 100).round()}%';
-    final partial = <String>[
+    final notes = <String>[
       if (gapCount > 0)
-        'فجوات في القراءات: $gapCount (أطول من ${maxGap.inSeconds} ث) '
-            'لم تُحتسب.',
+        TripSummary.gapNote(gapCount,
+            estimatedKm: estimatedKm, open: openGaps),
       if (coverageRatio < minCoverage)
         'القراءات تغطي ${pct(coverageRatio)} فقط من مدة الرحلة.',
       if (speedReadings == 0)
@@ -418,14 +447,14 @@ class TripRecorder {
       else if (distanceCoverageRatio < minCoverage)
         'قراءات السرعة تغطي ${pct(distanceCoverageRatio)} فقط من مدة '
             'الرحلة — المسافة الفعلية قد تكون أكبر.',
-      if (endReason != null && endReason.impliesPartial)
+      // صمت المركبة وهي متوقفة = أُطفئ المفتاح؛ وهي تتحرك = جزء مفقود.
+      if (endReason != null &&
+          (endReason.impliesPartial ||
+              (endReason == TripEndReason.ecuConnectionLost &&
+                  !stoppedBeforeEnd)))
         'انتهى التسجيل: ${endReason.label}.',
     ];
-    if (partial.isNotEmpty) {
-      return TripCompletenessAssessment(TripCompleteness.partial, partial);
-    }
-    return const TripCompletenessAssessment(
-        TripCompleteness.complete, <String>[]);
+    return TripCompletenessAssessment(TripCompleteness.complete, notes);
   }
 
   // ------------------------------------------------------------------
@@ -591,9 +620,62 @@ class _TripState {
   _Integrator maf = _Integrator();
   double? maxSpeed;
 
+  /// مسافة مقدَّرة لانقطاعات قصيرة، وانقطاعات بقيت بلا تقدير.
+  double estimatedKm = 0;
+  List<TripGap> gaps = <TripGap>[];
+
+  /// قبل إضافة قراءة سرعة: ما بينها وبين سابقتها إن كان انقطاعاً.
+  void bridge(int atMs, double kph, int gapMs) {
+    final from = speed.lastAtMs, fromKph = speed.lastValue;
+    if (from == null || fromKph == null || atMs - from <= gapMs) return;
+    final gap = TripGap(
+        startMs: from, endMs: atMs, startKph: fromKph, endKph: kph);
+    final km = TripGapEstimator.fromSpeeds(gap);
+    if (km != null) {
+      estimatedKm += km;
+    } else if (gaps.length < TripRecorder.maxDistanceGaps) {
+      gaps.add(gap);
+    }
+  }
+
   int movingMs = 0;
   int idleMs = 0;
   int engineRunMs = 0;
+
+  String? fuelType;
+
+  /// أول وآخر قراءات مستوى الخزان: الوسيط يتجاوز اهتزاز الوقود.
+  static const int _fuelWindow = 5;
+
+  /// ارتفاع بهذا القدر فوق أدنى مستوى = تزوّد بالوقود لا اهتزاز.
+  static const double _refuelRise = 8;
+  List<double> fuelFirst = <double>[];
+  List<double> fuelLast = <double>[];
+  double? fuelMin;
+  bool refuel = false;
+
+  void addFuelLevel(double value) {
+    if (fuelFirst.length < _fuelWindow) fuelFirst.add(value);
+    fuelLast.add(value);
+    if (fuelLast.length > _fuelWindow) fuelLast.removeAt(0);
+    if (fuelLast.length < _fuelWindow) return;
+    final level = median(fuelLast)!;
+    final low = fuelMin;
+    if (low == null || level < low) {
+      fuelMin = level;
+    } else if (level - low >= _refuelRise) {
+      refuel = true;
+    }
+  }
+
+  static double? median(List<double> values) {
+    if (values.isEmpty) return null;
+    final sorted = [...values]..sort();
+    final middle = sorted.length ~/ 2;
+    return sorted.length.isOdd
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
 
   double? coolantMax;
   double coolantSum = 0;
@@ -624,6 +706,13 @@ class _TripState {
         'fuelRate': fuelRate.toJson(),
         'maf': maf.toJson(),
         'maxSpeed': maxSpeed,
+        if (estimatedKm > 0) 'estimatedKm': estimatedKm,
+        if (gaps.isNotEmpty) 'gaps': [for (final gap in gaps) gap.toRow()],
+        if (fuelType != null) 'fuelType': fuelType,
+        if (fuelFirst.isNotEmpty) 'fuelFirst': fuelFirst,
+        if (fuelLast.isNotEmpty) 'fuelLast': fuelLast,
+        if (fuelMin != null) 'fuelMin': fuelMin,
+        if (refuel) 'refuel': true,
         'movingMs': movingMs,
         'idleMs': idleMs,
         'engineRunMs': engineRunMs,
@@ -685,6 +774,13 @@ class _TripState {
       ..fuelRate = fuelRate
       ..maf = maf
       ..maxSpeed = _finite(raw['maxSpeed'])
+      ..estimatedKm = math.max(0, _finite(raw['estimatedKm']) ?? 0)
+      ..gaps = TripGap.listFrom(raw['gaps'])
+      ..fuelType = raw['fuelType'] is String ? raw['fuelType'] as String : null
+      ..fuelFirst = _finiteList(raw['fuelFirst'])
+      ..fuelLast = _finiteList(raw['fuelLast'])
+      ..fuelMin = _finite(raw['fuelMin'])
+      ..refuel = raw['refuel'] == true
       ..movingMs = _nonNegativeInt(raw['movingMs']) ?? 0
       ..idleMs = _nonNegativeInt(raw['idleMs']) ?? 0
       ..engineRunMs = _nonNegativeInt(raw['engineRunMs']) ?? 0
@@ -712,4 +808,10 @@ class _TripState {
 
   static double? _finite(Object? value) =>
       value is num && value.isFinite ? value.toDouble() : null;
+
+  static List<double> _finiteList(Object? value) => <double>[
+        if (value is List)
+          for (final item in value)
+            if (_finite(item) case final double number) number,
+      ];
 }

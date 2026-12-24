@@ -78,6 +78,14 @@ class VehicleSpecStore extends ChangeNotifier {
     return _persist();
   }
 
+  /// حُذفت المركبة نهائياً.
+  Future<void> remove(String vehicleId) async {
+    await load();
+    if (_specs.remove(_key(vehicleId)) == null) return;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<bool> _persist() async {
     try {
       final prefs = await _preferences();

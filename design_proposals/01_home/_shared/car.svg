@@ -1,0 +1,59 @@
+<!-- Shared sedan side profile (front faces LEFT = forward in RTL).
+     Inline it in the page and colour it with CSS custom properties:
+     --car-body, --car-body-2 (gradient end), --car-glass, --car-line,
+     --car-tire, --car-rim, --car-light-front, --car-light-rear, --car-shadow.
+     For line-art styles set fills to transparent and give .car-body a stroke. -->
+<svg class="car" viewBox="0 0 640 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="صورة المركبة">
+  <defs>
+    <linearGradient id="carBodyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--car-body)"/>
+      <stop offset="1" stop-color="var(--car-body-2, var(--car-body))"/>
+    </linearGradient>
+    <filter id="carShadowBlur" x="-10%" y="-200%" width="120%" height="500%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <g transform="translate(640 0) scale(-1 1)">
+    <ellipse class="car-shadow" cx="326" cy="214" rx="292" ry="9" fill="var(--car-shadow)" filter="url(#carShadowBlur)"/>
+    <!-- body -->
+    <path class="car-body" fill="url(#carBodyGrad)"
+      d="M44 160 C38 150 38 134 46 124 L56 116 C80 108 120 104 160 102
+         C200 84 230 62 262 54 C300 46 350 45 378 50 C410 60 440 84 462 100
+         C510 104 560 110 590 118 C606 124 614 134 614 146 L612 162
+         C610 168 604 172 596 172 L548 172 A56 56 0 0 0 436 172 L210 172
+         A54 54 0 0 0 102 172 L60 172 C50 172 44 168 44 160 Z"/>
+    <!-- glass -->
+    <path class="car-glass" fill="var(--car-glass)"
+      d="M178 104 C210 86 236 68 266 60 C300 53 346 52 372 56 C398 66 420 82 440 100 L178 104 Z"/>
+    <path class="car-pillar" fill="url(#carBodyGrad)" d="M318 53 L331 53 L333 103 L320 103 Z"/>
+    <!-- details -->
+    <g class="car-line" fill="none" stroke="var(--car-line)" stroke-width="1.6" stroke-linecap="round">
+      <path d="M72 126 C200 118 420 112 600 126"/>
+      <path d="M224 105 C217 122 214 150 216 170"/>
+      <path d="M326 104 L328 170"/>
+      <path d="M436 103 C432 125 430 150 432 168"/>
+    </g>
+    <rect class="car-handle" x="282" y="118" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+    <rect class="car-handle" x="398" y="116" width="22" height="5" rx="2.5" fill="var(--car-line)"/>
+    <path class="car-mirror" fill="url(#carBodyGrad)" d="M436 94 C446 88 456 89 458 98 L442 101 Z"/>
+    <path class="car-light-front" fill="var(--car-light-front)" d="M584 117 C598 120 608 127 611 134 L588 130 Z"/>
+    <path class="car-light-rear" fill="var(--car-light-rear)" d="M46 124 L72 119 L74 129 L44 134 Z"/>
+    <!-- wheels -->
+    <g class="car-wheel">
+      <circle cx="156" cy="170" r="42" fill="var(--car-tire)"/>
+      <circle cx="156" cy="170" r="28" fill="var(--car-rim)"/>
+      <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+        <path d="M156 146 L156 194"/><path d="M134 158 L178 182"/><path d="M134 182 L178 158"/>
+      </g>
+      <circle cx="156" cy="170" r="7" fill="var(--car-tire)"/>
+    </g>
+    <g class="car-wheel">
+      <circle cx="492" cy="170" r="42" fill="var(--car-tire)"/>
+      <circle cx="492" cy="170" r="28" fill="var(--car-rim)"/>
+      <g stroke="var(--car-tire)" stroke-width="5" stroke-linecap="round">
+        <path d="M492 146 L492 194"/><path d="M470 158 L514 182"/><path d="M470 182 L514 158"/>
+      </g>
+      <circle cx="492" cy="170" r="7" fill="var(--car-tire)"/>
+    </g>
+  </g>
+</svg>

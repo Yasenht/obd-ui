@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/account_storage.dart';
 import '../models/vehicle_notification.dart';
 
 class NotificationCenter extends ChangeNotifier {
@@ -66,6 +67,7 @@ class NotificationCenter extends ChangeNotifier {
         return const Duration(hours: 24);
       case VehicleNotificationType.deviceDisconnected:
       case VehicleNotificationType.vehicleCommunicationLost:
+      case VehicleNotificationType.tripCompleted:
         return const Duration(minutes: 10);
       case VehicleNotificationType.healthScoreDropped:
       case VehicleNotificationType.baselineDeviation:
@@ -289,7 +291,7 @@ class NotificationCenter extends ChangeNotifier {
     String key,
     List<String> issues,
   ) async {
-    final raw = prefs.getString(key);
+    final raw = await prefs.loadString(key);
     if (raw == null || raw.isEmpty) return null;
     Object? decoded;
     try {
@@ -645,6 +647,15 @@ class NotificationCenter extends ChangeNotifier {
     for (final n in removed) {
       if (n.origin == NotificationOrigin.backend) _rememberDismissed(n.id);
     }
+    _notify();
+    await _persist();
+  }
+
+  /// حُذفت المركبة نهائياً: تنبيهاتها وحدها، وتبقى تنبيهات الجهاز.
+  Future<void> removeVehicle(String vehicleId) async {
+    await _ensureLoaded();
+    if (_disposed || !_items.any((n) => n.vehicleId == vehicleId)) return;
+    _items = _items.where((n) => n.vehicleId != vehicleId).toList();
     _notify();
     await _persist();
   }

@@ -170,13 +170,13 @@ class RemoteHealthScoreCard extends StatelessWidget {
 Color _statusColor(HealthStatus? status, Palette palette) {
   switch (status) {
     case HealthStatus.good:
-      return palette.isDark ? AppColors.oliveLight : AppColors.success;
+      return palette.healthy;
     case HealthStatus.attention:
-      return AppColors.warning;
+      return palette.warning;
     case HealthStatus.warning:
-      return Color.lerp(AppColors.warning, AppColors.error, 0.5)!;
+      return Color.lerp(palette.warning, palette.error, 0.5)!;
     case HealthStatus.critical:
-      return AppColors.error;
+      return palette.error;
     case HealthStatus.insufficientData:
     case null:
       return palette.textMuted;
@@ -402,11 +402,11 @@ class _FactorRow extends StatelessWidget {
       icon = Icons.remove_rounded;
       impactText = 'أثر غير محدد';
     } else if (impact < 0) {
-      color = AppColors.error;
+      color = palette.error;
       icon = Icons.trending_down_rounded;
       impactText = '−${formatDiagNumber(impact.abs(), decimals: 1)}';
     } else if (impact > 0) {
-      color = palette.isDark ? AppColors.oliveLight : AppColors.success;
+      color = palette.healthy;
       icon = Icons.trending_up_rounded;
       impactText = '+${formatDiagNumber(impact, decimals: 1)}';
     } else {

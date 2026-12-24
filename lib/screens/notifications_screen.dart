@@ -9,6 +9,7 @@ import '../services/notification_center.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/common.dart';
+import '../widgets/page_information.dart';
 
 /// لون موحّد لمستويات خطورة التنبيه.
 Color notificationSeverityColor(
@@ -17,11 +18,11 @@ Color notificationSeverityColor(
 ) {
   switch (severity) {
     case NotificationSeverity.critical:
-      return AppColors.error;
+      return palette.error;
     case NotificationSeverity.high:
-      return Color.lerp(AppColors.warning, AppColors.error, 0.55)!;
+      return Color.lerp(palette.warning, palette.error, 0.55)!;
     case NotificationSeverity.medium:
-      return AppColors.warning;
+      return palette.warning;
     case NotificationSeverity.low:
       return palette.onPrimary;
     case NotificationSeverity.info:
@@ -66,6 +67,8 @@ IconData notificationTypeIcon(VehicleNotificationType type) {
       return Icons.oil_barrel_rounded;
     case VehicleNotificationType.faultStatusChanged:
       return Icons.published_with_changes_rounded;
+    case VehicleNotificationType.tripCompleted:
+      return Icons.flag_rounded;
   }
 }
 
@@ -236,7 +239,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(
+                foregroundColor: Palette.of(context).error),
             child: const Text('حذف'),
           ),
         ],
@@ -299,6 +303,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ],
             ),
           ),
+          const PageInformationButton(page: PageInfo.notifications),
         ],
       ),
       body: ListenableBuilder(
@@ -372,8 +377,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         active: _filtersActive,
         onClear: _clearFilters,
       ),
-      const SizedBox(height: 10),
-      const _DetectionNote(),
     ];
 
     if (items.isEmpty) {
@@ -463,11 +466,11 @@ class MonitoringStatusStrip extends StatelessWidget {
 
   static Color colorFor(MonitoringStatus status, Palette palette) =>
       switch (status) {
-        MonitoringStatus.active => AppColors.success,
-        MonitoringStatus.paused => AppColors.warning,
-        MonitoringStatus.vehicleDisconnected => AppColors.warning,
+        MonitoringStatus.active => palette.success,
+        MonitoringStatus.paused => palette.warning,
+        MonitoringStatus.vehicleDisconnected => palette.warning,
         MonitoringStatus.bluetoothDisconnected => palette.textMuted,
-        MonitoringStatus.backgroundUnavailable => AppColors.info,
+        MonitoringStatus.backgroundUnavailable => palette.info,
       };
 
   static IconData iconFor(MonitoringStatus status) => switch (status) {
@@ -639,27 +642,27 @@ class _ActiveCriticalPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.08),
+          color: palette.error.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(kRadiusSmall),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+          border: Border.all(color: palette.error.withValues(alpha: 0.45)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    color: AppColors.error, size: 20),
+                Icon(Icons.warning_amber_rounded,
+                    color: palette.error, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     items.length == 1
                         ? 'تنبيه حرج نشط'
                         : '${items.length} تنبيهات حرجة نشطة',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: AppFontSize.body,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.error,
+                      color: palette.error,
                     ),
                   ),
                 ),
@@ -709,8 +712,8 @@ class _ActiveCriticalPanel extends StatelessWidget {
                   TextButton(
                     onPressed: () => onAcknowledge(n),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      minimumSize: const Size(64, 44),
+                      foregroundColor: palette.error,
+                      minimumSize: const Size(64, AppSizes.minTouchTarget),
                     ),
                     child: const Text('تم الاطلاع'),
                   ),
@@ -978,43 +981,6 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-class _DetectionNote extends StatelessWidget {
-  const _DetectionNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(kRadiusSmall),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: palette.textMuted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'تنبيهات «محلي» تُكتشف على هذا الجهاز من قراءات المحوّل ونتائج '
-              'الفحص وحدود أمان عامة (ليست النطاق الطبيعي الخاص بمركبتك). '
-              'تنبيهات «يتطلب تحليل الخادم» تعتمد على تحليل سجل المركبة '
-              'على الخادم.',
-              style: TextStyle(
-                fontSize: AppFontSize.caption,
-                height: 1.55,
-                color: palette.textMuted,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _DismissBackground extends StatelessWidget {
   const _DismissBackground({required this.alignment});
 
@@ -1027,18 +993,19 @@ class _DismissBackground extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       alignment: alignment,
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.12),
+        color: Palette.of(context).error.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(kRadiusSmall),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 20),
+          Icon(Icons.delete_outline_rounded,
+              color: Palette.of(context).error, size: 20),
           SizedBox(width: 6),
           Text(
             'حذف',
             style: TextStyle(
-              color: AppColors.error,
+              color: Palette.of(context).error,
               fontWeight: FontWeight.w700,
               fontSize: AppFontSize.bodySmall,
             ),
@@ -1048,6 +1015,19 @@ class _DismissBackground extends StatelessWidget {
     );
   }
 }
+
+/// بطاقة التنبيه نفسها لمركز تنبيهات الأسطول: اسم السيارة ظاهر دائماً.
+Widget buildNotificationCard({
+  required VehicleNotification notification,
+  required String vehicleName,
+  required VoidCallback onTap,
+}) =>
+    _NotificationCard(
+      notification: notification,
+      canOpen: notification.link != null,
+      onTap: onTap,
+      vehicleName: vehicleName,
+    );
 
 class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
@@ -1270,11 +1250,11 @@ class _NotificationCard extends StatelessWidget {
                                   child: ConstrainedBox(
                                     constraints:
                                         const BoxConstraints(minHeight: 44),
-                                    child: const Center(
+                                    child: Center(
                                       widthFactor: 1,
                                       child: _Chip(
                                         label: 'تم الاطلاع',
-                                        color: AppColors.error,
+                                        color: palette.error,
                                         icon: Icons.check_rounded,
                                       ),
                                     ),
@@ -1295,7 +1275,7 @@ class _NotificationCard extends StatelessWidget {
                                     child: Center(
                                       widthFactor: 1,
                                       child: _Chip(
-                                        label: 'اسأل المساعد',
+                                        label: 'اسأل AI',
                                         color: palette.onPrimary,
                                         icon: Icons.psychology_alt_rounded,
                                       ),
@@ -1385,18 +1365,18 @@ class _Resolution extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.check_circle_rounded,
-            size: 15, color: AppColors.success),
+        Icon(Icons.check_circle_rounded,
+            size: 15, color: Palette.of(context).success),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             'زالت الحالة ${kTimeFormatter.format(at)}'
             '${note == null ? '' : ' — $note'}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: AppFontSize.caption,
               height: 1.45,
               fontWeight: FontWeight.w600,
-              color: AppColors.success,
+              color: Palette.of(context).success,
             ),
           ),
         ),
@@ -1428,12 +1408,14 @@ class _Chip extends StatelessWidget {
             Icon(icon, size: 11, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: AppFontSize.micro,
-              fontWeight: FontWeight.w700,
-              color: color,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: AppFontSize.micro,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -1673,7 +1655,6 @@ class NotificationBellButton extends StatelessWidget {
           onPressed: onPressed,
           icon: Badge(
             isLabelVisible: count > 0,
-            backgroundColor: AppColors.error,
             label: Text(count > 99 ? '99+' : '$count'),
             child: Icon(
               count > 0

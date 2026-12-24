@@ -5,6 +5,7 @@ import 'package:drive_scope/controllers/app_controller.dart';
 import 'package:drive_scope/controllers/app_scope.dart';
 import 'package:drive_scope/models.dart';
 import 'package:drive_scope/models/diagnostic_scan.dart';
+import 'package:drive_scope/models/dtc_analysis.dart';
 import 'package:drive_scope/models/odometer.dart';
 import 'package:drive_scope/models/vehicle_health.dart';
 import 'package:drive_scope/screens/device_management_screen.dart';
@@ -13,6 +14,7 @@ import 'package:drive_scope/screens/vehicle_systems_screen.dart';
 import 'package:drive_scope/services/diagnostic_scan_service.dart';
 import 'package:drive_scope/theme/app_colors.dart';
 import 'package:drive_scope/theme/app_theme.dart';
+import 'package:drive_scope/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +51,12 @@ class _ResultController extends AppController {
     required this.result,
     required this.vehicle,
     this.codesClearedSinceScan = false,
+    this.analysis,
   }) : super(bleService: _FakeBle());
+
+  final DtcAnalysisResult? analysis;
+  @override
+  DtcAnalysisResult? get dtcAnalysis => analysis;
 
   final ComprehensiveScanResult result;
   final VehicleDetailsRecord vehicle;
@@ -63,6 +70,23 @@ class _ResultController extends AppController {
   @override
   List<ScannedDtc> get scannedDtcs =>
       codesClearedSinceScan ? const <ScannedDtc>[] : result.dtcs;
+}
+
+/// متحكم متصل يعيد نتيجة مسح محددة (بيانات اختبار فقط).
+class _ClearController extends _ResultController {
+  _ClearController(this.outcome)
+      : super(result: _richResult(), vehicle: _vehicle());
+
+  final DtcClearOutcome outcome;
+
+  @override
+  bool get connected => true;
+  @override
+  bool get canDiagnose => true;
+  @override
+  List<String> get dtcCodes => const ['P0301'];
+  @override
+  Future<DtcClearOutcome?> clearFaultCodes() async => outcome;
 }
 
 VehicleDetailsRecord _vehicle() => VehicleDetailsRecord(
@@ -125,7 +149,7 @@ ElevatedButton _elevatedWithLabel(WidgetTester tester, String label) {
   ));
 }
 
-ComprehensiveScanResult _richResult() {
+ComprehensiveScanResult _richResult({DateTime? at}) {
   const dtcs = <ScannedDtc>[
     ScannedDtc(
         code: 'P0128', state: DtcState.stored, sourceMode: '03', ecuId: '7E8'),
@@ -163,8 +187,8 @@ ComprehensiveScanResult _richResult() {
     ),
   ];
   return ComprehensiveScanResult(
-    startedAt: DateTime.utc(2026, 12, 1, 9),
-    completedAt: DateTime.utc(2026, 12, 1, 9, 1, 30),
+    startedAt: at ?? DateTime.utc(2026, 12, 1, 9),
+    completedAt: at ?? DateTime.utc(2026, 12, 1, 9, 1, 30),
     completeness: ScanCompleteness.partial,
     legacyFirmware: false,
     protocol: 'ISO 15765-4 CAN (11/500)',
@@ -255,6 +279,26 @@ ComprehensiveScanResult _richResult() {
         'max': 65535,
         'passed': true,
       },
+      {
+        'ecuId': '7E8',
+        'mid': 0x01,
+        'tid': 0x05,
+        'unitScalingId': 0x10,
+        'value': 65,
+        'min': 0,
+        'max': 100,
+        'passed': true,
+      },
+      {
+        'ecuId': '7E8',
+        'mid': 0x3C,
+        'tid': 0x80,
+        'unitScalingId': 0xFE,
+        'value': 0,
+        'min': 0,
+        'max': 0,
+        'passed': true,
+      },
     ],
     odometer: OdometerReading(
       km: 123456,
@@ -335,7 +379,7 @@ void main() {
         (tester) async {
       // نافذة طويلة جداً حتى تُبنى كل بطاقات النتيجة دفعة واحدة (المحتوى
       // أطول بعد رفع حجم الخط الأدنى إلى 11–12 للوصولية).
-      _setPhoneSize(tester, height: 12000);
+      _setPhoneSize(tester, height: 13000);
       final controller =
           _ResultController(result: _richResult(), vehicle: _vehicle());
       await tester
@@ -349,6 +393,12 @@ void main() {
       expect(find.text('P0420'), findsWidgets);
       expect(find.text('الإطار 0'), findsOneWidget);
       expect(find.text('خارج الحدود'), findsOneWidget);
+      expect(
+          find.text(
+              'القيمة \u206665 ms\u2069 • المسموح \u2066100 ms\u2069 أو أقل'),
+          findsOneWidget);
+      expect(find.textContaining('زمن التحول من غني إلى فقير'), findsOneWidget);
+      expect(find.text('لم يكتمل'), findsOneWidget);
       expect(find.text('ECM-EngineControl'), findsOneWidget);
       expect(find.textContaining('ليست عداد المسافة'), findsOneWidget);
       expect(find.text('مصباح العطل: مضاء'), findsOneWidget);
@@ -390,6 +440,87 @@ void main() {
     expect(tester.takeException(), isNull);
     await _tearDown(tester, controller);
   });
+
+  testWidgets('جواب القيادة يسبق تفاصيل النتيجة', (tester) async {
+    _setPhoneSize(tester, height: 12000);
+    final controller =
+        _ResultController(result: _richResult(), vehicle: _vehicle());
+    await tester.pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+    await tester.pumpAndSettle();
+    final answer = find.byKey(const ValueKey('drive-verdict'));
+    expect(answer, findsOneWidget);
+    expect(
+      tester.getTopLeft(answer).dy,
+      lessThan(tester.getTopLeft(find.text('نتيجة الفحص: فحص جزئي')).dy),
+    );
+    await _tearDown(tester, controller);
+  });
+
+  // PA-10: الجواب والعدّاد وبطاقة العطل في الشاشة نفسها لا يتناقضون.
+  for (final (severity, title, critical) in const [
+    ('low', 'قُد بحذر، وافحصها قريباً', 0),
+    ('critical', 'توقف، ولا تكمل القيادة', 1),
+  ]) {
+    testWidgets('خطورة الخادم $severity: الجواب وعدّاد «حرجة» متفقان',
+        (tester) async {
+      _setPhoneSize(tester, height: 13000);
+      final controller = _ResultController(
+        // الجواب ينتهي بعد يوم من الفحص.
+        result: _richResult(at: DateTime.now()),
+        vehicle: _vehicle(),
+        analysis: DtcAnalysisResult.fromJson({
+          'success': true,
+          'status': 'faults_detected',
+          'faults': [
+            {'code': 'P0420', 'severity': severity, 'title': 'كفاءة المحفّز'},
+            // معلّق: لا يُعد حرجاً مهما قال الخادم.
+            {'code': 'P0171', 'severity': severity, 'title': 'خليط فقير'},
+          ],
+        }),
+      );
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(title), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is MetricTile && w.label == 'حرجة' && w.value == '$critical'),
+          findsOneWidget);
+      await _tearDown(tester, controller);
+    });
+  }
+
+  // DS-17: الشاشة لا تعلن النجاح إلا بعد التأكد.
+  for (final (outcome, text) in const [
+    (DtcClearOutcome.cleared, 'بقيت أكواد دائمة: P0301'),
+    (DtcClearOutcome.stillPresent, 'ما زالت هذه الأكواد موجودة بعد المسح'),
+    (DtcClearOutcome.unverified, 'تعذر التأكد من نتيجته'),
+  ]) {
+    testWidgets('نتيجة المسح: ${outcome.name}', (tester) async {
+      _setPhoneSize(tester);
+      final controller = _ClearController(outcome);
+      await tester
+          .pumpWidget(_app(controller, const DiagnosticScannerScreen()));
+      await tester.pumpAndSettle();
+      final button = find.text('مسح الأكواد');
+      await tester.scrollUntilVisible(button, 300,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('امسح الأكواد الآن'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(text), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tearDown(tester, controller);
+    });
+  }
 
   group('VehicleSystemsList', () {
     const systems = <SystemScanStatus>[

@@ -22,6 +22,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/diagnostic_scan.dart';
+import '../models/vehicle_health.dart';
 import 'dtc_change_detector.dart';
 import 'monitoring_settings.dart';
 
@@ -33,12 +34,14 @@ class MonitorDtcRead {
     this.raw = '',
     this.error,
     this.modes = const <String>['03'],
+    this.unread = const <DtcState>{},
   });
 
   const MonitorDtcRead.failed(String this.error)
       : ok = false,
         dtcs = const <ScannedDtc>[],
         raw = '',
+        unread = const <DtcState>{},
         modes = const <String>[];
 
   final bool ok;
@@ -48,6 +51,9 @@ class MonitorDtcRead {
 
   /// الأوضاع التي قُرئت فعلاً ('03'، '07'، '0A').
   final List<String> modes;
+
+  /// حالات سُئلت المركبة عنها ولم ترد: غيابها هنا لا يعني زوالها.
+  final Set<DtcState> unread;
 }
 
 /// ما يحتاجه المنظِّم من التطبيق.
@@ -86,12 +92,18 @@ class VehicleMonitor extends ChangeNotifier {
     this.busyRetry = const Duration(seconds: 5),
     this.initialDelay = const Duration(seconds: 15),
     this.sensorIntervalOf,
+    this.dtcIntervalOf,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   /// فترة جمع متكيّفة (حسب البروتوكول والفيرموير وحالة التطبيق)؛ null =
   /// [sensorInterval] الثابتة.
   final Duration Function()? sensorIntervalOf;
+
+  /// مثلها لفحص الأعطال؛ null = [dtcInterval] الثابتة.
+  final Duration Function()? dtcIntervalOf;
+
+  Duration get _dtcPeriod => dtcIntervalOf?.call() ?? dtcInterval;
 
   Duration get _sensorPeriod => sensorIntervalOf?.call() ?? sensorInterval;
 
@@ -123,6 +135,13 @@ class VehicleMonitor extends ChangeNotifier {
   String? _lastScanError;
   int _scansCompleted = 0;
   int _consecutiveFailures = 0;
+
+  /// كم فحصاً متتالياً غاب فيه كل كود (انظر [holdUnconfirmed]).
+  final Map<String, int> _misses = <String, int>{};
+  bool _clearExpected = false;
+
+  /// مسح المستخدم الأكواد: غيابها في الفحص التالي متوقع ولا ينتظر تأكيداً.
+  void expectCleared() => _clearExpected = true;
 
   DateTime _now() => _clock().toUtc();
 
@@ -164,19 +183,30 @@ class VehicleMonitor extends ChangeNotifier {
       _monitoringSince = _now();
       _consecutiveFailures = 0;
       _lastScanError = null;
+      _misses.clear();
+      _clearExpected = false;
     }
     if (prefs.autoDtcScan) {
       if (_dtcTimer == null && !_dtcInFlight) {
         _scheduleDtc(_lastDtcScanAt == null ||
-                _now().difference(_lastDtcScanAt!) >= dtcInterval
+                _now().difference(_lastDtcScanAt!) >= _dtcPeriod
             ? initialDelay
-            : dtcInterval - _now().difference(_lastDtcScanAt!));
+            : _dtcPeriod - _now().difference(_lastDtcScanAt!));
+      } else if (_dtcTimer != null) {
+        // قصرت الفترة (عاد المحرك أو فُتح التطبيق): لا يُنتظر الموعد البعيد.
+        // بلا فحص ناجح بعد (فشل الأخير) تُحسب الفترة من الآن.
+        final due = (_lastDtcScanAt ?? _now()).add(_dtcPeriod);
+        if (_nextDtcScanAt!.difference(due) > busyRetry) {
+          _scheduleDtc(due.difference(_now()));
+        }
       }
     } else {
       _cancelDtc();
     }
     if (prefs.sensorMonitoring) {
-      if (_sensorTimer == null && !_sensorInFlight) {
+      if (!_sensorInFlight &&
+          (_sensorTimer == null ||
+              _sensorDueAt!.difference(_now()) > _sensorPeriod)) {
         _scheduleSensor(_sensorPeriod);
       }
     } else {
@@ -213,8 +243,11 @@ class VehicleMonitor extends ChangeNotifier {
   void _scheduleSensor(Duration delay) {
     if (_disposed || _vehicleKey == null) return;
     _sensorTimer?.cancel();
+    _sensorDueAt = _now().add(delay);
     _sensorTimer = Timer(delay, () => unawaited(sensorTick()));
   }
+
+  DateTime? _sensorDueAt;
 
   bool _stillMonitoring(String key) =>
       !_disposed && _vehicleKey == key && port.monitorableVehicle == key;
@@ -255,8 +288,15 @@ class VehicleMonitor extends ChangeNotifier {
       _consecutiveFailures = 0;
       _lastDtcScanAt = at;
       _scansCompleted++;
-      final current = DtcSnapshot.fromScan(read.dtcs, at);
       final previous = await settings.snapshotFor(key);
+      final current = holdUnconfirmed(
+        previous,
+        DtcSnapshot.fromScan(read.dtcs, at),
+        unread: _clearExpected ? const <DtcState>{} : read.unread,
+        misses: _misses,
+        needed: _clearExpected ? 1 : 2,
+      );
+      _clearExpected = false;
       final changes = diffDtcSnapshots(previous, current);
       if (!_stillMonitoring(key)) return;
       if (changes.hasChanges) {
@@ -271,7 +311,7 @@ class VehicleMonitor extends ChangeNotifier {
     } finally {
       _dtcInFlight = false;
       if (_stillMonitoring(key) && settings.preferences.autoDtcScan) {
-        _scheduleDtc(dtcInterval - _now().difference(started));
+        _scheduleDtc(_dtcPeriod - _now().difference(started));
       } else if (!_disposed) {
         refresh();
       }

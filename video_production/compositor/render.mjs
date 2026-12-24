@@ -13,8 +13,8 @@ const args = process.argv.slice(2);
 const tlPath = path.resolve(args[0]);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const timeline = JSON.parse(fs.readFileSync(tlPath, 'utf8'));
-// مسارات اللقطات نسبةً إلى مجلد out/
-timeline.base = 'file://' + path.resolve(here, '..', 'out') + '/';
+// مسارات اللقطات نسبةً إلى مجلد out/ (أو --base، مثل out_v2 للإصدار الثاني)
+timeline.base = 'file://' + path.resolve(opt('--base', path.resolve(here, '..', 'out'))) + '/';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const scale = Number(opt('--scale', '1'));

@@ -21,7 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/vehicle_catalog_fixture.dart';
 
 Widget _app(Widget home,
-    {ThemeMode mode = ThemeMode.light, AppController? controller}) {
+    {ThemeMode mode = ThemeMode.light,
+    AppController? controller,
+    bool reduceMotion = false}) {
   final app = MaterialApp(
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
@@ -33,9 +35,12 @@ Widget _app(Widget home,
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
-    builder: (context, child) => Directionality(
-      textDirection: TextDirection.rtl,
-      child: child ?? const SizedBox.shrink(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
     ),
     home: home,
   );
@@ -49,12 +54,24 @@ Future<void> _open(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 500));
 }
 
+/// يفتح «عرض المزيد» في بطاقة المركبة (السنة والهيكل والمواصفات والسجلات).
+Future<void> _openCardDetails(WidgetTester tester) async {
+  final more = find.byKey(const ValueKey('vehicle-card-more'));
+  // وسط الشاشة: بعيداً عن شريط التطبيق العلوي.
+  await Scrollable.ensureVisible(tester.element(more), alignment: .5);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(
+      find.descendant(of: more, matching: find.byType(InkWell)).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   setUpAll(() async => initializeDateFormatting('ar'));
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<VehicleSpecDraft> pumpForm(WidgetTester tester,
-      {ThemeMode mode = ThemeMode.light}) async {
+      {ThemeMode mode = ThemeMode.light, bool reduceMotion = false}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -67,7 +84,8 @@ void main() {
             child: VehicleSpecForm(draft: draft),
           ),
         ),
-        mode: mode));
+        mode: mode,
+        reduceMotion: reduceMotion));
     await tester.pump();
     return draft;
   }
@@ -291,6 +309,7 @@ void main() {
     await tester.pumpWidget(_app(const MainShell(), controller: controller));
     await tester.pump(const Duration(milliseconds: 700));
 
+    await _openCardDetails(tester);
     final tile = find.byKey(const ValueKey('vehicle-specs-tile'));
     await tester.ensureVisible(tile);
     await tester.pump(const Duration(milliseconds: 300));
@@ -321,6 +340,61 @@ void main() {
     expect(controller.vehicleDetails!.vin, 'JTDBR32E720123456');
     expect(find.textContaining('1ZR-FE'), findsWidgets); // card summary
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+    controller.dispose();
+  });
+
+  testWidgets('reduced motion: choosing the year reveals the details safely',
+      (tester) async {
+    final draft = await pumpForm(tester, reduceMotion: true);
+    await tester.tap(find.text('اختر الشركة المصنّعة'));
+    await _open(tester);
+    final search = find.widgetWithText(TextField, 'ابحث…');
+    await tester.enterText(search, 'vw');
+    await tester.pump();
+    await tester.tap(find.text('Volkswagen'));
+    await _open(tester);
+    await tester.tap(find.text('اختر الموديل'));
+    await _open(tester);
+    await tester.tap(find.text('Golf'));
+    await _open(tester);
+    await tester.tap(find.text('اختر سنة الصنع'));
+    await _open(tester);
+    await tester.enterText(search, '2018');
+    await tester.pump();
+    await tester.tap(find.text('2018').last);
+    await _open(tester);
+    expect(draft.year, 2018);
+    expect(tester.takeException(), isNull);
+    expect(find.text('نوع الوقود'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets('reduced motion: the VIN decode card appears safely',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final controller = AppController(
+        vehicleCatalog: VehicleCatalog.withData(fixtureCatalog()));
+    await tester.pumpWidget(
+        _app(const MainShell(), controller: controller, reduceMotion: true));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.text('اختيار أو إضافة مركبة'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.text('إضافة مركبة جديدة'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.enterText(
+        find.widgetWithText(TextField, 'قراءة من الجهاز أو إدخال يدوي'),
+        'WVWZZZ1JZ3W386752');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('ما استُنتج من رقم الهيكل'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 11));
