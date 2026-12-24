@@ -198,7 +198,8 @@ class MainShellState extends State<MainShell>
 
     final body = AnimatedBuilder(
       animation: _transition,
-      child: IndexedStack(
+      child: RepaintBoundary(
+          child: IndexedStack(
         index: _index,
         children: [
           _tab(kHomeTabIndex, const HomeScreen()),
@@ -231,7 +232,7 @@ class MainShellState extends State<MainShell>
           ),
           _tab(4, const SettingsScreen()),
         ],
-      ),
+      )),
       builder: (context, child) {
         final progress = Curves.easeOutCubic.transform(_transition.value);
         final rtl = Directionality.of(context) == TextDirection.rtl;

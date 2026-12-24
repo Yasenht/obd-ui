@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/health_backend_api.dart';
+import 'account_storage.dart';
 import 'health_record_repository.dart';
 
 /// أنواع العناصر المعروفة (النوع نص حر حتى لا يكسر إضافة نوع جديد التخزين).
@@ -307,7 +308,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
     try {
       final prefs = await _preferencesLoader();
       _prefs = prefs;
-      final raw = prefs.getString(storageKey);
+      final raw = await prefs.loadString(storageKey);
       if (raw != null && raw.isNotEmpty) await _decode(prefs, raw);
       _storageReady = true;
     } catch (error) {
@@ -363,23 +364,28 @@ class PendingSubmissionQueue extends ChangeNotifier {
     }
   }
 
+  /// كتابة تنتظر دورها: تحفظ القائمة كما تكون لحظة بدئها، فتكفي عن كل ما طُلب
+  /// قبلها.
+  Future<void>? _nextWrite;
+
   Future<void> _persist() {
     final prefs = _prefs;
     if (!_storageReady || prefs == null) return Future<void>.value();
-    final encoded = jsonEncode(<String, dynamic>{
-      'v': schemaVersion,
-      'pending': _pending.map((item) => item.toJson()).toList(),
-      'failed': _failed.map((item) => item.toJson()).toList(),
-    });
-    _writeQueue = _writeQueue.then((_) async {
+    return _nextWrite ??= _writeQueue = _writeQueue.then((_) async {
+      _nextWrite = null;
       try {
-        await prefs.setString(storageKey, encoded);
+        await prefs.setString(
+            storageKey,
+            jsonEncode(<String, dynamic>{
+              'v': schemaVersion,
+              'pending': _pending.map((item) => item.toJson()).toList(),
+              'failed': _failed.map((item) => item.toJson()).toList(),
+            }));
       } catch (error) {
         _loadIssue = 'تعذّر حفظ قائمة الإرسال المؤجل: $error';
         _notify();
       }
     });
-    return _writeQueue;
   }
 
   // ============================================================
@@ -519,7 +525,8 @@ class PendingSubmissionQueue extends ChangeNotifier {
           'راجع العناصر الفاشلة واحذف ما لا يلزم.';
       return;
     }
-    final kinds = trimmed.map((item) => PendingSubmissionKind.label(item.kind))
+    final kinds = trimmed
+        .map((item) => PendingSubmissionKind.label(item.kind))
         .toSet()
         .join('، ');
     _warning = 'تجاوزت قائمة الإرسال المؤجل $maxItems عنصراً: حُذف أقدم '
@@ -563,6 +570,9 @@ class PendingSubmissionQueue extends ChangeNotifier {
     }
   }
 
+  /// أقل مدة بين حفظين أثناء إرسال قائمة طويلة.
+  static const Duration _flushSaveInterval = Duration(seconds: 1);
+
   Future<int> _flush(
     Future<void> Function(PendingSubmission submission) sender,
     DateTime? now,
@@ -571,6 +581,7 @@ class PendingSubmissionQueue extends ChangeNotifier {
     await _ensureLoaded();
     final at = (now ?? _now()).toUtc();
     var sent = 0;
+    Timer? save;
     for (final item in List<PendingSubmission>.of(_pending)) {
       if (_disposed) break;
       if (!item.isDueAt(at)) continue;
@@ -622,11 +633,19 @@ class PendingSubmissionQueue extends ChangeNotifier {
         }
         if (action == _FailureAction.backoffAndStop) {
           _notify();
-          await _persist();
+          save ??= Timer(Duration.zero, () {});
           break;
         }
       }
       _notify();
+      // القائمة كلها تُكتب في كل مرة، فتُجمع عناصر الثانية الواحدة. انقطاع
+      // خلالها يعيد إرسال العنصر بمعرّفه نفسه فقط.
+      if (!(save?.isActive ?? false)) {
+        save = Timer(_flushSaveInterval, () => unawaited(_persist()));
+      }
+    }
+    if (save != null) {
+      save.cancel();
       await _persist();
     }
     return sent;

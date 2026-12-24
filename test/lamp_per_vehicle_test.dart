@@ -131,6 +131,15 @@ void main() {
     await _settle();
   }
 
+  /// فحص تلقائي مكتمل: يُؤجَّل ما دام رقم الهيكل يُقرأ، فيُعاد حتى يكتمل.
+  Future<void> autoScan() async {
+    final done = app.monitor.scansCompleted;
+    for (var i = 0; i < 200 && app.monitor.scansCompleted == done; i++) {
+      await app.monitor.dtcTick();
+      await _settle(10);
+    }
+  }
+
   /// آخر فحص محفوظ للمركبة [id].
   Future<DiagnosticScanSession> saved(String id) async {
     await _settle();
@@ -211,7 +220,7 @@ void main() {
     device
       ..codes = '7E8 04 43 01 03 01'
       ..lamp = _on;
-    await app.monitor.dtcTick();
+    await autoScan();
     final scan = await saved('A');
     expect(scan.dtcCodes, ['P0301']);
     expect(scan.milOn, isTrue);
@@ -220,7 +229,7 @@ void main() {
     device
       ..codes = '7E8 06 43 02 03 01 04 20'
       ..lamp = null;
-    await app.monitor.dtcTick();
+    await autoScan();
     expect((await saved('A')).dtcCodes, containsAll(['P0301', 'P0420']));
     expect((await saved('A')).milOn, isNull);
     expect(app.buildReportData()!.milStatus, isNull);

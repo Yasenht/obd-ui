@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/account_storage.dart';
 import '../models/vehicle_notification.dart';
 
 class NotificationCenter extends ChangeNotifier {
@@ -290,7 +291,7 @@ class NotificationCenter extends ChangeNotifier {
     String key,
     List<String> issues,
   ) async {
-    final raw = prefs.getString(key);
+    final raw = await prefs.loadString(key);
     if (raw == null || raw.isEmpty) return null;
     Object? decoded;
     try {

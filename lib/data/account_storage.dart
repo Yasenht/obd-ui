@@ -56,6 +56,9 @@ class AccountStorage {
   /// مجلدات البيانات الشخصية داخل مجلد التطبيق.
   static const List<String> _directories = ['trip_routes', 'vehicle_images'];
 
+  /// مسارات هذا الحساب فُحصت وكلها مشفّرة: لا تُقرأ كلها في كل تشغيل.
+  static const String routesProtectedKey = 'trip_routes_protected_v1';
+
   static bool isDeviceKey(String key) =>
       deviceKeys.contains(key) || _deviceKeyPrefixes.any(key.startsWith);
 
@@ -103,7 +106,11 @@ class AccountStorage {
       if (!key.startsWith(prefix)) continue;
       switch (all.get(key)) {
         case final String value when !DataCipher.isEncrypted(value):
-          await all.setString(key, cipher.encrypt(value, key, remember: true));
+          final encrypted = await cipher.encryptAsync(value, key);
+          // كُتبت أحدث منها أثناء التشفير: هي مشفّرة أصلاً.
+          if (all.get(key) != value) continue;
+          cipher.remember(key, encrypted, value);
+          await all.setString(key, encrypted);
         case final List<Object?> value
             when !ScopedPreferences.isEncryptedList(value):
           await all.setStringList(
@@ -179,6 +186,8 @@ class AccountStorage {
       await target.parent.create(recursive: true);
       await source.rename(target.path);
     }
+    // المسارات المنقولة نص صريح: تُفحص من جديد.
+    await mine.remove(routesProtectedKey);
     await mine.setBool(_decidedKey, true);
   }
 
@@ -221,16 +230,37 @@ class ScopedPreferences implements SharedPreferences {
           ? false
           : await write(_key(key));
 
-  Future<bool> _writeText(String key, String value,
-          Future<bool> Function(String scoped, String text) write) =>
+  Future<bool> _writeText(String key, String value, {bool isList = false}) =>
       _write(key, (k) async {
         final cipher = _cipher;
         if (cipher == null || AccountStorage.isDeviceKey(key)) {
-          return write(k, value);
+          return _all.setString(k, value);
         }
         if (cipher.locked) return false;
-        return write(k, cipher.encrypt(value, k, remember: true));
+        final String encrypted;
+        if (value.length < DataCipher.largeText) {
+          cipher.pending.settle(k);
+          encrypted = cipher.encrypt(value, k);
+        } else {
+          final turn = cipher.pending.start(k, value, isList: isList);
+          encrypted = await cipher.encryptAsync(value, k);
+          // استُبدلت أو حُذفت أو مُحي الحساب أثناء التشفير.
+          if (!cipher.pending.finish(k, turn)) return true;
+          if (AccountStorage._erased.contains(_prefix)) return false;
+        }
+        cipher.remember(k, encrypted, value);
+        return isList
+            ? _all.setStringList(k, [encrypted])
+            : _all.setString(k, encrypted);
       });
+
+  /// يفكّ قيمة كبيرة خارج خيط الواجهة قبل قراءتها بـ [getString].
+  Future<void> prepare(String key) async {
+    final place = _key(key);
+    final value = _all.get(place);
+    if (value is! String || _cipher?.pending[place] != null) return;
+    await _cipher?.prepare(value, place);
+  }
 
   @override
   Set<String> getKeys() => {
@@ -239,12 +269,17 @@ class ScopedPreferences implements SharedPreferences {
             key.substring(_prefix.length)
           else if (AccountStorage.isDeviceKey(key))
             key,
+        for (final key in _cipher?.pending.places ?? const <String>[])
+          if (key.startsWith(_prefix)) key.substring(_prefix.length),
       };
 
   @override
-  Object? get(String key) => switch (_all.get(_key(key))) {
-        String() => getString(key),
-        List<Object?>() => getStringList(key),
+  Object? get(String key) =>
+      switch (_cipher?.pending[_key(key)] ?? _all.get(_key(key))) {
+        String() || (turn: _, plain: _, isList: false) => getString(key),
+        List<Object?>() ||
+        (turn: _, plain: _, isList: true) =>
+          getStringList(key),
         final value => value,
       };
   @override
@@ -256,6 +291,9 @@ class ScopedPreferences implements SharedPreferences {
   @override
   String? getString(String key) {
     final place = _key(key);
+    if (_cipher?.pending[place] case (turn: _, :final plain, isList: false)) {
+      return plain;
+    }
     final value = _all.getString(place);
     if (value == null || !DataCipher.isEncrypted(value)) return value;
     return _cipher?.decrypt(value, place, remember: true);
@@ -264,6 +302,9 @@ class ScopedPreferences implements SharedPreferences {
   @override
   List<String>? getStringList(String key) {
     final place = _key(key);
+    if (_cipher?.pending[place] case (turn: _, :final plain, isList: true)) {
+      return (jsonDecode(plain) as List<Object?>).cast<String>().toList();
+    }
     final value = _all.getStringList(place);
     if (value == null || !isEncryptedList(value)) return value;
     final plain = _cipher?.decrypt(value.single, place, remember: true);
@@ -273,7 +314,8 @@ class ScopedPreferences implements SharedPreferences {
   }
 
   @override
-  bool containsKey(String key) => _all.containsKey(_key(key));
+  bool containsKey(String key) =>
+      _all.containsKey(_key(key)) || _cipher?.pending[_key(key)] != null;
   @override
   Future<bool> setBool(String key, bool value) =>
       _write(key, (k) => _all.setBool(k, value));
@@ -284,23 +326,27 @@ class ScopedPreferences implements SharedPreferences {
   Future<bool> setDouble(String key, double value) =>
       _write(key, (k) => _all.setDouble(k, value));
   @override
-  Future<bool> setString(String key, String value) =>
-      _writeText(key, value, _all.setString);
+  Future<bool> setString(String key, String value) => _writeText(key, value);
   @override
   Future<bool> setStringList(String key, List<String> value) =>
       _cipher == null || AccountStorage.isDeviceKey(key)
           ? _write(key, (k) => _all.setStringList(k, value))
-          : _writeText(key, jsonEncode(value),
-              (k, encrypted) => _all.setStringList(k, [encrypted]));
+          : _writeText(key, jsonEncode(value), isList: true);
   @override
   Future<bool> remove(String key) {
-    _cipher?.forget(_key(key));
+    _cipher
+      ?..pending.settle(_key(key))
+      ..forget(_key(key));
     return _all.remove(_key(key));
   }
 
   /// مفاتيح هذا الحساب فقط، لا التطبيق كله.
   @override
   Future<bool> clear() async {
+    final pending = _cipher?.pending;
+    for (final key in pending?.places.toList() ?? const <String>[]) {
+      if (key.startsWith(_prefix)) pending!.settle(key);
+    }
     for (final key in _all.getKeys().toList()) {
       if (!key.startsWith(_prefix)) continue;
       _cipher?.forget(key);
@@ -313,4 +359,13 @@ class ScopedPreferences implements SharedPreferences {
   Future<void> reload() => _all.reload();
   @override
   Future<bool> commit() async => true;
+}
+
+extension LargePreferences on SharedPreferences {
+  /// [getString] لقيم قد تكون كبيرة: يفكّها خارج خيط الواجهة أولاً.
+  Future<String?> loadString(String key) async {
+    final prefs = this;
+    if (prefs is ScopedPreferences) await prefs.prepare(key);
+    return getString(key);
+  }
 }

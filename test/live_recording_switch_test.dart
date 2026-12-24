@@ -120,6 +120,10 @@ void main() {
     await _settle();
     await app.monitoringSettings.load();
     await _settle();
+    // المراقبة تبدأ بعد قراءة رقم الهيكل؛ وقت ثابت لا يكفي على جهاز مشغول.
+    for (var i = 0; i < 200 && !app.monitor.running; i++) {
+      await _settle(10);
+    }
   }
 
   Future<void> record() async {

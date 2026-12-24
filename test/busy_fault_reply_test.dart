@@ -108,7 +108,11 @@ void main() {
       'OBDH 0A': '7E8 02 4A 00',
     });
     final c = await connected(d);
-    await c.monitor.dtcTick();
+    // يُؤجَّل الفحص التلقائي ما دام رقم الهيكل يُقرأ: يُعاد حتى يكتمل واحد.
+    for (var i = 0; i < 200 && c.monitor.scansCompleted == 0; i++) {
+      await c.monitor.dtcTick();
+      await settle(10);
+    }
     await settle();
     expect(c.notificationCenter.activeCritical(), hasLength(1));
     d.responses['OBDH 03'] = '7E8 03 7F 03 21';

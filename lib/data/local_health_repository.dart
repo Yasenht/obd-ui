@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/vehicle_health.dart';
+import 'account_storage.dart';
 import 'health_record_repository.dart';
 
 /// مستودع محلي دائم لسجل صحة المركبة.
@@ -39,6 +41,13 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
   static const String _prefix = 'vehicle_health_v1';
   static const String _profileIndexKey = '$_prefix.profile_index';
 
+  /// من هذا الطول يُحوَّل JSON في isolate كي لا تتوقف الواجهة أثناءه.
+  static const int _largeJson = 64 * 1024;
+
+  /// القراءات الجديدة تُجمع في كتلة صغيرة تُعاد كتابتها وحدها، ولا يُعاد كتابة
+  /// الأرشيف (حتى 4000 قراءة) إلا عند امتلائها.
+  static const int _recentReadingsLimit = 240;
+
   Future<void> _writeQueue = Future<void>.value();
   bool _disposed = false;
 
@@ -51,6 +60,8 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
   String _scansKey(String vehicleId) => _vehicleKey(vehicleId, 'scans');
   String _dtcKey(String vehicleId) => _vehicleKey(vehicleId, 'dtcs');
   String _readingsKey(String vehicleId) => _vehicleKey(vehicleId, 'readings');
+  String _recentReadingsKey(String vehicleId) =>
+      _vehicleKey(vehicleId, 'readings_recent');
   String _maintenanceKey(String vehicleId) =>
       _vehicleKey(vehicleId, 'maintenance');
   String _profileKey(String vehicleId) => _vehicleKey(vehicleId, 'profile');
@@ -68,8 +79,13 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     return completer.future;
   }
 
-  Future<List<dynamic>> _readList(String key) async {
-    final raw = (await _preferences).getString(key);
+  static Future<R> _run<M, R>(int size, R Function(M) job, M message) async =>
+      size < _largeJson ? job(message) : await compute(job, message);
+
+  Future<List<dynamic>> _readList(String key) async =>
+      _parseList(await (await _preferences).loadString(key));
+
+  static List<dynamic> _parseList(String? raw) {
     if (raw == null || raw.isEmpty) return <dynamic>[];
     try {
       final decoded = jsonDecode(raw);
@@ -83,7 +99,7 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     await (await _preferences).setString(key, jsonEncode(items));
   }
 
-  List<T> _decodeItems<T>(
+  static List<T> _decodeItems<T>(
     List<dynamic> raw,
     T Function(Map<String, dynamic>) fromJson,
   ) {
@@ -97,6 +113,63 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
       }
     }
     return result;
+  }
+
+  static List<DiagnosticScanSession> _parseScans(String? raw) =>
+      _decodeItems<DiagnosticScanSession>(
+          _parseList(raw), DiagnosticScanSession.fromJson)
+        ..sort((a, b) {
+          final aTime = a.completedAt ?? a.startedAt;
+          final bTime = b.completedAt ?? b.startedAt;
+          return bTime.compareTo(aTime);
+        });
+
+  static String _withScan((String?, DiagnosticScanSession, int) job) {
+    final (raw, scan, max) = job;
+    final updated = <DiagnosticScanSession>[
+      for (final item in _parseScans(raw))
+        if (item.id != scan.id) item,
+      scan,
+    ]..sort((a, b) {
+        final aTime = a.completedAt ?? a.startedAt;
+        final bTime = b.completedAt ?? b.startedAt;
+        return bTime.compareTo(aTime);
+      });
+    return jsonEncode(updated.take(max).map((item) => item.toJson()).toList());
+  }
+
+  /// الأرشيف مع الكتلة الحديثة، بالترتيب الزمني وضمن الحد. قراءة موجودة في
+  /// الاثنين (انقطاع أثناء الدمج) تُحسب مرة واحدة.
+  static List<SensorReading> _joinReadings((String?, String?, int) job) {
+    final (archive, recent, max) = job;
+    final readings = _decodeItems<SensorReading>(
+        _parseList(archive), SensorReading.fromJson);
+    final added =
+        _decodeItems<SensorReading>(_parseList(recent), SensorReading.fromJson);
+    if (added.isNotEmpty) {
+      final known = <String>{for (final item in readings) item.id};
+      readings.addAll(added.where((item) => !known.contains(item.id)));
+    }
+    readings.sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
+    return readings.length > max
+        ? readings.sublist(readings.length - max)
+        : readings;
+  }
+
+  static String _joinReadingsText((String?, String?, int) job) =>
+      jsonEncode(_joinReadings(job).map((item) => item.toJson()).toList());
+
+  Future<List<SensorReading>> _allReadings(String vehicleId) async {
+    final prefs = await _preferences;
+    final archiveKey = _readingsKey(vehicleId);
+    final recentKey = _recentReadingsKey(vehicleId);
+    await prefs.loadString(archiveKey);
+    await prefs.loadString(recentKey);
+    // تُقرآن معاً بلا انتظار بينهما: دمج جارٍ لا يُسقط الكتلة الحديثة.
+    final archive = prefs.getString(archiveKey);
+    final recent = prefs.getString(recentKey);
+    return _run((archive?.length ?? 0) + (recent?.length ?? 0), _joinReadings,
+        (archive, recent, maxReadingsPerVehicle));
   }
 
   @override
@@ -159,15 +232,8 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     String vehicleId, {
     int limit = 100,
   }) async {
-    final scans = _decodeItems<DiagnosticScanSession>(
-      await _readList(_scansKey(vehicleId)),
-      DiagnosticScanSession.fromJson,
-    );
-    scans.sort((a, b) {
-      final aTime = a.completedAt ?? a.startedAt;
-      final bTime = b.completedAt ?? b.startedAt;
-      return bTime.compareTo(aTime);
-    });
+    final raw = await (await _preferences).loadString(_scansKey(vehicleId));
+    final scans = await _run(raw?.length ?? 0, _parseScans, raw);
     return scans.take(limit.clamp(1, maxScansPerVehicle)).toList();
   }
 
@@ -175,23 +241,13 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
   Future<void> saveScan(DiagnosticScanSession scan) {
     return _serialize(() async {
       try {
-        final scans = _decodeItems<DiagnosticScanSession>(
-          await _readList(_scansKey(scan.vehicleId)),
-          DiagnosticScanSession.fromJson,
-        );
-        final updated = <DiagnosticScanSession>[
-          for (final item in scans)
-            if (item.id != scan.id) item,
-          scan,
-        ]..sort((a, b) {
-            final aTime = a.completedAt ?? a.startedAt;
-            final bTime = b.completedAt ?? b.startedAt;
-            return bTime.compareTo(aTime);
-          });
-        final trimmed = updated.take(maxScansPerVehicle).toList();
-        await _writeList(
-          _scansKey(scan.vehicleId),
-          trimmed.map((item) => item.toJson()).toList(),
+        final prefs = await _preferences;
+        final key = _scansKey(scan.vehicleId);
+        final raw = await prefs.loadString(key);
+        await prefs.setString(
+          key,
+          await _run(
+              raw?.length ?? 0, _withScan, (raw, scan, maxScansPerVehicle)),
         );
       } catch (error) {
         throw HealthRepositoryException(
@@ -371,10 +427,7 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     DateTime? since,
     int limit = 2000,
   }) async {
-    var readings = _decodeItems<SensorReading>(
-      await _readList(_readingsKey(vehicleId)),
-      SensorReading.fromJson,
-    );
+    var readings = await _allReadings(vehicleId);
     if (key != null && key.isNotEmpty) {
       readings = readings.where((item) => item.key == key).toList();
     }
@@ -383,7 +436,6 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
           .where((item) => !item.recordedAt.isBefore(since.toUtc()))
           .toList();
     }
-    readings.sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
     if (readings.length > limit) {
       readings = readings.sublist(readings.length - limit);
     }
@@ -404,19 +456,26 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
               .add(reading);
         }
         for (final entry in byVehicle.entries) {
-          final existing = _decodeItems<SensorReading>(
-            await _readList(_readingsKey(entry.key)),
-            SensorReading.fromJson,
-          );
-          final merged = <SensorReading>[...existing, ...entry.value]
-            ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-          final trimmed = merged.length > maxReadingsPerVehicle
-              ? merged.sublist(merged.length - maxReadingsPerVehicle)
-              : merged;
-          await _writeList(
-            _readingsKey(entry.key),
-            trimmed.map((item) => item.toJson()).toList(),
-          );
+          final prefs = await _preferences;
+          final recentKey = _recentReadingsKey(entry.key);
+          final recent = <SensorReading>[
+            ..._decodeItems<SensorReading>(
+                await _readList(recentKey), SensorReading.fromJson),
+            ...entry.value,
+          ];
+          final text = jsonEncode(recent.map((item) => item.toJson()).toList());
+          if (recent.length < _recentReadingsLimit) {
+            await prefs.setString(recentKey, text);
+            continue;
+          }
+          final archiveKey = _readingsKey(entry.key);
+          final archive = await prefs.loadString(archiveKey);
+          final joined = await _run((archive?.length ?? 0) + text.length,
+              _joinReadingsText, (archive, text, maxReadingsPerVehicle));
+          // الكتلة لا تُحذف قبل أن يُحفظ الأرشيف الذي ضمّها.
+          if (await prefs.setString(archiveKey, joined)) {
+            await prefs.remove(recentKey);
+          }
         }
       } catch (error) {
         throw HealthRepositoryException(
@@ -544,10 +603,7 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
           await _mergeDtcRecords(toVehicleId, sourceDtc);
         }
 
-        final sourceReadings = _decodeItems<SensorReading>(
-          await _readList(_readingsKey(fromVehicleId)),
-          SensorReading.fromJson,
-        );
+        final sourceReadings = await _allReadings(fromVehicleId);
         if (sourceReadings.isNotEmpty) {
           await _mergeReadings(
             toVehicleId,
@@ -655,10 +711,7 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     String vehicleId,
     List<SensorReading> incoming,
   ) async {
-    final existing = _decodeItems<SensorReading>(
-      await _readList(_readingsKey(vehicleId)),
-      SensorReading.fromJson,
-    );
+    final existing = await _allReadings(vehicleId);
     final byId = <String, SensorReading>{
       for (final reading in existing) reading.id: reading,
       for (final reading in incoming) reading.id: reading,
@@ -672,6 +725,7 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
       _readingsKey(vehicleId),
       trimmed.map((item) => item.toJson()).toList(),
     );
+    await (await _preferences).remove(_recentReadingsKey(vehicleId));
   }
 
   Future<void> _removeVehicleKeys(String vehicleId) async {
@@ -679,6 +733,7 @@ class LocalHealthRecordRepository implements HealthRecordRepository {
     await (await _preferences).remove(_scansKey(vehicleId));
     await (await _preferences).remove(_dtcKey(vehicleId));
     await (await _preferences).remove(_readingsKey(vehicleId));
+    await (await _preferences).remove(_recentReadingsKey(vehicleId));
     await (await _preferences).remove(_maintenanceKey(vehicleId));
   }
 

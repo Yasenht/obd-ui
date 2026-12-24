@@ -81,6 +81,9 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   bool _recordingsRequested = false;
   bool _stopping = false;
 
+  /// شاشة أخرى فوقها: لا بناء كل ثانية لما لا يُرى. العودة تعيد البناء.
+  bool _visible = true;
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -106,7 +109,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   void _syncTicker(bool active) {
     if (active && _ticker == null) {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (mounted && _visible) setState(() {});
       });
     } else if (!active && _ticker != null) {
       _ticker!.cancel();
@@ -133,6 +136,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.controller;
+    _visible = TickerMode.valuesOf(context).enabled;
     _syncTicker(controller.liveEnabled ||
         controller.liveRecording ||
         controller.liveValues.isNotEmpty);
@@ -251,7 +255,7 @@ class _LiveDataScreenState extends State<LiveDataScreen> {
     }
 
     if (values.isNotEmpty) {
-      final history = _HistoryIndex(controller.healthReadings);
+      final history = _HistoryIndex(controller.healthReadingsByKey);
       add(_StatusStrip(controller: controller, values: values, now: now));
       add(_FavoritesSection(
         controller: controller,
@@ -678,16 +682,11 @@ class _HistoricalStats {
   bool get sufficient => count >= LiveDataScreen.minHistorySamples;
 }
 
-/// فهرسة القراءات المحفوظة حسب المفتاح مرة واحدة لكل بناء.
+/// القراءات المحفوظة حسب المفتاح.
 class _HistoryIndex {
-  _HistoryIndex(List<SensorReading> readings) {
-    for (final reading in readings) {
-      _byKey.putIfAbsent(reading.key, () => <SensorReading>[]).add(reading);
-    }
-  }
+  const _HistoryIndex(this._byKey);
 
-  final Map<String, List<SensorReading>> _byKey =
-      <String, List<SensorReading>>{};
+  final Map<String, List<SensorReading>> _byKey;
 
   /// قراءات محفوظة قبل أقدم نقطة معروفة من الجلسة الحالية، حتى لا تُقارَن
   /// القيمة الحالية بنفسها.
@@ -1564,7 +1563,6 @@ class _SensorTile extends StatelessWidget {
     final statStyle =
         TextStyle(fontSize: AppFontSize.micro, color: palette.textMuted);
     final note = _voltageNote(value.key);
-    final points = value.history.map((p) => p.value.toDouble()).toList();
     final status = context.controller.sensorStatus(value.key, now);
     final statusColor = sensorStatusColor(status, palette);
 
@@ -1635,7 +1633,7 @@ class _SensorTile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
                 child: SensorSparkline(
-                  values: points,
+                  values: value.chartValues,
                   height: 40,
                   color: stale ? palette.textMuted : null,
                 ),
@@ -1722,7 +1720,7 @@ class _LiveValueSheet extends StatelessWidget {
         final stale = _isStale(value, now);
         final invalid = _isInvalid(value);
         final history =
-            _HistoryIndex(controller.healthReadings).statsFor(value);
+            _HistoryIndex(controller.healthReadingsByKey).statsFor(value);
         final points = value.history;
         final span = points.length < 2
             ? null

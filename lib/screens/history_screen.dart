@@ -50,8 +50,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final sorted = [...records]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     if (_query.isEmpty) return sorted;
+    final format = DateFormat('d MMM yyyy • HH:mm', 'ar');
     return sorted.where((r) {
-      final time = DateFormat('d MMM yyyy • HH:mm', 'ar').format(r.createdAt);
+      final time = format.format(r.createdAt);
       return r.title.toLowerCase().contains(_query) ||
           r.result.toLowerCase().contains(_query) ||
           r.rawResponse.toLowerCase().contains(_query) ||

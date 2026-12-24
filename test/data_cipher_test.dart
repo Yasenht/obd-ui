@@ -200,7 +200,7 @@ void main() {
       await open().append('v', 't1', points(50, 10));
       expect(await open().read('v', 't1'), hasLength(60),
           reason: 'ملف مختلط يُقرأ قبل التحويل');
-      await open().protectExisting();
+      expect(await open().protectExisting(), isTrue);
       expect(await (await only()).readAsString(), isNot(contains('32.88')));
       final read = await open().read('v', 't1');
       expect(read, hasLength(60));
@@ -217,7 +217,8 @@ void main() {
       broken = true;
       await expectLater(
           open().append('v', 't1', points(5, 5)), throwsStateError);
-      await open().protectExisting();
+      expect(await open().protectExisting(), isFalse,
+          reason: 'تُفحص من جديد في التشغيل التالي');
       expect(await (await only()).readAsString(), before);
     });
   });

@@ -17,7 +17,9 @@ class HealthApiConfig {
     this.baseUrl = const String.fromEnvironment('HEALTH_API_BASE_URL',
         defaultValue: 'https://backend-obd.onrender.com/api'),
     this.bearerToken,
-    this.timeout = const Duration(seconds: 30),
+    // أطول من استيقاظ الخادم النائم (نحو 37 ثانية): لا إعادة محاولة هنا، فمهلة
+    // أقصر تعني خطأً أمام المستخدم والخادم يكاد يجيب.
+    this.timeout = const Duration(seconds: 60),
   });
 
   final String baseUrl;

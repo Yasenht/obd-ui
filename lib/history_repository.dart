@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/account_storage.dart';
 import 'models.dart';
 
 class HistoryRepository {
@@ -17,7 +18,7 @@ class HistoryRepository {
 
   Future<List<InspectionRecord>> load() async {
     final preferences = await _preferencesLoader();
-    final raw = preferences.getString(_storageKey);
+    final raw = await preferences.loadString(_storageKey);
     if (raw == null || raw.isEmpty) return <InspectionRecord>[];
     try {
       final records = decodeHistory(raw);

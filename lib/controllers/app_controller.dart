@@ -835,7 +835,11 @@ class AppController extends ChangeNotifier {
     final routes = tripRoutes.storage;
     if (routes is! FileTripRouteStorage) return;
     try {
-      await routes.protectExisting();
+      final prefs = await storage.prefs();
+      if (prefs.getBool(AccountStorage.routesProtectedKey) ?? false) return;
+      if (await routes.protectExisting()) {
+        await prefs.setBool(AccountStorage.routesProtectedKey, true);
+      }
     } on Exception catch (error) {
       debugPrint('AppController: routes not protected (${error.runtimeType})');
     }
@@ -1507,6 +1511,7 @@ class AppController extends ChangeNotifier {
     unawaited(_restoreLastVehicle().whenComplete(() {
       _vehicleRestoreDone = true;
       notifyListeners();
+      if (_healthAfterRestore && !_healthLoaded) unawaited(loadHealthData());
     }));
     _debugLogSubscription = bleService.debugLogs.listen((message) {
       _debugLogs.add(message);
@@ -2871,7 +2876,10 @@ class AppController extends ChangeNotifier {
   // ============================================================
 
   static const String _firstScanDonePrefix = 'vehicle_health_first_scan_v1.';
-  static const int _healthReadingBufferLimit = 16;
+
+  /// أكبر مما تجمعه السيارة في [_healthReadingFlushInterval]، فالمدة هي التي
+  /// تحدد الحفظ: كل حفظ يعيد حساب التقييم وبناء الشاشات.
+  static const int _healthReadingBufferLimit = 64;
   static const Duration _healthReadingFlushInterval = Duration(seconds: 60);
 
   VehicleHealthProfile? _healthProfile;
@@ -2885,7 +2893,32 @@ class AppController extends ChangeNotifier {
   List<DtcRecord> get healthDtcRecords => List.unmodifiable(_healthDtcRecords);
 
   List<SensorReading> _healthReadings = <SensorReading>[];
-  List<SensorReading> get healthReadings => List.unmodifiable(_healthReadings);
+  List<SensorReading>? _healthReadingsView;
+  List<SensorReading>? _healthReadingsViewOf;
+
+  /// نفس القائمة حتى تتغير القراءات: لا تُنسخ آلاف العناصر مع كل بناء.
+  List<SensorReading> get healthReadings {
+    if (!identical(_healthReadingsViewOf, _healthReadings)) {
+      _healthReadingsViewOf = _healthReadings;
+      _healthReadingsView = List.unmodifiable(_healthReadings);
+      _healthReadingsByKey = null;
+    }
+    return _healthReadingsView!;
+  }
+
+  Map<String, List<SensorReading>>? _healthReadingsByKey;
+
+  /// [healthReadings] مجموعة حسب الحساس، مرة واحدة لكل تغيير.
+  Map<String, List<SensorReading>> get healthReadingsByKey {
+    final readings = healthReadings;
+    return _healthReadingsByKey ??= () {
+      final groups = <String, List<SensorReading>>{};
+      for (final reading in readings) {
+        (groups[reading.key] ??= <SensorReading>[]).add(reading);
+      }
+      return groups;
+    }();
+  }
 
   List<MaintenanceRecord> _healthMaintenance = <MaintenanceRecord>[];
   List<MaintenanceRecord> get healthMaintenance =>
@@ -3212,11 +3245,47 @@ class AppController extends ChangeNotifier {
     return profile;
   }
 
-  /// تحميل سجل الصحة وحساب التقييم. آمن للاستدعاء المتكرر.
-  Future<void> loadHealthData({bool showLoading = true}) async {
-    if (_healthLoading) return;
+  /// تحميل السجل عند فتح التطبيق، بعد استعادة آخر مركبة: قبلها يُفتح سجل
+  /// مؤقت ثم يُرحّل ويُحمَّل من جديد في كل تشغيل.
+  void loadHealthDataAfterRestore() {
+    _healthAfterRestore = true;
+    if (_vehicleRestoreDone && !_healthLoaded) unawaited(loadHealthData());
+  }
+
+  bool _healthAfterRestore = false;
+  Future<void>? _healthLoad;
+  bool _healthLoadAgain = false;
+
+  /// قراءات حُفظت أثناء تحميل بدأ قبلها، فقد لا تكون فيما قرأه.
+  final List<SensorReading> _savedWhileLoading = <SensorReading>[];
+
+  /// تحميل سجل الصحة وحساب التقييم. طلب جديد أثناء تحميل جارٍ يعيده بعده، لأن
+  /// الجاري ربما قرأ السجل قبل ما حُفظ للتو.
+  Future<void> loadHealthData({bool showLoading = true}) {
+    if (_healthLoad case final running?) {
+      _healthLoadAgain = true;
+      return running;
+    }
+    return _healthLoad = _loadHealthDataLatest(showLoading);
+  }
+
+  Future<void> _loadHealthDataLatest(bool showLoading) async {
+    try {
+      var show = showLoading;
+      do {
+        _healthLoadAgain = false;
+        await _loadHealthDataOnce(showLoading: show);
+        show = false;
+      } while (_healthLoadAgain && !_disposed);
+    } finally {
+      _healthLoad = null;
+    }
+  }
+
+  Future<void> _loadHealthDataOnce({required bool showLoading}) async {
     String? loadingVehicleId;
     _healthLoading = true;
+    _savedWhileLoading.clear();
     if (showLoading) {
       _healthError = null;
       notifyListeners();
@@ -3245,12 +3314,19 @@ class AppController extends ChangeNotifier {
       _healthScans = scans;
       _healthDtcRecords = dtcs;
       _healthReadings = readings;
+      if (_savedWhileLoading.isNotEmpty) {
+        final loaded = <String>{for (final item in readings) item.id};
+        _healthReadings = _withNewReadings(readings, <SensorReading>[
+          for (final item in _savedWhileLoading)
+            if (item.vehicleId == vehicleId && !loaded.contains(item.id)) item,
+        ]);
+      }
       _healthMaintenance = maintenance;
       _healthAssessment = healthEngine.analyze(
         vehicleId: vehicleId,
         scans: scans,
         dtcs: dtcs,
-        readings: readings,
+        readings: _healthReadings,
         maintenance: maintenance,
       );
       _healthLoaded = true;
@@ -3265,7 +3341,7 @@ class AppController extends ChangeNotifier {
       _healthLoading = false;
       notifyListeners();
       if (loadingVehicleId != null && _healthVehicleId != loadingVehicleId) {
-        unawaited(loadHealthData());
+        _healthLoadAgain = true;
       }
     }
   }
@@ -3844,12 +3920,8 @@ class AppController extends ChangeNotifier {
     try {
       await healthRepository.addReadings(batch);
       if (_healthVehicleId != vehicleId) return;
-      _healthReadings = [..._healthReadings, ...batch]
-        ..sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
-      if (_healthReadings.length > 4000) {
-        _healthReadings =
-            _healthReadings.sublist(_healthReadings.length - 4000);
-      }
+      if (_healthLoading) _savedWhileLoading.addAll(batch);
+      _healthReadings = _withNewReadings(_healthReadings, batch);
       _recomputeHealthAssessment();
       notifyListeners();
     } catch (error) {
@@ -3857,6 +3929,19 @@ class AppController extends ChangeNotifier {
       log('HEALTH: $error');
       notifyListeners();
     }
+  }
+
+  /// آخر 4000 قراءة مرتبة زمنياً. قائمة جديدة دائماً: القديمة قد تكون معروضة.
+  static List<SensorReading> _withNewReadings(
+      List<SensorReading> current, List<SensorReading> added) {
+    final all = <SensorReading>[...current, ...added];
+    for (var i = max(1, current.length); i < all.length; i++) {
+      if (all[i].recordedAt.isBefore(all[i - 1].recordedAt)) {
+        all.sort((a, b) => a.recordedAt.compareTo(b.recordedAt));
+        break;
+      }
+    }
+    return all.length > 4000 ? all.sublist(all.length - 4000) : all;
   }
 
   SensorReading _healthReading({
@@ -5707,9 +5792,10 @@ class AppController extends ChangeNotifier {
     }
     _odometerPulledAt[vehicleId] = now;
 
-    final plan =
-        await _readRemote(() => healthBackend.getMaintenancePlan(vehicleId));
-    final changes = await _readRemote(() => _fetchTripChanges(vehicleId));
+    final (plan, changes) = await (
+      _readRemote(() => healthBackend.getMaintenancePlan(vehicleId)),
+      _readRemote(() => _fetchTripChanges(vehicleId)),
+    ).wait;
     if (_disposed) return;
     final history = plan?['odometerHistory'];
     final readings = <OdometerReading>[
@@ -6022,8 +6108,11 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       final previous = _remoteHealthScore;
-      final score = await healthBackend.getHealthScore(vehicleId);
-      final history = await healthBackend.getHealthScoreHistory(vehicleId);
+      final scoreRequest = healthBackend.getHealthScore(vehicleId);
+      final historyRequest = healthBackend.getHealthScoreHistory(vehicleId);
+      await Future.wait<void>([scoreRequest, historyRequest]);
+      final score = await scoreRequest;
+      final history = await historyRequest;
       if (_activeVehicleKey != vehicleId) return;
       _remoteHealthScore = score;
       _remoteHealthScoreHistory = history;
@@ -6045,6 +6134,11 @@ class AppController extends ChangeNotifier {
     } finally {
       _remoteHealthScoreLoading = false;
       notifyListeners();
+      // تغيّرت المركبة أثناء الطلب: طلبها رُدّ لأن هذا كان جارياً.
+      final active = _activeVehicleKey;
+      if (!_disposed && active != null && active != vehicleId) {
+        unawaited(refreshRemoteHealthScore());
+      }
     }
   }
 
@@ -6345,7 +6439,7 @@ class AppController extends ChangeNotifier {
     _multiAnalysisRequestId = null;
     try {
       final prefs = await storage.prefs();
-      final raw = prefs.getString('$_multiAnalysisPrefix$vehicleId');
+      final raw = await prefs.loadString('$_multiAnalysisPrefix$vehicleId');
       final decoded = raw == null ? null : jsonDecode(raw);
       if (decoded is List && _activeVehicleKey == vehicleId) {
         _multiAnalysisHistory = decoded
@@ -6840,6 +6934,7 @@ class AppController extends ChangeNotifier {
       // التسجيل إلى المحفوظ لمركبته نفسها. والمركبة المحذوفة لا يُكتب لها.
       if (!_deletedVehicles.contains(vehicleId)) {
         final key = '$_liveRecordingsPrefix$vehicleId';
+        await prefs.loadString(key);
         final saved =
             _withRecording(recording, _decodeRecordings(prefs.getString(key)));
         if (_recordingsVehicleId == vehicleId) _liveRecordings = saved;
@@ -6891,10 +6986,10 @@ class AppController extends ChangeNotifier {
     }
     try {
       final prefs = await storage.prefs();
+      final raw = await prefs.loadString('$_liveRecordingsPrefix$vehicleId');
       // تغيّرت المركبة أثناء الانتظار: لا تُعرض تسجيلات السابقة تحتها.
       if (_recordingsVehicleId != vehicleId) return;
-      _liveRecordings = _decodeRecordings(
-          prefs.getString('$_liveRecordingsPrefix$vehicleId'));
+      _liveRecordings = _decodeRecordings(raw);
       notifyListeners();
     } catch (error) {
       log('LIVE: تعذر قراءة التسجيلات: $error');

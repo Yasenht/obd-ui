@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-class AssistantMarkdown extends StatelessWidget {
+class AssistantMarkdown extends StatefulWidget {
   const AssistantMarkdown(this.data, {super.key, this.fontSize = 13.5});
 
   final String data;
@@ -46,7 +46,9 @@ class AssistantMarkdown extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  State<AssistantMarkdown> createState() => _AssistantMarkdownState();
+
+  Widget _content(BuildContext context) {
     final palette = Palette.of(context);
     final base = TextStyle(
       fontSize: fontSize,
@@ -444,4 +446,27 @@ String assistantPlainText(String markdown) {
     lines.add(line);
   }
   return lines.join('\n').trim();
+}
+
+/// يبقي المحتوى المبني ما لم يتغير نصه أو المظهر: كل جزء يصل من رد جارٍ يعيد
+/// بناء المحادثة كلها، ولا داعي لإعادة تحليل الردود السابقة معه.
+class _AssistantMarkdownState extends State<AssistantMarkdown> {
+  Widget? _built;
+
+  @override
+  void didUpdateWidget(AssistantMarkdown old) {
+    super.didUpdateWidget(old);
+    if (old.data != widget.data || old.fontSize != widget.fontSize) {
+      _built = null;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _built = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => _built ??= widget._content(context);
 }

@@ -93,7 +93,9 @@ class HttpVehicleManagementApi
     implements VehicleManagementApi, VehicleSpecsRemote, VehicleDeletionRemote {
   HttpVehicleManagementApi({
     this.baseUrl = 'https://backend-obd.onrender.com/api',
-    this.timeout = const Duration(seconds: 30),
+    // أطول من استيقاظ الخادم النائم (نحو 37 ثانية): لا إعادة محاولة هنا، فمهلة
+    // أقصر تعني خطأً أمام المستخدم والخادم يكاد يجيب.
+    this.timeout = const Duration(seconds: 60),
     http.Client? client,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null;

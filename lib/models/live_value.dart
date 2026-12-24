@@ -64,6 +64,12 @@ class LiveValue {
   /// في shouldRepaint فلا يُعاد الرسم في كل إعادة بناء بلا قراءة جديدة.
   List<LivePoint> get history => _historyView ??= List.unmodifiable(_history);
 
+  List<double>? _chart;
+
+  /// قيم [history] للرسم، بهوية ثابتة مثلها.
+  List<double> get chartValues => _chart ??=
+      List.unmodifiable(_history.map((point) => point.value.toDouble()));
+
   void update(num value, DateTime at) {
     _value = value;
     _at = at;
@@ -74,6 +80,7 @@ class LiveValue {
     _history.add(LivePoint(at, value));
     if (_history.length > historyLimit) _history.removeAt(0);
     _historyView = null;
+    _chart = null;
   }
 
   /// قراءة قديمة: لم تُحدَّث خلال [staleAfter] (تُعرض بعلامة "قديمة").

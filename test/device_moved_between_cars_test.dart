@@ -55,7 +55,7 @@ class _Device extends BleObdService {
     states.add(connected
         ? ObdConnectionStatus.connected
         : ObdConnectionStatus.disconnected);
-    await _settle();
+    await _settle(150);
   }
 
   int get vinReads => sent.where((c) => c == 'VIN' || c == 'OBD 0902').length;

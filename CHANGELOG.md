@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — Smoother driving and faster start (2026-12-24)
+
+- Saving sensor readings no longer freezes the screen while driving. Large data is encrypted and read in the background.
+- The first screen appears sooner, and the health record loads once at start instead of twice.
+- A scan saved while the health page was loading now appears at once. Changing cars during a score request no longer leaves the new car without a score.
+- Measured on a Mac with a simulated car; not tried on a phone yet. See `PERFORMANCE_REPORT_2026-12-24.md`.
+
 ## [Unreleased] — Firmware 5.4.0: sleep, watchdog and verified clearing (2026-12-22)
 
 - The device restarts by itself if it hangs, uses less power in standby, and goes into deep sleep when the car battery is low.

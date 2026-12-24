@@ -82,11 +82,12 @@ class FileTripRouteStorage implements TripRouteStorage {
   static String _place(File file) =>
       'route/${file.uri.pathSegments.reversed.take(2).join('/')}';
 
-  static String _decode(String content, DataCipher? cipher, String place) {
+  static Future<String> _decode(
+      String content, DataCipher? cipher, String place) async {
     if (cipher == null) return content;
     final plain = StringBuffer();
-    for (final line in const LineSplitter().convert(content)) {
-      final text = cipher.decrypt(line, place);
+    final lines = const LineSplitter().convert(content);
+    for (final text in await cipher.decryptLines(lines, place)) {
       if (text != null) plain.writeln(text);
     }
     return plain.toString();
@@ -94,11 +95,12 @@ class FileTripRouteStorage implements TripRouteStorage {
 
   /// يشفّر المسارات المحفوظة نصاً صريحاً. الملف الجديد يُكتب كاملاً ثم يحل محل
   /// القديم، فلا يضيع مسار إن انقطع العمل.
-  Future<void> protectExisting() => _serialize(() async {
+  /// true: فُحصت كلها، ولا يلزم فحصها مرة أخرى.
+  Future<bool> protectExisting() => _serialize(() async {
         final cipher = await _loadCipher();
-        if (cipher == null || cipher.locked) return;
+        if (cipher == null || cipher.locked) return false;
         final root = Directory('${(await _baseDirectory()).path}/trip_routes');
-        if (!await root.exists()) return;
+        if (!await root.exists()) return true;
         for (final file in await root.list(recursive: true).toList()) {
           if (file is! File) continue;
           if (file.path.endsWith('.tmp')) {
@@ -113,7 +115,7 @@ class FileTripRouteStorage implements TripRouteStorage {
             continue;
           }
           final place = _place(file);
-          final points = decodeTripRoute(_decode(content, cipher, place));
+          final points = decodeTripRoute(await _decode(content, cipher, place));
           final temp = File('${file.path}.tmp');
           await temp.writeAsString(
               points.isEmpty
@@ -122,6 +124,7 @@ class FileTripRouteStorage implements TripRouteStorage {
               flush: true);
           await temp.rename(file.path);
         }
+        return true;
       });
 
   Future<T> _serialize<T>(Future<T> Function() action) {
@@ -150,7 +153,7 @@ class FileTripRouteStorage implements TripRouteStorage {
       _serialize(() async {
         final file = await _file(vehicleId, tripId);
         if (!await file.exists()) return const <TripLocationPoint>[];
-        return decodeTripRoute(_decode(
+        return decodeTripRoute(await _decode(
             utf8.decode(await file.readAsBytes(), allowMalformed: true),
             await _loadCipher(),
             _place(file)));

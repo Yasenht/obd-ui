@@ -32,15 +32,33 @@ class DataCipher {
 
   static bool isEncrypted(String value) => value.startsWith(_mark);
 
+  /// من هذا الطول فصاعداً يُشفَّر النص ويُفكّ في isolate: الخوارزمية هنا بلغة
+  /// Dart ومتزامنة، ومئات الكيلوبايت منها تجمّد الواجهة.
+  static const int largeText = 16 * 1024;
+
+  /// نصوص كبيرة لم يكتمل حفظها بعد.
+  final PendingTexts pending = PendingTexts();
+
   /// [place]: موضع القيمة. نقلها إلى موضع آخر يجعلها غير مقروءة.
   String encrypt(String plain, String place, {bool remember = false}) {
     final key = _key;
     if (key == null) throw StateError('data key unavailable');
-    final box = _aes.encryptSync(utf8.encode(plain),
-        secretKeyData: key, nonce: _aes.newNonce(), aad: utf8.encode(place));
-    final value = '$_mark${base64Encode(box.concatenation())}';
+    final value = _seal((key.bytes, plain, place));
     if (remember) _open[place] = (value, plain);
     return value;
+  }
+
+  /// مثل [encrypt]، خارج خيط الواجهة إن كان النص كبيراً.
+  Future<String> encryptAsync(String plain, String place) async {
+    final key = _key;
+    if (key == null) throw StateError('data key unavailable');
+    if (plain.length < largeText) return encrypt(plain, place);
+    try {
+      return await compute(_seal, (key.bytes, plain, place));
+    } on Exception catch (error) {
+      debugPrint('DataCipher: background failed (${error.runtimeType})');
+      return encrypt(plain, place);
+    }
   }
 
   /// null إن تلفت أو شُفّرت بمفتاح آخر. النص القديم غير المشفّر يعود كما هو.
@@ -50,15 +68,62 @@ class DataCipher {
     if (key == null) return null;
     final known = _open[place];
     if (known != null && known.$1 == value) return known.$2;
+    final plain = _unseal((key.bytes, value, place));
+    if (remember && plain != null) _open[place] = (value, plain);
+    return plain;
+  }
+
+  /// يفكّ نصاً كبيراً خارج خيط الواجهة، فتجده [decrypt] جاهزاً بعدها.
+  Future<void> prepare(String value, String place) async {
+    final key = _key;
+    if (key == null || value.length < largeText || !isEncrypted(value)) return;
+    if (_open[place]?.$1 == value) return;
+    try {
+      final plain = await compute(_unseal, (key.bytes, value, place));
+      if (plain != null) remember(place, value, plain);
+    } on Exception catch (error) {
+      debugPrint('DataCipher: background failed (${error.runtimeType})');
+    }
+  }
+
+  /// يفكّ أسطر ملف واحد، خارج خيط الواجهة إن كان كبيراً. السطر التالف null.
+  Future<List<String?>> decryptLines(List<String> lines, String place) async {
+    final key = _key;
+    final size = lines.fold(0, (sum, line) => sum + line.length);
+    if (key == null || size < largeText) {
+      return [for (final line in lines) decrypt(line, place)];
+    }
+    return compute(_unsealLines, (key.bytes, lines, place));
+  }
+
+  static List<String?> _unsealLines((List<int>, List<String>, String) job) => [
+        for (final line in job.$2)
+          isEncrypted(line) ? _unseal((job.$1, line, job.$3)) : line,
+      ];
+
+  void remember(String place, String value, String plain) =>
+      _open[place] = (value, plain);
+
+  void forget(String place) => _open.remove(place);
+
+  static String _seal((List<int>, String, String) job) {
+    final (key, plain, place) = job;
+    final box = _aes.encryptSync(utf8.encode(plain),
+        secretKeyData: SecretKeyData(key),
+        nonce: _aes.newNonce(),
+        aad: utf8.encode(place));
+    return '$_mark${base64Encode(box.concatenation())}';
+  }
+
+  static String? _unseal((List<int>, String, String) job) {
+    final (key, value, place) = job;
     try {
       final box = SecretBox.fromConcatenation(
           base64Decode(value.substring(_mark.length)),
           nonceLength: 12,
           macLength: 16);
-      final plain = utf8.decode(
-          _aes.decryptSync(box, secretKeyData: key, aad: utf8.encode(place)));
-      if (remember) _open[place] = (value, plain);
-      return plain;
+      return utf8.decode(_aes.decryptSync(box,
+          secretKeyData: SecretKeyData(key), aad: utf8.encode(place)));
     } on SecretBoxAuthenticationError {
       return null;
     } on FormatException {
@@ -67,8 +132,40 @@ class DataCipher {
       return null;
     }
   }
+}
 
-  void forget(String place) => _open.remove(place);
+/// كتابات تنتظر التشفير في isolate. القراءة خلالها ترى القيمة الجديدة، وكتابة
+/// أو حذف أحدث لا تستبدله كتابة أقدم تأخرت.
+class PendingTexts {
+  final Map<String, ({int turn, String plain, bool isList})> _waiting = {};
+
+  /// آخر دور كُتب أو حُذف فعلاً لكل موضع.
+  final Map<String, int> _settled = {};
+  int _turn = 0;
+
+  Iterable<String> get places => _waiting.keys;
+
+  ({int turn, String plain, bool isList})? operator [](String place) =>
+      _waiting[place];
+
+  int start(String place, String plain, {required bool isList}) {
+    _waiting[place] = (turn: ++_turn, plain: plain, isList: isList);
+    return _turn;
+  }
+
+  /// هل ما زال لهذه الكتابة أن تُحفظ؟
+  bool finish(String place, int turn) {
+    if (_waiting[place]?.turn == turn) _waiting.remove(place);
+    if ((_settled[place] ?? 0) > turn) return false;
+    _settled[place] = turn;
+    return true;
+  }
+
+  /// كتابة أو حذف فوري يلغي كل ما سبقه لهذا الموضع.
+  void settle(String place) {
+    _waiting.remove(place);
+    _settled[place] = ++_turn;
+  }
 }
 
 /// يحضر مفتاح التشفير من المخزن الآمن، ويصنعه في أول مرة.

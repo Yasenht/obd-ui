@@ -163,7 +163,8 @@ class MotionEntrance extends StatelessWidget {
       tween: Tween(begin: reduced ? 1 : 0, end: 1),
       duration: reduced ? Duration.zero : const Duration(milliseconds: 550),
       curve: Interval((index.clamp(0, 4)) * .10, 1, curve: Curves.easeOutCubic),
-      child: child,
+      // المحتوى يُرسم مرة ثم تُحرَّك طبقته، بدل رسمه في كل إطار.
+      child: RepaintBoundary(child: child),
       builder: (context, value, child) => Opacity(
         opacity: value,
         child: Transform.translate(

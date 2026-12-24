@@ -98,7 +98,7 @@ class AccountHostState extends State<AccountHost> {
         await next.loadPreferences();
         if (!mounted) return next.dispose();
         unawaited(next.loadHistory());
-        unawaited(next.loadHealthData());
+        next.loadHealthDataAfterRestore();
         setState(() {
           _controller = next;
           _version++;

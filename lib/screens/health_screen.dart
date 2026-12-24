@@ -352,10 +352,12 @@ class HealthScreen extends StatelessWidget {
             const SizedBox(height: 8),
             ...assessment.trends.take(6).map((trend) => _TrendCard(
                   trend: trend,
-                  readings: controller.healthReadings
-                      .where((item) => item.key == trend.key)
-                      .map((item) => item.value.toDouble())
-                      .toList(growable: false),
+                  readings: [
+                    for (final item
+                        in controller.healthReadingsByKey[trend.key] ??
+                            const <SensorReading>[])
+                      item.value.toDouble(),
+                  ],
                 )),
           ],
           const SizedBox(height: 20),

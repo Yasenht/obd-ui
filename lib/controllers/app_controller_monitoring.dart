@@ -188,6 +188,7 @@ extension AppControllerMonitoring on AppController {
       unawaited(userActivity.onBackground());
       unawaited(tripLog.flush());
       unawaited(tripRoutes.flush());
+      unawaited(flushHealthReadings());
     }
     final background = state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
