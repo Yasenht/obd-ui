@@ -265,7 +265,9 @@ void main() {
               accountId: auth.account?.id,
               baseUrl: testBase,
               inner: server.client())),
-    );
+    )
+      // الترحيب له اختباره (welcome_screen_test): هنا فُتح من قبل.
+      ..welcomeOpened = true;
     await tester.runAsync(() async {
       await AccountStorage.keys.cipher();
       await auth.restore();

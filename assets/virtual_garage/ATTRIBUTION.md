@@ -13,6 +13,8 @@
 
 Changes: converted to one size and layout, parts separated, colours made adjustable, wheels and cabins combined between models, some parts simplified. Logos, names on the tyres and number plates were removed. The authors do not endorse this app. The models show a body type, not a real car.
 
+The film on the welcome screen and the small car on its button were rendered from the SHC MC Free Promotion Car, with the cabin of the Yukon Compact T2 and wheel parts of the Car Concept.
+
 The pickup, minivan, van, bus and truck bodies are original DriveScope work, on wheels made from the models above.
 
 ## Places (CC0, public domain)

@@ -101,6 +101,10 @@ class AuthController extends ChangeNotifier implements SessionCredentials {
 
   bool get signedIn => _stage == AuthStage.signedIn;
 
+  /// فُتحت شاشة الترحيب في هذا التشغيل. هنا لا في الهاتف: تظهر من جديد كلما
+  /// فُتح التطبيق، ولا تتكرر عند الدخول أو تبديل الحساب.
+  bool welcomeOpened = false;
+
   /// معرّف الحساب الذي تُفتح بياناته. null = بلا حساب.
   String? get activeAccountId => signedIn ? _account?.id : null;
 

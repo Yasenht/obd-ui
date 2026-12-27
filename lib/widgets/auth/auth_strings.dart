@@ -17,6 +17,21 @@ class AuthStrings {
 
   String _t(String ar, String english) => en ? english : ar;
 
+  // ---- الترحيب ----
+  String get welcomeTitle => _t('أضاءت لمبة المحرك؟\nاعرف العطل قبل الورشة',
+      'Check-engine light on?\nKnow the fault first');
+  String get welcomeNote => _t(
+      'يقرأ DriveScope أكواد الأعطال من سيارتك ويشرحها لك بالعربية.',
+      'DriveScope reads the fault codes from your car and explains them.');
+  String get welcomeDrag => _t('اسحب للبدء', 'Drag to start');
+  String get welcomeStart => _t('ابدأ', 'Start');
+  String get welcomeHow =>
+      _t('اسحب السيارة إلى اليسار', 'Drag the car to the left');
+  String get partEngine => _t('المحرك', 'Engine');
+  String get partGearbox => _t('ناقل الحركة', 'Gearbox');
+  String get partBrakes => _t('المكابح', 'Brakes');
+  String get partExhaust => _t('الانبعاثات', 'Emissions');
+
   // ---- الدخول ----
   String get login => _t('تسجيل الدخول', 'Sign in');
   String get loginNote => _t('سياراتك وأسطولك في حساب واحد.',
