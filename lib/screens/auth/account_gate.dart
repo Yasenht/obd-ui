@@ -13,8 +13,9 @@ import '../../widgets/auth/auth_strings.dart';
 import '../../widgets/common.dart';
 import '../../theme/app_colors.dart';
 import 'auth_flow_screen.dart';
+import 'welcome_screen.dart';
 
-/// يقرر ما يُفتح: التطبيق، أو الدخول.
+/// يقرر ما يُفتح: التطبيق، أو الدخول. قبلهما الترحيب ([WelcomeGate]).
 ///
 /// - كلمة مرور مؤقتة: لا شيء قبل تغييرها.
 /// - [required]: لا تطبيق بلا حساب ([kAuthRequired]).
@@ -33,7 +34,7 @@ class AccountGate extends StatelessWidget {
       listenable: auth,
       builder: (context, _) => auth.stage == AuthStage.changingPassword ||
               (required && !auth.signedIn)
-          ? AuthFlowScreen(auth: auth)
+          ? WelcomeGate(auth: auth, child: AuthFlowScreen(auth: auth))
           : child,
     );
   }

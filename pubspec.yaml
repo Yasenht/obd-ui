@@ -29,6 +29,7 @@ dependencies:
   cryptography: ^2.9.0
   webview_flutter: ^4.14.1
   flutter_secure_storage: ^11.2.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -49,9 +50,14 @@ flutter:
         - asset: assets/fonts/Tajawal-Bold.ttf
           weight: 700
 
+  shaders:
+    - shaders/welcome_film.frag
+
   assets:
     - assets/fonts/
     - assets/sounds/
+    # فيلم شاشة الترحيب وسيارتها (design_proposals/02_welcome/v2/source)
+    - assets/welcome/
     # كتالوج المركبات بلا إنترنت (يولَّد عبر tool/vehicle_catalog/build_catalog.dart)
     - assets/vehicle_catalog/
     # المرآب الافتراضي: محرّك العرض والبيئات والنماذج (tool/virtual_garage/)

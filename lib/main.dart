@@ -11,6 +11,7 @@ import 'controllers/app_scope.dart';
 import 'controllers/auth_controller.dart';
 import 'models/vehicle_notification.dart';
 import 'screens/auth/account_gate.dart';
+import 'screens/auth/welcome_screen.dart';
 import 'screens/home_widgets/vehicle_overview.dart'
     show buildNotificationsScreen, openNotificationLink;
 import 'screens/main_shell.dart';
@@ -156,8 +157,16 @@ class _BootShellState extends State<_BootShell> {
       final pending = controller.takePendingNotificationOpen();
       if (pending != null) _openNotification(pending);
       _syncCriticalBanner();
-      unawaited(AccountGate.afterOpen(context, controller));
+      // سؤال بيانات الهاتف لا يظهر فوق الترحيب.
+      if (!WelcomeGate.pending(controller.auth)) _afterWelcome();
     });
+  }
+
+  void _afterWelcome() {
+    final controller = _controller;
+    if (controller != null && mounted) {
+      unawaited(AccountGate.afterOpen(context, controller));
+    }
   }
 
   @override
@@ -283,8 +292,16 @@ class _BootShellState extends State<_BootShell> {
       ));
   }
 
+  // الترحيب داخل هذه الشاشة لا قبلها: الاتصال بالسيارة والرحلة والتنبيهات تبدأ
+  // مع فتح التطبيق، ولا تنتظر السحب.
   @override
-  Widget build(BuildContext context) => const MainShell();
+  Widget build(BuildContext context) => WelcomeGate(
+        // بلا اعتماد على النطاق: وإلا أُعيد البناء مع كل تحديث.
+        auth:
+            context.getInheritedWidgetOfExactType<AppScope>()!.controller.auth,
+        onOpened: _afterWelcome,
+        child: const MainShell(),
+      );
 }
 
 /// يطبّق سياسات الواجهة العامة على كل الشجرة مرة واحدة:

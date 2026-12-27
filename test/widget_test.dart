@@ -12,7 +12,7 @@ import 'package:drive_scope/controllers/app_scope.dart';
 import 'package:drive_scope/controllers/auth_controller.dart';
 import 'package:drive_scope/data/session_store.dart';
 import 'package:drive_scope/main.dart';
-import 'package:drive_scope/screens/auth/auth_flow_screen.dart';
+import 'package:drive_scope/screens/auth/welcome_screen.dart';
 import 'package:drive_scope/screens/faults_screen.dart';
 import 'package:drive_scope/screens/main_shell.dart';
 import 'package:drive_scope/screens/splash_screen.dart';
@@ -62,7 +62,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(find.byType(SplashScreen), findsNothing);
-    expect(find.byType(AuthFlowScreen), findsOneWidget,
+    expect(find.byType(WelcomeScreen), findsOneWidget,
         reason: 'بعد 100 مللي ثانية من الجاهزية، لا 1500');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
