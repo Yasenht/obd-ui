@@ -642,7 +642,9 @@ void main() {
 
     await _scrollThrough(tester);
     expect(find.text('اتصل بالجهاز لقراءة حالته.'), findsOneWidget);
-    expect(find.textContaining('لا رسائل بعد'), findsOneWidget);
+    expect(find.text('إحصاءات الرابط'), findsOneWidget);
+    // حُذفت البطاقة بطلب المالك (2026-12-28).
+    expect(find.text('سجل الاتصال الأخير'), findsNothing);
 
     await _tearDown(tester, controller);
   });

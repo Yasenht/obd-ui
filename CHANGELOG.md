@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] — Technical tools and connection log removed (2026-12-28)
+
+- The "Technical tools" section is gone from Settings, with the manual ELM327 command box and its code.
+- The "Recent connection log" card is gone from Device management too. Link statistics stay there and still update live.
+
 ## [Unreleased] — Smoother driving and faster start (2026-12-24)
 
 - Saving sensor readings no longer freezes the screen while driving. Large data is encrypted and read in the background.

@@ -89,7 +89,7 @@ DriveScope تطبيق Flutter عربي لتشخيص السيارات ومراق�
 
 ### الغرض والمستخدم
 
-يستهدف التطبيق مالك السيارة الناطق بالعربية: يصل الجهاز بمنفذ OBD-II، ويعرف حالة سيارته وأعطالها ومواعيد صيانتها دون خبرة تقنية. وتوجد شاشات أعمق (الرد الخام، وMode 06، وسجل كشف البروتوكول، والمنفذ اليدوي) لمن لديه خبرة.
+يستهدف التطبيق مالك السيارة الناطق بالعربية: يصل الجهاز بمنفذ OBD-II، ويعرف حالة سيارته وأعطالها ومواعيد صيانتها دون خبرة تقنية. وتوجد شاشات أعمق (الرد الخام، وMode 06، وسجل كشف البروتوكول) لمن لديه خبرة.
 
 ### الأجزاء الأربعة للنظام
 
@@ -308,7 +308,7 @@ flowchart LR
 | سجل الفحوص العام | 845-893 | `loadHistory`، `clearHistory`، `_saveRecord` (آخر 100 سجل) |
 | الإقلاع والتنظيف | 895-1028 | `startServices`، `dispose` |
 | البحث والاتصال والفصل | 1030-1090، 3724-3748 | `scan`، `connect`، `disconnect`، `reconnectLastDevice` |
-| تنفيذ الأوامر والقراءات المفردة | 1092-1358، 3318-3366 | `executeCommand`، `readPid`، `readBattery`، `_quickVehicleRead`، `readVin`، `readVinForRegistration`، `readOdometerFromVehicle`، `sendManualCommand` |
+| تنفيذ الأوامر والقراءات المفردة | 1092-1358، 3318-3366 | `executeCommand`، `readBattery`، `_quickVehicleRead`، `readVin`، `readVinForRegistration`، `readOdometerFromVehicle` |
 | قراءة الأعطال ومسحها وإطار التجميد | 1360-1630، 4005-4079 | `readDtc`، `_readDtcV2`، `readDtcFreezeFrame`، `clearFaultCodes`، `_refreshMilStatus` |
 | تقارير PDF | 1632-1861، 4422-4641 | `buildReportData`، `generateReportPdf`، `generateSectionReport`، `maintenanceReportSections`، `baselineReportSections`، `prePostRepairSections` |
 | تحليل الأعطال | 1863-2061، 2094-2132 | `analyzeDtcCodes`، `buildDtcAnalysisContext`، `_runDtcAnalysis`، `_attachAnalysisToLatestDtcScan` |
@@ -481,7 +481,6 @@ flowchart LR
 | كشف بروتوكول المركبة وأدواته | `VehicleConnectionCard` / `DetectionStatus` | إدارة الجهاز | [12](#s12)، [13](#s13) |
 | تذكّر بروتوكول كل مركبة | `vehicle_protocol_map_v1` / `PHINT=` | خفية | [12](#s12) |
 | سجل الكشف وتصديره | `fetchDetectionLog` | بطاقة الكشف | [12](#s12) |
-| المنفذ اليدوي والسجل التقني | `sendManualCommand` | الإعدادات | [8](#s8) |
 
 ### التشخيص
 
@@ -1648,7 +1647,6 @@ flowchart TD
 | 5 | الفيرموير والقدرات | `_FirmwareCard` `:457` | عرض |
 | 6 | التواصل مع المركبة (`STAT?`) | `_VehicleCommCard` `:629` | `_refreshStatus` `:37` ← `c.refreshDeviceStatus` |
 | 7 | إحصاءات الرابط | `_LinkStatsCard` `:774` | عرض |
-| 8 | آخر 30 رسالة من سجل BLE | `_CommLogCard` `:843` | نسخ، و`c.clearDebugLogs` |
 
 الحالات: بحث (`ScanPulse`)، لا أجهزة (`EmptyState`)، Bluetooth غير متاح، بيانات غير معروفة بنص «غير معروف». أجهزة Freematics المحتملة أولاً ثم الأقوى إشارة، ومفتاح كل منها `device-<id>`. كل النصوص عربية. معرّف الجهاز (عنوان BLE) يظهر ويُنسخ ضمن السجل.
 
@@ -2033,11 +2031,9 @@ flowchart TD
 | الحركة وسهولة الاستخدام | مفتاح «تقليل الحركة»، معطّل إن فعّله النظام، مع سطر يوضح أثر حركة المركبة | `setReduceMotion` (`:193`)؛ المفتاح `ui_reduce_motion_v1` |
 | | مفتاح «الاهتزاز اللمسي» | `setHapticsEnabled` (`:203`)؛ المفتاح `ui_haptics_v1` |
 | المراقبة والتنبيهات | سطر يعرض `monitoringStatus.status.label` | فتح `MonitoringSettingsScreen` (`:75`) |
-| أدوات فنية (مطوية في `MotionExpandable`) | المنفذ اليدوي ELM327 (`:214`) | `sendManualCommand` (`:291`) ثم `showResultSheet` |
-| | سجل BLE: آخر 60 سطراً (`:325`) | «مسح السجل» → `clearDebugLogs()` (`:363`) |
 | حول | الإصدار نصاً ثابتاً `0.1.0+1` (`:109`) | — |
 
-لا يوجد اختيار لغة ولا وحدات قياس ولا حساب مستخدم. أوامر المنفذ اليدوي معطّلة دون اتصال مع شرح السبب (`:275`).
+لا يوجد اختيار لغة ولا وحدات قياس ولا حساب مستخدم. حُذفت خانة «أدوات فنية» (المنفذ اليدوي وسجل BLE) في 2026-12-28، ومعها «سجل الاتصال الأخير» في «إدارة الجهاز».
 
 ### المساعد الذكي: الصفحة الرئيسية — `VehicleAssistantScreen` (بنية الواجهة فقط)
 
@@ -2095,7 +2091,7 @@ flowchart TD
 | `ReportsCenterScreen` | `MotionEntrance` لكل بطاقة، `MotionPress` 0.985 | RTL افتراضي | ألوان `palette` |
 | `ReportPreviewPage` | `ScanPulse` أثناء التوليد | عارض PDF من الحزمة | — |
 | `SyncStatusScreen` | هياكل التحميل فقط | `PositionedDirectional` لزر الإخفاء | ألوان خام للمرفوض |
-| `SettingsScreen` | `AnimatedContainer` و`AnimatedSwitcher` لاختيار المظهر، `MotionExpandable` | سجل BLE مفروض LTR | ألوان `palette` |
+| `SettingsScreen` | `AnimatedContainer` و`AnimatedSwitcher` لاختيار المظهر | — | ألوان `palette` |
 | `AiAnalysisScreen` | `MotionEntrance` للجلسات، هياكل للتحميل الأول | البروتوكول والفيرموير LTR عبر `DiagInfoRow(ltr: true)` | `_CompareTable` يُمرَّر أفقياً |
 
 <a id="s9"></a>
@@ -2572,7 +2568,7 @@ flowchart TD
 | `lib/screens/notifications_screen.dart` | 1651 | مركز التنبيهات وتفضيلاته | `NotificationsScreen` `MonitoringStatusStrip` `NotificationBellButton` `notificationSeverityColor()` `notificationTypeIcon()` `showNotificationPreferencesSheet()` |
 | `lib/screens/report_preview.dart` | 414 | معاينة PDF وخيارات التقرير | `ReportPreviewPage` `openPdfPreview()` `defaultReportFileName()` `defaultReportOptions()` `showReportOptionsSheet()` |
 | `lib/screens/reports_center_screen.dart` | 623 | مركز التقارير | `ReportsCenterScreen` `reportActionLabel()` |
-| `lib/screens/settings_screen.dart` | 505 | الإعدادات والمنفذ اليدوي والسجل التقني | `SettingsScreen` |
+| `lib/screens/settings_screen.dart` | 313 | الإعدادات | `SettingsScreen` |
 | `lib/screens/sync_status_screen.dart` | 462 | حالة المزامنة وعناصر الصندوق | `SyncStatusScreen` |
 | `lib/screens/trip_details_cards.dart` | 622 | بطاقات تفاصيل الرحلة | `TripSummaryCard` `TripRouteSection` `ViewTripRouteButton` `TripOdometerSummaryCard` `TripFuelSummaryCard` `TripDataCompletenessIndicator` `TripSyncStatusIndicator` `TripRoutesDeleteButton` `TripDetailRow` و1 غيرها |
 | `lib/screens/trip_route_screen.dart` | 897 | رسم مسار الرحلة | `TripRouteScreen` `TripRouteProjection` `TripRouteMap` `FitTripRouteButton` `TripStreetToggle` `TripStartMarker` `TripEndMarker` `openTripRoute()` `niceScaleMeters()` |
@@ -3101,12 +3097,12 @@ sequenceDiagram
 | `OBD 01<حتى 5 PIDs>` | القراءة الحية المجمعة | low حية، normal في الفحص | 10 ث | `readLiveValues` |
 | `BATT` | جهد يقيسه الجهاز | low حية، normal في الفحص | 3 ث حية، 5 ث في الفحص | `_readLiveValuesV2`، الفحص |
 | `LAT`، `LNG`، ثم أحد `SAT`/`SPD`/`ALT`/`CRS` | موقع الرحلة | low | 2 ث لكل أمر | `FreematicsGNSSService` |
-| `DTCCLR` | طلب مسح الأكواد (Mode 04) | normal | 30 ث | `clearFaultCodes`، والمنفذ اليدوي |
+| `DTCCLR` | طلب مسح الأكواد (Mode 04) | normal | 30 ث | `clearFaultCodes` |
 | `010C`، `010D`، `0105` (v1) | القراءة الحية على v1 | low | 3 ث | `_readLiveValuesLegacy` |
 | `03` ثم `DTCS?` (v1) | أكواد الجهاز المخزنة | normal أو low | 30 ث يدوي، 14 ث دوري وفي الفحص | `readDtc`، `_monitorReadDtcs`، `_runLegacy` |
 | `0100`، `02` (v1) | الفحص الأول على v1 | normal | 6 ث | `_performFirstConnectionScan` |
 
-قائمة `isCommandSupported` تضم أيضاً أوامر لا يرسلها التطبيق تلقائياً، منها `APN=`، `SSID=`، `WPWD=`، `RESET`، `OFF`، `UPTIME`، `RSSI`، `ACC`، `GYRO`، `TEMP`، `FS`، `DTC?`، `DTCS>`. يمكن كتابتها في «المنفذ اليدوي» في الإعدادات.
+قائمة `isCommandSupported` تضم أيضاً أوامر لا يرسلها التطبيق تلقائياً، منها `APN=`، `SSID=`، `WPWD=`، `RESET`، `OFF`، `UPTIME`، `RSSI`، `ACC`، `GYRO`، `TEMP`، `FS`، `DTC?`، `DTCS>`. لا توجد واجهة لإرسالها منذ حذف المنفذ اليدوي (2026-12-28).
 
 ### أوضاع OBD وخدمات UDS
 
@@ -4742,7 +4738,7 @@ flowchart TB
 | UDS المحسّن | منفذة جزئياً، وتحتاج اختباراً على جهاز حقيقي | `diagnostic_scan_service.dart` | CAN 11-bit | `OBD-7` | فك الردود فقط مغطى |
 | مسح الأكواد | فيها مشاكل محتملة | `app_controller.dart` | `DTCCLR` | `OBD-8`، `OBD-11` | منع المسح أثناء الحركة مغطى في `test/app_controller_v2_test.dart` |
 | موقع GNSS | مكتملة ومؤكدة باختبارات آلية، وتحتاج اختباراً على جهاز حقيقي | `freematics_gnss_service.dart` | رحلة جارية | — | `test/trip_route_telemetry_test.dart` |
-| المنفذ اليدوي | منفذة جزئياً | `app_controller.dart`، `settings_screen.dart` | — | `OBD-8`، `OBD-9` | قراءة كود |
+| المنفذ اليدوي | محذوفة (2026-12-28) | — | — | `OBD-8`، `OBD-9` | قراءة كود |
 | Mode 05، وCAL-ID وCVN | غير منفذة | — | يسمح بها الفيرموير | — | قراءة كود |
 | ABS وSRS وغيرها | غير منفذة، وتحتاج تعديل فيرموير وبيانات صانع | — | — | — | قراءة كود |
 
@@ -5064,8 +5060,8 @@ flowchart TB
 | `OBD-5` | `_multiPidSupported` يُحسم من أول طلب مجمع ولا يُعاد تقييمه أبداً. مهلة عابرة واحدة تعطل التجميع حتى إغلاق التطبيق، وينتقل الحكم إلى مركبة أخرى | `diagnostic_scan_service.dart:44`، `:943` | عدد طلبات أكبر بنحو 5 مرات وقراءة أبطأ | عدم الحسم عند فشل الرد، وإعادة التعيين عند كل اتصال أو تغيير مركبة | متوسطة |
 | `OBD-6` | `parsePid` يحذف `\n` قبل الفك فيلتصق آخر بايت من سطر بأول بايت من التالي. مثال محسوب: رد وحدتين على PID 30 بالقيمة 5 يُقرأ 48 | `lib/obd_protocol.dart:206`، `:283`؛ الاستدعاء `diagnostic_scan_service.dart:447` | قيم خاطئة بصمت للمسافة منذ المسح ودورات الإحماء عند رد أكثر من وحدة. العداد يتأثر فقط إن ردت وحدتان على `A6` | استخدام `decodeMultiPid` كما في `readOdometer` | متوسطة |
 | `OBD-7` | القناع `FF` في UDS يعيد أيضاً أكواداً لم تفشل (مثل «لم يكتمل الاختبار»)، والتطبيق يضيفها كلها كأعطال `historical` بلا فحص أعلام الفشل | `diagnostic_scan_service.dart:549`–`:563` | احتمال ظهور أعطال غير موجودة وإرسالها للتحليل عند تفعيل الفحص المحسّن. الظهور الفعلي يعتمد على المركبة | تجاهل الكود إن لم يكن أي من البتات `01`، `02`، `04`، `08`، `20`، `80` مفعّلاً | متوسطة |
-| `OBD-8` | كتابة `DTCCLR` في المنفذ اليدوي ترسل المسح مباشرة: بلا تأكيد، ولا فحص سرعة في التطبيق، ولا تسجيل حدث المسح. ينطبق غياب التأكيد على `RESET` و`OFF` أيضاً | `lib/controllers/app_controller.dart:3318`–`:3366` | مسح غير مقصود للأكواد وبيانات الجاهزية. يبقى حارس الحركة في الفيرموير فقط | توجيه `DTCCLR` إلى `clearFaultCodes` بعد تأكيد | متوسطة |
-| `OBD-9` | المنفذ اليدوي يحذف المسافات والنقاط ويحوّل إلى أحرف كبيرة، فيُرسل `OBD 0100` على شكل `OBD0100`، وتتشوه قيم `APN=` و`SSID=` و`WPWD=` | `app_controller.dart:3335` | لا يمكن إرسال أوامر v2 يدوياً، وقد تُحفظ إعدادات شبكة خاطئة في الجهاز | الإبقاء على المسافات، وعدم تعديل ما بعد `=` | متوسطة |
+| `OBD-8` | **(انتهت بحذف المنفذ اليدوي 2026-12-28)** كتابة `DTCCLR` في المنفذ اليدوي ترسل المسح مباشرة: بلا تأكيد، ولا فحص سرعة في التطبيق، ولا تسجيل حدث المسح. ينطبق غياب التأكيد على `RESET` و`OFF` أيضاً | `lib/controllers/app_controller.dart:3318`–`:3366` | مسح غير مقصود للأكواد وبيانات الجاهزية. يبقى حارس الحركة في الفيرموير فقط | توجيه `DTCCLR` إلى `clearFaultCodes` بعد تأكيد | متوسطة |
+| `OBD-9` | **(انتهت بحذف المنفذ اليدوي 2026-12-28)** المنفذ اليدوي يحذف المسافات والنقاط ويحوّل إلى أحرف كبيرة، فيُرسل `OBD 0100` على شكل `OBD0100`، وتتشوه قيم `APN=` و`SSID=` و`WPWD=` | `app_controller.dart:3335` | لا يمكن إرسال أوامر v2 يدوياً، وقد تُحفظ إعدادات شبكة خاطئة في الجهاز | الإبقاء على المسافات، وعدم تعديل ما بعد `=` | متوسطة |
 | `OBD-10` | قراءات `once` تُطلب في الدورة 0 فقط. إن فشل الاكتشاف أو الطلب في تلك الدورة لا تُعاد حتى يُعاد بدء الجمع | `app_controller.dart:5428`، `:5444` | قد لا يُقرأ عداد ECU (`A6`) تلقائياً طوال الجلسة | تتبع ما قُرئ مرة بنجاح بدل رقم الدورة | متوسطة |
 | `OBD-11` | رد `OK` على `DTCCLR` يعني أن الطلب وُضع في الانتظار، لا أن المسح نُفذ. التطبيق يفرغ الأكواد ويسجل المسح ويعلن نجاحه | `app_controller.dart:1574`–`:1598`، `lib/screens/diagnostic_scanner_screen.dart` (`_clear`) | إعلان نجاح غير مؤكد | عرض «أُرسل طلب المسح» ثم قراءة الأكواد تلقائياً للتحقق | متوسطة |
 | `OBD-12` | المراقبة تبدأ دون معرفة VIN السيارة: `vinMismatch` يكون false ما دام `_vin` فارغاً، والفحص الدوري لا يقرأ VIN | `app_controller.dart:693`–`:699` | من ينقل الجهاز بين سيارتين قد تُسجل أعطال الثانية تحت الأولى حتى يُقرأ VIN | قراءة VIN صامتة بعد كل اتصال قبل بدء المراقبة | متوسطة |

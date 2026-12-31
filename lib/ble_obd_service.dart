@@ -741,7 +741,7 @@ class BleObdService {
 
   void _log(String raw) {
     final message = maskVins(raw);
-    // في نسخة الإصدار: السجل داخل التطبيق فقط، لا سجل الهاتف.
+    // في نسخة الإصدار: لا يُكتب شيء في سجل الهاتف.
     if (!kReleaseMode) debugPrint(message);
 
     if (!_debugLogController.isClosed) {

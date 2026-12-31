@@ -596,8 +596,9 @@ void main() {
       await tester.pump();
       expect(find.text('تقليل الحركة'), findsOneWidget);
       expect(find.text('الاهتزاز اللمسي'), findsOneWidget);
-      // الأدوات المتقدمة مطوية افتراضياً.
-      expect(find.text('المنفذ اليدوي (ELM327)'), findsNothing);
+      // خانة «أدوات فنية» حُذفت (المنفذ اليدوي وسجل BLE).
+      expect(find.text('أدوات فنية'), findsNothing);
+      expect(find.text('عرض الأدوات المتقدمة'), findsNothing);
 
       await tester.tap(find.text('تقليل الحركة'));
       await tester.runAsync(
