@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
 import '../models/monitoring.dart';
-import '../obd_protocol.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_color_picker.dart';
 import '../widgets/app_motion.dart';
@@ -13,24 +12,9 @@ import 'appearance_screen.dart';
 import 'auth/account_screen.dart';
 import 'monitoring_settings_screen.dart';
 
-/// شاشة الإعدادات: المظهر، أدوات الاتصال الفنية (المنفذ اليدوي
-/// وسجل BLE)، وأدوات الصيانة.
-class SettingsScreen extends StatefulWidget {
+/// شاشة الإعدادات: الحساب، المظهر، الحركة، والمراقبة والتنبيهات.
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  final TextEditingController _manualCommandController =
-      TextEditingController();
-
-  @override
-  void dispose() {
-    _manualCommandController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,30 +71,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const MonitoringSettingsScreen())),
-              ),
-            ),
-            const SizedBox(height: AppSpace.xl),
-            SectionHeader(
-              title: 'أدوات فنية',
-              subtitle: 'المنفذ اليدوي وسجل BLE — للمتقنين والتشخيص المتقدم',
-              icon: Icons.terminal_rounded,
-            ),
-            const SizedBox(height: AppSpace.xs),
-            MotionExpandable(
-              title: 'عرض الأدوات المتقدمة',
-              subtitle: 'غير مطلوبة للاستخدام اليومي',
-              icon: Icons.build_circle_outlined,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildManualTerminal(context, controller, palette),
-                  const SizedBox(height: AppSpace.md),
-                  ListenableBuilder(
-                    listenable: controller.debugLogChanges,
-                    builder: (context, _) =>
-                        _buildDebugLogCard(context, controller, palette),
-                  ),
-                ],
               ),
             ),
             const SizedBox(height: AppSpace.xl),
@@ -246,201 +206,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (value) => controller.setHapticsEnabled(value),
           ),
         ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // المنفذ اليدوي (أوامر ELM327 مخصصة)
-  // ============================================================
-
-  Widget _buildManualTerminal(
-    BuildContext context,
-    AppController controller,
-    Palette palette,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.terminal_rounded,
-                    size: 18, color: palette.onPrimary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'المنفذ اليدوي (ELM327)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: AppFontSize.bodySmall,
-                      color: palette.text,
-                    ),
-                  ),
-                ),
-                if (controller.connected)
-                  StatusPill(status: controller.status, compact: true)
-                else
-                  Text(
-                    'يتطلب اتصالاً',
-                    style: TextStyle(
-                        fontSize: AppFontSize.micro, color: palette.textMuted),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _manualCommandController,
-                    textCapitalization: TextCapitalization.characters,
-                    style: const TextStyle(fontFamily: 'monospace'),
-                    decoration: const InputDecoration(
-                      labelText: 'الأمر',
-                      hintText: 'مثال: 010C أو BATT',
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _sendManual(controller),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: controller.busy || !controller.connected
-                      ? null
-                      : () => _sendManual(controller),
-                  child: const Text('إرسال'),
-                ),
-              ],
-            ),
-            if (!controller.connected) ...[
-              const SizedBox(height: AppSpace.sm - 2),
-              Text(
-                'اتصل بجهاز التشخيص من «إدارة الجهاز» لإرسال الأوامر.',
-                style: TextStyle(
-                    fontSize: AppFontSize.caption, color: palette.textMuted),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _sendManual(AppController controller) async {
-    final typed = _manualCommandController.text;
-    final response = await controller.sendManualCommand(typed);
-    _manualCommandController.clear();
-    if (!mounted) return;
-    if (response != null) {
-      // النتيجة تُشرح بمعناها ووحدتها (مثل "حرارة سائل التبريد: 76 °C")
-      // بدل عرض الكود أو الرقم فقط.
-      final reading = controller.lastPidReading;
-      final summary = reading != null
-          ? '${reading.label}: ${reading.displayValue}'
-          : ObdParser.describeCommandResult(typed, response);
-      // رد "ERROR"/"NO DATA" وصل فعلاً لكنه ليس نجاحاً — تُعرض الورقة
-      // بحالة فشل بدل الإيحاء بأن الأمر نُفّذ بنجاح.
-      final failed = ObdParser.isError(response);
-      showResultSheet(
-        context,
-        title: failed ? 'الرد الواصل (خطأ)' : 'الرد الواصل',
-        success: !failed,
-        summary: summary,
-        raw: response,
-      );
-    } else {
-      showResultSheet(
-        context,
-        title: 'لم يصل رد',
-        success: false,
-        summary: controller.error,
-      );
-    }
-  }
-
-  // ============================================================
-  // سجل BLE الفني
-  // ============================================================
-
-  Widget _buildDebugLogCard(
-    BuildContext context,
-    AppController controller,
-    Palette palette,
-  ) {
-    final logs = controller.debugLogs.reversed.take(60).toList();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'سجل BLE الفني (BLE Debug Log)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: AppFontSize.bodySmall,
-                      color: palette.text,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'مسح السجل',
-                  onPressed: logs.isEmpty
-                      ? null
-                      : () async {
-                          final ok = await confirmAction(
-                            context,
-                            title: 'مسح سجل BLE؟',
-                            message: 'ستُحذف رسائل السجل الفني المعروضة. '
-                                'لا يؤثر ذلك على الاتصال أو بيانات المركبة.',
-                            confirmLabel: 'مسح السجل',
-                            destructive: true,
-                            icon: Icons.delete_outline_rounded,
-                          );
-                          if (ok) controller.clearDebugLogs();
-                        },
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Container(
-              constraints: const BoxConstraints(maxHeight: 220),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: palette.background,
-                borderRadius: BorderRadius.circular(kRadiusSmall),
-                border: Border.all(color: palette.border),
-              ),
-              child: logs.isEmpty
-                  ? Text(
-                      'لم تصل رسائل بعد. ابحث عن جهاز وقم بالاتصال.',
-                      style: TextStyle(
-                        color: palette.textMuted,
-                        fontSize: AppFontSize.caption,
-                      ),
-                    )
-                  : SingleChildScrollView(
-                      child: SelectableText(
-                        logs.join('\n\n'),
-                        style: TextStyle(
-                          color: palette.onPrimary,
-                          fontSize: AppFontSize.micro,
-                          fontFamily: 'monospace',
-                          height: 1.35,
-                        ),
-                        textDirection: TextDirection.ltr,
-                      ),
-                    ),
-            ),
-          ],
-        ),
       ),
     );
   }

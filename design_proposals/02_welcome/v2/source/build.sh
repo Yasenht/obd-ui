@@ -1,0 +1,1 @@
+cd /private/tmp/claude-501/s/035136776245/scratchpad/r; NODE_PATH=/Users/yasentalloua/Documents/obd-ui/tool/virtual_garage/engine/node_modules /Users/yasentalloua/Documents/obd-ui/tool/virtual_garage/engine/node_modules/.bin/esbuild scene.js --bundle --format=iife --outfile=scene.bundle.js --log-level=warning

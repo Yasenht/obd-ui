@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شاشة ترحيب DriveScope</title>
+<meta name="claude:search" content="Interactive welcome screen prototype for a car diagnostics phone app, in Arabic. A dark film of a car plays in the background and a small car on a road is the button. Dragging it to the left reveals the inside of the big car and switches its headlights on, then the sign-in screen opens. Colour swatches change the whole screen to any of the app's themes.">
+<style>
+@font-face{font-family:Tajawal;src:url(media/Tajawal-Regular.ttf);font-weight:400;font-display:block}
+@font-face{font-family:Tajawal;src:url(media/Tajawal-Bold.ttf);font-weight:700;font-display:block}
+/* every colour below is set by script from the app's own theme rules */
+:root{--accent:#ffd369;--on:#222831;--fg:#ffd369;--bg:#0d1117;--card:#161b22;--surface:#222831;--line:#30363d;--muted:#9ca3af;--out:cubic-bezier(.23,1,.32,1);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+::selection{background:var(--on);color:var(--accent)}
+body{margin:0;background:var(--accent);color:var(--on);font:400 17px/1.6 Tajawal,sans-serif;overflow-x:clip;transition:background-color .35s ease,color .35s ease}
+main{max-width:1060px;margin:0 auto;padding:44px 24px 40px;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:0 72px;align-items:start}
+.side{padding-top:52px}
+h1{margin:0;font-size:clamp(32px,4.2vw,50px);line-height:1.15;text-wrap:balance}
+.side p{margin:14px 0 0;max-width:46ch}
+h2{margin:36px 0 0;font-size:20px;line-height:1.4}
+.themes{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;padding:0}
+.themes button,.themes label{position:relative;display:flex;align-items:center;gap:9px;min-height:46px;padding:0 9px 0 16px;border:1.5px solid transparent;border-radius:23px;background:#fff;color:#222831;font:400 16px/1 Tajawal;cursor:pointer;transition:transform .16s var(--out)}
+.themes button:active,.themes label:active{transform:scale(.97)}
+.themes i{width:28px;height:28px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:var(--t)}
+.themes i svg{width:18px;height:18px;opacity:0}
+.themes [aria-pressed=true]{font-weight:700;border-color:#222831}.themes [aria-pressed=true] svg{opacity:1}
+.themes input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.themes :focus-visible,.themes label:focus-within{outline:3px solid var(--on);outline-offset:3px}
+footer{max-width:1060px;margin:0 auto;padding:0 24px 40px;font-size:14px}
+footer a{color:inherit;text-underline-offset:3px}
+
+/* ---------- phone ---------- */
+.phone{position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#000;color:#eee;box-shadow:0 0 0 9px #15181d,0 34px 50px -18px rgba(0,0,0,.45);isolation:isolate;user-select:none;-webkit-user-select:none}
+.film,.glow,.shade,.login,.bloom{position:absolute;inset:0;width:100%;height:100%}
+.film{object-fit:cover;object-position:50% 0}
+.glow{background:radial-gradient(95% 42% at 50% 0,var(--fg),transparent);opacity:.17;mix-blend-mode:screen;pointer-events:none;transition:background-color .3s}
+.shade{background:linear-gradient(to bottom,rgba(0,0,0,.35) 0,transparent 14%,transparent 44%,color-mix(in srgb,var(--bg) 82%,transparent) 62%,var(--bg) 76%);pointer-events:none}
+.brand{position:absolute;top:56px;inset-inline:24px;display:flex;align-items:center;gap:10px;font:700 18px/1 Tajawal}
+.brand i,.tile{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--on)}
+.brand svg{width:21px;height:21px}
+.copy{position:absolute;inset-inline:24px;bottom:146px}
+.copy b{display:block;font-size:34px;line-height:1.22}
+.copy span{display:block;margin-top:10px;font-size:16px;line-height:1.55;color:#c8ccd2;text-wrap:pretty}
+.home{position:absolute;bottom:9px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:9px;background:rgba(255,255,255,.55);pointer-events:none}
+.rise{animation:rise .7s var(--out) both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(4px)}}
+.scan{position:absolute;top:0;bottom:116px;left:0;width:2px;margin-left:-1px;opacity:0;pointer-events:none;will-change:transform;background:var(--fg);-webkit-mask:linear-gradient(transparent,#000 12%,#000 calc(100% - 215px),rgba(0,0,0,.16) calc(100% - 175px),rgba(0,0,0,.16) 88%,rgba(0,0,0,.7));mask:linear-gradient(transparent,#000 12%,#000 calc(100% - 215px),rgba(0,0,0,.16) calc(100% - 175px),rgba(0,0,0,.16) 88%,rgba(0,0,0,.7));mask-clip:no-clip}
+.scan::after{content:"";position:absolute;inset:0 0 0 2px;width:54px;background:linear-gradient(to right,var(--fg),transparent);opacity:.2;-webkit-mask:linear-gradient(transparent,#000 14%,#000 50%,transparent 74%);mask:linear-gradient(transparent,#000 14%,#000 50%,transparent 74%)}
+.tag{position:absolute;left:0;top:0;opacity:0;pointer-events:none;will-change:transform}
+.tag u{position:absolute;background:var(--fg);opacity:.85}
+.tag s{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--fg)}
+.tag em{position:absolute;font:700 14px/20px Tajawal;color:#fff;white-space:nowrap}
+
+/* ---------- the road button ---------- */
+.road{position:absolute;inset-inline:20px;bottom:42px;height:74px;border-radius:37px;background:var(--card);border:1px solid var(--line);touch-action:pan-y;transition:opacity .25s}
+.lane{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
+.trail{position:absolute;right:0;top:50%;height:44px;width:100%;margin-top:-22px;transform-origin:100% 50%;transform:scaleX(0);opacity:.75;
+  background:linear-gradient(to left,transparent,var(--fg)) 0 0/100% 5px no-repeat,linear-gradient(to left,transparent,var(--fg)) 0 100%/100% 5px no-repeat}
+.word{position:absolute;right:134px;top:0;line-height:76px;font:700 18px/76px Tajawal;color:#fff;white-space:nowrap}
+.arrows{position:absolute;left:22px;top:0;height:100%;display:flex;align-items:center;direction:ltr;color:var(--fg)}
+.arrows svg{width:22px;height:30px;margin-right:-4px;opacity:.2;animation:lit 1.7s linear infinite}
+.arrows svg:nth-child(3){animation-delay:-1.7s}.arrows svg:nth-child(2){animation-delay:-1.5s}.arrows svg:nth-child(1){animation-delay:-1.3s}
+@keyframes lit{0%{opacity:.2;transform:none}16%{opacity:1;transform:translateX(-3px)}48%,100%{opacity:.2;transform:none}}
+.car{position:absolute;right:8px;top:6px;width:114px;height:60px;padding:0;border:0;background:none;cursor:grab;touch-action:pan-y;will-change:transform;-webkit-tap-highlight-color:transparent}
+.car:active{cursor:grabbing}
+.car:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:26px}
+.car canvas{position:absolute;left:0;top:2.6px;width:114px;height:54.8px;filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}
+.beam{position:absolute;right:108px;top:-7px;width:150px;height:74px;opacity:.3;pointer-events:none;
+  background:linear-gradient(to left,rgba(255,246,222,.85),rgba(255,240,205,.28) 45%,transparent);clip-path:polygon(100% 22%,0 0,0 100%,100% 78%);filter:blur(3px)}
+.brake{position:absolute;right:-5px;top:9px;width:14px;height:42px;opacity:0;pointer-events:none;transition:opacity .12s;
+  background:radial-gradient(circle at 40% 8px,#ff3322 0 3px,rgba(255,40,20,.45) 5px,transparent 9px),radial-gradient(circle at 40% 34px,#ff3322 0 3px,rgba(255,40,20,.45) 5px,transparent 9px)}
+.hint{position:absolute;inset-inline:0;bottom:121px;text-align:center;font:400 14px/1.4 Tajawal;color:var(--fg);opacity:0;transition:opacity .2s;pointer-events:none}
+
+/* ---------- opening ---------- */
+.bloom{opacity:0;pointer-events:none;background:radial-gradient(circle at 0 50%,#fff,color-mix(in srgb,var(--accent) 30%,#fff) 45%,color-mix(in srgb,var(--accent) 72%,#fff))}
+.login{visibility:hidden;background:#f5f5f5;color:#222831}
+.form{position:relative;width:100%;aspect-ratio:585/1266;container-type:inline-size}
+.form img{position:absolute;inset:0;width:100%;height:100%}
+.form .tile{position:absolute;left:83.2%;top:7.4%;width:12.1%;height:5.58%;border-radius:4.4cqw}.tile svg{width:6cqw}
+.enter{position:absolute;left:4.8%;top:50.55%;width:90.4%;height:6.47%;border-radius:4.1cqw;display:grid;place-items:center;background:var(--accent);color:var(--on);font:700 4.1cqw/1 Tajawal}
+.check{position:absolute;left:87.1%;top:44.3%;width:5.3%;height:2.45%;border-radius:1.3cqw;display:grid;place-items:center;background:var(--accent);color:var(--on)}.check svg{width:4.2cqw}
+.again{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);min-height:48px;padding:0 24px;border:0;border-radius:24px;background:#222831;color:#fff;font:700 16px/1 Tajawal;cursor:pointer;white-space:nowrap}
+.again:active{transform:translateX(-50%) scale(.97)}
+.again:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);padding:28px 20px 36px;gap:28px;justify-items:center}
+  .side{padding:0;width:100%}h2{margin-top:20px}
+}
+@media(max-width:480px){
+  main{padding-inline:0}.side{padding-inline:20px}
+  .phone{width:100vw;height:100svh;min-height:600px;border-radius:0;box-shadow:none}
+}
+@media(max-width:374px){.word{font-size:16px;right:128px}.arrows{left:16px}.arrows svg{width:19px}.copy b{font-size:31px}}
+@media(max-height:700px) and (max-width:480px){.copy b{font-size:29px}.copy span{font-size:15px}}
+@media(prefers-reduced-motion:reduce){
+  .rise{animation:none}
+  .arrows svg{animation:none;opacity:.35}.arrows svg:nth-child(2){opacity:.65}.arrows svg:nth-child(1){opacity:1}
+  body{transition:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="side">
+    <h1>قُد السيارة إلى اليسار لفتح التطبيق</h1>
+    <p>الزر صار سيارة على طريق. كلما تقدّمت كشف الخط ما بداخل السيارة الكبيرة وأضاءت مصابيحها، ثم تفتح شاشة تسجيل الدخول.</p>
+    <h2 id="tt">لون التطبيق</h2>
+    <div class="themes" role="group" aria-labelledby="tt"></div>
+  </div>
+  <div class="phone">
+    <canvas class="film" width="540" height="1170"></canvas>
+    <div class="glow"></div><div class="shade"></div>
+    <div class="ui">
+      <div class="tags"></div>
+      <div class="scan"></div>
+      <div class="brand rise"><i data-i="car"></i><bdi>DriveScope</bdi></div>
+      <div class="copy"><b class="rise" style="--d:.12s">أضاءت لمبة المحرك؟<br>انظر داخل سيارتك</b><span class="rise" style="--d:.2s">يقرأ DriveScope أكواد الأعطال من سيارتك ويشرحها لك بالعربية.</span></div>
+      <div class="hint" role="status"></div>
+      <div class="road rise" style="--d:.32s">
+        <div class="lane"><div class="trail"></div><div class="arrows"></div><div class="word">اسحب للبدء</div></div>
+        <button class="car" type="button" aria-label="ابدأ"><span class="beam"></span><canvas width="456" height="219"></canvas><span class="brake"></span></button>
+      </div>
+      <div class="home"></div>
+    </div>
+    <div class="bloom"></div>
+    <div class="login">
+      <div class="form"><img src="media/acc_login.webp" alt="شاشة تسجيل الدخول الحالية في التطبيق"><span class="tile" data-i="car"></span><span class="check" data-i="ok"></span><span class="enter">تسجيل الدخول</span></div>
+      <button class="again" type="button">إعادة التجربة</button>
+    </div>
+  </div>
+</main>
+<footer>مجسّم السيارة معدّل عن <a href="https://sketchfab.com/3d-models/shc-mc-free-promotion-car-cfaabdec76a74b68a48ba5657b6d9aee"><bdi>SHC MC Free Promotion Car</bdi></a> لـ <bdi>denniswoo1993</bdi>، والمقصورة عن <a href="https://sketchfab.com/3d-models/yukon-compact-t2-13cc3ffc69964894a2bc94154aed687f"><bdi>Yukon Compact T2</bdi></a> لـ <bdi>oakar258</bdi>، وأجزاء من العجلات عن <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"><bdi>Car Concept</bdi></a>. الرخصة: <a href="https://creativecommons.org/licenses/by/4.0/"><bdi>CC BY 4.0</bdi></a>.</footer>
+
+<script src="media/parts.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
+const ICON = {
+  car: 'M18.92 5.01C18.72 4.42 18.16 4 17.5 4h-11c-.66 0-1.21.42-1.42 1.01L3 11v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 15c-.83 0-1.5-.67-1.5-1.5S5.67 12 6.5 12s1.5.67 1.5 1.5S7.33 15 6.5 15zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 10l1.5-4.5h11L19 10H5z',
+  ok: 'M9 16.17 5.53 12.7a.996.996 0 1 0-1.41 1.41l4.18 4.18c.39.39 1.02.39 1.41 0L20.29 7.71a.996.996 0 1 0-1.41-1.41L9 16.17z'
+};
+const svg = d => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+document.querySelectorAll('[data-i]').forEach(e => e.innerHTML = svg(ICON[e.dataset.i]));
+$('.arrows').innerHTML = '<svg viewBox="0 0 22 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8 7 15l7 7"/></svg>'.repeat(3);
+
+/* ---- colours: the same rules as lib/theme (AppAccentColor.resolve and Palette.resolve, dark) ---- */
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hex = c => '#' + c.map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const toHsl = c => { const [r, g, b] = c.map(v => v / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; let h = 0; if (d) h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
+const fromHsl = ([h, s, l]) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
+const readable = (c, list) => { const ok = v => list.every(([b, n]) => ratio(v, b) >= n); if (ok(c)) return c; const [h, s, l] = toHsl(c); for (let i = 1; i < 100 && l + i / 100 < 1; i++) { const v = fromHsl([h, s, l + i / 100]); if (ok(v)) return v; } return [255, 255, 255]; };
+const tint = (n, by, k) => { const [h, s0] = toHsl(by), s = clamp(s0 * k), t = lum(n); if (s < .02) return n; let lo = 0, hi = 1; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (lum(fromHsl([h, s, m])) < t) lo = m; else hi = m; } return fromHsl([h, s, lo]); };
+const lab = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), f = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116, x = f((.4124 * r + .3576 * g + .1805 * b) / .95047), y = f(.2126 * r + .7152 * g + .0722 * b), z = f((.0193 * r + .1192 * g + .9505 * b) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+const apart = (c, build) => { const red = rgb('#f08a8a'), far = v => Math.hypot(...lab(v).map((x, i) => x - lab(red)[i])) >= 24; let v = build(c); if (far(v)) return v; const [h, s, l] = toHsl(c), gap = (h - toHsl(red)[0] + 540) % 360 - 180, d = gap > 4 ? 1 : -1; for (let i = 1; i <= 24; i++) { v = build(fromHsl([(h + d * i * 4 + 360) % 360, s, l])); if (far(v)) return v; } return v; };
+const onColor = c => { const w = [255, 255, 255], k = rgb('#222831'), best = ratio(w, c) >= ratio(k, c) ? w : k; return ratio(best, c) >= 4.5 ? best : ratio(w, c) >= ratio([0, 0, 0], c) ? w : [0, 0, 0]; };
+function resolve(accentHex, secondaryHex) {
+  const a = rgb(accentHex), s = rgb(secondaryHex), own = accentHex.toLowerCase() === '#ffd369';
+  const t = h => own ? rgb(h) : tint(rgb(h), s, .75), bg = t('#0d1117'), card = t('#161b22'), surface = t('#222831');
+  const fill = own ? a : apart(a, c => readable(c, [[card, 1.8]])), box = card.map((v, i) => mix(v, fill[i], .24));
+  const fg = own ? a : apart(a, c => readable(c, [[card, 4.5], [bg, 4.5], [surface, 4.5], [box, 3]]));
+  const [h, sat] = toHsl(s);
+  return { fill, on: onColor(fill), fg, bg, card, surface, line: t('#30363d'), body: fromHsl([h, clamp(sat * 3, .12, .5), .66]) };
+}
+const THEMES = [['DriveScope الأصلي', '#FFD369', '#9CA3AF'], ['أزرق كهربائي', '#1F6FEB', '#4F6F9F'], ['أخضر زمردي', '#06806A', '#4F8578'], ['بنفسجي ليلي', '#7450EE', '#6A5F9E'], ['برتقالي الغروب', '#FF8A3D', '#A07C68'], ['رمادي تيتانيوم', '#5B6876', '#87919B'], ['أحمر قرمزي', '#C7175E', '#93707F'], ['فيروزي بحري', '#0A7C92', '#5B8A94']];
+let look = resolve(...THEMES[0].slice(1));
+
+/* the button's car: white paint tinted with the app colour, then the real reflections on top */
+const art = ['white', 'black'].map(n => Object.assign(new Image(), { src: `media/car_${n}.webp`, onload: () => paintCar() }));
+function paintCar() {
+  const c = $('.car canvas'), x = c.getContext('2d'); if (!art.every(i => i.complete && i.naturalWidth)) return;
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, 456, 219); x.drawImage(art[0], 0, 0, 456, 219);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = hex(look.fg); x.fillRect(0, 0, 456, 219);
+  x.globalCompositeOperation = 'lighter'; x.globalAlpha = .42; x.drawImage(art[1], 0, 0, 456, 219);
+  x.globalCompositeOperation = 'destination-in'; x.globalAlpha = 1; x.drawImage(art[0], 0, 0, 456, 219);
+}
+function wear(accent, secondary) {
+  look = resolve(accent, secondary); const r = document.documentElement.style;
+  for (const [k, v] of Object.entries({ accent: look.fill, on: look.on, fg: look.fg, bg: look.bg, card: look.card, surface: look.surface, line: look.line })) r.setProperty('--' + k, hex(v));
+  paintCar();
+}
+const box = $('.themes');
+box.innerHTML = THEMES.map(([n, a], i) => `<button type="button" aria-pressed="${!i}" style="--c:${a};--t:${hex(onColor(rgb(a)))}"><i>${svg(ICON.ok)}</i>${n}</button>`).join('') + '<label style="--c:conic-gradient(#e44,#ec4,#4c6,#4bd,#64e,#e4a,#e44)"><i></i>لون آخر<input type="color" value="#e0a030" aria-label="اختر لوناً آخر"></label>';
+const press = on => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === on));
+box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; press(b); wear(...THEMES[[...box.children].indexOf(b)].slice(1)); });
+box.querySelector('input').addEventListener('input', e => { press(null); wear(e.target.value, e.target.value); });
+
+/* ---- the drag ---- */
+const phone = $('.phone'), road = $('.road'), car = $('.car'), beam = $('.beam'), brake = $('.brake'), trail = $('.trail'), arrows = $('.arrows'), word = $('.word'), hint = $('.hint');
+let x = 0, v = 0, raf = 0, drag = null, finished = false, tapAt = 0, slid = 0, hintTimer = 0, tilt = 0, sway = 0, p = 0, touched = false;
+const travel = () => road.clientWidth - car.offsetWidth - 16;
+function paint() {
+  p = clamp(x / travel());
+  car.style.transform = `translate(${-x}px,${sway}px) rotate(${tilt}deg)`;
+  trail.style.transform = `scaleX(${clamp((x + 30) / road.clientWidth) * clamp(x / 24)})`;
+  beam.style.opacity = mix(.3, 1, p);
+  arrows.style.opacity = clamp(1 - (p - .45) * 4); word.style.opacity = clamp(1 - p * 3.4);
+}
+function springTo(target, then, stiff = 230, damp = 25) {
+  cancelAnimationFrame(raf);
+  if (calm) { x = target; v = tilt = sway = 0; brake.style.opacity = 0; paint(); then?.(); return; }
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min(.032, (now - last) / 1000); last = now;
+    for (let i = 0; i < 4; i++) { v += (-stiff * (x - target) - damp * v) * dt / 4; x += v * dt / 4; }
+    tilt *= .8; sway *= .8; brake.style.opacity = v < -30 ? 1 : 0;
+    if (Math.abs(x - target) < .4 && Math.abs(v) < 8) { x = target; v = tilt = sway = 0; brake.style.opacity = 0; paint(); then?.(); return; }
+    paint(); raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+function finish() { if (finished) return; finished = true; hint.style.opacity = 0; try { navigator.vibrate?.(18); } catch {} springTo(travel(), open, 320, 36); }
+function nudge() {
+  hint.textContent = 'اسحب السيارة إلى اليسار'; hint.style.opacity = 1; clearTimeout(hintTimer); hintTimer = setTimeout(() => hint.style.opacity = 0, 2600);
+  if (!calm) { v = 520; springTo(0, null, 170, 16); }
+}
+car.addEventListener('pointerdown', e => {
+  if (finished || drag) return; cancelAnimationFrame(raf); v = 0; touched = true;
+  try { car.setPointerCapture(e.pointerId); } catch {}
+  drag = { id: e.pointerId, fx: e.clientX, fy: e.clientY, x0: x, moved: 0, trace: [[performance.now(), e.clientX]] };
+});
+car.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const t = travel(); let nx = drag.x0 + drag.fx - e.clientX; if (nx < 0) nx *= .2; if (nx > t) nx = t + (nx - t) * .12;
+  drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.fx)); if (drag.moved >= 6) slid = performance.now();
+  drag.trace.push([performance.now(), e.clientX]); if (drag.trace.length > 6) drag.trace.shift();
+  if (!calm) { const dy = clamp((e.clientY - drag.fy) * .1, -4, 4); tilt += (-(dy - sway) * 3 - tilt) * .3; sway += (dy - sway) * .3; }   // it steers a little with the finger
+  brake.style.opacity = nx < x - 1.5 ? 1 : 0; x = nx; paint();
+});
+const drop = e => {
+  if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; brake.style.opacity = 0;
+  const [t0, x0] = d.trace[0]; v = clamp((x0 - e.clientX) / Math.max(16, performance.now() - t0) * 1000, -2600, 2600);
+  if (d.moved < 6) return;
+  const q = x / travel(); if (e.type === 'pointerup' && (q > .72 || (q > .28 && v > 650))) finish(); else springTo(0);
+};
+car.addEventListener('pointerup', drop); car.addEventListener('pointercancel', drop);
+// keyboard and screen readers start directly; a finger tap explains first, a second tap starts
+car.addEventListener('click', e => { if (finished || performance.now() - slid < 350) return; if (e.detail === 0 || performance.now() - tapAt < 3000) return finish(); tapAt = performance.now(); nudge(); });
+
+/* ---- the film: lamps off | lamps on / body lines | mechanical parts ---- */
+const N = 104, FPS = 30, SHOT = N / FPS, PW = 540, PH = 1170;
+const film = Object.assign(document.createElement('video'), { src: 'media/film.mp4', muted: true, loop: true, playsInline: true, preload: 'auto' });
+film.setAttribute('playsinline', ''); film.setAttribute('muted', '');
+if (calm) film.addEventListener('loadeddata', () => { film.currentTime = SHOT * 2.6; }, { once: true });
+const poster = Object.assign(new Image(), { src: 'media/poster.jpg' });
+const layer = () => Object.assign(document.createElement('canvas'), { width: PW, height: PH }).getContext('2d');
+const main = $('.film').getContext('2d', { alpha: false }), lines = layer(), mech = layer();
+/* shot -> part, name, and where its label sits: l/r = at the side, u = above the car */
+const TAGS = [[], [['brakeR', 'المكابح', 'u'], ['gearbox', 'ناقل الحركة', 'u'], ['engine', 'المحرك', 'u']], [['engine', 'المحرك', 'r'], ['gearbox', 'ناقل الحركة', 'l'], ['brakeR', 'المكابح', 'r'], ['exhaust', 'الانبعاثات', 'l']], [['engine', 'المحرك', 'u'], ['brakeF', 'المكابح', 'd']]];
+const tagBox = $('.tags'); tagBox.innerHTML = TAGS.flat().map(([, n]) => `<div class="tag"><u></u><s></s><em>${n}</em></div>`).join('');
+const flat = TAGS.flatMap((list, s) => list.map(t => [s, ...t])), marks = [...tagBox.children], scan = $('.scan');
+let lights = 0, hold = 0, flash = 0;
+function draw(now) {
+  const W = phone.clientWidth, H = phone.clientHeight, k = Math.max(W / PW, H / PH), ox = (W - PW * k) / 2;
+  if (!calm) { film.playbackRate = p > .01 ? .45 : 1; if (film.paused) film.play().catch(() => {}); }
+  const src = film.readyState >= 2 ? film : poster.complete && poster.naturalWidth ? poster : null; if (!src) return;
+  const time = film.currentTime % (SHOT * 4), shot = Math.floor(time / SHOT) % 4, f = time / SHOT % 1;
+  hold += ((p > .01 || finished ? 1 : 0) - hold) * .2; lights += (Math.max(smooth(p), flash) - lights) * .3;
+  // while idle the line crosses once per shot; under the finger it stays above the small car's nose
+  const sweep = calm ? .3 : mix(1.04, -.62, clamp((f - .16) / .66)), nose = (20 + 1 + road.clientWidth - 8 - car.offsetWidth - x) / W;
+  const drive = mix(1.02, nose, clamp(p / .22)) - .09 * smooth(p), line = mix(sweep, drive, hold), tail = calm ? 9 : mix(.5, 9, hold);
+  const L = (line * W - ox) / k;
+  main.globalAlpha = 1; main.drawImage(src, 0, 0, PW, PH, 0, 0, PW, PH);
+  if (lights > .004) { main.globalAlpha = lights; main.drawImage(src, PW, 0, PW, PH, 0, 0, PW, PH); }
+  if (L < PW && flash < .98) {
+    const paintLayer = (c, sx, colour, gain) => { c.globalCompositeOperation = 'source-over'; c.drawImage(src, sx, PH, PW, PH, 0, 0, PW, PH); c.globalCompositeOperation = 'multiply'; c.fillStyle = colour; c.fillRect(0, 0, PW, PH); };
+    paintLayer(lines, 0, hex(look.body)); paintLayer(mech, PW, hex(look.fg));
+    lines.globalCompositeOperation = 'lighter'; lines.drawImage(mech.canvas, 0, 0);
+    const T = tail * W / k, g = lines.createLinearGradient(L, 0, L + T, 0); g.addColorStop(0, 'rgba(0,0,0,.93)'); g.addColorStop(.42, 'rgba(0,0,0,.93)'); g.addColorStop(1, `rgba(0,0,0,${tail > 2 ? .93 : 0})`);
+    lines.globalCompositeOperation = 'destination-in'; lines.fillStyle = g; lines.fillRect(0, 0, PW, PH);
+    lines.clearRect(0, 0, Math.max(0, L), PH);
+    main.globalAlpha = 1 - flash; main.drawImage(lines.canvas, 0, 0);
+  }
+  scan.style.transform = `translateX(${line * W}px)`; scan.style.opacity = (line > 1.01 || line < -.01 ? 0 : 1) * (1 - flash) * mix(.75, 1, hold);
+  const i = f * (PARTS[0].length - 1), a = Math.floor(i), b = Math.min(a + 1, PARTS[0].length - 1), edge = clamp((f - .15) / .05) * clamp((1 - f) / .05);
+  flat.forEach(([s, part, , side], n) => {
+    const m = marks[n]; if (s !== shot) { m.style.opacity = 0; return; }
+    const A = PARTS[s][a][part], B = PARTS[s][b][part], px = mix(A[0], B[0], i - a) * PW * k + ox, py = mix(A[1], B[1], i - a) * PH * k;
+    const inside = clamp((px - 34) / 14) * clamp((W - 34 - px) / 14), seen = clamp((px / W - line) / .05), kept = clamp((line + tail * .62 - px / W) / .1);
+    m.style.opacity = inside * seen * kept * edge * (1 - flash); m.style.transform = `translate(${px}px,${py}px)`;
+    const [u, , em] = m.children, half = em.offsetWidth / 2;
+    if (side === 'u' || side === 'd') { const up = side === 'u', len = up ? py - H * .165 : 58; u.style.cssText = `width:1px;height:${len}px;top:${up ? -len : 0}px`; em.style.cssText = `top:${up ? -len - 22 : len + 4}px;left:${clamp(px - half, 14, W - 14 - 2 * half) - px}px`; }
+    else { const r = side === 'r', end = r ? W - 14 - 2 * half - 8 : 14 + 2 * half + 8; u.style.cssText = `height:1px;top:0;left:${Math.min(0, end - px)}px;width:${Math.abs(end - px)}px`; em.style.cssText = `top:-9px;left:${r ? end + 8 - px : 14 - px}px`; }
+  });
+}
+let id = 0, seen = false; const tick = now => { draw(now); id = requestAnimationFrame(tick); };
+const watch = new IntersectionObserver(([e]) => { if (e.isIntersecting === seen) return; seen = e.isIntersecting; if (seen) id = requestAnimationFrame(tick); else { cancelAnimationFrame(id); film.pause(); } }); watch.observe(phone);
+
+/* ---- opening: every lamp on, the small car drives out, light fills the screen, sign-in ---- */
+const go = (el, frames, ms, easing = 'cubic-bezier(.23,1,.32,1)') => el.animate(frames, { duration: calm ? 1 : ms, easing, fill: 'both' });
+let shown = [];
+async function open() {
+  const from = car.style.transform, t0 = performance.now(), ramp = now => { flash = calm ? 1 : clamp((now - t0) / 240); if (flash < 1) requestAnimationFrame(ramp); }; requestAnimationFrame(ramp);
+  shown = [go(car, [{ transform: from }, { transform: `translate(${-(travel() + 190)}px,0)` }], 460, 'cubic-bezier(.5,0,.75,0)')];
+  await new Promise(r => setTimeout(r, calm ? 0 : 250));
+  const y = road.offsetTop + road.offsetHeight / 2, at = `0px ${y}px`; $('.bloom').style.background = `radial-gradient(circle at ${at},#fff,color-mix(in srgb,var(--accent) 26%,#fff) 45%,color-mix(in srgb,var(--accent) 70%,#fff))`;
+  const bloom = go($('.bloom'), [{ opacity: 1, clipPath: `circle(0px at ${at})` }, { opacity: 1, clipPath: `circle(${Math.hypot(phone.clientWidth, y) + 20}px at ${at})` }], 560, 'cubic-bezier(.65,0,.35,1)'); shown.push(bloom);
+  await bloom.finished; $('.login').style.visibility = 'visible'; $('.ui').inert = true; shown.push(go($('.login'), [{ opacity: 0 }, { opacity: 1 }], 380));
+}
+$('.again').onclick = () => { shown.forEach(a => a.cancel()); $('.login').style.visibility = 'hidden'; $('.ui').inert = false; finished = false; flash = 0; x = v = 0; tapAt = 0; paint(); };
+
+// until the first touch the car creeps forward and settles back, in time with the arrows
+if (!calm) { const creep = () => { if (!touched && !finished && seen) { v = 150; springTo(0, null, 120, 13); } setTimeout(creep, 3400); }; setTimeout(creep, 1800); }
+paint();
+}
+</script>
+</body>
+</html>

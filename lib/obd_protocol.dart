@@ -65,12 +65,6 @@ class ObdCommands {
   static const String firmwareOn = 'ON\r';
   static const String uptime = 'UPTIME\r';
   static const String rssi = 'RSSI\r';
-
-  static String readPid(int pid) {
-    final hexPid = pid.toRadixString(16).padLeft(2, '0').toUpperCase();
-
-    return '01$hexPid\r';
-  }
 }
 
 /// تصنيف الأخطاء حسب المواصفة (§19): يفصل بين فشل Bluetooth وفشل
@@ -239,20 +233,6 @@ class ObdParser {
   }
 
  
-
-  /// أوامر 01xx تُفك عبر [parsePid] حصرياً (انظر AppController).
-  static String? describeCommandResult(String command, String response) {
-    final cmd = command.trim().toUpperCase();
-    final resp = response.trim();
-
-    if (cmd == 'BATT' && RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(resp)) {
-      return 'جهد وحدة التحكم: $resp V';
-    }
-
-    return null;
-  }
-
-
 
   static (String, String) pidMetadata(int pid) {
     // الكتالوج هو المصدر الوحيد لأسماء/وحدات PIDs الرقمية.

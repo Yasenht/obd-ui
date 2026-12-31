@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شاشة ترحيب DriveScope</title>
+<meta name="claude:search" content="Three interactive welcome screen prototypes for a car diagnostics phone app, in Arabic. Each has a moving background and a slide-to-start button with arrows that light up in turn. Dragging the button switches on a car's headlights, brings a phone forward, or reveals the inside of a car. Dark screens on a yellow page.">
+<style>
+@font-face{font-family:Tajawal;src:url(media/Tajawal-Regular.ttf);font-weight:400;font-display:block}
+@font-face{font-family:Tajawal;src:url(media/Tajawal-Bold.ttf);font-weight:700;font-display:block}
+:root{--gold:#ffd369;--ink:#222831;--night:#0d1117;--soft:#eee;--out:cubic-bezier(.23,1,.32,1);--move:cubic-bezier(.77,0,.175,1);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+::selection{background:var(--ink);color:var(--gold)}
+body{margin:0;background:var(--gold);color:var(--ink);font:400 17px/1.6 Tajawal,sans-serif;overflow-x:clip}
+header{max-width:1290px;margin:0 auto;padding:44px 24px 28px}
+h1{margin:0;font-size:clamp(32px,4vw,48px);line-height:1.15;text-wrap:balance}
+header p{margin:8px 0 0;max-width:58ch}
+main{max-width:1290px;margin:0 auto;padding:0 24px 64px;display:grid;grid-template-columns:repeat(3,390px);gap:36px;justify-content:center}
+section h2{margin:22px 0 2px;font-size:24px;line-height:1.3}
+section p{margin:0;max-width:44ch}
+footer{max-width:1290px;margin:0 auto;padding:0 24px 40px;font-size:14px}
+footer a{color:inherit;text-underline-offset:3px}
+section .need{margin-top:8px;font-weight:700}
+@media(max-width:1289px){main{grid-template-columns:repeat(auto-fit,390px)}}
+
+/* ---------- phone ---------- */
+.phone{position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#000;color:var(--soft);box-shadow:0 0 0 9px #15181d,0 34px 50px -18px rgba(70,48,0,.5);isolation:isolate;user-select:none;-webkit-user-select:none}
+.scene,.scene>canvas,.shade,.login,.bloom{position:absolute;inset:0;width:100%;height:100%}
+.scene{overflow:hidden}
+.shade{background:linear-gradient(to bottom,rgba(0,0,0,.42) 0,transparent 15%,transparent 42%,rgba(4,6,9,.78) 63%,#05070a 80%);pointer-events:none}
+.brand{position:absolute;top:58px;inset-inline:24px;display:flex;align-items:center;gap:10px;font:700 18px/1 Tajawal;direction:rtl}
+.brand i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--gold);color:var(--ink)}
+.brand svg{width:21px;height:21px}
+.copy{position:absolute;inset-inline:24px;bottom:146px;text-align:start}
+.copy b{display:block;font-size:34px;line-height:1.22;text-wrap:balance}
+.copy span{display:block;margin-top:10px;font-size:16px;line-height:1.55;color:#c3c8cf;text-wrap:pretty}
+.home{position:absolute;bottom:9px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:9px;background:rgba(255,255,255,.55);pointer-events:none}
+.rise{animation:rise .7s var(--out) both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(4px)}}
+
+/* ---------- slide button ---------- */
+.slide{position:absolute;inset-inline:20px;bottom:42px;height:74px;border-radius:37px;touch-action:pan-y;
+  background:rgba(13,17,23,.5);border:1px solid rgba(255,255,255,.17);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.trail{position:absolute;inset:0;border-radius:inherit;background:var(--gold);clip-path:inset(0 0 0 100% round 37px)}
+.pill{position:absolute;top:5px;right:5px;height:62px;padding:0;border:0;border-radius:31px;display:flex;align-items:center;gap:14px;padding-inline:5px 26px;
+  background:#2b323c;color:#fff;font:700 18px/1 Tajawal;cursor:grab;touch-action:pan-y;will-change:transform;-webkit-tap-highlight-color:transparent}
+.pill:active{cursor:grabbing}
+.pill:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.knob{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--gold);color:var(--ink);transition:transform .16s var(--out)}
+.held .knob{transform:scale(.94)}
+.knob svg{width:25px;height:25px;grid-area:1/1;transition:opacity .18s,transform .25s var(--out)}
+.knob .ok{opacity:0;transform:scale(.7)}
+.done .knob .go{opacity:0;transform:scale(.7)}
+.done .knob .ok{opacity:1;transform:none}
+.pill em{font-style:normal;padding-top:3px;white-space:nowrap}
+.arrows{position:absolute;left:22px;top:0;height:100%;display:flex;align-items:center;direction:ltr;pointer-events:none;color:var(--gold)}
+.arrows svg{width:22px;height:28px;margin-right:-4px;opacity:.2;animation:lit 1.7s linear infinite}
+.arrows svg:nth-child(2){animation-delay:-1.5s}
+.arrows svg:nth-child(1){animation-delay:-1.3s}
+.arrows svg:nth-child(3){animation-delay:-1.7s}
+@keyframes lit{0%{opacity:.2;transform:none}16%{opacity:1;transform:translateX(-3px)}48%,100%{opacity:.2;transform:none}}
+.hint{position:absolute;inset-inline:0;bottom:122px;text-align:center;font-size:14px;color:var(--gold);opacity:0;transition:opacity .2s;pointer-events:none}
+
+/* ---------- after the slide ---------- */
+.bloom{opacity:0;pointer-events:none;background:radial-gradient(circle at 62% 27%,#fffaf0 0,#fff0cf 26%,rgba(255,226,160,.86) 52%,rgba(255,211,105,.5) 100%)}
+.login{visibility:hidden;background:#f5f5f5}
+.login img{display:block;width:100%;height:100%;object-fit:cover}
+.again{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);min-height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--ink);color:#fff;font:700 16px/1 Tajawal;cursor:pointer;white-space:nowrap}
+.again:active{transform:translateX(-50%) scale(.97)}
+.again:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+/* ---------- screens scene ---------- */
+#screens .scene{background:radial-gradient(120% 60% at 50% 22%,#39424f,#141a22 62%,#090c11)}
+.wall{position:absolute;inset:-190px -210px 40px;display:flex;gap:16px;justify-content:center;transform:rotate(-14deg)}
+.wall div{width:172px;flex:none;animation:up 46s linear infinite}
+.wall div:nth-child(even){animation-name:down}
+.wall img{display:block;width:100%;height:372px;margin-bottom:16px;border-radius:20px}
+@keyframes up{to{transform:translateY(-50%)}}
+@keyframes down{from{transform:translateY(-50%)}to{transform:none}}
+.veil{position:absolute;inset:0;background:rgba(9,12,17,.5)}
+.deep{position:absolute;inset:0;perspective:1100px}
+.hero{position:absolute;left:73px;top:112px;width:244px;height:528px;border-radius:36px;background:#0d1117;overflow:hidden;box-shadow:0 0 0 7px #0a0c10,0 0 0 8.5px #5b636e,0 40px 60px -10px rgba(0,0,0,.75);will-change:transform}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transform:translateX(-18px);transition:opacity .45s ease,transform .6s var(--out)}
+.hero img.on{opacity:1;transform:none}
+
+/* ---------- scan scene ---------- */
+#scan .scene{background:radial-gradient(90% 46% at 50% 33%,#18212c,#0a0e13 80%)}
+.car{position:absolute;top:0;left:50%;height:100%;aspect-ratio:390/844;transform-origin:0 0;transform:translateY(var(--t,34px)) scale(var(--k,.9)) translateX(-50%);mix-blend-mode:screen}
+.car img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.car .x{filter:brightness(1.55)}
+.line{position:absolute;left:34px;right:34px;top:0;height:2px;border-radius:2px;background:var(--gold);box-shadow:0 -14px 26px 2px rgba(255,211,105,.32);will-change:transform}
+.tag{position:absolute;display:flex;align-items:center;gap:7px;font:700 14px/1.2 Tajawal;color:#fff;opacity:0;white-space:nowrap}
+.tag::after{content:"";width:var(--w,26px);height:1px;background:rgba(255,211,105,.75)}
+.tag.l{flex-direction:row;right:auto;left:14px;direction:ltr}
+.tag.r{right:14px;left:auto;direction:rtl}
+
+/* one real phone: the prototype is the screen */
+@media(max-width:480px){
+  header{padding:28px 20px 20px}
+  main{padding:0 0 48px;gap:44px;grid-template-columns:minmax(0,1fr)}
+  .phone{width:100vw;height:100svh;min-height:600px;border-radius:0;box-shadow:none}
+  section h2,section p{padding-inline:20px}
+  .hero{left:50%;margin-left:-122px;top:12svh}
+}
+@media(max-height:740px) and (max-width:480px){.copy b{font-size:29px}.copy span{font-size:15px}}
+@media(prefers-reduced-motion:reduce){
+  .rise,.wall div{animation:none}
+  .arrows svg{animation:none;opacity:.35}.arrows svg:nth-child(2){opacity:.65}.arrows svg:nth-child(1){opacity:1}
+  .hero img{transition:opacity .2s;transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>ثلاث شاشات ترحيب لـ DriveScope</h1>
+  <p>اسحب الزر الأصفر إلى اليسار في كل شاشة. ما يتحرك في الخلفية يستجيب لإصبعك، ثم تُفتح شاشة تسجيل الدخول.</p>
+</header>
+<main>
+  <section>
+    <div class="phone" id="night"></div>
+    <h2>أضواء الليل</h2>
+    <p>فيديو سينمائي لسيارة في الظلام. كلما سحبت الزر أضاءت مصابيحها أكثر، وفي النهاية يملأ ضوؤها الشاشة.</p>
+    <p class="need">يحتاج إضافة مشغّل فيديو للتطبيق، وملف حجمه 2.8 م.ب.</p>
+  </section>
+  <section>
+    <div class="phone" id="screens"></div>
+    <h2>التطبيق نفسه</h2>
+    <p>الأقرب للفيديو الذي أرسلته: شاشات التطبيق تتحرك في الخلفية، والسحب يقرّب الهاتف حتى يملأ الشاشة.</p>
+    <p class="need">بلا إضافات. يلزم تحديث الصور كلما تغيّرت الشاشات.</p>
+  </section>
+  <section>
+    <div class="phone" id="scan"></div>
+    <h2>كشف السيارة</h2>
+    <p>خط فحص يمر على السيارة ويُظهر ما بداخلها. السحب يحرّك الخط بيدك من المقدمة إلى المؤخرة.</p>
+    <p class="need">بلا إضافات. الأخف: صورتان حجمهما 70 ك.ب.</p>
+  </section>
+</main>
+<footer>مجسّم السيارة معدّل عن <a href="https://sketchfab.com/3d-models/shc-mc-free-promotion-car-cfaabdec76a74b68a48ba5657b6d9aee"><bdi>SHC MC Free Promotion Car</bdi></a> لـ <bdi>denniswoo1993</bdi>، والمقصورة عن <a href="https://sketchfab.com/3d-models/yukon-compact-t2-13cc3ffc69964894a2bc94154aed687f"><bdi>Yukon Compact T2</bdi></a> لـ <bdi>oakar258</bdi>، وأجزاء من العجلات عن <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"><bdi>Car Concept</bdi></a>. الرخصة: <a href="https://creativecommons.org/licenses/by/4.0/"><bdi>CC BY 4.0</bdi></a>. البيانات في شاشات التطبيق تجريبية.</footer>
+
+<script>
+{
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const ICON = {
+  car: 'M18.92 5.01C18.72 4.42 18.16 4 17.5 4h-11c-.66 0-1.21.42-1.42 1.01L3 11v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 15c-.83 0-1.5-.67-1.5-1.5S5.67 12 6.5 12s1.5.67 1.5 1.5S7.33 15 6.5 15zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 10l1.5-4.5h11L19 10H5z',
+  power: 'M12 3c-.55 0-1 .45-1 1v8c0 .55.45 1 1 1s1-.45 1-1V4c0-.55-.45-1-1-1zm5.14 2.86c-.39.39-.38 1-.01 1.39A6.96 6.96 0 0 1 19 12.05c-.02 3.79-3.17 6.95-6.96 6.95A6.99 6.99 0 0 1 6.87 7.25c.38-.39.38-1.01 0-1.4a1 1 0 0 0-1.43.01A8.99 8.99 0 0 0 12.17 21c4.85-.09 8.79-4.09 8.83-8.94a8.96 8.96 0 0 0-2.44-6.2c-.39-.4-1.03-.4-1.42 0z',
+  ok: 'M9 16.17 5.53 12.7a.996.996 0 1 0-1.41 1.41l4.18 4.18c.39.39 1.02.39 1.41 0L20.29 7.71a.996.996 0 1 0-1.41-1.41L9 16.17z'
+};
+const svg = (d, c = '') => `<svg class="${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+const arrow = '<svg viewBox="0 0 19 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5.5 6 12l6.5 6.5"/></svg>';
+
+function shell(scene, title, text) {
+  return `<div class="scene">${scene}</div><div class="shade"></div>
+  <div class="ui">
+    <div class="brand rise">${'<i>' + svg(ICON.car) + '</i>'}<bdi>DriveScope</bdi></div>
+    <div class="copy"><b class="rise" style="--d:.12s">${title}</b><span class="rise" style="--d:.2s">${text}</span></div>
+    <div class="slide rise" style="--d:.32s">
+      <div class="trail"></div>
+      <div class="arrows">${arrow.repeat(3)}</div>
+      <button class="pill" type="button" aria-label="ابدأ"><span class="knob">${svg(ICON.power, 'go')}${svg(ICON.ok, 'ok')}</span><em>اسحب للبدء</em></button>
+    </div>
+    <div class="hint" role="status"></div>
+    <div class="home"></div>
+  </div>
+  <div class="bloom"></div>
+  <div class="login"><img src="media/acc_login.webp" alt="شاشة تسجيل الدخول الحالية في التطبيق"><button class="again" type="button">إعادة التجربة</button></div>`;
+}
+
+/** The slide button. Reports progress 0..1 while it moves and calls done once. */
+function slideButton(phone, onProgress, onDone) {
+  const track = phone.querySelector('.slide'), pill = phone.querySelector('.pill');
+  const trail = phone.querySelector('.trail'), arrows = phone.querySelector('.arrows'), hint = phone.querySelector('.hint');
+  let x = 0, v = 0, raf = 0, drag = null, finished = false, tapAt = 0, hintTimer = 0;
+  const travel = () => track.clientWidth - pill.offsetWidth - 10;
+
+  function paint() {
+    const t = travel(), p = clamp(x / t);
+    pill.style.transform = `translateX(${-x}px)`;
+    trail.style.clipPath = `inset(0 0 0 ${clamp(track.clientWidth - x - pill.offsetWidth - 10, 0, track.clientWidth)}px round 37px)`;
+    trail.style.opacity = clamp(p * 4);
+    arrows.style.opacity = clamp(1 - p * 1.7);
+    onProgress(p);
+  }
+  // a spring keeps the finger's speed when it lets go
+  function springTo(target, then, stiff = 260, damp = 27) {
+    cancelAnimationFrame(raf);
+    if (calm) { x = target; v = 0; paint(); then?.(); return; }
+    let last = performance.now();
+    const step = now => {
+      let dt = Math.min(.032, (now - last) / 1000); last = now;
+      for (let i = 0; i < 4; i++) { v += (-stiff * (x - target) - damp * v) * dt / 4; x += v * dt / 4; }
+      if (Math.abs(x - target) < .4 && Math.abs(v) < 8) { x = target; v = 0; paint(); then?.(); return; }
+      paint(); raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function finish() {
+    if (finished) return;
+    finished = true; phone.classList.add('done'); hint.style.opacity = 0;
+    try { navigator.vibrate?.(18); } catch {}
+    springTo(travel(), onDone, 340, 37);
+  }
+  function nudge() {
+    hint.textContent = 'اسحب الزر إلى اليسار';
+    hint.style.opacity = 1; clearTimeout(hintTimer); hintTimer = setTimeout(() => hint.style.opacity = 0, 2600);
+    if (!calm) { v = 420; springTo(0, null, 210, 17); }
+  }
+  pill.addEventListener('pointerdown', e => {
+    if (finished || drag) return;
+    cancelAnimationFrame(raf); v = 0;
+    try { pill.setPointerCapture(e.pointerId); } catch {}
+    drag = { id: e.pointerId, from: e.clientX, x0: x, moved: 0, trace: [[performance.now(), e.clientX]] };
+    phone.classList.add('held');
+  });
+  pill.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const t = travel(); let nx = drag.x0 + drag.from - e.clientX;
+    if (nx < 0) nx = nx * .22; if (nx > t) nx = t + (nx - t) * .12;
+    drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.from));
+    drag.trace.push([performance.now(), e.clientX]); if (drag.trace.length > 6) drag.trace.shift();
+    x = nx; paint();
+  });
+  const drop = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; phone.classList.remove('held');
+    const [t0, x0] = d.trace[0]; v = clamp((x0 - e.clientX) / Math.max(16, performance.now() - t0) * 1000, -2600, 2600);
+    if (d.moved < 6) return;                       // a tap: click decides
+    const p = x / travel();
+    if (e.type === 'pointerup' && (p > .72 || (p > .28 && v > 650))) finish(); else springTo(0);
+  };
+  pill.addEventListener('pointerup', drop); pill.addEventListener('pointercancel', drop);
+  // keyboard and screen readers start directly; a finger tap explains first, a second tap starts
+  let slid = 0; pill.addEventListener('pointermove', () => { if (drag?.moved >= 6) slid = performance.now(); });
+  pill.addEventListener('click', e => {
+    if (finished || performance.now() - slid < 350) return;
+    if (e.detail === 0 || performance.now() - tapAt < 3000) return finish();
+    tapAt = performance.now(); nudge();
+  });
+  return { reset() { finished = false; phone.classList.remove('done'); x = 0; v = 0; tapAt = 0; paint(); }, paint };
+}
+
+/** Runs draw(now) only while the phone is on screen. */
+function loop(phone, draw) {
+  let seen = false, id = 0;
+  const tick = now => { draw(now); id = requestAnimationFrame(tick); };
+  const watch = new IntersectionObserver(([e]) => {
+    if (e.isIntersecting === seen) return; seen = e.isIntersecting;
+    if (seen) id = requestAnimationFrame(tick); else cancelAnimationFrame(id);
+  });
+  watch.observe(phone);
+}
+const show = (phone, on) => { phone.querySelector('.login').style.visibility = on ? 'visible' : 'hidden'; phone.querySelector('.ui').inert = on; };
+const anim = (el, frames, ms, easing = 'cubic-bezier(.23,1,.32,1)') => el.animate(frames, { duration: calm ? 1 : ms, easing, fill: 'both' });
+
+/* 1 — night: one video file holds two halves, lamps off and lamps on */
+{
+  const phone = document.getElementById('night');
+  phone.innerHTML = shell('<canvas width="624" height="1352"></canvas>', 'أضاءت لمبة المحرك؟<br>اعرف السبب بنفسك', 'يقرأ DriveScope أكواد الأعطال من سيارتك ويشرحها لك بالعربية.');
+  const canvas = phone.querySelector('canvas'), ctx = canvas.getContext('2d', { alpha: false });
+  const film = Object.assign(document.createElement('video'), { src: 'media/night.mp4', muted: true, loop: true, playsInline: true, preload: 'auto' });
+  film.setAttribute('playsinline', ''); film.setAttribute('muted', '');
+  let lights = 0, want = 0;
+  if (calm) film.addEventListener('loadeddata', () => { film.currentTime = 13; }, { once: true });
+  const poster = new Image(); poster.src = 'media/night_poster.jpg';
+  const SHOT = 3.6;                                  // four shots, each fades in and out
+  loop(phone, () => {
+    if (!calm && film.duration) {                    // while dragging: slow down, and never sit in the dark between shots
+      const touching = want > .01, t = film.currentTime % SHOT;
+      film.playbackRate = touching ? .4 : 1;
+      if (touching && !film.seeking && (t > SHOT - .42 || t < .3)) film.currentTime = (Math.floor(film.currentTime / SHOT) + (t < .3 ? 0 : 1)) % 4 * SHOT + .45;
+    }
+    if (!calm && film.paused) film.play().catch(() => {});
+    lights += (want - lights) * .28;
+    const r = phone.clientWidth / phone.clientHeight, w = Math.min(624, 1352 * r), h = Math.min(1352, 624 / r), sx = (624 - w) / 2;
+    ctx.globalAlpha = 1;
+    if (film.readyState < 2) { if (poster.complete) ctx.drawImage(poster, sx, 0, w, h, 0, 0, 624, 1352); return; }
+    ctx.drawImage(film, sx, 0, w, h, 0, 0, 624, 1352);
+    if (lights > .005) { ctx.globalAlpha = lights; ctx.drawImage(film, 624 + sx, 0, w, h, 0, 0, 624, 1352); }
+  });
+  const bloom = phone.querySelector('.bloom'), login = phone.querySelector('.login');
+  const button = slideButton(phone, p => { want = p; }, async () => {
+    await anim(bloom, [{ opacity: 0, clipPath: 'circle(0% at 62% 27%)' }, { opacity: 1, clipPath: 'circle(130% at 62% 27%)' }], 620, 'cubic-bezier(.77,0,.175,1)').finished;
+    show(phone, true); anim(login, [{ opacity: 0 }, { opacity: 1 }], 420);
+  });
+  phone.querySelector('.again').onclick = () => { show(phone, false); bloom.getAnimations().forEach(a => a.cancel()); button.reset(); };
+}
+
+/* 2 — the app's own screens */
+{
+  const phone = document.getElementById('screens');
+  const wall = [['light_tool_health', 'dark_tools', 'light_tool_trips'], ['dark_tool_live_data', 'light_home', 'dark_tool_maintenance_center'], ['light_tools', 'dark_assistant', 'light_tool_live_data'], ['dark_tool_trips', 'light_tool_health', 'dark_tool_health']];
+  const hero = ['dark_home', 'dark_tool_live_data', 'dark_tool_health', 'dark_tool_maintenance_center'];
+  const img = f => `<img src="media/${f}.webp" alt="" draggable="false">`;
+  phone.innerHTML = shell(`<div class="wall">${wall.map(c => `<div>${[...c, ...c].map(img).join('')}</div>`).join('')}</div><div class="veil"></div><div class="deep"><div class="hero">${hero.map(img).join('')}</div></div>`,
+    'كل ما في سيارتك<br>على هاتفك', 'القراءات الحية والأعطال والصيانة والرحلات في تطبيق واحد.');
+  const box = phone.querySelector('.hero'), shots = [...box.children], veil = phone.querySelector('.veil'), shade = phone.querySelector('.shade'), copy = phone.querySelector('.copy'), brand = phone.querySelector('.brand');
+  let p = 0, want = 0, on = -1, held = 0;
+  loop(phone, now => {
+    p += (want - p) * .3;
+    const i = calm ? 0 : Math.floor(now / 3200) % shots.length;
+    if (i !== on && want < .02) { shots[on]?.classList.remove('on'); shots[i].classList.add('on'); on = i; }
+    const t = calm ? 0 : now / 1000, k = 1 - p, W = phone.clientWidth, H = phone.clientHeight;
+    const fill = Math.max(W / box.offsetWidth, H / box.offsetHeight), dy = H / 2 - (box.offsetTop + box.offsetHeight / 2), e = p * p * (3 - 2 * p);
+    box.style.transform = `translateY(${mix(Math.sin(t * .9) * 7, dy, e)}px) scale(${mix(1, fill, e)}) rotateX(${(7 + Math.sin(t * .7) * 1.6) * k}deg) rotateY(${(17 + Math.sin(t * .55) * 4) * k}deg) rotateZ(${-3.5 * k}deg)`;
+    veil.style.opacity = mix(1, 1.6, p); shade.style.opacity = 1 - e * .85; copy.style.opacity = brand.style.opacity = clamp(1 - p * 2.2);
+  });
+  const login = phone.querySelector('.login'), slide = phone.querySelector('.slide');
+  const button = slideButton(phone, v => { want = v; }, async () => {
+    anim(slide, [{ opacity: 1 }, { opacity: 0 }], 200);
+    await new Promise(r => setTimeout(r, calm ? 0 : 420));
+    show(phone, true); anim(login, [{ opacity: 0 }, { opacity: 1 }], 380);
+  });
+  phone.querySelector('.again').onclick = () => { show(phone, false); slide.getAnimations().forEach(a => a.cancel()); button.reset(); };
+}
+
+/* 3 — the scan */
+{
+  const phone = document.getElementById('scan');
+  // side, vertical place on the car image (0..1), leader length, system name as the app lists it
+  const tags = [['r', .125, 74, 'التبريد'], ['l', .185, 84, 'المحرك'], ['r', .3, 74, 'ناقل الحركة'], ['l', .555, 34, 'المكابح'], ['r', .635, 44, 'الانبعاثات']];
+  phone.innerHTML = shell(`<div class="car"><img src="media/top_paint.webp" alt="" draggable="false"><img class="x" src="media/top_xray.webp" alt="" draggable="false"></div>${tags.map(([s, , w, n]) => `<div class="tag ${s}" style="--w:${w}px">${n}</div>`).join('')}<div class="line"></div>`,
+    'انظر داخل سيارتك', 'صِل جهاز التشخيص بسيارتك، ويفحص DriveScope أنظمتها ويخبرك أين العطل.');
+  const xray = phone.querySelector('.x'), line = phone.querySelector('.line'), marks = [...phone.querySelectorAll('.tag')], bloom = phone.querySelector('.bloom'), login = phone.querySelector('.login');
+  const TOP = .07, END = .665; let p = 0, want = 0, hold = 0, wiping = false;
+  let size = .9, top = 34;
+  const fit = () => { const short = phone.clientHeight < 700; size = short ? .78 : .9; top = short ? 50 : 34; const c = phone.querySelector('.car').style; c.setProperty('--k', size); c.setProperty('--t', top + 'px'); };
+  fit(); addEventListener('resize', fit);
+  const place = y => top + y * phone.clientHeight * size;          // image space to phone space
+  loop(phone, now => {
+    if (wiping) return;
+    p += (want - p) * .35; hold += ((want > .01 ? 1 : 0) - hold) * .16;
+    const c = calm ? .62 : (now / 5200) % 1, idle = clamp(c / .74), ease = idle * idle * (3 - 2 * idle);
+    const s = mix(mix(TOP, END, ease), mix(TOP, END, p), hold), tail = calm ? 1 : hold, out = mix(calm ? 1 : clamp((1 - c) / .2), 1, hold);
+    const a = s * 100, b = Math.max(0, a - 34);
+    xray.style.maskImage = xray.style.webkitMaskImage = `linear-gradient(to bottom,rgba(0,0,0,${tail}) ${b}%,#000 ${Math.max(b, a - 14)}%,#000 ${a}%,transparent ${a + .15}%)`;
+    xray.style.opacity = out;
+    line.style.transform = `translateY(${place(s)}px)`; line.style.opacity = out * clamp((s - TOP) * 30 + hold) ;
+    marks.forEach((m, i) => { const y = tags[i][1], past = clamp((s - y) / .035), far = clamp(1 - (s - y - .2) / .12); m.style.top = place(y) - 9 + 'px'; m.style.opacity = past * mix(far, 1, tail) * out; });
+  });
+  const button = slideButton(phone, v => { want = v; }, async () => {
+    await new Promise(r => setTimeout(r, calm ? 0 : 220));
+    wiping = true; show(phone, true);
+    const H = phone.clientHeight, y = place(END);
+    anim(line, [{ transform: `translateY(${y}px)`, opacity: 1 }, { transform: 'translateY(0)', opacity: 1 }], 260, 'cubic-bezier(.77,0,.175,1)');
+    // the line reads the screen from the top and leaves the sign-in screen behind it
+    await anim(login, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], 720, 'cubic-bezier(.77,0,.175,1)').finished;
+  });
+  phone.querySelector('.again').onclick = () => { show(phone, false); wiping = false; line.getAnimations().forEach(a => a.cancel()); login.getAnimations().forEach(a => a.cancel()); button.reset(); };
+}
+}
+</script>
+</body>
+</html>

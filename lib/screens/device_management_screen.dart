@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../ble_obd_service.dart';
-import '../controllers/app_controller.dart';
 import '../controllers/app_scope.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_motion.dart';
@@ -13,7 +11,7 @@ import 'vehicle_connection_card.dart';
 
 /// شاشة إدارة الجهاز (§16.10): اتصال Bluetooth، الاتصال بالمركبة وكشف
 /// البروتوكول وأدواته (فيرموير 5.2.0)، هوية الفيرموير وقدراته، تواصل الجهاز
-/// مع المركبة، إحصاءات الرابط، وسجل الاتصال الأخير.
+/// مع المركبة، وإحصاءات الرابط.
 ///
 /// حالة Bluetooth منفصلة عن حالة التواصل مع المركبة: قد يكون الجهاز متصلاً
 /// بالهاتف بينما ECU لا تستجيب (المفتاح مطفأ مثلاً).
@@ -45,7 +43,7 @@ class _DeviceManagementScreenState extends State<DeviceManagementScreen> {
     _snack(after != null && after != before
         ? 'تم تحديث حالة الجهاز (STAT?).'
         : c.firmwareV2
-            ? 'لم يصل رد صالح على STAT? — راجع سجل الاتصال.'
+            ? 'لم يصل رد صالح على STAT? — راجع «إحصاءات الرابط».'
             : 'حالة الجهاز (STAT?) تتطلب فيرموير بروتوكول v2.');
   }
 
@@ -99,7 +97,6 @@ class _DeviceManagementScreenState extends State<DeviceManagementScreen> {
             onRefresh: _refreshStatus,
           ),
           const _LinkStatsCard(),
-          const _CommLogCard(),
         ],
       ),
     );
@@ -763,7 +760,7 @@ class _VehicleCommCard extends StatelessWidget {
 class _LinkStatsCard extends StatelessWidget {
   const _LinkStatsCard();
 
-  // يتغيّر مع كل أمر، فيتابع السجل الفني مباشرة.
+  // يتغيّر مع كل أمر، فتُتابع رسائل الرابط مباشرة.
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: context.controller.debugLogChanges,
@@ -826,87 +823,6 @@ class _LinkStatsCard extends StatelessWidget {
                 : formatRecordTime(stats.lastErrorAt!.toLocal()),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-// سجل الاتصال الأخير
-// ============================================================
-
-class _CommLogCard extends StatelessWidget {
-  const _CommLogCard();
-
-  static const int _limit = 30;
-
-  // يتغيّر مع كل أمر، فيتابع السجل الفني مباشرة.
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: context.controller.debugLogChanges,
-        builder: (context, _) => _card(context),
-      );
-
-  Widget _card(BuildContext context) {
-    final AppController c = context.controller;
-    final palette = Palette.of(context);
-    final all = c.debugLogs;
-    final recent = all.length > _limit ? all.sublist(all.length - _limit) : all;
-    final text = recent.reversed.join('\n');
-
-    return DiagCard(
-      title: 'سجل الاتصال الأخير',
-      subtitle: 'آخر ${recent.length} رسالة (الأحدث أولاً).',
-      icon: Icons.terminal_rounded,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            tooltip: 'نسخ السجل',
-            onPressed: recent.isEmpty
-                ? null
-                : () {
-                    Clipboard.setData(ClipboardData(text: text));
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                          const SnackBar(content: Text('تم نسخ السجل')));
-                  },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-          ),
-          IconButton(
-            tooltip: 'مسح السجل',
-            onPressed: all.isEmpty ? null : c.clearDebugLogs,
-            icon: const Icon(Icons.delete_outline_rounded, size: 18),
-          ),
-        ],
-      ),
-      child: Container(
-        constraints: const BoxConstraints(maxHeight: 260),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: palette.background,
-          borderRadius: BorderRadius.circular(kRadiusSmall),
-          border: Border.all(color: palette.border),
-        ),
-        child: recent.isEmpty
-            ? Text(
-                'لا رسائل بعد. ابحث عن جهاز واتصل به.',
-                style: TextStyle(
-                    color: palette.textMuted, fontSize: AppFontSize.caption),
-              )
-            : SingleChildScrollView(
-                child: SelectableText(
-                  text,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    color: palette.text,
-                    fontSize: AppFontSize.micro,
-                    fontFamily: 'monospace',
-                    height: 1.4,
-                  ),
-                ),
-              ),
       ),
     );
   }

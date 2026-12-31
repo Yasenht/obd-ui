@@ -84,17 +84,17 @@ void main() {
       controller.clearError();
       await tester.pump();
     }
-    await controller.sendManualCommand('');
+    await controller.readBattery();
     await tester.pump();
     expect(builds, hasLength(hidden));
 
     await tester.pumpWidget(app(true));
-    expect(find.textContaining('أدخل أمراً'), findsOneWidget,
+    expect(find.textContaining('اتصل بجهاز BLE أولاً'), findsOneWidget,
         reason: 'ما تغيّر أثناء الاختفاء يظهر فوراً');
     await close(tester, controller);
   });
 
-  testWidgets('السجل الفني لا يوقظ التطبيق، وشاشته تتابعه', (tester) async {
+  testWidgets('رسائل الرابط لا توقظ التطبيق، وإحصاءاته تتابعها', (tester) async {
     final ble = _Ble();
     final controller = AppController(bleService: ble)..startServices();
     await settle(tester);
@@ -111,16 +111,16 @@ void main() {
     var notified = 0;
     void count() => notified++;
     controller.addListener(count);
-    for (var i = 0; i < 20; i++) {
+    for (var i = 1; i <= 20; i++) {
+      ble.stats.commandsSent = 7000 + i;
       ble.logs.add('BLE RX $i');
       await tester.pump(const Duration(milliseconds: 100));
     }
     await settle(tester);
     expect(notified, 0);
-    expect(find.textContaining('BLE RX 19'), findsOneWidget);
-    controller.clearDebugLogs();
-    await tester.pump();
-    expect(find.textContaining('BLE RX 19'), findsNothing);
+    expect(find.text('7020'), findsOneWidget);
+    // «سجل الاتصال الأخير» حُذف: لا تظهر الرسائل الخام.
+    expect(find.textContaining('BLE RX'), findsNothing);
     controller.removeListener(count);
     await close(tester, controller);
   });

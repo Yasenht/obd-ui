@@ -24,7 +24,6 @@ import '../services/engine_idle_watch.dart';
 import '../services/access_policy.dart';
 import '../services/fleet_api.dart';
 import '../services/fleet_telemetry_reporter.dart';
-import '../services/manual_command_policy.dart';
 import '../services/vehicle_claim_service.dart';
 import 'ai_usage_controller.dart';
 import 'auth_controller.dart';
@@ -1259,10 +1258,8 @@ class AppController extends ChangeNotifier {
   List<DiscoveredObdDevice> _devices = <DiscoveredObdDevice>[];
   List<DiscoveredObdDevice> get devices => List.unmodifiable(_devices);
 
-  final List<String> _debugLogs = <String>[];
-  List<String> get debugLogs => List.unmodifiable(_debugLogs);
-
-  /// يتغيّر مع السجل الفني وحده: رسائله غزيرة ولا تخص بقية الشاشات.
+  /// يتغيّر مع رسائل الرابط وحدها (تتابعه «إحصاءات الرابط»): غزيرة ولا
+  /// تخص بقية الشاشات.
   Listenable get debugLogChanges => _debugLogChanges;
   final ValueNotifier<int> _debugLogChanges = ValueNotifier<int>(0);
 
@@ -1277,14 +1274,8 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearDebugLogs() {
-    _debugLogs.clear();
-    _debugLogChanges.value++;
-  }
-
   void log(String message) {
-    // إظهار رسائل مستوى التعليمة في سجل BLE داخل التطبيق
-    // (مشاهدة الأدوات الفنية في شاشة الإعدادات).
+    // رسائل مستوى التعليمة: تُطبع في نسخة التطوير فقط.
     bleService.appLog(message);
   }
 
@@ -1358,17 +1349,6 @@ class AppController extends ChangeNotifier {
 
   String? _vin;
   String? get vin => _vin;
-
-  Map<int, PidReading> _readings = <int, PidReading>{};
-  List<PidReading> get readings {
-    final values = _readings.values.toList()
-      ..sort((a, b) => a.pid.compareTo(b.pid));
-    return List.unmodifiable(values);
-  }
-
-  /// آخر قراءة PID مفكوكة (لعرض معناها في ورقة نتيجة الأوامر اليدوية).
-  PidReading? _lastPidReading;
-  PidReading? get lastPidReading => _lastPidReading;
 
   // ---- البيانات الحية: مجمّع مركزي واحد يبدأ تلقائياً بعد التواصل مع ECU ----
   // الجدولة يتولاها [monitor] (لا مؤقت خاص بالشاشة)؛ [_liveEnabled] = الجمع
@@ -1513,13 +1493,8 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       if (_healthAfterRestore && !_healthLoaded) unawaited(loadHealthData());
     }));
-    _debugLogSubscription = bleService.debugLogs.listen((message) {
-      _debugLogs.add(message);
-      // الاحتفاظ بآخر 200 رسالة فقط
-      if (_debugLogs.length > 200) {
-        _debugLogs.removeAt(0);
-      }
-      // تجميع الإشعارات: كل رسالة سجل BLE (واردة بغزارة أثناء كل رد)
+    _debugLogSubscription = bleService.debugLogs.listen((_) {
+      // تجميع الإشعارات: كل رسالة رابط (واردة بغزارة أثناء كل رد)
       // لا تستدعي إعادة بناء كامل للتطبيق — تُجمَّع الرسائل خلال نافذة
       // قصيرة في إشعار واحد.
       _debugNotifyTimer ??= Timer(const Duration(milliseconds: 300), () {
@@ -1684,7 +1659,7 @@ class AppController extends ChangeNotifier {
   }
 
   // ============================================================
-  // تنفيذ الأوامر (عام — للفحص السريع والمنفذ اليدوي)
+  // تنفيذ الأوامر (عام — للفحص السريع)
   // ============================================================
 
   /// إرسال أمر عبر BLE مع تسجيل السجل وتفويض/تحليل الرد.
@@ -1755,33 +1730,6 @@ class AppController extends ChangeNotifier {
     } finally {
       _busy = false;
       notifyListeners();
-    }
-  }
-
-  Future<PidReading?> readPid(int pid, String title) async {
-    log('READ PID START: $pid');
-    final response = await executeCommand(title, ObdCommands.readPid(pid));
-    log('READ PID RESPONSE: ${response ?? "NULL"}');
-    if (response == null) return null;
-
-    log('PID: 0x${pid.toRadixString(16).toUpperCase()}');
-    log('PID raw response: ${response.trim()}');
-
-    try {
-      final reading = ObdParser.parsePid(
-        pid: pid,
-        response: response,
-      );
-      log('PID parsed value: ${reading.value} ${reading.unit}');
-      _lastPidReading = reading;
-      _readings = {..._readings, pid: reading};
-      notifyListeners();
-      return reading;
-    } catch (error) {
-      log('PID parsing error: $error');
-      _error = '$error';
-      notifyListeners();
-      return null;
     }
   }
 
@@ -3374,7 +3322,7 @@ class AppController extends ChangeNotifier {
     try {
       final response = await readDtc();
       if (response == null || ObdParser.isError(response)) {
-        _healthError = 'لم يكتمل فحص الأعطال؛ راجع سجل الاتصال.';
+        _healthError = 'لم يكتمل فحص الأعطال؛ تحقق من الاتصال ثم أعد المحاولة.';
       } else {
         _healthError = null;
       }
@@ -4200,65 +4148,6 @@ class AppController extends ChangeNotifier {
       _healthError = error.message;
       notifyListeners();
     }
-  }
-
-  Future<String?> sendManualCommand(String typed) async {
-    typed = typed.trim();
-
-    if (typed.isEmpty) {
-      _error = 'أدخل أمراً أولاً (مثال: 010C أو BATT).';
-      notifyListeners();
-      return null;
-    }
-    if (_busy) {
-      _error = 'هناك أمر قيد التنفيذ حالياً؛ انتظر انتهاءه ثم أعد الإرسال.';
-      notifyListeners();
-      return null;
-    }
-
-    _lastPidReading = null;
-
-    final normalized =
-        typed.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9_?=>]'), '');
-
-    if (normalized.isEmpty) {
-      _error = 'أمر غير صالح: "$typed"';
-      notifyListeners();
-      return null;
-    }
-
-    // قراءة فقط وبصلاحية الحساب: المنفذ اليدوي لا يتجاوز حراسة الشاشات.
-    final permission = ManualCommandPolicy.permissionFor(normalized);
-    if (permission == null) {
-      _error = ManualCommandPolicy.deniedMessage(normalized);
-      notifyListeners();
-      return null;
-    }
-    if (!_allowed(permission)) return null;
-
-    final pidMatch = RegExp(r'^01([0-9A-F]{2})$').firstMatch(normalized);
-    if (pidMatch != null) {
-      final pid = int.parse(pidMatch.group(1)!, radix: 16);
-      final (label, _) = ObdParser.pidMetadata(pid);
-      return (await readPid(pid, 'فحص $label'))?.raw;
-    }
-
-    // أوامر الأعطال: "03" القياسي أو "DTCS?"/"DTC?" (فيرموير مرقّع)
-    // → قارئ وضع 03، و"02" القياسي → قارئ إطار التجميد (وضع 02).
-    final dtcMatch = RegExp(r'^(0?3|DTCS\?|DTC\?)$').hasMatch(normalized);
-    if (dtcMatch) {
-      log('DTC FLOW: الأمر اليدوي "$normalized" أُعيد توجيهه إلى قارئ أكواد الأعطال.');
-      return readDtc();
-    }
-    final freezeMatch = RegExp(r'^0?2$').hasMatch(normalized);
-    if (freezeMatch) {
-      log('DTC FLOW (02): الأمر اليدوي "$normalized" أُعيد توجيهه إلى '
-          'قارئ أكواد إطار التجميد.');
-      return readDtcFreezeFrame();
-    }
-
-    final command = normalized.endsWith('\r') ? normalized : '$normalized\r';
-    return executeCommand('أمر يدوي: $normalized', command);
   }
 
   /// تشغيل/إيقاف الجمع التلقائي للبيانات الحية (تفضيل محفوظ). الجمع يبدأ
